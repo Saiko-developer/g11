@@ -1,5 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import core from "@/data/grade12/unit1-core.json";
+import { readingPhraseTranslations } from "@/data/grade12/reading-phrase-translations";
+import { readingTranslation } from "@/data/grade12/unit1-support";
 import { unit1Sections } from "@/data/grade12/unit1";
 import { Unit1Lesson } from "./Unit1Lesson";
 
@@ -31,6 +34,59 @@ it("uses separate passage and exercise translation controls and keeps sentence s
   expect(screen.getAllByRole("button", { name: "Sentence Structure" })).toHaveLength(10);
   fireEvent.click(screen.getAllByRole("button", { name: "Sentence Structure" })[0]);
   expect(screen.getByText(/ကွာခြားချက်ကို မေးထားသည်/)).toBeInTheDocument();
+});
+
+it("preserves every English sentence and word in the phrase translation", () => {
+  const source = core.paragraphs[0].replaceAll("**", "");
+  const sentences = readingPhraseTranslations[1][1].map((sentence) =>
+    sentence.map(({ en }) => en).join(" "),
+  );
+  expect(sentences).toEqual(source.split(/(?<=\.) /));
+});
+
+it("shows stored phrases only for Paragraph 1 with independent translation controls", () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  try {
+    render(<Unit1Lesson section={unit1Sections[0]} />);
+    const card = within(screen.getByRole("region", { name: "Paragraph 1" }));
+    const phraseToggle = card.getByRole("button", { name: "Phrase by Phrase" });
+    const translation = card.getByRole("button", { name: "Myanmar translation for Paragraph 1" });
+    const paneTranslation = screen.getByRole("button", {
+      name: "Myanmar translation for Reading passage",
+    });
+    const phrases = readingPhraseTranslations[1][1].flat();
+    expect(screen.getAllByRole("button", { name: "Phrase by Phrase" })).toHaveLength(1);
+    expect(phraseToggle).toHaveAttribute("aria-expanded", "false");
+    expect(card.queryByText(phrases[0].my)).not.toBeInTheDocument();
+
+    fireEvent.click(phraseToggle);
+    expect(phraseToggle).toHaveAttribute("aria-expanded", "true");
+    expect(card.getAllByRole("term").map((term) => term.textContent)).toEqual(
+      phrases.map(({ en }) => en),
+    );
+    expect(card.getAllByRole("definition").map((definition) => definition.textContent)).toEqual(
+      phrases.map(({ my }) => my),
+    );
+    expect(card.queryByText(readingTranslation[0])).not.toBeInTheDocument();
+
+    fireEvent.click(translation);
+    expect(card.getByText(readingTranslation[0])).toBeVisible();
+    expect(screen.queryByText(readingTranslation[1])).not.toBeInTheDocument();
+    fireEvent.click(translation);
+    expect(card.queryByText(readingTranslation[0])).not.toBeInTheDocument();
+
+    fireEvent.click(paneTranslation);
+    expect(card.getByText(readingTranslation[0])).toBeVisible();
+    expect(screen.getByText(readingTranslation[1])).toBeVisible();
+    expect(card.getByText(phrases[0].my)).toBeVisible();
+    fireEvent.click(phraseToggle);
+    expect(card.queryByText(phrases[0].my)).not.toBeInTheDocument();
+    expect(card.getByText(readingTranslation[0])).toBeVisible();
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it.each([

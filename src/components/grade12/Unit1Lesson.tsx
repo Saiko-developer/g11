@@ -25,6 +25,7 @@ import core from "@/data/grade12/unit1-core.json";
 import { compounds } from "@/data/grade12/unit1-reference";
 import { Button } from "@/components/ui/button";
 import { isAnswerMatch } from "@/lib/answerMatch";
+import { readingPhraseTranslations } from "@/data/grade12/reading-phrase-translations";
 import { unit1Sections } from "@/data/grade12/unit1";
 import {
   matchAnswers,
@@ -150,18 +151,25 @@ export function English({ text }: { text: string }) {
   );
 }
 
-const ReadingTranslation = createContext<boolean | null>(null);
+type PassageTranslation = { shown: boolean };
+const ReadingTranslation = createContext<PassageTranslation | null>(null);
+
+const readingTranslationButton =
+  "min-h-8 gap-1.5 rounded-md px-2.5 text-xs aria-pressed:border-primary/40 aria-pressed:bg-primary/10 aria-pressed:text-primary aria-expanded:border-primary/40 aria-expanded:bg-primary/10 aria-expanded:text-primary";
 
 export function BurmeseTranslation({
   text,
   label = "မြန်မာဘာသာပြန်",
+  shown,
 }: {
   text: string;
   label?: string;
+  shown?: boolean;
 }) {
-  const readingTranslation = useContext(ReadingTranslation);
-  if (readingTranslation !== null) {
-    return readingTranslation && text ? (
+  const pane = useContext(ReadingTranslation);
+  const visible = shown ?? pane?.shown;
+  if (visible !== undefined) {
+    return visible && text ? (
       <p
         lang="my"
         className="mt-1.5 whitespace-pre-line border-s-2 border-primary/30 ps-3 text-sm leading-relaxed text-muted-foreground"
@@ -179,6 +187,75 @@ export function BurmeseTranslation({
   );
 }
 
+function FirstReadingParagraph({ text }: { text: string }) {
+  const pane = useContext(ReadingTranslation);
+  const [translation, setTranslation] = useState<{
+    pane: PassageTranslation | null;
+    shown: boolean;
+  }>();
+  // A passage-wide toggle replaces the local preference for this paragraph.
+  const translationShown =
+    translation && translation.pane === pane ? translation.shown : (pane?.shown ?? false);
+  const [phrasesShown, setPhrasesShown] = useState(false);
+  const phrasesId = useId();
+  const translationId = useId();
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label="Myanmar translation for Paragraph 1"
+          aria-pressed={translationShown}
+          aria-controls={translationId}
+          className={readingTranslationButton}
+          onClick={() => setTranslation({ pane, shown: !translationShown })}
+        >
+          <Languages aria-hidden="true" className="size-4" />
+          <span lang="my">မြန်မာဘာသာပြန်</span>
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-expanded={phrasesShown}
+          aria-controls={phrasesId}
+          className={readingTranslationButton}
+          onClick={() => setPhrasesShown((shown) => !shown)}
+        >
+          Phrase by Phrase
+        </Button>
+      </div>
+      <English text={text} />
+      <div id={phrasesId} hidden={!phrasesShown}>
+        {phrasesShown && (
+          <div className="divide-y rounded-lg border bg-muted/30 px-3">
+            {readingPhraseTranslations[1][1].map((sentence) => (
+              <dl className="space-y-2 py-3" key={sentence[0].en}>
+                {sentence.map(({ en, my }) => (
+                  <div className="text-sm leading-relaxed" key={en}>
+                    <dt lang="en" className="font-bold">
+                      {en}
+                    </dt>
+                    <dd lang="my" className="text-muted-foreground">
+                      {my}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            ))}
+          </div>
+        )}
+      </div>
+      <div id={translationId} hidden={!translationShown}>
+        <BurmeseTranslation text={readingTranslation[0]} shown={translationShown} />
+      </div>
+    </>
+  );
+}
+
 function Reading() {
   return (
     <div className="space-y-4">
@@ -189,8 +266,14 @@ function Reading() {
           className="space-y-2 rounded-xl border p-4"
         >
           <p className="text-sm font-medium text-muted-foreground">Paragraph {index + 1}</p>
-          <English text={block} />
-          <BurmeseTranslation text={readingTranslation[index]} />
+          {index === 0 ? (
+            <FirstReadingParagraph text={block} />
+          ) : (
+            <>
+              <English text={block} />
+              <BurmeseTranslation text={readingTranslation[index]} />
+            </>
+          )}
         </section>
       ))}
     </div>
@@ -387,7 +470,7 @@ export function ReadingPane({
   scroll?: boolean;
   children: ReactNode;
 }) {
-  const [translationShown, setTranslationShown] = useState(false);
+  const [translation, setTranslation] = useState<PassageTranslation>({ shown: false });
   const titleId = useId();
   const bodyId = useId();
   return (
@@ -403,11 +486,11 @@ export function ReadingPane({
           type="button"
           variant="outline"
           size="sm"
-          className="min-h-8 gap-1.5 rounded-md px-2.5 text-xs aria-pressed:border-primary/40 aria-pressed:bg-primary/10 aria-pressed:text-primary"
+          className={readingTranslationButton}
           aria-label={`Myanmar translation for ${title}`}
-          aria-pressed={translationShown}
+          aria-pressed={translation.shown}
           aria-controls={bodyId}
-          onClick={() => setTranslationShown((shown) => !shown)}
+          onClick={() => setTranslation(({ shown }) => ({ shown: !shown }))}
         >
           <Languages aria-hidden="true" className="size-4" />
           မြန်မာဘာသာပြန်
@@ -420,9 +503,7 @@ export function ReadingPane({
         role="group"
         className={`min-w-0 space-y-3 p-2 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-primary lg:p-3 ${scroll ? "lg:max-h-[calc(100dvh_-_12rem_-_env(safe-area-inset-top))] lg:overflow-y-auto lg:[scrollbar-gutter:stable]" : ""}`}
       >
-        <ReadingTranslation.Provider value={translationShown}>
-          {children}
-        </ReadingTranslation.Provider>
+        <ReadingTranslation.Provider value={translation}>{children}</ReadingTranslation.Provider>
       </div>
     </section>
   );
