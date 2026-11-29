@@ -8,6 +8,8 @@ import {
 import { readingTranslation } from "@/data/grade12/unit1-support";
 import { unit1Sections } from "@/data/grade12/unit1";
 import { Unit1Lesson } from "./Unit1Lesson";
+import { TextbookUnitLesson } from "./TextbookUnitLesson";
+import { AdditionalTextbookLesson } from "./AdditionalTextbookLesson";
 
 afterEach(cleanup);
 
@@ -126,6 +128,29 @@ it("switches each paragraph between original and annotated text independently", 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it.each([2, 12] as const)("replaces and restores the original paragraph in Unit %i", (unit) => {
+  render(
+    unit === 2 ? (
+      <TextbookUnitLesson unit={unit} skill="reading" />
+    ) : (
+      <AdditionalTextbookLesson unit={unit} skill="reading" />
+    ),
+  );
+  const paragraph = screen.getByRole("region", { name: "Reading paragraph 1" });
+  const toggle = within(paragraph).getByRole("button", { name: "Phrase by Phrase" });
+  const original = () => paragraph.querySelector('div[lang="en"]');
+  const annotations = document.getElementById(toggle.getAttribute("aria-controls")!);
+
+  expect(original()).toBeVisible();
+  expect(annotations).not.toBeVisible();
+  fireEvent.click(toggle);
+  expect(original()).not.toBeInTheDocument();
+  expect(annotations).toBeVisible();
+  fireEvent.click(toggle);
+  expect(original()).toBeVisible();
+  expect(annotations).not.toBeVisible();
 });
 
 it.each([
