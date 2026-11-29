@@ -47,12 +47,14 @@ it("preserves every English sentence and word in the phrase translation", () => 
   expect(sentences).toEqual(source.split(/(?<=\.) /));
 });
 
-it("keeps the pilot translation controls independent of other paragraphs", () => {
+it("switches each paragraph between original and annotated text independently", () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   try {
     render(<Unit1Lesson section={unit1Sections[0]} />);
-    const card = within(screen.getByRole("region", { name: "Paragraph 1" }));
+    const firstParagraph = screen.getByRole("region", { name: "Paragraph 1" });
+    const card = within(firstParagraph);
+    const original = () => firstParagraph.querySelector('div[lang="en"]');
     const phraseToggle = card.getByRole("button", { name: "Phrase by Phrase" });
     const translation = card.getByRole("button", { name: "Myanmar translation for Paragraph 1" });
     const paneTranslation = screen.getByRole("button", {
@@ -62,13 +64,19 @@ it("keeps the pilot translation controls independent of other paragraphs", () =>
     expect(screen.getAllByRole("button", { name: "Phrase by Phrase" })).toHaveLength(
       core.paragraphs.length,
     );
-    const secondCard = within(screen.getByRole("region", { name: "Paragraph 2" }));
+    const secondParagraph = screen.getByRole("region", { name: "Paragraph 2" });
+    const secondCard = within(secondParagraph);
+    const secondOriginal = () => secondParagraph.querySelector('div[lang="en"]');
     const secondToggle = secondCard.getByRole("button", { name: "Phrase by Phrase" });
     expect(phraseToggle).toHaveAttribute("aria-expanded", "false");
+    expect(original()).toBeVisible();
+    expect(original()).toHaveTextContent(core.paragraphs[0].replaceAll("**", ""));
     expect(card.queryByText(phrases[0].my)).not.toBeInTheDocument();
 
     fireEvent.click(phraseToggle);
     expect(phraseToggle).toHaveAttribute("aria-expanded", "true");
+    expect(original()).not.toBeInTheDocument();
+    expect(secondOriginal()).toBeVisible();
     const panel = document.getElementById(phraseToggle.getAttribute("aria-controls")!);
     expect(panel).toBeVisible();
     expect(panel?.querySelectorAll("p")).toHaveLength(4);
@@ -95,6 +103,7 @@ it("keeps the pilot translation controls independent of other paragraphs", () =>
     expect(secondToggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(secondToggle);
     expect(secondCard.getByText("အိမ်မှာဖြစ်စေ", { exact: false })).toBeVisible();
+    expect(secondOriginal()).not.toBeInTheDocument();
     expect(phraseToggle).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.click(translation);
@@ -109,6 +118,9 @@ it("keeps the pilot translation controls independent of other paragraphs", () =>
     expect(card.getByText(phrases[0].my)).toBeVisible();
     fireEvent.click(phraseToggle);
     expect(card.queryByText(phrases[0].my)).not.toBeInTheDocument();
+    expect(panel).not.toBeVisible();
+    expect(original()).toBeVisible();
+    expect(secondOriginal()).not.toBeInTheDocument();
     expect(card.getByText(readingTranslation[0])).toBeVisible();
     expect(fetch).not.toHaveBeenCalled();
   } finally {

@@ -275,7 +275,7 @@ export function ReadingParagraphText({
           </Button>
         </div>
       )}
-      <English text={text} />
+      {(unit !== 1 || !phrasesShown) && <English text={text} />}
       {groups && (
         <div id={phrasesId} hidden={!phrasesShown}>
           {phrasesShown && (
