@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import core from "@/data/grade12/unit1-core.json";
-import { readingPhraseTranslations } from "@/data/grade12/reading-phrase-translations";
+import {
+  readingPhraseTranslations,
+  type ReadingPhrase,
+} from "@/data/grade12/reading-phrase-translations";
 import { readingTranslation } from "@/data/grade12/unit1-support";
 import { unit1Sections } from "@/data/grade12/unit1";
 import { Unit1Lesson } from "./Unit1Lesson";
@@ -38,9 +41,9 @@ it("uses separate passage and exercise translation controls and keeps sentence s
 
 it("preserves every English sentence and word in the phrase translation", () => {
   const source = core.paragraphs[0].replaceAll("**", "");
-  const sentences = readingPhraseTranslations[1][1].map((sentence) =>
-    sentence.map(({ en }) => en).join(" "),
-  );
+  const sentences = readingPhraseTranslations[1][1]
+    .flat()
+    .map((sentence) => sentence.map(({ en }) => en).join(" "));
   expect(sentences).toEqual(source.split(/(?<=\.) /));
 });
 
@@ -55,19 +58,35 @@ it("shows stored phrases only for Paragraph 1 with independent translation contr
     const paneTranslation = screen.getByRole("button", {
       name: "Myanmar translation for Reading passage",
     });
-    const phrases = readingPhraseTranslations[1][1].flat();
+    const phrases: readonly ReadingPhrase[] = readingPhraseTranslations[1][1].flat(2);
     expect(screen.getAllByRole("button", { name: "Phrase by Phrase" })).toHaveLength(1);
     expect(phraseToggle).toHaveAttribute("aria-expanded", "false");
     expect(card.queryByText(phrases[0].my)).not.toBeInTheDocument();
 
     fireEvent.click(phraseToggle);
     expect(phraseToggle).toHaveAttribute("aria-expanded", "true");
-    expect(card.getAllByRole("term").map((term) => term.textContent)).toEqual(
-      phrases.map(({ en }) => en),
+    const panel = document.getElementById(phraseToggle.getAttribute("aria-controls")!);
+    expect(panel).toBeVisible();
+    expect(panel?.querySelectorAll("p")).toHaveLength(4);
+    const english = Array.from(panel!.querySelectorAll('strong[lang="en"]'));
+    expect(
+      english.map((phrase) =>
+        Array.from(phrase.childNodes)
+          .filter((node) => node.nodeType === Node.TEXT_NODE)
+          .map((node) => node.textContent)
+          .join("")
+          .replace(/ +/g, " ")
+          .replace(/ +([,.])/g, "$1")
+          .trim(),
+      ),
+    ).toEqual(phrases.map(({ en }) => en));
+    expect(english.map((phrase) => phrase.querySelector('[lang="my"]')?.textContent)).toEqual(
+      phrases.map(({ pronunciation }) => pronunciation?.my),
     );
-    expect(card.getAllByRole("definition").map((definition) => definition.textContent)).toEqual(
-      phrases.map(({ my }) => my),
-    );
+    const meanings = english.map((phrase) => phrase.nextElementSibling);
+    expect(meanings.map((meaning) => meaning?.textContent)).toEqual(phrases.map(({ my }) => my));
+    expect(meanings[0]).toHaveClass("row-start-1", "text-sky-800");
+    expect(english[1].querySelector('[lang="my"]')).toHaveClass("text-rose-800");
     expect(card.queryByText(readingTranslation[0])).not.toBeInTheDocument();
 
     fireEvent.click(translation);

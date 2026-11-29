@@ -18,14 +18,17 @@ import {
   vocabularyMy,
   vocabularySentencesMy,
 } from "@/data/grade12/unit1-study-support";
-import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useId, useState, type ReactNode } from "react";
 import { Languages } from "lucide-react";
 import { Grade11AIReview } from "@/components/grade11/Grade11AIReview";
 import core from "@/data/grade12/unit1-core.json";
 import { compounds } from "@/data/grade12/unit1-reference";
 import { Button } from "@/components/ui/button";
 import { isAnswerMatch } from "@/lib/answerMatch";
-import { readingPhraseTranslations } from "@/data/grade12/reading-phrase-translations";
+import {
+  readingPhraseTranslations,
+  type ReadingPhrase,
+} from "@/data/grade12/reading-phrase-translations";
 import { unit1Sections } from "@/data/grade12/unit1";
 import {
   matchAnswers,
@@ -187,6 +190,34 @@ export function BurmeseTranslation({
   );
 }
 
+function AnnotatedReadingPhrase({ en, my, pronunciation }: ReadingPhrase) {
+  const wordEnd = pronunciation ? en.indexOf(pronunciation.word) + pronunciation.word.length : 0;
+
+  return (
+    <span className="inline-grid max-w-full align-bottom gap-y-0.5 py-1">
+      <strong lang="en" className="row-start-2 min-w-0 wrap-anywhere font-semibold text-foreground">
+        {pronunciation ? (
+          <>
+            {en.slice(0, wordEnd)}{" "}
+            <span lang="my" className="text-xs font-medium text-rose-800 dark:text-rose-300">
+              {pronunciation.my}
+            </span>
+            {en.slice(wordEnd)}
+          </>
+        ) : (
+          en
+        )}
+      </strong>
+      <span
+        lang="my"
+        className="row-start-1 min-w-0 wrap-anywhere text-xs leading-relaxed text-sky-800 dark:text-sky-300"
+      >
+        {my}
+      </span>
+    </span>
+  );
+}
+
 function FirstReadingParagraph({ text }: { text: string }) {
   const pane = useContext(ReadingTranslation);
   const [translation, setTranslation] = useState<{
@@ -231,20 +262,16 @@ function FirstReadingParagraph({ text }: { text: string }) {
       <English text={text} />
       <div id={phrasesId} hidden={!phrasesShown}>
         {phrasesShown && (
-          <div className="divide-y rounded-lg border bg-muted/30 px-3">
-            {readingPhraseTranslations[1][1].map((sentence) => (
-              <dl className="space-y-2 py-3" key={sentence[0].en}>
-                {sentence.map(({ en, my }) => (
-                  <div className="text-sm leading-relaxed" key={en}>
-                    <dt lang="en" className="font-bold">
-                      {en}
-                    </dt>
-                    <dd lang="my" className="text-muted-foreground">
-                      {my}
-                    </dd>
-                  </div>
+          <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+            {readingPhraseTranslations[1][1].map((group) => (
+              <p key={group[0][0].en} className="text-[15px] leading-relaxed">
+                {group.flat().map((phrase, index) => (
+                  <Fragment key={index}>
+                    {index > 0 && " "}
+                    <AnnotatedReadingPhrase {...phrase} />
+                  </Fragment>
                 ))}
-              </dl>
+              </p>
             ))}
           </div>
         )}
