@@ -15,6 +15,8 @@ function passage(unit: (typeof units)[number]) {
 describe("Grade 12 reading annotations", () => {
   it.each(units)("covers every Unit %i reading paragraph with its exact English text", (unit) => {
     let pronounced = 0;
+    let phrases = 0;
+    let shortPhrases = 0;
     passage(unit).forEach(({ en, heading }, index) => {
       const groups = getReadingPhraseTranslation(unit, index + 1);
       if (heading) {
@@ -37,8 +39,10 @@ describe("Grade 12 reading annotations", () => {
           .trim(),
       );
       for (const phrase of annotations) {
+        phrases++;
+        if (phrase.en.trim().split(/\s+/).length <= 4) shortPhrases++;
         expect(phrase.my, `${label}, ${phrase.en}`).toMatch(/[\u1000-\u109f]/);
-        expect(phrase.my).not.toMatch(/[A-Za-z]{3,}|\n/);
+        expect(phrase.my).not.toMatch(/[A-Za-z]|\n/);
         if (phrase.pronunciation) {
           expect(phrase.en).toContain(phrase.pronunciation.word);
           expect(phrase.pronunciation.my).toMatch(/[\u1000-\u109f]/);
@@ -47,5 +51,40 @@ describe("Grade 12 reading annotations", () => {
       }
     });
     expect(pronounced).toBeGreaterThan(0);
+    expect(shortPhrases / phrases).toBeGreaterThan(0.9);
   });
+});
+
+it("breaks the Unit 1 home passage into small phrases without repeating the meaning of say", () => {
+  const sentences = getReadingPhraseTranslation(1, 3)!.flat();
+  expect(sentences[0].map(({ en }) => en)).toEqual([
+    "‘Home’",
+    "may be considered",
+    "the ‘birthplace’",
+    "of manners.",
+  ]);
+  expect(sentences[1].slice(0, 6)).toEqual([
+    { en: "Children hear", my: "ကလေးများ ကြားရသည်" },
+    { en: "what", my: "… သော အရာကို" },
+    { en: "the elders", my: "လူကြီးများ" },
+    { en: "around them", my: "မိမိတို့အနီးရှိ" },
+    { en: "say", my: "ပြောဆိုသည်" },
+    { en: "and see", my: "လည်း မြင်ရသည်" },
+  ]);
+});
+
+it("keeps colour idioms together with contextual Burmese meanings", () => {
+  const phrases = [2, 3, 5].flatMap((paragraph) =>
+    getReadingPhraseTranslation(5, paragraph)!.flat(2),
+  );
+  expect(phrases).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ en: "once in a blue moon,", my: "ဖြစ်ခဲလှစွာ" }),
+      expect.objectContaining({ en: "the green light,", my: "ဆက်လက်လုပ်ဆောင်ခွင့်" }),
+      expect.objectContaining({
+        en: "is caught red-handed,",
+        my: "လက်ပူးလက်ကြပ် ဖမ်းမိသည်",
+      }),
+    ]),
+  );
 });
