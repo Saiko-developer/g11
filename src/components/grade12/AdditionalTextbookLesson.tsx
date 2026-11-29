@@ -16,7 +16,13 @@ import {
   type AdditionalUnitNumber,
 } from "@/data/grade12/additionalUnits";
 import { grade12SkillTopics, type Grade12Skill } from "@/data/grade12/syllabus";
-import { Answer, BurmeseTranslation, English, ReadingWorkspace } from "./Unit1Lesson";
+import {
+  Answer,
+  BurmeseTranslation,
+  English,
+  ReadingParagraphText,
+  ReadingWorkspace,
+} from "./Unit1Lesson";
 
 function Exercise({
   group,
@@ -224,16 +230,22 @@ export function AdditionalTextbookLesson({
           preReading={exercises[0]}
           passage={
             <>
-              {data.passage.map(({ en, my, heading }) => (
-                <section key={en} className="space-y-2 rounded-xl border p-4">
+              {data.passage.map(({ en, my, heading }, index) => (
+                <section
+                  key={index}
+                  aria-label={heading ? undefined : `Reading paragraph ${index + 1}`}
+                  className="space-y-2 rounded-xl border p-4"
+                >
                   {heading ? (
-                    <h3 lang="en" className="font-semibold">
-                      {en}
-                    </h3>
+                    <>
+                      <h3 lang="en" className="font-semibold">
+                        {en}
+                      </h3>
+                      <BurmeseTranslation text={my} />
+                    </>
                   ) : (
-                    <English text={en} />
+                    <ReadingParagraphText unit={unit} paragraph={index + 1} text={en} my={my} />
                   )}
-                  <BurmeseTranslation text={my} />
                 </section>
               ))}
             </>

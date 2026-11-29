@@ -1,3 +1,5 @@
+import annotations from "./reading-phrase-annotations.json";
+
 export type ReadingPhrase = {
   en: string;
   my: string;
@@ -165,3 +167,14 @@ export const readingPhraseTranslations = {
     ],
   },
 } as const satisfies Record<number, Record<number, readonly ReadingGroup[]>>;
+
+type ParagraphAnnotations = Readonly<Partial<Record<number, readonly ReadingGroup[]>>>;
+const additionalAnnotations: Readonly<Partial<Record<number, ParagraphAnnotations>>> = annotations;
+
+export function getReadingPhraseTranslation(
+  unit: number,
+  paragraph: number,
+): readonly ReadingGroup[] | undefined {
+  if (unit === 1 && paragraph === 1) return readingPhraseTranslations[1][1];
+  return additionalAnnotations[unit]?.[paragraph];
+}

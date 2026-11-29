@@ -35,7 +35,13 @@ import { useState } from "react";
 import { unit2Grammar } from "@/data/grade12/unit2-grammar";
 import videos from "@/data/grade12/grammarVideos.json";
 import { Grade11Pronunciation } from "@/components/grade11/Grade11Pronunciation";
-import { Answer, BurmeseTranslation, English, ReadingWorkspace } from "./Unit1Lesson";
+import {
+  Answer,
+  BurmeseTranslation,
+  English,
+  ReadingParagraphText,
+  ReadingWorkspace,
+} from "./Unit1Lesson";
 import {
   unit2ReadingMy,
   unit2ComprehensionSamples,
@@ -442,12 +448,20 @@ export function TextbookUnitLesson({ unit, skill }: { unit: 2 | 3 | 4; skill: Gr
                     {text}
                   </h3>
                 ) : (
-                  <div key={text} className="rounded-xl border p-3">
-                    <English text={text} />
-                    {readingMy[index] && <BurmeseTranslation text={readingMy[index]} />}
+                  <section
+                    key={index}
+                    aria-label={`Reading paragraph ${index + 1}`}
+                    className="space-y-2 rounded-xl border p-3"
+                  >
+                    <ReadingParagraphText
+                      unit={unit}
+                      paragraph={index + 1}
+                      text={text}
+                      my={readingMy[index]}
+                    />
                     {unit === 4 && index === 3 && <EmotionTable />}
                     {unit === 4 && index === 19 && <WellBeingStrategies />}
-                  </div>
+                  </section>
                 ),
               )}
             </>

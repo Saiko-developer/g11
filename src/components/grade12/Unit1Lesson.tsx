@@ -26,7 +26,7 @@ import { compounds } from "@/data/grade12/unit1-reference";
 import { Button } from "@/components/ui/button";
 import { isAnswerMatch } from "@/lib/answerMatch";
 import {
-  readingPhraseTranslations,
+  getReadingPhraseTranslation,
   type ReadingPhrase,
 } from "@/data/grade12/reading-phrase-translations";
 import { unit1Sections } from "@/data/grade12/unit1";
@@ -218,7 +218,19 @@ function AnnotatedReadingPhrase({ en, my, pronunciation }: ReadingPhrase) {
   );
 }
 
-function FirstReadingParagraph({ text }: { text: string }) {
+export function ReadingParagraphText({
+  unit,
+  paragraph,
+  text,
+  my,
+}: {
+  unit: number;
+  paragraph: number;
+  text: string;
+  my?: string;
+}) {
+  const groups = getReadingPhraseTranslation(unit, paragraph);
+  const hasLocalTranslation = unit === 1 && paragraph === 1;
   const pane = useContext(ReadingTranslation);
   const [translation, setTranslation] = useState<{
     pane: PassageTranslation | null;
@@ -233,52 +245,63 @@ function FirstReadingParagraph({ text }: { text: string }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label="Myanmar translation for Paragraph 1"
-          aria-pressed={translationShown}
-          aria-controls={translationId}
-          className={readingTranslationButton}
-          onClick={() => setTranslation({ pane, shown: !translationShown })}
-        >
-          <Languages aria-hidden="true" className="size-4" />
-          <span lang="my">မြန်မာဘာသာပြန်</span>
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-expanded={phrasesShown}
-          aria-controls={phrasesId}
-          className={readingTranslationButton}
-          onClick={() => setPhrasesShown((shown) => !shown)}
-        >
-          Phrase by Phrase
-        </Button>
-      </div>
+      {groups && (
+        <div className="flex flex-wrap items-center gap-2">
+          {hasLocalTranslation && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label="Myanmar translation for Paragraph 1"
+              aria-pressed={translationShown}
+              aria-controls={translationId}
+              className={readingTranslationButton}
+              onClick={() => setTranslation({ pane, shown: !translationShown })}
+            >
+              <Languages aria-hidden="true" className="size-4" />
+              <span lang="my">မြန်မာဘာသာပြန်</span>
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-expanded={phrasesShown}
+            aria-controls={phrasesId}
+            className={readingTranslationButton}
+            onClick={() => setPhrasesShown((shown) => !shown)}
+          >
+            Phrase by Phrase
+          </Button>
+        </div>
+      )}
       <English text={text} />
-      <div id={phrasesId} hidden={!phrasesShown}>
-        {phrasesShown && (
-          <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
-            {readingPhraseTranslations[1][1].map((group) => (
-              <p key={group[0][0].en} className="text-[15px] leading-relaxed">
-                {group.flat().map((phrase, index) => (
-                  <Fragment key={index}>
-                    {index > 0 && " "}
-                    <AnnotatedReadingPhrase {...phrase} />
-                  </Fragment>
-                ))}
-              </p>
-            ))}
+      {groups && (
+        <div id={phrasesId} hidden={!phrasesShown}>
+          {phrasesShown && (
+            <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+              {groups.map((group, groupIndex) => (
+                <p key={groupIndex} className="text-[15px] leading-relaxed">
+                  {group.flat().map((phrase, index) => (
+                    <Fragment key={index}>
+                      {index > 0 && " "}
+                      <AnnotatedReadingPhrase {...phrase} />
+                    </Fragment>
+                  ))}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      {my &&
+        (hasLocalTranslation ? (
+          <div id={translationId} hidden={!translationShown}>
+            <BurmeseTranslation text={my} shown={translationShown} />
           </div>
-        )}
-      </div>
-      <div id={translationId} hidden={!translationShown}>
-        <BurmeseTranslation text={readingTranslation[0]} shown={translationShown} />
-      </div>
+        ) : (
+          <BurmeseTranslation text={my} />
+        ))}
     </>
   );
 }
@@ -293,14 +316,12 @@ function Reading() {
           className="space-y-2 rounded-xl border p-4"
         >
           <p className="text-sm font-medium text-muted-foreground">Paragraph {index + 1}</p>
-          {index === 0 ? (
-            <FirstReadingParagraph text={block} />
-          ) : (
-            <>
-              <English text={block} />
-              <BurmeseTranslation text={readingTranslation[index]} />
-            </>
-          )}
+          <ReadingParagraphText
+            unit={1}
+            paragraph={index + 1}
+            text={block}
+            my={readingTranslation[index]}
+          />
         </section>
       ))}
     </div>

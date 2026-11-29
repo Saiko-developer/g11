@@ -47,7 +47,7 @@ it("preserves every English sentence and word in the phrase translation", () => 
   expect(sentences).toEqual(source.split(/(?<=\.) /));
 });
 
-it("shows stored phrases only for Paragraph 1 with independent translation controls", () => {
+it("keeps the pilot translation controls independent of other paragraphs", () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   try {
@@ -59,7 +59,11 @@ it("shows stored phrases only for Paragraph 1 with independent translation contr
       name: "Myanmar translation for Reading passage",
     });
     const phrases: readonly ReadingPhrase[] = readingPhraseTranslations[1][1].flat(2);
-    expect(screen.getAllByRole("button", { name: "Phrase by Phrase" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Phrase by Phrase" })).toHaveLength(
+      core.paragraphs.length,
+    );
+    const secondCard = within(screen.getByRole("region", { name: "Paragraph 2" }));
+    const secondToggle = secondCard.getByRole("button", { name: "Phrase by Phrase" });
     expect(phraseToggle).toHaveAttribute("aria-expanded", "false");
     expect(card.queryByText(phrases[0].my)).not.toBeInTheDocument();
 
@@ -88,6 +92,10 @@ it("shows stored phrases only for Paragraph 1 with independent translation contr
     expect(meanings[0]).toHaveClass("row-start-1", "text-sky-800");
     expect(english[1].querySelector('[lang="my"]')).toHaveClass("text-rose-800");
     expect(card.queryByText(readingTranslation[0])).not.toBeInTheDocument();
+    expect(secondToggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(secondToggle);
+    expect(secondCard.getByText("အိမ်မှာဖြစ်စေ", { exact: false })).toBeVisible();
+    expect(phraseToggle).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.click(translation);
     expect(card.getByText(readingTranslation[0])).toBeVisible();
