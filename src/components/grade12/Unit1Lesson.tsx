@@ -1,3 +1,4 @@
+import { ReadingPhraseSwitch } from "@/components/lesson/ReadingPhraseSwitch";
 import { GrammarExerciseGenerator } from "@/components/lesson/GrammarExerciseGenerator";
 import { GrammarScriptView } from "@/components/lesson/GrammarScriptView";
 import { UnitGrammarVideos } from "@/components/grade11/Grade11GrammarVideos";
@@ -18,17 +19,14 @@ import {
   vocabularyMy,
   vocabularySentencesMy,
 } from "@/data/grade12/unit1-study-support";
-import { Fragment, createContext, useContext, useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { Languages } from "lucide-react";
 import { Grade11AIReview } from "@/components/grade11/Grade11AIReview";
 import core from "@/data/grade12/unit1-core.json";
 import { compounds } from "@/data/grade12/unit1-reference";
 import { Button } from "@/components/ui/button";
 import { isAnswerMatch } from "@/lib/answerMatch";
-import {
-  getReadingPhraseTranslation,
-  type ReadingPhrase,
-} from "@/data/grade12/reading-phrase-translations";
+import { getReadingPhraseTranslation } from "@/data/grade12/reading-phrase-translations";
 import { unit1Sections } from "@/data/grade12/unit1";
 import {
   matchAnswers,
@@ -190,34 +188,6 @@ export function BurmeseTranslation({
   );
 }
 
-function AnnotatedReadingPhrase({ en, my, pronunciation }: ReadingPhrase) {
-  const wordEnd = pronunciation ? en.indexOf(pronunciation.word) + pronunciation.word.length : 0;
-
-  return (
-    <span className="inline-grid max-w-full align-bottom gap-y-0.5 py-1">
-      <strong lang="en" className="row-start-2 min-w-0 wrap-anywhere font-semibold text-foreground">
-        {pronunciation ? (
-          <>
-            {en.slice(0, wordEnd)}{" "}
-            <span lang="my" className="text-xs font-medium text-rose-800 dark:text-rose-300">
-              {pronunciation.my}
-            </span>
-            {en.slice(wordEnd)}
-          </>
-        ) : (
-          en
-        )}
-      </strong>
-      <span
-        lang="my"
-        className="row-start-1 min-w-0 wrap-anywhere text-xs leading-relaxed text-sky-800 dark:text-sky-300"
-      >
-        {my}
-      </span>
-    </span>
-  );
-}
-
 export function ReadingParagraphText({
   unit,
   paragraph,
@@ -239,15 +209,14 @@ export function ReadingParagraphText({
   // A passage-wide toggle replaces the local preference for this paragraph.
   const translationShown =
     translation && translation.pane === pane ? translation.shown : (pane?.shown ?? false);
-  const [phrasesShown, setPhrasesShown] = useState(false);
-  const phrasesId = useId();
   const translationId = useId();
 
   return (
     <>
-      {groups && (
-        <div className="flex flex-wrap items-center gap-2">
-          {hasLocalTranslation && (
+      <ReadingPhraseSwitch
+        groups={groups}
+        controls={
+          hasLocalTranslation && (
             <Button
               type="button"
               variant="outline"
@@ -261,39 +230,11 @@ export function ReadingParagraphText({
               <Languages aria-hidden="true" className="size-4" />
               <span lang="my">မြန်မာဘာသာပြန်</span>
             </Button>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-expanded={phrasesShown}
-            aria-controls={phrasesId}
-            className={readingTranslationButton}
-            onClick={() => setPhrasesShown((shown) => !shown)}
-          >
-            Phrase by Phrase
-          </Button>
-        </div>
-      )}
-      {!phrasesShown && <English text={text} />}
-      {groups && (
-        <div id={phrasesId} hidden={!phrasesShown}>
-          {phrasesShown && (
-            <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
-              {groups.map((group, groupIndex) => (
-                <p key={groupIndex} className="text-[15px] leading-relaxed">
-                  {group.flat().map((phrase, index) => (
-                    <Fragment key={index}>
-                      {index > 0 && " "}
-                      <AnnotatedReadingPhrase {...phrase} />
-                    </Fragment>
-                  ))}
-                </p>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+          )
+        }
+      >
+        <English text={text} />
+      </ReadingPhraseSwitch>
       {my &&
         (hasLocalTranslation ? (
           <div id={translationId} hidden={!translationShown}>

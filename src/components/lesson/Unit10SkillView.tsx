@@ -13,6 +13,7 @@ import {
   AnswerTryBox,
   ExerciseGroup,
   OwlBadge,
+  ParagraphBlock,
   ToggleReveal,
   VocabCard,
 } from "@/components/lesson/ExerciseKit";
@@ -86,7 +87,7 @@ export function Unit10SkillView({ skill }: { skill: PracticeSkill }) {
 function ReadingView10() {
   const lesson = getUnit10Lesson("10A") as any;
   const [showMy, setShowMy] = useState(false);
-  const paragraphs = Object.entries(readingPassage10A_translations);
+  const paragraphs = unit10.sections[0].reading_passage.paragraphs;
   const preReading = Object.entries(preReading10A_translations);
 
   return (
@@ -109,21 +110,21 @@ function ReadingView10() {
         </Button>
 
         <p className="mt-4 text-sm leading-relaxed">{lesson?.intro}</p>
-        {showMy ? (
-          <div className="mt-4 space-y-3">
-            {paragraphs.map(([id, text]) => (
-              <p
-                key={id}
-                className="rounded-xl border border-border bg-background p-3 text-sm leading-relaxed"
-              >
-                <span className="mr-1 font-bold text-primary">{id}.</span>
-                {text}
-              </p>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-4 text-xs text-muted-foreground">{lesson?.introMy}</p>
-        )}
+        {!showMy && <p className="mt-4 text-xs text-muted-foreground">{lesson?.introMy}</p>}
+        <div className="mt-4 space-y-3">
+          {paragraphs.map((block) => (
+            <ParagraphBlock
+              key={block.paragraph_id}
+              unit={10}
+              block={{
+                ...block,
+                burmese_explanation:
+                  readingPassage10A_translations[block.paragraph_id] ?? block.burmese_explanation,
+              }}
+              forceShowMy={showMy}
+            />
+          ))}
+        </div>
       </section>
 
       <section className="space-y-5">

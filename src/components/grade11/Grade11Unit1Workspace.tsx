@@ -1,3 +1,5 @@
+import { ReadingPhraseSwitch } from "@/components/lesson/ReadingPhraseSwitch";
+import { getGrade11ReadingPhrases } from "@/data/reading/grade11-phrases";
 import { Grade11RolePlay } from "./Grade11RolePlay";
 import { Grade11RequireSignIn as RequireSignIn } from "./Grade11RequireSignIn";
 import { Button } from "@/components/ui/button";
@@ -126,6 +128,7 @@ export function Grade11Unit1Workspace({ kind }: { kind: G11SkillKind }) {
                     block={block}
                     scanUrl={scanUrl}
                     directMy={kind === "writing"}
+                    reading={kind === "reading"}
                   />
                 ))}
             </article>
@@ -329,9 +332,11 @@ function SourceBlock({
   block,
   scanUrl,
   directMy = false,
+  reading = false,
   hideMy = false,
 }: {
   directMy?: boolean;
+  reading?: boolean;
   hideMy?: boolean;
   block: Unit1Block;
   scanUrl: (page: number) => string | null;
@@ -356,9 +361,13 @@ function SourceBlock({
       {block.t === "sub" || block.t === "h" ? (
         <h4 className="pt-2 font-semibold text-primary">{block.x}</h4>
       ) : (
-        <p className="whitespace-pre-line text-sm leading-relaxed">
-          <SourceText block={block} />
-        </p>
+        <ReadingPhraseSwitch
+          groups={reading && block.t === "para" ? getGrade11ReadingPhrases(block.id) : undefined}
+        >
+          <p lang="en" className="whitespace-pre-line text-sm leading-relaxed">
+            <SourceText block={block} />
+          </p>
+        </ReadingPhraseSwitch>
       )}
       {block.my &&
         !hideMy &&

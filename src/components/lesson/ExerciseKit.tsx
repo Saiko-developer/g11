@@ -21,6 +21,8 @@ import {
   Volume2,
 } from "lucide-react";
 
+import { ReadingPhraseSwitch } from "@/components/lesson/ReadingPhraseSwitch";
+import { getGrade10ReadingPhrases } from "@/data/reading/grade10-phrases";
 import { GrammarExerciseGenerator } from "@/components/lesson/GrammarExerciseGenerator";
 import tutorLogo from "@/assets/tutor-logo.png";
 import { isAnswerMatch } from "@/lib/answerMatch";
@@ -306,9 +308,11 @@ export function AnswerTryBox({
 }
 
 export function ParagraphBlock({
+  unit,
   block,
   forceShowMy,
 }: {
+  unit: number;
   block: {
     paragraph_id: number;
     lines: string;
@@ -337,7 +341,11 @@ export function ParagraphBlock({
           </Button>
         )}
       </div>
-      <p className="mt-2 leading-relaxed">{block.english_text}</p>
+      <div className="mt-2 space-y-2">
+        <ReadingPhraseSwitch groups={getGrade10ReadingPhrases(unit, block.paragraph_id)}>
+          <p lang="en" className="leading-relaxed">{block.english_text}</p>
+        </ReadingPhraseSwitch>
+      </div>
       {visible && (
         <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm leading-relaxed text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
           <span className="text-xs font-semibold">🌐 မြန်မာ ဘာသာပြန် — </span>

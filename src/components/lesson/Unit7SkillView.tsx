@@ -103,7 +103,7 @@ function ReadingView7() {
 
         <div className="mt-4 space-y-5">
           {passage.paragraphs.map((p: any) => (
-            <ParagraphBlock key={p.paragraph_id} block={p} forceShowMy={showFullMy} />
+            <ParagraphBlock key={p.paragraph_id} unit={7} block={p} forceShowMy={showFullMy} />
           ))}
         </div>
       </section>

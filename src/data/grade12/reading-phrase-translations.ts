@@ -1,12 +1,8 @@
 import annotations from "./reading-phrase-annotations.json";
 
-export type ReadingPhrase = {
-  en: string;
-  my: string;
-  pronunciation?: { word: string; my: string };
-};
-type Sentence = readonly ReadingPhrase[];
-type ReadingGroup = readonly Sentence[];
+import type { ReadingGroup } from "../reading/phrase-types";
+
+export type { ReadingPhrase } from "../reading/phrase-types";
 
 // Unit number → textbook paragraph number → groups of annotated sentences.
 export const readingPhraseTranslations = {

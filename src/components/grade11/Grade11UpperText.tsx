@@ -1,3 +1,5 @@
+import { ReadingPhraseSwitch } from "@/components/lesson/ReadingPhraseSwitch";
+import { getGrade11ReadingPhrases } from "@/data/reading/grade11-phrases";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { UPPER_LESSON_TEXT, type UpperTextBlock } from "@/lib/grade11UpperStudy";
@@ -66,9 +68,13 @@ export function Grade11UpperText({ unit, kind }: { unit: UpperUnitNumber; kind: 
               data-text-block={block.id}
               className="rounded-xl border border-border/60 bg-background p-4"
             >
-              <p lang="en" className="whitespace-pre-line text-base leading-8">
-                <HighlightedText block={block} />
-              </p>
+              <ReadingPhraseSwitch
+                groups={kind === "reading" ? getGrade11ReadingPhrases(block.id) : undefined}
+              >
+                <p lang="en" className="whitespace-pre-line text-base leading-8">
+                  <HighlightedText block={block} />
+                </p>
+              </ReadingPhraseSwitch>
               {translate && (
                 <p
                   lang="my"

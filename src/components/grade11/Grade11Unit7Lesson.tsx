@@ -1,3 +1,5 @@
+import { ReadingPhraseSwitch } from "@/components/lesson/ReadingPhraseSwitch";
+import { getGrade11ReadingPhrases } from "@/data/reading/grade11-phrases";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -91,9 +93,11 @@ function Unit7Workspace({ kind }: { kind: G11SkillKind }) {
                 </header>
               ) : (
                 <div key={b.id} className="space-y-3">
-                  <p lang="en" className="text-base leading-loose">
-                    {b.x}
-                  </p>
+                  <ReadingPhraseSwitch groups={getGrade11ReadingPhrases(b.id)}>
+                    <p lang="en" className="text-base leading-loose">
+                      {b.x}
+                    </p>
+                  </ReadingPhraseSwitch>
                   <p
                     lang="my"
                     className="border-l-2 border-primary/25 pl-3 text-sm leading-loose text-muted-foreground"

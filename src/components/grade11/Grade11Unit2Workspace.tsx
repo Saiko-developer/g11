@@ -1,3 +1,5 @@
+import { ReadingPhraseSwitch } from "@/components/lesson/ReadingPhraseSwitch";
+import { getGrade11ReadingPhrases } from "@/data/reading/grade11-phrases";
 import { Grade11ExerciseRoleplay } from "./Grade11ExerciseRoleplay";
 import { Grade11ExerciseCard, Grade11LessonTips } from "./Grade11ExerciseCard";
 import { Grade11GrammarExercise } from "./Grade11GrammarExercise";
@@ -103,7 +105,12 @@ export function Grade11Unit2Workspace({ kind }: { kind: G11SkillKind }) {
         ) : kind === "reading" || kind === "writing" ? (
           <article className="space-y-3 rounded-2xl border border-border bg-card p-5">
             {lesson.map((b) => (
-              <SourceBlock key={b.id} block={b} direct={kind === "writing" || b.id === "2A-15"} />
+              <SourceBlock
+                key={b.id}
+                block={b}
+                direct={kind === "writing" || b.id === "2A-15"}
+                reading={kind === "reading"}
+              />
             ))}
           </article>
         ) : null}
@@ -295,14 +302,28 @@ export function Grade11Unit2Workspace({ kind }: { kind: G11SkillKind }) {
   );
 }
 
-function SourceBlock({ block, direct = false }: { block: Unit1Block; direct?: boolean }) {
+function SourceBlock({
+  block,
+  direct = false,
+  reading = false,
+}: {
+  block: Unit1Block;
+  direct?: boolean;
+  reading?: boolean;
+}) {
   if (block.t === "scan") return null;
   return (
     <div className={block.t === "para" ? "rounded-xl bg-secondary/50 p-4" : ""}>
       {["sub", "h", "ins"].includes(block.t) ? (
         <h4 className="font-semibold text-primary">{block.x}</h4>
       ) : (
-        <p className="whitespace-pre-line text-sm leading-relaxed">{block.x}</p>
+        <ReadingPhraseSwitch
+          groups={reading && block.t === "para" ? getGrade11ReadingPhrases(block.id) : undefined}
+        >
+          <p lang="en" className="whitespace-pre-line text-sm leading-relaxed">
+            {block.x}
+          </p>
+        </ReadingPhraseSwitch>
       )}
       {block.my &&
         (direct ? (

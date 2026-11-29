@@ -1,3 +1,5 @@
+import { ReadingPhraseSwitch } from "@/components/lesson/ReadingPhraseSwitch";
+import { getGrade11ReadingPhrases } from "@/data/reading/grade11-phrases";
 import { Grade11TravelReadingTable } from "./Grade11TravelReadingTable";
 import { Grade11StudyNotes } from "./Grade11StudyNotes";
 import { Grade11ExerciseCard, Grade11LessonTips } from "./Grade11ExerciseCard";
@@ -180,6 +182,7 @@ export function Grade11SourceWorkspace({
                   block={block}
                   scanUrl={scanUrl}
                   directMy={unitNumber === 5 && kind !== "reading"}
+                  reading={kind === "reading"}
                 />
               ))}
             </article>
@@ -552,10 +555,12 @@ function SourceBlock({
   block,
   scanUrl,
   directMy = false,
+  reading = false,
 }: {
   block: Unit1Block;
   scanUrl: (page: number) => string | null;
   directMy?: boolean;
+  reading?: boolean;
 }) {
   if (block.id === "3A-memory-diagram") return <Grade11MemoryTable />;
   if (block.t === "scan")
@@ -574,9 +579,13 @@ function SourceBlock({
       {block.t === "sub" || block.t === "h" ? (
         <h4 className="pt-2 font-semibold text-primary">{block.x}</h4>
       ) : (
-        <p className="whitespace-pre-line text-sm leading-relaxed">
-          <SourceText block={block} />
-        </p>
+        <ReadingPhraseSwitch
+          groups={reading && block.t === "para" ? getGrade11ReadingPhrases(block.id) : undefined}
+        >
+          <p lang="en" className="whitespace-pre-line text-sm leading-relaxed">
+            <SourceText block={block} />
+          </p>
+        </ReadingPhraseSwitch>
       )}
       {block.my &&
         (directMy ? (

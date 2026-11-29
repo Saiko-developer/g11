@@ -1,0 +1,857 @@
+{
+  "1:1": [
+    [
+      [{"en": "The question,","my": "မေးခွန်း"},{"en": "\"What is language?\"","my": "ဘာသာစကားဆိုတာ ဘာလဲ","pronunciation": {"word": "language","my": "လန်းဂွစ်ချ်"}},{"en": "can have","my": "ရှိနိုင်သည်"},{"en": "several different answers,","my": "မတူညီသော အဖြေ အမျိုးမျိုး"},{"en": "and all of them","my": "ထို့ပြင် ထိုအဖြေအားလုံး"},{"en": "may be acceptable.","my": "လက်ခံနိုင်ဖွယ်ရှိသည်"}],
+      [{"en": "For our present purpose,","my": "ကျွန်ုပ်တို့၏ လက်ရှိရည်ရွယ်ချက်အတွက်"},{"en": "however, let us","my": "သို့ရာတွင်"},{"en": "look at language","my": "ဘာသာစကားကိုကြည့်ပါ","pronunciation": {"word": "language","my": "လန်းဂွစ်ချ်"}},{"en": "as a skill,","my": "အတတ်ပညာ"},{"en": "as a tool","my": "ကိရိယာအဖြစ်"},{"en": "for communication,","my": "ဆက်သွယ်ရေး"},{"en": "as a form","my": "ပုံစံအတိုင်း"},{"en": "of communication,","my": "ဆက်သွယ်ရေး"},{"en": "and as a means","my": "အဓိပ္ပါယ်အဖြစ်"},{"en": "to perform","my": "ဖျော်ဖြေရန်"},{"en": "many social functions.","my": "များစွာသော လူမှုရေးလုပ်ငန်းဆောင်တာများ"}]
+    ]
+  ],
+  "1:2": [
+    [
+      [{"en": "First, language","my": "ပထမဦးစွာ ဘာသာစကား","pronunciation": {"word": "language","my": "လန်းဂွစ်ချ်"}},{"en": "is a set","my": "အစုံပါပဲ"},{"en": "of skills:","my": "ကျွမ်းကျင်မှု-"},{"en": "listening, speaking, reading,","my": "နားထောင်၊ပြော၊ဖတ်"},{"en": "and writing.","my": "နှင့် စာရေးခြင်း"}],
+      [{"en": "They are often known","my": "သူတို့ မကြာခဏ လူသိများသည်"},{"en": "as the four language skills.","my": "ဘာသာစကားလေးမျိုးကဲ့သို့ ကျွမ်းကျင်ခြင်း","pronunciation": {"word": "language","my": "လန်းဂွစ်ချ်"}}],
+      [{"en": "Of these four skills,","my": "ဤလေးမျိုးတို့ကား"},{"en": "the listening skill","my": "နားထောင်ခြင်းစွမ်းရည်"},{"en": "is the first","my": "က ပထမ"},{"en": "to be developed","my": "ဖွံ့ဖြိုးတိုးတက်စေရန်"},{"en": "by a baby.","my": "ကလေးတစ်ယောက်"}]
+    ]
+  ],
+  "1:3": [
+    [
+      [{"en": "Here, we","my": "ဒီမှာတော့ ကျွန်တော်တို့"},{"en": "should note that listening","my": "မှတ်သားသင့်သည်များကို နားထောင်ခြင်း"},{"en": "and speaking work together","my": "လက်တွဲစကားပြောပါ"},{"en": "as a pair","my": "တွဲအဖြစ်"},{"en": "of skills,","my": "အတတ်ပညာ"},{"en": "while reading","my": "စာဖတ်နေစဉ်"},{"en": "and writing work together","my": "စာရေးခြင်းအလုပ်"},{"en": "as another pair.","my": "နောက်တွဲအဖြစ်"}],
+      [{"en": "We should note","my": "မှတ်သားသင့်ပါသည်"},{"en": "further that speaking","my": "ထပ်လောင်းပြောဆိုခြင်း"},{"en": "and writing","my": "နှင့် စာရေးခြင်း"},{"en": "are productive skills,","my": "ဖြစ်ထွန်းသော အတတ်ပညာ"},{"en": "while listening and reading","my": "နားထောင်နေစဉ်နှင့် စာဖတ်ခြင်း"},{"en": "are receptive skills.","my": "လက်ခံနိုင်သော အရည်အချင်းများ ဖြစ်ကြသည်"}]
+    ]
+  ],
+  "1:4": [
+    [
+      [{"en": "Second, language","my": "ဒုတိယ၊ ဘာသာစကား","pronunciation": {"word": "language","my": "လန်းဂွစ်ချ်"}},{"en": "is a tool","my": "ကိရိယာတစ်ခုဖြစ်သည်"},{"en": "for communication.","my": "ဆက်သွယ်ရေး"}],
+      [{"en": "This means","my": "ဆိုလိုသည်မှာ"},{"en": "that we use","my": "ငါတို့သုံးတယ်"},{"en": "language to speak","my": "ဘာသာစကားပြောတတ်ခြင်း","pronunciation": {"word": "language","my": "လန်းဂွစ်ချ်"}},{"en": "to someone,","my": "တစ်စုံတစ်ယောက်အား"},{"en": "or to write","my": "သို့မဟုတ် ရေးသားရန်"},{"en": "to someone.","my": "တစ်စုံတစ်ယောက်ဆီသို့"}],
+      [{"en": "To speak, we","my": "ပြောရမယ်ဆိုရင် ကျွန်တော်တို့"},{"en": "use vocal symbols;","my": "အသံသင်္ကေတများကိုအသုံးပြုပါ"},{"en": "to write, we","my": "ကျွန်တော်တို့"},{"en": "use written symbols.","my": "ရေးထားသော သင်္ကေတများကို အသုံးပြုပါ"}]
+    ]
+  ],
+  "1:5": [
+    [
+      [{"en": "Third, communication","my": "တတိယ၊ဆက်သွယ်ရေး"},{"en": "may be in one","my": "တဦးတည်းရှိနိုင်ပါသည်"},{"en": "of two forms:","my": "ပုံစံနှစ်မျိုး-"},{"en": "verbal communication,","my": "နှုတ်ဖြင့် ပြောဆိုဆက်ဆံခြင်း"},{"en": "and non-verbal communication.","my": "နှုတ်ဖြင့် ပြောဆိုဆက်ဆံခြင်း"}],
+      [{"en": "In verbal communication,","my": "နှုတ်ဖြင့် ဆက်သွယ်ခြင်း"},{"en": "we use words","my": "ကျွန်ုပ်တို့သည် စကားလုံးများကို အသုံးပြုသည်"},{"en": "and sentences.","my": "ဝါကျများ"}],
+      [{"en": "They","my": "သူတို့"},{"en": "may be spoken","my": "ဟောသည်ဖြစ်နိုင်သည်"},{"en": "or written.","my": "သို့မဟုတ် ရေးသားထားသည်"}]
+    ]
+  ],
+  "1:6": [
+    [
+      [{"en": "Fourth, we","my": "စတုတ္ထအချက်"},{"en": "use language","my": "ဘာသာစကားကိုသုံးပါ","pronunciation": {"word": "language","my": "လန်းဂွစ်ချ်"}},{"en": "to help us","my": "ငါတို့ကိုကူညီပါ"},{"en": "perform many social functions,","my": "လူမှုရေး လုပ်ငန်းဆောင်တာများစွာ လုပ်ဆောင်ခြင်း"},{"en": "which are very","my": "လွန်စွာ"},{"en": "much part","my": "အများကြီး အပိုင်း"},{"en": "of our day-to-day life.","my": "ကျွန်ုပ်တို့၏နေ့စဉ်ဘဝ"}],
+      [{"en": "This means","my": "ဆိုလိုသည်မှာ"},{"en": "that we use","my": "ငါတို့သုံးတယ်"},{"en": "language: to greet","my": "ဘာသာစကားကို နှုတ်ဆက်ရန်","pronunciation": {"word": "language","my": "လန်းဂွစ်ချ်"}},{"en": "or to bid goodbye,","my": "သို့မဟုတ် နှုတ်ဆက်ခြင်း"},{"en": "to ask questions,","my": "မေးခွန်းမေးရန်"},{"en": "to give orders,","my": "အမိန့်ပေး"},{"en": "to thank someone,","my": "တစ်ယောက်ယောက်ကို ကျေးဇူးတင်ဖို့"},{"en": "to apologize,","my": "တောင်းပန်"},{"en": "to request something,","my": "တစ်စုံတစ်ခုတောင်းဆိုရန်"},{"en": "to offer,","my": "ပူဇော်ခြင်း"},{"en": "to refuse,","my": "ငြင်းဆန်ခြင်း"},{"en": "to invite,","my": "ဖိတ်ကြားရန်"},{"en": "to suggest,","my": "အကြံပြုခြင်း"},{"en": "and to warn.","my": "သတိပေး"}]
+    ]
+  ],
+  "1:7": [
+    [
+      [{"en": "In addition, language","my": "ထို့အပြင် ဘာသာစကား","pronunciation": {"word": "language","my": "လန်းဂွစ်ချ်"}},{"en": "reflects culture,","my": "ယဉ်ကျေးမှု ထင်ဟပ်"},{"en": "preserves culture,","my": "ယဉ်ကျေးမှုကို ထိန်းသိမ်း"},{"en": "passes on culture","my": "လက်ဆင့်ကမ်းယဉ်ကျေးမှု"},{"en": "from one generation","my": "မျိုးဆက်တစ်ခုမှ"},{"en": "to the next,","my": "နောင်"},{"en": "preserves nationality,","my": "လူမျိုးကို ထိန်းသိမ်း"},{"en": "and also","my": "နှင့်လည်း"},{"en": "identifies social class.","my": "လူမှုအဆင့်အတန်းကို ခွဲခြားသတ်မှတ်သည်"}]
+    ]
+  ],
+  "2:1": [
+    [
+      [{"en": "The English word","my": "အင်္ဂလိပ် ဝေါဟာရ"},{"en": "\"literature\" comes","my": "စာပေဟူသော ဝေါဟာရ ဆင်းသက်လာသည်","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}},{"en": "from the Latin word","my": "လက်တင် ဝေါဟာရမှ"},{"en": "\"litteratura,\" which","my": "လစ်တရာတူရာ ဟူသော ဝေါဟာရသည်","pronunciation": {"word": "litteratura","my": "လစ်တရာတူရာ"}},{"en": "means \"writing.\"","my": "ရေးသားခြင်းဟု အဓိပ္ပာယ်ရသည်"}],
+      [{"en": "Thus, we","my": "ထို့ကြောင့် ကျွန်ုပ်တို့သည်"},{"en": "may assume","my": "ယူဆနိုင်သည်"},{"en": "that there was","my": "ရှိခဲ့တယ်"},{"en": "no literature until people","my": "စာပေမရှိသည့်တိုင်အောင် လူ","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}},{"en": "could write.","my": "ရေးနိုင်ခဲ့တယ်"}],
+      [{"en": "However, we","my": "သို့သော် ကျွန်တော်တို့"},{"en": "cannot say that every","my": "နေ့တိုင်းပြောလို့ မရဘူး"},{"en": "and any piece","my": "မဆိုစလောက်နဲ့"},{"en": "of writing is literature.","my": "အရေးအသားသည် စာပေဖြစ်သည်","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}}],
+      [{"en": "For instance,","my": "သာဓကအားဖြင့်"},{"en": "no one","my": "ဘယ်သူမှမရှိ"},{"en": "would call","my": "ဖုန်းဆက်ပါ့"},{"en": "a \"Recipe for Coconut Rice\" literature.","my": "\"အုန်းထမင်းကြော်\" စာပေ","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}}],
+      [{"en": "Neither could one","my": "တစ်ခုမှ မတတ်နိုင်ဘူး"},{"en": "call the \"Directions\"","my": "\"လမ်းညွှန်ချက်များ\" ကိုခေါ်ဆိုပါ"},{"en": "on a bottle","my": "ပုလင်းပေါ်"},{"en": "of medicine literature.","my": "ဆေးစာပေ","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}}]
+    ]
+  ],
+  "2:2": [
+    [
+      [{"en": "To put it simply,","my": "ရိုးရိုးရှင်းရှင်းပြောရရင်"},{"en": "for a piece","my": "ကွက်ကွက်"},{"en": "of writing","my": "စာရေးခြင်း"},{"en": "to be recognized","my": "အသိအမှတ်ပြုခံရခြင်း"},{"en": "as literature, it","my": "စာပေအဖြစ်","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}},{"en": "must have","my": "ရှိရမယ်"},{"en": "a lasting effect","my": "တည်မြဲသောအာနိသင်"},{"en": "on the reader","my": "စာဖတ်သူအပေါ်"},{"en": "in such a way","my": "အဲဒီလိုနည်းနဲ့"},{"en": "that the reader","my": "စာဖတ်သူ"},{"en": "would want","my": "လိုချင်တာရှိမယ်"},{"en": "to read on and on,","my": "အဖတ်တင်"},{"en": "and again","my": "အဖန်ဖန်"},{"en": "and again too.","my": "ထပ်ခါထပ်ခါရယ်"}],
+      [{"en": "A writer","my": "စာရေးဆရာ"},{"en": "of a piece","my": "တစ်ဖာ"},{"en": "of literature","my": "စာပေ","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}},{"en": "may be compared","my": "နှိုင်းယှဥ်နိုင်သည်"},{"en": "to a painter.","my": "ပန်းချီဆရာ"}],
+      [{"en": "A painter chooses","my": "ပန်းချီဆရာက ရွေးတယ်"},{"en": "and uses colours","my": "အရောင်များကို အသုံးပြုသည်"},{"en": "carefully to get","my": "ဂရုတစိုက်ရဖို့"},{"en": "a beautiful painting.","my": "လှပသောပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}}]
+    ],
+    [
+      [{"en": "Similarly, a writer","my": "ထို့အတူ စာရေးဆရာ"},{"en": "of a piece","my": "တစ်ဖာ"},{"en": "of literature chooses","my": "စာပေရွေးချယ်သည်","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}},{"en": "and uses","my": "နှင့် အသုံးပြု"},{"en": "his words carefully","my": "သူ့စကား သေသေချာချာ"},{"en": "to turn out a piece","my": "လှည့်ထွက်လိုက် ဖာလိုက်"},{"en": "of writing that","my": "အဲဒါကိုရေးတယ်"},{"en": "will make his reader","my": "မိမိ စာဖတ်သူ ဖြစ်အောင် လုပ်မည်"},{"en": "wish to read","my": "စာဖတ်ရန်ဆန္ဒ"},{"en": "on and on,","my": "စသည်ဖြင့်"},{"en": "and even again","my": "နှင့်ပင် ထပ်မံ၍"},{"en": "and again.","my": "ထပ်ခါထပ်ခါ"}]
+    ]
+  ],
+  "2:3": [
+    [
+      [{"en": "Another important point","my": "နောက်အရေးကြီးတဲ့အချက်"},{"en": "to note is that","my": "မှတ်သားစရာက အဲဒါပါပဲ"},{"en": "every literate nation","my": "စာတတ်မြောက်သော လူမျိုးတိုင်း"},{"en": "has literature","my": "စာပေ ရှိတယ်","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}},{"en": "of its own.","my": "၎င်း၏ကိုယ်ပိုင်"}],
+      [{"en": "Literature as a field","my": "စာပေနယ်ပယ်","pronunciation": {"word": "Literature","my": "လစ်ထရချာ"}},{"en": "of study","my": "အံ"},{"en": "is made up","my": "ဖြင့် ပြုလုပ်ထားသည်"},{"en": "of three subjects:","my": "ဘာသာရပ်သုံးခု-"}],
+      [{"en": "Prose, Poetry,","my": "စကားပြေကဗျာ"},{"en": "and Drama.","my": "ဒရာမာ"}]
+    ]
+  ],
+  "2:4": [
+    [
+      [{"en": "Prose — This","my": "စကားပြေ — ဤ"},{"en": "is a kind","my": "တစ်မျိုး ဖြစ်သည်"},{"en": "of free,","my": "အလကား"},{"en": "straightforward writing.","my": "ရိုးစင်းသော အရေးအသား"}],
+      [{"en": "There are no restrictions","my": "ကန့်သတ်ချက်များမရှိပါ"},{"en": "on the number","my": "နံပါတ်ပေါ်တွင်"},{"en": "of words","my": "စကားလုံးများ"},{"en": "or syllables as there","my": "သို့မဟုတ် ထိုနေရာတွင်ရှိသည့် ဝဏ္ဏများ"},{"en": "are in poetry.","my": "ကဗျာထဲတွင် ရှိနေသည်"}],
+      [{"en": "Thus, letters,","my": "ထို့ကြောင့် အက္ခရာ"},{"en": "essays, articles,","my": "အက်ဆေးများ၊ဆောင်းပါးများ"},{"en": "biographies, short stories,","my": "အတ္ထုပ္ပတ္တိ ဝတ္ထုတိုများ"},{"en": "and novels are all","my": "နှင့် ဝတ္ထုများ အားလုံး ဖြစ်ကြသည်"},{"en": "pieces of prose.","my": "စကားပြေအပိုင်းအစ"}],
+      [{"en": "Wuthering Heights","my": "ဝါသာရင်း ဟိုက်တ်စ် ဝတ္ထု"},{"en": "by Emily Brontë,","my": "အမ်မလီ ဘရွန်တေး မှ"},{"en": "Pride and Prejudice","my": "မာနနှင့် မလိုမုန်းထား"},{"en": "by Jane Austen,","my": "ဂျိန်း အော့စတင် မှ"},{"en": "and For Whom","my": "ဘယ်သူ့အတွက်လဲ"},{"en": "the Bell Tolls","my": "ဘဲလ် ဖြတ်သန်းခ"},{"en": "by Ernest Hemingway","my": "အာနက်စ် ဟဲမင်းဝေး မှ"},{"en": "are well-known novels.","my": "နာမည်ကြီးဝတ္ထုများဖြစ်ကြသည်"}],
+      [{"en": "They are all","my": "သူတို့အားလုံး"},{"en": "pieces of prose.","my": "စကားပြေအပိုင်းအစ"}]
+    ]
+  ],
+  "2:5": [
+    [
+      [{"en": "Poetry — Poetry","my": "ကဗျာ - ကဗျာ"},{"en": "is sometimes defined","my": "တခါတရံ သတ်မှတ်သည်"},{"en": "as \"literature in verse.\"","my": "ကဗျာပုံစံဖြင့် ရေးသည့် စာပေအဖြစ်","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}}],
+      [{"en": "Depending on the type","my": "အမျိုးအစားပေါ် မူတည်"},{"en": "of poem,","my": "ကဗျာ"},{"en": "the poet","my": "ကဗျာဆရာ"},{"en": "has to follow","my": "လိုက်နာရန်"},{"en": "certain rules","my": "စည်းကမ်းအချို့"},{"en": "such as the number","my": "အစရှိသော ဂဏန်းများ"},{"en": "of syllables","my": "ဝဏ္ဏများ များ"},{"en": "to a line;","my": "လိုင်းတစ်ခုသို့;"},{"en": "the number of lines","my": "လိုင်းအရေအတွက်"},{"en": "to a stanza;","my": "ကဗျာတစ်ပိုဒ်တွင်"},{"en": "the pattern","my": "ပုံစံအတိုင်း"},{"en": "of rhyme and rhythm","my": "ရော့နှင့်ရစ်သမ်"},{"en": "to maintain, etc.","my": "စသည်တို့ကို ထိန်းသိမ်းရန်"}],
+      [{"en": "For instance,","my": "သာဓကအားဖြင့်"},{"en": "a sonnet","my": "ဆောနက်ကဗျာ တစ်ခု"},{"en": "is a poem that","my": "ကဗျာတစ်ပုဒ်"},{"en": "has fourteen lines","my": "ဆယ့်လေးလိုင်းရှိသည်"},{"en": "and a particular pattern","my": "သီးခြားပုံစံ"},{"en": "of rhyme.","my": "ကာရံ"}],
+      [{"en": "A limerick,","my": "ထုံးဖွဲ့"},{"en": "on the other hand,","my": "အခြားတစ်ဖက်တွင်"},{"en": "is a humorous poem","my": "ဟာသကဗျာပါ"},{"en": "with five lines","my": "ငါးလိုင်းဖြင့်"},{"en": "and its own rhyming scheme.","my": "နှင့်၎င်း၏ကိုယ်ပိုင်သံစဉ်အစီအစဉ်"}]
+    ],
+    [
+      [{"en": "A lyrical poem,","my": "ကဗျာဆန်"},{"en": "another variety, expresses","my": "အခြားသော အမျိုးအမျိုး၊ဖော်ပြချက်များ"},{"en": "the poet's thoughts","my": "ကဗျာဆရာရဲ့ အတွေးအမြင်"},{"en": "and feelings about something","my": "တစ်ခုခုနဲ့ပတ်သက်တဲ့ ခံစားချက်"},{"en": "such as love,","my": "အချစ်လိုမျိုး"},{"en": "beauty, death, etc.","my": "အလှတရား ၊ သေခြင်း စသည်တို့"}],
+      [{"en": "For instance, Daffodils","my": "ဥပမာအားဖြင့် ဒက်ဖိုဒေးလ် ပန်းဝါများ"},{"en": "by William Wordsworth,","my": "ဝီလျံ ဝါ့ဒ်စ်ဝါ့သ် မှ"},{"en": "Song by Christina Rossetti,","my": "သီချင်းကတော့ ခရစ္စတီးနား ရိုဆက်တီ"},{"en": "and The Light of Other Days","my": "အခြားနေ့ရက်များ၏အလင်း"},{"en": "by Thomas Moore","my": "သောမတ်စ် မိုးရ် မှ"},{"en": "are famous lyrical poems.","my": "ကျော်ကြားသော ကဗျာများဖြစ်သည်"}]
+    ]
+  ],
+  "2:6": [
+    [
+      [{"en": "Drama —","my": "ဒရာမာ—"},{"en": "Sometimes, some writers","my": "တစ်ခါတစ်ရံ စာရေးဆရာအချို့"},{"en": "write stories","my": "ပုံပြင်များရေးပါ"},{"en": "in the form","my": "ပုံစံ"},{"en": "of a play which","my": "ပြဇာတ်တစ်ခု၏"},{"en": "is to be performed","my": "ဖျော်ဖြေရမည်"},{"en": "on a stage","my": "စင်ပေါ်မှာ"},{"en": "of a theatre,","my": "ပြဇာတ်ရုံ"},{"en": "or presented","my": "သို့မဟုတ် တင်ပြသည်"},{"en": "as a radio","my": "ရေဒီယိုအဖြစ်"},{"en": "or television programme.","my": "သို့မဟုတ် ရုပ်မြင်သံကြား အစီအစဉ်"}],
+      [{"en": "Such plays","my": "အဲလိုပြဇာတ်"},{"en": "are known as drama.","my": "အလွမ်းလို့ ခေါ်တယ်"}],
+      [{"en": "There are three kinds","my": "သုံးမျိုးရှိတယ်"},{"en": "of drama:","my": "ဒရာမာ :"},{"en": "Comedy, Tragedy,","my": "ဟာသ၊အလွမ်း"},{"en": "and Tragicomedy.","my": "အလွမ်းဇာတ်"}]
+    ]
+  ],
+  "2:7": [
+    [
+      [{"en": "A comedy","my": "ဟာသတစ်ခု"},{"en": "is a play that","my": "ကစားစရာတစ်ခုပါ"},{"en": "is amusing and it","my": "ရယ်စရာကောင်းတယ်"},{"en": "makes people laugh.","my": "လူကို ရယ်စေသည်"}],
+      [{"en": "In such a play,","my": "ဤကဲ့သို့ ပြဇာတ်"},{"en": "the characters","my": "အက္ခရာ"},{"en": "may be amusing,","my": "ရယ်စရာ"},{"en": "or the events","my": "သို့မဟုတ် အဖြစ်အပျက်များ"},{"en": "may be amusing,","my": "ရယ်စရာ"},{"en": "or both","my": "သို့မဟုတ် နှစ်မျိုးလုံး"},{"en": "are amusing.","my": "ရယ်စရာ"}],
+      [{"en": "As You","my": "မင်းအဖြစ်"},{"en": "Like It and","my": "ကြိုက်သည်နှင့်"},{"en": "A Midsummer Night's Dream","my": "နွေဦးညရဲ့ အိပ်မက်"},{"en": "are well-known comedies written","my": "လူသိများသော ဟာသများ ရေးကြသည်"},{"en": "by William Shakespeare.","my": "ဝီလျံ ရှိတ်စပီးယား မှ"}]
+    ]
+  ],
+  "2:8": [
+    [
+      [{"en": "A tragedy","my": "ကြေကွဲစရာ"},{"en": "is a play that","my": "ကစားစရာတစ်ခုပါ"},{"en": "has a very","my": "အရမ်းရှိတယ်"},{"en": "sad ending.","my": "ဝမ်းနည်းစရာဇာတ်သိမ်း"}],
+      [{"en": "Such a play","my": "အဲဒီလို ကစားတယ်"},{"en": "usually tells","my": "များသောအားဖြင့် ပြောပြတယ်"},{"en": "about the heroic struggle","my": "သူရဲကောင်းဆန်သော တိုက်ပွဲအကြောင်း"},{"en": "and the downfall","my": "နှင့် ပြိုလဲခြင်း"},{"en": "of the main character.","my": "အဓိကဇာတ်ကောင်"}],
+      [{"en": "Shakespeare's Macbeth","my": "ရှိတ်စပီးယား၏ မက်ဘက်"},{"en": "and Julius Caesar","my": "နှင့် ဂျူးလီးယပ်စ် ဆီဇာ"},{"en": "are famous tragedies","my": "ကျော်ကြားသော အဖြစ်ဆိုးများ"},{"en": "of English literature.","my": "အင်္ဂလိပ်စာပေ","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}}],
+      [{"en": "So is Romeo","my": "ရိုမီယို လည်း ဒီလိုပါပဲ"},{"en": "and Juliet.","my": "နှင့် ဂျူလီယက်"}]
+    ]
+  ],
+  "2:9": [
+    [
+      [{"en": "A tragicomedy","my": "ကြေကွဲစရာ"},{"en": "is a type","my": "အမျိုးအစားတစ်ခုဖြစ်သည်"},{"en": "of play that","my": "ဆော့သော"},{"en": "is both sad","my": "နှစ်ယောက်စလုံး ဝမ်းနည်းတယ်"},{"en": "and amusing.","my": "ရယ်စရာ"}],
+      [{"en": "The Winter's Tale","my": "ဆောင်းရာသီပုံပြင်"},{"en": "and The Tempest","my": "နှင့် မုန်တိုင်း"},{"en": "are well-known Shakespeare's tragicomedies.","my": "ရှိတ်စပီးယား၏ ကြေကွဲဖွယ်ကောင်းမှုများသည် လူသိများသည်"}]
+    ]
+  ],
+  "2:10": [
+    [
+      [{"en": "When a novel","my": "ဟိုဝတ္ထု"},{"en": "or a poem","my": "သို့မဟုတ် ကဗျာတစ်ပုဒ်"},{"en": "or a play","my": "သို့မဟုတ် ပြဇာတ်တစ်ခု"},{"en": "is of the","my": "၏"},{"en": "highest quality, it","my": "အမြင့်ဆုံးအရည်အသွေး"},{"en": "becomes a classic.","my": "ဂန္ထဝင်ဖြစ်လာသည်"}],
+      [{"en": "Thus, classics in literature","my": "ထို့ကြောင့် ဂန္တဝင်စာပေ","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}},{"en": "are novels, poems,","my": "ဝတ္ထု၊ကဗျာ"},{"en": "and plays that","my": "တီးသည်"},{"en": "are of top quality.","my": "ထိပ်တန်းအရည်အသွေးများဖြစ်ကြသည်"}],
+      [{"en": "They are pleasurable","my": "သူတို့သည် ပျော်ရွှင်ဖွယ်ဖြစ်သည်"},{"en": "to read","my": "ဖတ်ရန်"},{"en": "at any time.","my": "အချိန်မရွေး"}],
+      [{"en": "And they","my": "သူတို့"},{"en": "have enduring cultural value.","my": "ယဉ်ကျေးမှုတန်ဖိုးရှိသည်"}]
+    ]
+  ],
+  "2:11": [
+    [
+      [{"en": "As a literate nation,","my": "စာတတ်မြောက်သောလူမျိုး"},{"en": "ours","my": "ရှုတ်"},{"en": "is a literate culture,","my": "စာတတ်မြောက်ရေး ယဉ်ကျေးမှု"},{"en": "and hence,","my": "ထို့ကြောင့်"},{"en": "we too, have","my": "ငါတို့လည်းရှိတယ်"},{"en": "our own literature.","my": "ကျွန်ုပ်တို့၏ကိုယ်ပိုင်စာပေ","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}}],
+      [{"en": "Surely, you","my": "သေချာတာပေါ့"},{"en": "must have come","my": "လာခဲ့ရမယ်"},{"en": "across such Myanmar terms","my": "ထိုကဲ့သို့ မြန်မာနိုင်ငံ အနှံ့အပြားတွင် အသုံးအနှုန်းများ"},{"en": "as: yatu.,","my": "ဥပမာ ရတု"},{"en": "yagan, pyou.,","my": "ယုဂန်၊ ပျူ"},{"en": "aye-gyin:, aing-gyin:, lay-hsit.,","my": "အဲချင်း၊ အိုင်ချင်းနှင့် လေးဆစ်"},{"en": "tay-dut., baw-lai, etc.,","my": "တေဒုတ်၊ဘောလိုင် စသည်ဖြင့်"},{"en": "all of which","my": "အလုံးစုံသော"},{"en": "are the various kinds","my": "အမျိုးမျိုးအဖုံဖုံဖြစ်ကြ၏"},{"en": "of poem","my": "ကဗျာ"},{"en": "of Myanmar literature.","my": "မြန်မာ့စာပေ","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}}],
+      [{"en": "And of course we","my": "ဟုတ်ပါတယ်"},{"en": "have our prose","my": "ငါတို့စကားပြေရှိပြီ"},{"en": "and drama, too.","my": "ဒရာမာ ရယ်"}],
+      [{"en": "You might even","my": "သင်ပင်ဖြစ်နိုင်သည်"},{"en": "happen to know","my": "ဖြစ်ပျက်သိခြင်း"},{"en": "or have heard","my": "သို့မဟုတ် ကြားဖူးသည်"},{"en": "of some prominent figures","my": "ထင်ရှားသောပုဂ္ဂိုလ်အချို့"},{"en": "in Myanmar literature","my": "မြန်မာစာပေ","pronunciation": {"word": "literature","my": "လစ်ထရချာ"}},{"en": "of the past.","my": "အတိတ်"}]
+    ]
+  ],
+  "3:1": [
+    [
+      [{"en": "To write","my": "ရေးရန်"},{"en": "an English word,","my": "အင်္ဂလိပ်စကားလုံး"},{"en": "short or long, we","my": "တိုသည်ဖြစ်စေ၊ ရှည်သည်ဖြစ်စေ ကျွန်ုပ်တို့သည်"},{"en": "use the 26 letters","my": "အက္ခရာ ၂၆ လုံးကို အသုံးပြုကြသည်"},{"en": "(A to Z)","my": "(အေ မှ ဇက် အထိ)"},{"en": "of the English alphabet","my": "အင်္ဂလိပ် အက္ခရာစဉ်၏","pronunciation": {"word": "alphabet","my": "အဲလ်ဖဘက်တ်"}},{"en": "as required.","my": "လိုအပ်သလို"}],
+      [{"en": "To write a number,","my": "ဂဏန်းရေးရန်"},{"en": "small or big, we","my": "သေးသည်ဖြစ်စေ ကြီးသည်ဖြစ်စေ ကျွန်တော်တို့"},{"en": "use the Arabic numerals:","my": "အာရဗီဂဏန်းများကို အသုံးပြုပါ-"},{"en": "0, 1, 2,","my": "၀, ၁, ၂"},{"en": "3, 4, 5,","my": "၃၊ ၄၊ ၅"},{"en": "6, 7, 8,","my": "၆, ၇, ၈"},{"en": "and 9 as required.","my": "နှင့် ၉ လိုအပ်သလို"}],
+      [{"en": "The first of those","my": "ပထမ"},{"en": "is \"0\" (zero).","my": "သည် \"၀\" (သုည) ဖြစ်သည်"}],
+      [{"en": "The word","my": "စကားလုံး"},{"en": "\"zero\" means \"nothing\",","my": "\"သုည\" ဆိုသည်မှာ \"ဘာမှမ\","},{"en": "yet it","my": "မရှိသေးပါဘူးဗျာ"},{"en": "is essential","my": "ပဓာန"},{"en": "in counting and calculation.","my": "ရေတွက်ခြင်းနှင့် တွက်ခြင်း"}],
+      [{"en": "Firstly, because we","my": "ပထမဦးစွာ ဘာဖြစ်လို့လဲဆိုတော့ ကျွန်တော်တို့"},{"en": "have \"0\", we","my": "ငါတို့မှာ \"၀\" ရှိတယ်"},{"en": "do not need","my": "မလိုပါဘူး"},{"en": "a special numeral","my": "အထူးဂဏန်း"},{"en": "for \"ten\".","my": "\"ဆယ်\" အတွက်"}]
+    ],
+    [
+      [{"en": "We just write \"10\".","my": "ငါတို့က \"၁၀\" လို့ရေးရုံပဲ"}],
+      [{"en": "For \"one hundred\",","my": "\"တစ်ရာ\""},{"en": "we just add","my": "ငါတို့ထည့်လိုက်ရုံပဲ"},{"en": "one more zero and","my": "သုညနှင့် နောက်ထပ်တစ်ခု"},{"en": "write \"100\".","my": "\"၁၀၀\" ဟုရေးပါ"}],
+      [{"en": "For \"one thousand\", we","my": "\"တစ်ထောင်\" အတွက် ကျွန်တော်တို့"},{"en": "add another zero and","my": "နောက်ထပ် သုညနှင့် ထပ်ထည့်ပါ"},{"en": "write \"1,000\".","my": "တစ်ထောင်ဟု ရေးသည်"}],
+      [{"en": "Thus,","my": "ထို့ကြောင့်"},{"en": "in a sense,","my": "တစ်နည်းအားဖြင့်"},{"en": "\"0\" means \"10 times","my": "“၀” ဆိုသည်မှာ “၁၀ ကြိမ်"},{"en": "of a number\".","my": "နံပါတ်တစ်ခု။\""}],
+      [{"en": "After all,","my": "နောက်ဆုံးတော့,"},{"en": "\"10\" means","my": "\"၁၀\" ဟူသည်"},{"en": "1 ten times;","my": "၁ ဆယ်ကြိမ်;"},{"en": "\"20\" means","my": "\"၂၀\" ဟူသည်"},{"en": "2 ten times;","my": "၂ ဆယ်ကြိမ်;"},{"en": "\"100\" means","my": "\"၁၀၀\" ဟူသည်"},{"en": "10 ten times;","my": "၁၀ ဆယ်ကြိမ်;"},{"en": "and \"1,000\" means","my": "တစ်ထောင်ဟူသည်မှာ"},{"en": "100 ten times,","my": "ဆယ်ဆ ၁၀၀"},{"en": "and so on.","my": "စသည်တို့"}]
+    ]
+  ],
+  "3:2": [
+    [
+      [{"en": "Now, let's try","my": "ကဲ စမ်းကြည့်ရအောင်"},{"en": "using Roman numerals.","my": "ရောမဂဏန်းများကို အသုံးပြု"}],
+      [{"en": "You","my": "ခင်ဗျား"},{"en": "will soon see","my": "မကြာခင်မြင်ရတော့မယ်"},{"en": "that the task","my": "တာဝန်"},{"en": "would no longer","my": "မနေတော့ဘူး"},{"en": "be as straightforward.","my": "ရိုးရိုးသားသားပြောပါ"}],
+      [{"en": "The Roman numerals,","my": "ရောမဂဏန်းများ"},{"en": "as we","my": "ကျွန်တော်တို့"},{"en": "know, are:","my": "သိတယ်"},{"en": "I, V, X,","my": "ရောမကိန်း ၁၊ ၅၊ ၁၀"},{"en": "L, C, D,","my": "ရောမကိန်း ၅၀၊ ၁၀၀၊ ၅၀၀"},{"en": "and M,","my": "နှင့် ရောမကိန်း ၁,၀၀၀"},{"en": "and respectively they","my": "အသီးသီးရှိကြ၏"},{"en": "stand for 1,","my": "မတ်တပ်ရပ် ၁"},{"en": "5, 10,","my": "၅း၁၀"},{"en": "50, 100, 500,","my": "၅၀, ၁၀၀, ၅၀၀"},{"en": "and 1,000.","my": "နှင့် တစ်ထောင်"}],
+      [{"en": "There is","my": "ရှိသည်"},{"en": "no \"0\" at all.","my": "လုံးဝ \"၀\" မရှိပါ"}],
+      [{"en": "Thus, 10 is X;","my": "ထို့ကြောင့် ၁၀ ကို ရောမအက္ခရာ အိတ်စ်ဖြင့် ရေးသည်"},{"en": "20 is XX;","my": "၂၀ ကို အိတ်စ် နှစ်လုံးဖြင့် ရေးသည်"},{"en": "30 is XXX;","my": "၃၀ ကို အိတ်စ် သုံးလုံးဖြင့် ရေးသည်"},{"en": "40 is XXXX","my": "၄၀ ကို အိတ်စ် လေးလုံးဖြင့် ရေးသည်"},{"en": "or XL (meaning","my": "သို့မဟုတ် အိတ်စ်နှင့် အယ်လ်ဖြင့် ရေးသည်၊ ဆိုလိုသည်မှာ"},{"en": "10 less than 50).","my": "၁၀ ၅၀) အောက်"}]
+    ],
+    [
+      [{"en": "For a simple","my": "ရိုးရိုးလေး"},{"en": "mathematical equation like:","my": "သင်္ချာညီမျှခြင်း"},{"en": "100 + 27 = 127","my": "တစ်ရာနှင့် နှစ်ဆယ့်ခုနစ် ပေါင်းလျှင် တစ်ရာနှစ်ဆယ့်ခုနစ် ဖြစ်သည်"}],
+      [{"en": "you will have","my": "မင်းရှိလိမ့်မယ်"},{"en": "to write: C","my": "စီ အက္ခရာဖြင့် ရေးသည်"},{"en": "+ XXVII = CXXVII.","my": "ရောမကိန်း နှစ်ဆယ့်ခုနစ် ပေါင်းလျှင် တစ်ရာနှစ်ဆယ့်ခုနစ် ဖြစ်သည်"}],
+      [{"en": "Not simple at all.","my": "လုံးဝမရိုးရှင်းပါဘူး"}],
+      [{"en": "The larger the number,","my": "နံပါတ်ကြီးလေ"},{"en": "the greater the trouble.","my": "ဒုက္ခပိုကြီး"}],
+      [{"en": "This illustration","my": "ဤပုံဥပမာ"},{"en": "should be plain","my": "ဗြောင်ဖြစ်သင့်သည်"},{"en": "enough to help you","my": "မင်းကို ကူညီဖို့ လုံလောက်တယ်"},{"en": "see how important","my": "ဘယ်လောက်အရေးကြီးလဲဆိုတာ ကြည့်ပါ"},{"en": "zero is.","my": "သုည ဖြစ်ပါ သည်"}]
+    ]
+  ],
+  "3:3": [
+    [
+      [{"en": "Another point","my": "နောက်တစ်ချက်"},{"en": "to note is that","my": "မှတ်သားစရာက အဲဒါပါပဲ"},{"en": "in the real number system,","my": "ကိန်းစစ်စနစ်"},{"en": "not an imaginary number,","my": "စိတ်ကူးယဉ်ဂဏန်းမဟုတ်"},{"en": "\"0\" is the","my": "“၀” ဟူသည်"},{"en": "only number that","my": "ဂဏန်းသာဆိုလို့"},{"en": "is neither positive","my": "သည် အပြုသဘောမဟုတ်ပေ"},{"en": "nor negative.","my": "အနုတ်လက္ခဏာမဟုတ်ပေ"}],
+      [{"en": "Therefore, \"0\"","my": "ထို့ကြောင့် “၀”"},{"en": "represents the boundary","my": "နယ်နိမိတ်ကို ကိုယ်စားပြုသည်"},{"en": "between the negative and","my": "အနှုတ်နှင့်စပ်ကြား"},{"en": "positive numbers.","my": "အပေါင်းကိန်းများ"}],
+      [{"en": "This","my": "ဒီ"},{"en": "can be seen","my": "မြင်နိုင်ပါသည်"},{"en": "on the coordinate axes","my": "ကိုဩဒိနိတ် ဝင်ရိုးများ ပေါ်တွင်"},{"en": "(mathematics) and","my": "(သင်္ချာ) နှင့်"},{"en": "on many scales.","my": "ချိန်ခွင်များစွာတွင်"}],
+      [{"en": "For example,","my": "ဥပမာ"},{"en": "on a thermometer","my": "သာမိုမီတာ ပေါ်မည်","pronunciation": {"word": "thermometer","my": "သာမော်မီတာ"}},{"en": "to measure the temperature","my": "အပူချိန်တိုင်းတာခြင်း"},{"en": "of the air,","my": "ဝေဟင်"},{"en": "any point above 0°C","my": "၀ ဒီဂရီ ဆဲလ်စီယပ်စ် အထက် မည်သည့်အမှတ်မဆို"},{"en": "freezing point is positive,","my": "ရေခဲမှတ် အပေါင်း"},{"en": "while any point","my": "ဆိုပီး အမှတ်စဉ်"},{"en": "below 0°C freezing point","my": "၀ ဒီဂရီ ဆဲလ်စီယပ်စ် ရေခဲမှတ်အောက်"},{"en": "is negative,","my": "အနုတ်လက္ခဏာ"},{"en": "and this","my": "နှင့်ဤ"},{"en": "is shown","my": "ကိုပြသထားသည်"},{"en": "with the minus sign","my": "အနှုတ်လက္ခဏာဖြင့်"},{"en": "before the number","my": "နံပါတ်မှီ"},{"en": "as in:","my": "ဥပမာ"},{"en": "- 5°C","my": "အနုတ် ၅ ဒီဂရီ ဆဲလ်စီယပ်စ်"},{"en": "or - 20°C","my": "သို့မဟုတ် - ၂၀ ဒီဂရီ ဆဲလ်စီယပ်စ်"},{"en": "as the case","my": "ကိစ္စ"},{"en": "may be.","my": "ဖြစ်နိုင်ပါသည်"}]
+    ]
+  ],
+  "3:4": [
+    [
+      [{"en": "You may already","my": "ပြီးပြီ"},{"en": "know that \"0\"","my": "“၀” ကြောင်းသိရ"},{"en": "is also used","my": "ကိုလည်း သုံးပါတယ်"},{"en": "in declaring the scores","my": "ရမှတ်များကြေညာခြင်း"},{"en": "of a game.","my": "ဂိမ်းတစ်ခု၏"}],
+      [{"en": "For example,","my": "ဥပမာ"},{"en": "at the beginning","my": "အစမှာ"},{"en": "of a game,","my": "ဂိမ်းတစ်ခု"},{"en": "say badminton,","my": "ကြက်တောင်ရိုက်"},{"en": "the umpire","my": "ဒိုင်လူကြီး"},{"en": "calls out: zero-zero.","my": "ခေါ်ဆိုသည်- သုည-သုည"}],
+      [{"en": "This","my": "ဒီ"},{"en": "means that neither","my": "ဆိုလိုသည်မှာ လည်းမဟုတ်"},{"en": "of the players","my": "ဇာနိကစားသမား"},{"en": "has scored a point.","my": "တစ်မှတ်ရသွားပါပြီ"}],
+      [{"en": "Then,","my": "ထို့နောက်"},{"en": "as the game","my": "ဂိမ်းအဖြစ်"},{"en": "proceeds we","my": "ကျွန်တော်တို့"},{"en": "hear the umpire","my": "ဒိုင်ယာရီ နားထောင်ပါ"},{"en": "calling out:","my": "အော်ဟစ်နေသည်"},{"en": "zero-1; 1-1; 3-2;","my": "သုည-၁; ၁-၁; ၃-၂;"},{"en": "or 6-8 as","my": "သို့မဟုတ် ၆-၈ အဖြစ်"},{"en": "the case","my": "ကိစ္စ"},{"en": "may be.","my": "ဖြစ်နိုင်ပါသည်"}]
+    ],
+    [
+      [{"en": "In tennis,","my": "တင်းနစ်"},{"en": "though, we","my": "ငါတို"},{"en": "hear \"love\" instead","my": "\"ချစ်တယ်\" အစား နားထောင်ပါ"},{"en": "of \"zero\".","my": "\"သုည\" ၏"}],
+      [{"en": "Actually, it","my": "တကယ်တော့"},{"en": "is not the","my": "ကမပု"},{"en": "English word \"love\".","my": "အင်္ဂလိပ်စကားလုံး \"ချစ်\""}],
+      [{"en": "It is French","my": "၎င်းသည် ပြင်သစ်ဖြစ်သည်"},{"en": "for \"egg\".","my": "\"ဥ\" အတွက်"}],
+      [{"en": "The French","my": "ပြင်သစ်"},{"en": "use the word","my": "စကားလုံးကိုသုံးပါ"},{"en": "\"egg\" to mean \"zero\".","my": "\"ဥ\" ဆိုသည်မှာ \"သုည\" ဟု အဓိပ္ပါယ်ရသည်"}]
+    ]
+  ],
+  "3:5": [
+    [
+      [{"en": "Nobody knows","my": "ဘယ်သူမှမသိ"},{"en": "for certain who","my": "သေချာတာ ဘယ်သူလဲ"},{"en": "discovered zero.","my": "သုညကိုရှာဖွေတွေ့ရှိခဲ့သည်"}],
+      [{"en": "Nobody","my": "ဘယ်သူမှ"},{"en": "knows for certain","my": "သေချာသိတယ်"},{"en": "either when","my": "ဘယ်အချိန်ဖြစ်ဖြစ်"},{"en": "and where it","my": "ဘယ်မှာလဲ"},{"en": "was discovered.","my": "ရှာဖွေတွေ့ရှိခဲ့သည်"}],
+      [{"en": "However, the general belief","my": "သို့သော် ယေဘူယျယုံကြည်ချက်"},{"en": "is that it","my": "ဒါပဲလား"},{"en": "was the Hindu mathematicians","my": "ဟိန္ဒူသင်္ချာပညာရှင်ဖြစ်ခဲ့သည်"},{"en": "of India who","my": "အိန္ဒိယ ဘယ်သူလဲ"},{"en": "discovered zero, sometime","my": "သုည၊ တစ်ချိန်ချိန်မှာ ရှာဖွေတွေ့ရှိခဲ့သည်"},{"en": "in the sixth century or so.","my": "ခြောက်ရာစု သို့မဟုတ် ထိုမျှလောက်"}],
+      [{"en": "The Hindu word","my": "ဟိန္ဒူစကားလုံး"},{"en": "for it was \"śūnya\",","my": "\"ရှူည သုည\" ဖြစ်သောကြောင့်"},{"en": "meaning \"empty\",","my": "အဓိပ္ပါယ် \"ဗလာ\""},{"en": "or \"void\".","my": "သို့မဟုတ် \"ပျက်ပြယ်သည်\""}],
+      [{"en": "It is also believed","my": "အဲဒါကိုလည်း ယုံကြည်တယ်"},{"en": "that the Arabs","my": "အာရပ်များ"},{"en": "borrowed it","my": "ချေးကြောင်"},{"en": "from the Hindus,","my": "ဟိန္ဒူ"},{"en": "and called","my": "ခေါ်သည်"},{"en": "it \"sifr\", which","my": "အဲဒါ \"ဆစ်ဖ်ရ်\" တဲ့"},{"en": "became the root word","my": "အမြစ်စကားလုံးဖြစ်လာတယ်"},{"en": "for the English words","my": "အင်္ဂလိပ်စကား"},{"en": "\"cipher\" and \"zero\".","my": "\"ဆိုက်ဖာ\" နှင့် \"သုည\""}]
+    ]
+  ],
+  "4:1": [
+    [
+      [{"en": "Painting, the art","my": "ပန်းချီပညာ၊ အနုပညာတစ်ရပ်","pronunciation": {"word": "Painting","my": "ပိန်းတင်း"}},{"en": "of drawing in colours,","my": "အရောင်များဖြင့် ရေးဆွဲခြင်း"},{"en": "is a very","my": "အလွန် … ဖြစ်သည်"},{"en": "ancient skill.","my": "ရှေးကျသော ပညာရပ်တစ်ခု","pronunciation": {"word": "ancient","my": "အိန်းရှန့်တ်"}}],
+      [{"en": "Paintings discovered deep","my": "ပန်းချီကားများကို နက်နဲစွာ ရှာဖွေတွေ့ရှိခဲ့သည်"},{"en": "in the caves","my": "လိုဏ်ဂူ"},{"en": "of southern Europe","my": "ဥရောပတောင်ပိုင်း"},{"en": "are believed","my": "ယုံကြည်ကြသည်"},{"en": "to have been done","my": "ပြီးပြီ"},{"en": "between 750,000 and 150,000 years ago.","my": "လွန်ခဲ့သော နှစ် ၇ သိန်းခွဲနှင့် ၁ သိန်းခွဲကြားတွင်"}],
+      [{"en": "That period","my": "ထိုကာလ"},{"en": "in human history","my": "လူ့သမိုင်း"},{"en": "is known","my": "သိသည်"},{"en": "as the Palaeolithic Age,","my": "ပလောင်းကျောက်ခေတ်"},{"en": "or the early Stone Age.","my": "သို့မဟုတ် ကျောက်ခေတ်အစောပိုင်း"}],
+      [{"en": "Those very early people","my": "အလွန်စောသောလူများ"},{"en": "of that time","my": "ထိုအချိန်"},{"en": "had learnt","my": "သင်ယူခဲ့ရတယ်"},{"en": "to use tools","my": "ကိရိယာများကို အသုံးပြုရန်"},{"en": "and weapons made","my": "နှင့်လုပ်သောလက်နက်"},{"en": "only of stone.","my": "ကျောက်တုံးများသာဖြစ်သည်"}]
+    ]
+  ],
+  "4:2": [
+    [
+      [{"en": "Generally speaking,","my": "လယ်လုပ်သူ"},{"en": "there are","my": "ရှိတယ်လေ"},{"en": "five common kinds","my": "ဘုံငါးမျိုး"},{"en": "of painting.","my": "ပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}}],
+      [{"en": "They are:","my": "၎င်းတို့မှာ-"},{"en": "water-colour painting,","my": "ရေဆေးပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "oil painting,","my": "ဆီဆေး","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "tempera painting,","my": "တမ်ပရာ ပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "mural painting,","my": "နံရံဆေးရေးပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "and fresco painting.","my": "နံရံဆေးရေးပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}}]
+    ]
+  ],
+  "4:3": [
+    [
+      [{"en": "Water-colour painting","my": "ရေဆေးပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "is done on paper,","my": "စာရွက်ပေါ်တွင် သာဓု"},{"en": "using colours made","my": "အရောင်များကို အသုံးပြု၍ ဖန်ဆင်းသည်"},{"en": "from pigments mixed","my": "ဆိုးဆေး ရောစပ်နေ","pronunciation": {"word": "pigments","my": "ပစ်ဂ်မန့်(စ်)"}},{"en": "with water only.","my": "ရေနှင့်သာ"}],
+      [{"en": "Oil painting","my": "ဆီဆေး","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "is done on canvas,","my": "ကင်းဗတ်ပေါ်တွင် ပြုလုပ်သည်"},{"en": "using oil colours.","my": "ဆီအရောင်ကို အသုံးပြု"}],
+      [{"en": "Tempera painting","my": "တမ်ပရာ ပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "is done usually","my": "များသောအားဖြင့် ပြီးသည်"},{"en": "on dry walls,","my": "ခြောက်သွေ့သောနံရံများ"},{"en": "using colours made","my": "အရောင်များကို အသုံးပြု၍ ဖန်ဆင်းသည်"},{"en": "from pigments mixed","my": "ဆိုးဆေး ရောစပ်နေ","pronunciation": {"word": "pigments","my": "ပစ်ဂ်မန့်(စ်)"}},{"en": "with water,","my": "ရေနှင့်အတူ"},{"en": "egg yolk and glue.","my": "ကြက်ဥအနှစ် နှင့် ကော်"}],
+      [{"en": "Mural painting","my": "နံရံဆေးရေး","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "and fresco painting","my": "နံရံဆေးရေးပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "are both paintings","my": "ပန်းချီကားတွေရော"},{"en": "on walls.","my": "နံရံများပေါ်တွင်"}],
+      [{"en": "However, mural painting","my": "သို့သော် နံရံဆေးရေး","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "is done","my": "ပြီးပြီ"},{"en": "by brushing water colour","my": "နိန်ရေ အရောင်"},{"en": "onto the dry plaster","my": "အင်္ဂတေခြောက်ပေါ်သို့"},{"en": "of a wall,","my": "ကာရံ"},{"en": "while fresco painting","my": "နံရံဆေးရေးပန်းချီ ရေးဆွဲနေစဉ်","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "is done by rapidly","my": "လျင်မြန်စွာ ပြီးသည်"},{"en": "brushing water colour","my": "နိန်ရေ အရောင်"},{"en": "onto the wet plaster","my": "စိုနေသော အင်္ဂတေပေါ်သို့"},{"en": "of a wall.","my": "နံရံတစ်ခု၏"}]
+    ]
+  ],
+  "4:4": [
+    [
+      [{"en": "Most painters","my": "ပန်းချီဆရာအများစု"},{"en": "paint just","my": "ဆေးသုတ်ရုံ"},{"en": "for the pleasure","my": "အပျော်အပါး"},{"en": "of painting,","my": "ပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "while some","my": "တစ်ချို့"},{"en": "do it","my": "လုပ်ပါ"},{"en": "for a living.","my": "အသက်မွေးဝမ်းကြောင်းအတွက်"}],
+      [{"en": "Some artists","my": "အနုပညာရှင်အချို့"},{"en": "paint to capture","my": "ဖမ်းယူခြယ်မှုန်းခြင်း"},{"en": "the beauty","my": "အလှတရား"},{"en": "of a sunset","my": "နေဝင်ချိန်"},{"en": "or of a countryside,","my": "သို့မဟုတ် ကျေးလက်"},{"en": "while some others","my": "တစ်ချို့က နံနံပင်"},{"en": "like to do portraits.","my": "ပုံတူလုပ်ရတာ ကြိုက်တယ်"}],
+      [{"en": "Frescos and murals","my": "နံရံဆေးရေးပန်းချီများနှင့် ပန်းချီကားများ"},{"en": "portray religious, historic","my": "ဘာသာရေး၊သမိုင်းကိုဖော်ကျူး"},{"en": "or patriotic themes.","my": "သို့မဟုတ် မျိုးချစ်စိတ် ဇာတ်ဝင်ခန်း"}],
+      [{"en": "Paintings that we","my": "ပန်းချီကားများ ကျွန်တော်တို့"},{"en": "see on the structures","my": "အဆောက်အဦများပေါ်တွင်ကြည့်ပါ"},{"en": "around pagodas","my": "ဘုရားပတ်လည်"},{"en": "are mostly murals,","my": "အများအားဖြင့် ပန်းချီကားများ"},{"en": "and they depict","my": "နှင့် ပုံဖော်ကြသည်"},{"en": "the many significant events","my": "များစွာသောထူးခြားသောဖြစ်ရပ်များ"},{"en": "in the life","my": "ဘဝ"},{"en": "of the Lord Buddha.","my": "မဟေသီ"}]
+    ]
+  ],
+  "4:5": [
+    [
+      [{"en": "Among the many styles","my": "များစွာသောစတိုင်များထဲတွင်"},{"en": "of painting,","my": "ပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "abstract expressionism","my": "စိတ်ခံစားချက်ကို ပုံသဏ္ဌာန်အတိအကျမပါဘဲ ဖော်ပြသော ပန်းချီဟန်"},{"en": "and cubism are interesting","my": "နှင့် ကျူဘစ်ဇင် ပန်းချီဟန် သည်စိတ်ဝင်စားစရာကောင်းသည်"},{"en": "because they","my": "မို့လား"},{"en": "do not follow","my": "မလိုက်နဲ့"},{"en": "the conventional style","my": "သမားရိုးကျစတိုင်"},{"en": "of painting.","my": "ပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}}],
+      [{"en": "Abstract expressionism originated","my": "စိတ်ခံစားချက်ကို ပုံသဏ္ဌာန်အတိအကျမပါဘဲ ဖော်ပြသော ပန်းချီဟန် လို့ ယူဆရပါတယ်"},{"en": "in New York","my": "နယူးယောက်"},{"en": "in the 1940s.","my": "၁၉၄၀ ခုနှစ်များ"}],
+      [{"en": "Simply put, it","my": "ရိုးရိုးရှင်းရှင်းပြောရရင်"},{"en": "is a kind","my": "တစ်မျိုး ဖြစ်သည်"},{"en": "of painting","my": "ပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "without recognizable images.","my": "မှတ်မိနိုင်သောပုံများမပါဘဲ"}],
+      [{"en": "It","my": "အဲဒါ"},{"en": "does not keep","my": "မစောင့်ဘူး"},{"en": "the limits","my": "ကန့်သတ်ချက်များ"},{"en": "of conventional form.","my": "သမားရိုးကျပုံစံ"}],
+      [{"en": "Cubism","my": "ထုထည်ပုံသဏ္ဌာန်များဖြင့် ဖော်ပြသော ကျူဘစ်ဇင် ပန်းချီဟန်"},{"en": "is a modern art","my": "သည် ခေတ်မီအနုပညာ"},{"en": "in painting.","my": "ပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}}],
+      [{"en": "It was invented","my": "အဲဒါကို တီထွင်ခဲ့တယ်"},{"en": "by the Spanish","my": "ကပိယ"},{"en": "artist Pablo Picasso.","my": "အနုပညာရှင် ပါဘလို ပီကာဆို"}]
+    ],
+    [
+      [{"en": "Cubism","my": "ထုထည်ပုံသဏ္ဌာန်များဖြင့် ဖော်ပြသော ကျူဘစ်ဇင် ပန်းချီဟန်"},{"en": "uses geometric shapes","my": "ဂျီဩမေတြီပုံစံများကို အသုံးပြုသည်"},{"en": "and forms that","my": "ပုံစံများ"},{"en": "may overlap","my": "ထပ်နေမည်"},{"en": "and penetrate one another.","my": "အချင်းချင်းထိုးဖောက်"}],
+      [{"en": "In most","my": "အလွန်ဆုံး"},{"en": "of these two styles","my": "ဤစတိုင်နှစ်မျိုး"},{"en": "of painting, it","my": "ပန်းချီ၊ကြောင်","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "is not always","my": "အမြဲတမ်းမဟုတ်ဘူး"},{"en": "easy to see","my": "မြင်လွယ်သည်"},{"en": "what message the artist","my": "ပန်းချီဆရာ ဘာသတင်းစကားလဲ"},{"en": "is trying to convey.","my": "ထုတ်တင်ရန် ကြိုးစားသည်","pronunciation": {"word": "convey","my": "ကွန်ဗေး"}}]
+    ]
+  ],
+  "4:6": [
+    [
+      [{"en": "In addition","my": "ထို့အပြင်"},{"en": "to the five common kinds","my": "ဘုံငါးပါး"},{"en": "of painting,","my": "ပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "there is","my": "ရှိသည်"},{"en": "another kind known","my": "နောက်တစ်မျိုးသိတယ်"},{"en": "as graffiti art.","my": "ဂရပ်ဖီတီအနုပညာအဖြစ်"}],
+      [{"en": "It is writings","my": "အဲဒါက အရေးအသား"},{"en": "or drawings made","my": "သို့မဟုတ် ရေးဆွဲထားသည်"},{"en": "on a wall","my": "နံရံပေါ်မှာ"},{"en": "or any other surface,","my": "သို့မဟုတ် အခြားသော မျက်နှာပြင်"},{"en": "usually as a form","my": "အများအားဖြင့် ပုံစံတစ်မျိုး"},{"en": "of artistic expression","my": "အနုပညာထုတ်ဖော်မှု"},{"en": "within public view,","my": "လူထုအမြင်"},{"en": "without permission.","my": "ခွင့်မပြုဘဲ"}],
+      [{"en": "Graffiti art","my": "ဂရပ်ဖီတီအနုပညာ"},{"en": "can be observed all","my": "အားလုံးစောင့်ထိန်းနိုင်ပါတယ်"},{"en": "over the world today","my": "ယနေ့ကမ္ဘာကျော်"},{"en": "on buildings, post","my": "အဆောက်အဦးတွေပေါ်မှာ တင်ထားတာ"},{"en": "and phone boxes,","my": "ဖုန်းပုံး"},{"en": "underground tunnels, buses","my": "မြေအောက်ဥမင်လိုဏ်ခေါင်း၊ဘတ်စ်ကားများ"},{"en": "and on subway cars.","my": "မြေအောက်ရထားကားများ"}],
+      [{"en": "The debate","my": "စကားရည်လုပွဲ"},{"en": "over whether graffiti","my": "အပေါ်မှာ ရေးခြစ်ထားသလား"},{"en": "is art or harm","my": "သည် အနုပညာ သို့မဟုတ် ထိခိုက်မှုဖြစ်သည်"},{"en": "is still going on.","my": "ဆက်ဖြစ်နေတုန်းပဲ"}]
+    ],
+    [
+      [{"en": "In some countries,","my": "အချို့နိုင်ငံများတွင်"},{"en": "writing or painting","my": "စာရေးခြင်း သို့မဟုတ် ပန်းချီ","pronunciation": {"word": "painting","my": "ပိန်းတင်း"}},{"en": "on walls","my": "နံရံပေါ်မှာ"},{"en": "is a crime.","my": "ရာဇ၀တ်မှု"}],
+      [{"en": "In other countries,","my": "အခြားနိုင်ငံ"},{"en": "artists can draw","my": "ပန်းချီဆွဲနိုင်တယ်"},{"en": "and paint","my": "ဆေးသုတ်"},{"en": "in certain places.","my": "အချို့သောအရပ်၌"}],
+      [{"en": "For example,","my": "ဥပမာ"},{"en": "in Taiwan,","my": "ထိုင်ဝမ်"},{"en": "there are","my": "ရှိတယ်လေ"},{"en": "'graffiti zones' where artists","my": "'ဂရပ်ဖီတီဇုန်များ' အနုပညာရှင်များရှိရာ"},{"en": "can paint on walls.","my": "နံရံများပေါ်တွင် ဆေးသုတ်နိုင်သည်"}],
+      [{"en": "Some","my": "အချို့"},{"en": "say that it","my": "အဲဒါကို ပြောပါ"},{"en": "is an essential thing","my": "သည် မရှိမဖြစ်လိုအပ်သောအရာဖြစ်သည်"},{"en": "for a city.","my": "မြို့တစ်မြို့အတွက်"}],
+      [{"en": "They say that","my": "သူတို့ပြောတာ"},{"en": "a modern city's beauty","my": "ခေတ်မီမြို့၏အလှ"},{"en": "can't be perfect","my": "မပြည့်စုံနိုင်ပါ"},{"en": "without graffiti.","my": "ဂရပ်ဖစ်တီမပါဘဲ"}]
+    ]
+  ],
+  "5:1": [
+    [
+      [{"en": "We","my": "ကျွန်တော်တို့"},{"en": "use many means","my": "နည်းလမ်းများစွာကို အသုံးပြုကြသည်"},{"en": "of transport","my": "သယ်ယူပို့ဆောင်ရေးအတွက်","pronunciation": {"word": "transport","my": "ထရန်စ်ပို့တ်"}},{"en": "such as planes,","my": "ဥပမာ လေယာဉ်"},{"en": "ships, trains,","my": "သင်္ဘော၊ရထား"},{"en": "cars, etc.","my": "ကား စသည်တို့"}],
+      [{"en": "The train which","my": "ရထားဟူသည်"},{"en": "was invented","my": "တီထွင်ခဲ့သည်"},{"en": "in the nineteenth century","my": "တစ်ဆယ့်ကိုးရာစု"},{"en": "is still","my": "ရှိသေးသည်"},{"en": "widely used today.","my": "ယနေ့ခေတ်တွင် အသုံးများသည်"}],
+      [{"en": "Starting from its time","my": "၎င်း၏အချိန်မှစတင်"},{"en": "of invention, trains","my": "တီထွင်မှု၊ ရထားများ"},{"en": "can be categorized","my": "ဟူ၍ ခွဲခြားနိုင်သည်"},{"en": "into three:","my": "သုံးခုသို့"},{"en": "surface trains,","my": "မြေပြင်ရထား"},{"en": "underground trains and skytrains.","my": "မြေအောက်ရထားနှင့် မိုးပျံရထားများ"}],
+      [{"en": "These trains","my": "ဒီရထား"},{"en": "are powered by steam,","my": "ရေနွေးငွေ့ဖြင့် မောင်းနှင်ကြသည်"},{"en": "electricity and diesel.","my": "လျှပ်စစ်နှင့် ဒီဇယ်"}]
+    ]
+  ],
+  "5:2": [
+    [
+      [{"en": "In the year 1804","my": "၁၈၀၄ ခုနှစ်တွင်"},{"en": "in England,","my": "အင်္ဂလန်"},{"en": "Richard Trevithick,","my": "ရစ်ချတ် ထရီဗစ်သစ်ခ်"},{"en": "an engineer and inventor,","my": "အင်ဂျင်နီယာနှင့် တီထွင်သူ"},{"en": "designed and developed","my": "ဒီဇိုင်းထုတ်ပါတယ်"},{"en": "the first steam locomotive,","my": "ပထမ ရေနွေးငွေ့စက်ခေါင်း"},{"en": "the engine that","my": "အင်ဂျင်ကြောင်"},{"en": "pulls the train,","my": "ရထားဆွဲ"},{"en": "to be used","my": "အသုံးပြုရန်"},{"en": "to transport coal","my": "ကျောက်မီးသွေး သယ်ယူပို့ဆောင်ရန်","pronunciation": {"word": "transport","my": "ထရန်စ်ပို့တ်"}},{"en": "or minerals.","my": "သို့မဟုတ် သတ္တုဓာတ်"}],
+      [{"en": "His engine","my": "သူ့အင်ဂျင်"},{"en": "hauled 10 tons","my": "သယ်ယူလာသော ၁၀ တန်"},{"en": "of iron","my": "သံ"},{"en": "and 70 men","my": "ယောက်ျား ၇၀"},{"en": "for ten miles","my": "ဆယ်မိုင်"},{"en": "at a speed","my": "အရှိန်တစ်ခု"},{"en": "of five miles per hour.","my": "တစ်နာရီလျှင် ငါးမိုင်"}],
+      [{"en": "In 1829,","my": "၁၈၂၉ ခုနှစ်"},{"en": "George Stephenson,","my": "ဂျော့ချ် စတီဗင်ဆန်"},{"en": "a British engineer,","my": "အင်္ဂလိပ်အင်ဂျင်နီယာ"},{"en": "developed the steam-powered locomotive","my": "ရေနွေးငွေ့သုံး စက်ခေါင်း တီထွင်"},{"en": "to haul,","my": "ဆွဲယူရန်"},{"en": "for the first time,","my": "ပထမအကြိမ်"},{"en": "passengers and freight","my": "ခရီးသည်နှင့် ကုန်စည်ပို့ဆောင်ရေး"},{"en": "from Liverpool to Manchester.","my": "လီဗာပူးမှ မန်ချက်စတာ"}]
+    ],
+    [
+      [{"en": "Steam locomotives,","my": "ရေနွေးငွေ့စက်ခေါင်း","pronunciation": {"word": "locomotives","my": "လိုးကိုးမိုးတစ်ဗ်ဇ်"}},{"en": "or railway engines,","my": "သို့မဟုတ် မီးရထားအင်ဂျင်များ"},{"en": "were used","my": "အသုံးပြုခဲ့ကြသည်"},{"en": "until about 1940.","my": "၁၉၄၀ ခန့်အထိ"}]
+    ]
+  ],
+  "5:3": [
+    [
+      [{"en": "Electric trains","my": "လျှပ်စစ်ရထား"},{"en": "are powered by electricity","my": "လျှပ်စစ်မီးဖြင့် မောင်းနှင်ကြသည်"},{"en": "from overhead lines,","my": "အပေါ်မှ လျှပ်စစ် လိုင်းများမှ"},{"en": "a third rail","my": "တတိယရထားလမ်း"},{"en": "or on-board energy storage","my": "သို့မဟုတ် သင်္ဘောပေါ်ရှိ စွမ်းအင်သိုလှောင်မှု"},{"en": "like a battery.","my": "ဘက်ထရီကြိုက်တယ်"}],
+      [{"en": "They are used","my": "သူတို့သုံးတယ်"},{"en": "on freight routes","my": "ကုန်စည်ပို့ဆောင်ရေးလမ်းကြောင်း"},{"en": "or in areas","my": "သို့မဟုတ် နေရာများ"},{"en": "with advanced rail networks,","my": "အဆင့်မြင့် ရထားလမ်းကွန်ရက်များ"},{"en": "and they","my": "သူတို့"},{"en": "are ideal","my": "စံပြ"},{"en": "for commuter rail service","my": "ခရီးဝေးရထားဝန်ဆောင်မှုအတွက်"},{"en": "with frequent stops.","my": "မကြာခဏ ရပ်တန့်ခြင်း"}],
+      [{"en": "The locomotive","my": "ရထာ"},{"en": "of the first","my": "ပထမ"},{"en": "known electric train","my": "လျှပ်စစ်ရထား"},{"en": "was built","my": "ဆောက်လုပ်ခဲ့သည်"},{"en": "in 1837 by Robert Davidson","my": "၁၈၃၇ ခုနှစ်တွင် ရောဘတ် ဒေးဗစ်ဆန် မှရေးသားခဲ့သည်"},{"en": "of Aberdeen,","my": "အာဘာဒင်း"},{"en": "and it","my": "နှင့်"},{"en": "was powered","my": "ပါဝါ"},{"en": "by galvanic cells (batteries).","my": "ဓာတ်ပြု လျှပ်စစ် ဆဲလ်များ (ဘက်ထရီ) အားဖြင့်"}]
+    ],
+    [
+      [{"en": "The chief disadvantage","my": "အကြီးပေါ့လေ"},{"en": "of an electric train","my": "လျှပ်စစ်ရထား"},{"en": "is the high cost","my": "ကုန်ကျစရိတ် ကြီးမြင့်သည်"},{"en": "of infrastructure:","my": "အခြေခံအဆောက်အဦ-"},{"en": "overhead lines","my": "လိုင်းပေါ်ကနေ"},{"en": "or third rail, substations,","my": "သို့မဟုတ် တတိယ ရထား၊ဓာတ်အားခွဲရုံ"},{"en": "and control systems.","my": "ထိန်းချုပ်မှုစနစ်များ"}]
+    ]
+  ],
+  "5:4": [
+    [
+      [{"en": "In 1860, work","my": "၁၈၆၀, အလုပ်"},{"en": "on the first Underground","my": "ပထမဆုံး မြေအောက် ရထား မှာ"},{"en": "began in England.","my": "အင်္ဂလန်တွင် စတင်ခဲ့သည်"}],
+      [{"en": "The London Underground","my": "လန်ဒန်မြေအောက်"},{"en": "was constructed","my": "ဆောက်လုပ်ခဲ့ပါသည်"},{"en": "as a response","my": "တုံ့ပြန်မှုအဖြစ်"},{"en": "to the city's rapid growth.","my": "မြို့တော်၏ အရှိန်အဟုန်ဖြင့် တိုးတက်မှု"}],
+      [{"en": "The first underground railway","my": "ပထမဆုံး မြေအောက်မီးရထားလမ်း"},{"en": "on which carriages","my": "ရထားပေါ်၌"},{"en": "were pulled","my": "ဆွဲခံရတယ်"},{"en": "by steam engine","my": "ရေနွေးငွေ့အင်ဂျင်ဖြင့်"},{"en": "was opened in 1863.","my": "၁၈၆၃ တွင်ဖွင့်လှစ်ခဲ့သည်"}],
+      [{"en": "Steam engine trains","my": "ရေနွေးငွေ့အင်ဂျင် ရထားများ"},{"en": "retained their importance","my": "သူတို့အရေးပါနေတတ်သည်"},{"en": "in transportation","my": "လမ်းပန်းဆက်သွယ်ရေး"},{"en": "until about 1896,","my": "၁၈၉၆ ခုနှစ်ခန့်အထိ"},{"en": "when electric-powered locomotives","my": "လျှပ်စစ်စွမ်းအင်သုံးစက်ခေါင်း","pronunciation": {"word": "locomotives","my": "လိုးကိုးမိုးတစ်ဗ်ဇ်"}},{"en": "were used","my": "အသုံးပြုခဲ့ကြသည်"},{"en": "for the subway.","my": "မြေအောက်ရထား"}],
+      [{"en": "Many cities","my": "မြို့များစွာ"},{"en": "in the world","my": "လောက၌"},{"en": "have underground railway nowadays,","my": "ယခုခေတ်တွင် မြေအောက်မီးရထားလမ်း"},{"en": "as underground trains","my": "မြေအောက်ရထားများအဖြစ်"},{"en": "are more convenient,","my": "ပိုအဆင်ပြေတယ်","pronunciation": {"word": "convenient","my": "ကွန်ဗီးနီးယန့်တ်"}},{"en": "cheaper and quicker","my": "စျေးသက်သာပြီး ပိုမြန်တယ်"},{"en": "for commuters.","my": "ခရီးသည်များအတွက်"}]
+    ],
+    [
+      [{"en": "Underground trains","my": "မြေအောက်ရထား"},{"en": "are commonly used","my": "အသုံးများသည်"},{"en": "in New York,","my": "နယူးယောက်"},{"en": "Mexico City, Paris,","my": "မက္ကဆီကိုစီးတီး၊ပဲရစ်"},{"en": "Madrid, Shanghai, Beijing,","my": "မက်ဒရစ်၊ ရှန်ဟိုင်း၊ ပေကျင်း"},{"en": "Guangzhou, Nanjing, Seoul,","my": "ကွမ်ကျိုး၊ နန်ကျင်း၊ ဆိုးလ်"},{"en": "Moscow, Hong Kong,","my": "မော်စကို၊ဟောင်ကောင်"},{"en": "Tokyo, and Singapore.","my": "တိုကျိုနှင့် စင်ကာပူတို့ဖြစ်သည်"}]
+    ]
+  ],
+  "5:5": [
+    [
+      [{"en": "It was only","my": "ဒါဟာ သာ"},{"en": "in the 20th century","my": "၂၀ ရာစု"},{"en": "that surface trains","my": "အပေါ်ယံရထား"},{"en": "with diesel-electric locomotives,","my": "ဒီဇယ်-လျှပ်စစ်စက်ခေါင်းနှင့်","pronunciation": {"word": "locomotives","my": "လိုးကိုးမိုးတစ်ဗ်ဇ်"}},{"en": "known popularly as diesels,","my": "လူသိများသော ဒီဇယ်"},{"en": "came into use.","my": "အသုံးပြုလာသည်"}],
+      [{"en": "These diesel trains","my": "ဒီဇယ်ရထား"},{"en": "offered greater flexibility","my": "ပိုကြီးသောပြောင်းလွယ်ပြင်လွယ်ကမ်းလှမ်း"},{"en": "and performance","my": "နှင့်စွမ်းဆောင်ရည်"},{"en": "than steam trains,","my": "ရေနွေးငွေ့ရထားထက်"},{"en": "as well","my": "လည်း"},{"en": "as substantially lower operating","my": "မြိုးမြိုးမြက်မြက် နိမ့်ကျသည်"},{"en": "and maintenance costs.","my": "နှင့် ပြုပြင်ထိန်းသိမ်းစရိတ်"}],
+      [{"en": "After the Second World War,","my": "ဒုတိယကမ္ဘာစစ်ကြီးအပြီး"},{"en": "turbine electric locomotives","my": "တာဘိုင် လျှပ်စစ်စက်ခေါင်း","pronunciation": {"word": "locomotives","my": "လိုးကိုးမိုးတစ်ဗ်ဇ်"}},{"en": "were developed,","my": "ဖွံ့ဖြိုးပြီး"},{"en": "but they","my": "ဒါပေမယ့် သူတို့"},{"en": "were found","my": "တွေ့ရှိခဲ့သည်"},{"en": "to be uneconomical","my": "စီးပွားရေးမဆန်သော"},{"en": "and were not used","my": "အသုံးမချပါ"},{"en": "or developed further.","my": "သို့မဟုတ် ပိုမိုတိုးတက်ဖွံ့ဖြိုးသည်"}]
+    ]
+  ],
+  "5:6": [
+    [
+      [{"en": "Among the different types","my": "ကွဲပြားသောအမျိုးအစားများထဲတွင်"},{"en": "of train,","my": "ရထား"},{"en": "the skytrain runs","my": "မိုးပျံရထား"},{"en": "above the surface.","my": "မျက်နှာပြင်အထက်"}],
+      [{"en": "It","my": "အဲဒါ"},{"en": "is a fully-automated,","my": "အပြည့်အဝ အလိုအလျောက် လည်ပတ်သော ဖြစ်ပါတယ်"},{"en": "driverless, rapid transit system","my": "မောင်းသူမဲ့ကား၊ လျင်မြန်သော သယ်ယူပို့ဆောင်ရေးစနစ်"},{"en": "in the world.","my": "ကမ္ဘာပေါ်တွင်"}],
+      [{"en": "The skytrain system","my": "မိုးပျံရထားစနစ်"},{"en": "is a quality","my": "သည် အရည်အသွေးတစ်ခုဖြစ်သည်"},{"en": "rapid transit system that","my": "လျင်မြန်သောအကူးအပြောင်းစနစ်"},{"en": "is fully separated","my": "လုံးဝကွဲကွာသည်"},{"en": "from vehicle traffic,","my": "ယာဉ်လိုင်းများမှ","pronunciation": {"word": "vehicle","my": "ဗီဟီကယ်လ်"}},{"en": "and is an alternative","my": "နှင့် အခြားရွေးချယ်စရာတစ်ခုဖြစ်သည်"},{"en": "for people","my": "လူများအတွက်"},{"en": "to avoid being stuck","my": "မှီဝဲခြင်းမှ ရှောင်ကြဉ်ခြင်း"},{"en": "in congestion.","my": "ပြည့်နေလို့"}],
+      [{"en": "The Light Rapid Transit SkyTrain","my": "အပေါ့စား အမြန်ရထား ကောင်းကင်ရထား"},{"en": "was opened","my": "ဖွင့်လှစ်ခဲ့ပါသည်"},{"en": "in January 1986,","my": "ဇန်နဝါရီ ၁၉၈၆"},{"en": "in Vancouver,","my": "ဗန်ကူးဗား"},{"en": "British Columbia, Canada.","my": "ဗြိတိသျှကိုလံဘီယာ၊ ကနေဒါ"}],
+      [{"en": "Skytrains","my": "မိုးပျံရထား"},{"en": "can be seen","my": "မြင်နိုင်ပါသည်"},{"en": "in the USA,","my": "အမေရိကန်နိုင်ငံ"},{"en": "Germany, Japan,","my": "ဂျာမနီ၊ဂျပန်"},{"en": "China, Australia,","my": "တရုတ်၊သြစတေးလျ"},{"en": "and South Africa.","my": "တောင်အာဖရိက"}]
+    ],
+    [
+      [{"en": "In Thailand, skytrains","my": "ထိုင်းနိုင်ငံမှာ မိုးပျံရထား"},{"en": "started operating in 1999.","my": "၁၉၉၉ တွင် စတင်လည်ပတ်ခဲ့ပါသည်"}]
+    ]
+  ],
+  "5:7": [
+    [
+      [{"en": "Today, high-speed bullet trains","my": "ယနေ့ခေတ် မြန်နှုန်းမြင့် ကျည်ဆန်ရထားများ"},{"en": "are becoming popular","my": "ရေပန်းစားလာသည်"},{"en": "and common.","my": "ဘုံ"}],
+      [{"en": "The first bullet train","my": "ပထမဆုံး ကျည်ဆန်ရထား"},{"en": "in Japan travelled","my": "ဂျပန်နိုင်ငံသို့ ခရီးထွက်ခြင်း"},{"en": "130 miles per hour.","my": "တစ်နာရီ မိုင် ၁၃၀"}],
+      [{"en": "Today the Hayabusa","my": "ဒီနေ့ ဟာယာဘူဆာ"},{"en": "(Falcon) bullet train","my": "(သိမ်းငှက်) ကျည်ဆန်ရထား"},{"en": "can travel","my": "ခရီးသွားနိုင်သည်"},{"en": "186 miles per hour.","my": "၁၈၆ မိုင်နှုန်း"}],
+      [{"en": "Bullet trains","my": "ကျည်ဆန်ရထား"},{"en": "are now quite","my": "ခုတော့ တော်တော်ဆိုးနေပြီ"},{"en": "common in France,","my": "ပြင်သစ်ဘုံ"},{"en": "Germany, Belgium,","my": "ဂျာမနီ၊ဘယ်လ်ဂျီယံ"},{"en": "Italy, the Netherlands,","my": "အီတလီ၊နယ်သာလန်"},{"en": "Spain, Saudi Arabia,","my": "စပိန်၊ဆော်ဒီအာရေဗျ"},{"en": "South Korea, China,","my": "တောင်ကိုရီးယား၊တရုတ်"},{"en": "and Japan.","my": "ဂျပန်"}]
+    ]
+  ],
+  "5:8": [
+    [
+      [{"en": "The invention","my": "မန်း"},{"en": "of the train","my": "ရထား"},{"en": "is a significant milestone","my": "သိသာထင်ရှားသော မှတ်တိုင်တစ်ခုဖြစ်သည်"},{"en": "in the history","my": "သမိုင်း"},{"en": "of human development.","my": "လူ့ဖွံ့ဖြိုးတိုးတက်မှု"}],
+      [{"en": "Trains","my": "ရထား"},{"en": "are very eco-friendly,","my": "အလွန် သဘာဝပတ်ဝန်းကျင်နှင့် သဟဇာတဖြစ်သော"},{"en": "and though bullet trains","my": "ကျည်ဆန်ရထားဟု ဆိုသော်လည်း"},{"en": "are expensive to produce","my": "ထုတ်လုပ်ရန် ဈေးကြီးသည်"},{"en": "and maintain, they","my": "ထိန်းသိမ်းကြပါ"},{"en": "are still","my": "ဆဲဆဲ"},{"en": "an important system","my": "အရေးကြီးသောစနစ်"},{"en": "of transport","my": "သယ်ယူပို့ဆောင်ရေးအတွက်","pronunciation": {"word": "transport","my": "ထရန်စ်ပို့တ်"}},{"en": "in many countries","my": "နိုင်ငံတော်တော်များများမှာ"},{"en": "of the world.","my": "ကမ္ဘာ၏"}]
+    ]
+  ],
+  "6:1": [
+    [
+      [{"en": "Once upon a time,","my": "ဟိုးရှေးရှေးတုန်းက"},{"en": "there was","my": "ရှိခဲ့သည်"},{"en": "a very wealthy man.","my": "အလွန်ချမ်းသာသူ","pronunciation": {"word": "wealthy","my": "ဝဲလ်သီ"}}],
+      [{"en": "He owned flocks","my": "သူပိုင်တဲ့ သိုး"},{"en": "of sheep,","my": "သိုး"},{"en": "herds of cattle,","my": "နွားများ"},{"en": "orchards, vineyards,","my": "ဥယျာဉ်ခြံများ၊ စပျစ်ခြံများ"},{"en": "and wheat farms.","my": "ဂျုံခင်း"}],
+      [{"en": "He","my": "သူ"},{"en": "had two sons,","my": "သားနှစ်ယောက်"},{"en": "Dan and Ben. Dan,","my": "ဒန်နှင့် ဘင်။ ဒန်"},{"en": "the elder one,","my": "အငယ်ကောင်"},{"en": "was serious, hardworking,","my": "လေးနက်သော၊ကြိုးစားမှု"},{"en": "and was a great help","my": "ကြီးစွာသောအကူအညီဖြစ်ခဲ့သည်"},{"en": "to his father.","my": "သူ့အဖေ"}],
+      [{"en": "Ben, the younger one,","my": "ဘင်အငယ်ကောင်"},{"en": "was a happy-go-lucky young man","my": "ပျော်ရွှင်သွားသော-ကံကောင်းသူ လူငယ်လေးဖြစ်ခဲ့သည်"},{"en": "and never bothered","my": "ဘယ်တော့မှ ဂရုမစိုက်ဘူး"},{"en": "to help his father.","my": "သူ့အဖေကို ကူညီတယ်"}],
+      [{"en": "All he","my": "အားလုံး သူ"},{"en": "kept thinking","my": "ဆက်တွေး"},{"en": "was how to have","my": "ဘယ်လိုရှိလဲ"},{"en": "a good time","my": "မမေ့နဲ့နော်"},{"en": "with his friends.","my": "သူ့သူငယ်ချင်းတွေနဲ့"}]
+    ]
+  ],
+  "6:2": [
+    [
+      [{"en": "One day, he","my": "တစ်နေ့တော့ သူ"},{"en": "said to his father,","my": "အဘကလည်း"},{"en": "\"Father, give","my": "“အဖ"},{"en": "me my share","my": "ငါ့ကို ငါ့အမျှဝေ"},{"en": "of the inheritance.","my": "အမွေ"}],
+      [{"en": "I","my": "ငါ"},{"en": "wish to go","my": "သွားချင်တယ်"},{"en": "to a distant land","my": "ဝေးသောမြေ"},{"en": "and lead","my": "ခဲ"},{"en": "an independent life.\"","my": "လွတ်လပ်သောဘဝ"}],
+      [{"en": "\"Are you sure you","my": "“သေချာလား"},{"en": "wish to do that?","my": "အဲဒါကို လုပ်ချင်တာလား"}],
+      [{"en": "Do you","my": "သင်လား"},{"en": "think you'll make it?\"","my": "မင်းလုပ်မယ်လို့ထင်လား။\""}],
+      [{"en": "\"Of course,","my": "\"ဟုတ်ပါတယ်,"},{"en": "Father,\" he answered.","my": "ဖေဖေ” ဟု ဖြေသည်"}],
+      [{"en": "\"I'm sure I'll succeed.\"","my": "\"ငါအောင်မြင်မှာသေချာတယ်။\""}],
+      [{"en": "\"All right then,\"","my": "\"ကောင်းပြီလေ\""},{"en": "said the father","my": "အဘကပြောသည်"},{"en": "and gave Ben","my": "ဘင်ပေး၏"},{"en": "whatever the son","my": "ဟဲဟဲ သား"},{"en": "was entitled to.","my": "ရပိုင်ခွင့်ရှိသည်"}]
+    ]
+  ],
+  "6:3": [
+    [
+      [{"en": "Father and son","my": "သားအဖ"},{"en": "hugged and kissed","my": "ပွေ့ဖက်နမ်းရှုံ့"},{"en": "each other as","my": "အချင်းချင်း အမျှ"},{"en": "was the custom,","my": "စိတ်ကြိုက်ဖြစ်ခဲ့တယ်"},{"en": "said goodbye,","my": "နှုတ်ဆက်စကား"},{"en": "and the young man","my": "လုလင်"},{"en": "left.","my": "ဝဲ"}],
+      [{"en": "He","my": "သူ"},{"en": "did not even","my": "လို့တော့ မဆိုသာဘူး"},{"en": "say goodbye","my": "နှုတ်ဆက်လိုက်ပါ"},{"en": "to his brother Dan","my": "သူ့အစ်ကိုဒန်"},{"en": "or the workmen","my": "သို့မဟုတ် အလုပ်သမား"},{"en": "on his father's land.","my": "ဖခင်၏မြေ"}]
+    ]
+  ],
+  "6:4": [
+    [
+      [{"en": "In a distant land,","my": "ဝေးကွာသောပြည်"},{"en": "Ben","my": "ဘင်"},{"en": "led a very","my": "အရမ်းဦးဆောင်တယ်"},{"en": "free and easy","my": "အလကား လွယ်တယ်"},{"en": "life, just squandering","my": "ဘဝ"},{"en": "the money his father","my": "ငွေတော်အဖေ"},{"en": "gave him.","my": "ပေး၏"}],
+      [{"en": "When his money","my": "သူ့ပိုက်ဆံနဲ့သူ"},{"en": "ran out, he","my": "ပြေးထွက်လာသူ"},{"en": "sold one piece","my": "တစ်ကွက်ရောင်းတယ်"},{"en": "of precious jewellery","my": "အဖိုးတန်ရတနာ"},{"en": "after another he","my": "နောက်တစ်ယောက် သူ"},{"en": "had received","my": "ရရှိခဲ့"},{"en": "from his father.","my": "သူ့အဖေဆီက"}],
+      [{"en": "In no time he","my": "အချိန်တိုအတွင်း သူ"},{"en": "became a pauper","my": "ဆင်းရဲသားဖြစ်သွားတယ်"},{"en": "with nowhere to stay","my": "နေစရာနေရာမရှိ"},{"en": "and nothing to eat.","my": "ဘာမှမစားရ"}],
+      [{"en": "He had only","my": "သူ့မှာသာရှိတယ်"},{"en": "the clothes he","my": "သူအဝတ်အစား"},{"en": "was wearing.","my": "ဝတ်ဆင်ခဲ့သည်"}],
+      [{"en": "Then, to keep","my": "ထို့နောက်စောင့်ရှောက်ရန်"},{"en": "his body","my": "မိမိခန္ဓာ"},{"en": "and soul together,","my": "ဝိညာဉ် အတူတကွ"},{"en": "he worked","my": "သူအလုပ်လုပ်တယ်"},{"en": "as a swineherd","my": "ဝက်သိုးတစ်ကောင်"},{"en": "of a wealthy man","my": "ချမ်းသာကြွယ်ဝသူ","pronunciation": {"word": "wealthy","my": "ဝဲလ်သီ"}},{"en": "in that distant land.","my": "ဝေးသောမြေ"}]
+    ],
+    [
+      [{"en": "He became so","my": "သူဒီလိုဖြစ်လာတယ်"},{"en": "poor that he","my": "ဆင်းရဲသော သူ"},{"en": "had to eat","my": "စားခဲ့ရတယ်"},{"en": "what the swine","my": "ခေ က်"},{"en": "were fed with.","my": "အတူကျွေးမွေးခဲ့သည်"}]
+    ]
+  ],
+  "6:5": [
+    [
+      [{"en": "\"I'm not even","my": "“မမရယ်"},{"en": "half as rich","my": "တစ်ဝက်လောက်ချမ်းသာတယ်"},{"en": "as my father's workmen,\"","my": "ငါ့အဖေရဲ့ လုပ်သားတွေ"},{"en": "he often thought sadly.","my": "ဝမ်းနည်းစွာ တွေးတတ်သည်"}],
+      [{"en": "\"I think I","my": "“ငါထင်တယ်"},{"en": "should go back","my": "ပြန်သွားသင့်တယ်"},{"en": "to my father,","my": "အဖေ့"},{"en": "but I'm afraid.","my": "ဒါပေမယ့် ငါကြောက်တယ်"}],
+      [{"en": "He would certainly","my": "သူဖြစ်မှာသေချာတယ်"},{"en": "drive me away,\"","my": "ငါ့ကို မောင်းထုတ်ပါ\""},{"en": "he often said","my": "သူက ခဏခဏပြောတယ်"},{"en": "to himself.","my": "မိမိကိုယ်ကို"}],
+      [{"en": "One day he","my": "တစ်နေ့ သူ"},{"en": "fell ill.","my": "နာမကျန်းဖြစ်ခြင်း"}],
+      [{"en": "He had","my": "သူ့မှာ"},{"en": "nothing to eat,","my": "ဘာမှမစားရ"},{"en": "and he","my": "နှင့် သူ"},{"en": "was in rags.","my": "စုတ်ခဲ့"}],
+      [{"en": "He decided","my": "ဆုံးဖြတ်တော်မူပါ"},{"en": "to go back","my": "ပြန်သွားလိုက်"},{"en": "to his father","my": "သူ့အဖေ"},{"en": "and he did.","my": "သူလုပ်ခဲ့တယ်"}]
+    ]
+  ],
+  "6:6": [
+    [
+      [{"en": "He was still","my": "သူကတော့ ငြိမ်သွားတယ်"},{"en": "at a distance","my": "အဝေးက"},{"en": "from his father's house","my": "သူ့အဖေအိမ်မှ"},{"en": "when his father","my": "ဖခင်ဖြစ်သူ"},{"en": "saw him and came","my": "သူ့ကိုမြင်ပြီးလာခဲ့တယ်"},{"en": "rushing towards him.","my": "သူ့ဆီသို့ အပြေးအလွှား"}],
+      [{"en": "His father","my": "သူ့အဖေ"},{"en": "hugged him","my": "ပွေ့ဖက်ခြင်း"},{"en": "and kissed him","my": "နမ်းတယ်"},{"en": "and welcomed him.","my": "သူ့ကို ကြိုဆိုတယ်"}],
+      [{"en": "He","my": "သူ"},{"en": "called his servants","my": "ကျွန်တော်ခေါ်တယ်"},{"en": "and said to them,","my": "မိန့်တော်မူသည်ကား"},{"en": "\"Some of you,","my": "“မင်းတို့"},{"en": "wash my son","my": "ငါ့သားရေဆေး"},{"en": "up and dress","my": "ဝတ်စားဆင်ယင်ခြင်း"},{"en": "him up in the best","my": "သူ့အတွက် အကောင်းဆုံး"},{"en": "of clothing.","my": "အဝတ်အစား"}],
+      [{"en": "Some others, go","my": "အချို့သောသူများ၊ သွားပါ"},{"en": "kill the fatted calf","my": "ဆူအောင်ကျွေးသောနွားသငယ်ကိုသတ်ပါ"},{"en": "and prepare","my": "ပြင်ဆင်ပါ"},{"en": "a grand meal.","my": "ဟင်းတစ်ခွက်"}],
+      [{"en": "We shall celebrate.\"","my": "ငါတို့ အောင်ပွဲခံမယ်။\""}]
+    ]
+  ],
+  "6:7": [
+    [
+      [{"en": "Just then,","my": "ပြီးတော့မှ"},{"en": "his elder son","my": "သူ့သားကြီး"},{"en": "Dan got back","my": "ဒန် ပြန်ရောက်လာတယ်"},{"en": "from the orchards","my": "ဥယျာဉ်ခြံမြေ"},{"en": "and said,","my": "ဟုဆိုသည်"},{"en": "\"What's going on?\"","my": "\"ဘာဖြစ်နေတာလဲ?\""}],
+      [{"en": "One of the workmen answered,","my": "အလုပ်သမားတစ်ယောက်က ပြန်ပြောတယ်"},{"en": "\"Your younger brother","my": "“မင်း ညီလေး"},{"en": "is back","my": "ပြန်ရောက်ပါပြီ"},{"en": "and your father","my": "မင်းအဖေ"},{"en": "is going to celebrate.\"","my": "အောင်ပွဲခံမယ်။\""}]
+    ]
+  ],
+  "6:8": [
+    [
+      [{"en": "Dan went","my": "ဒန်ချိုချို"},{"en": "to his father","my": "သူ့အဖေ"},{"en": "and said, \"Father,","my": "“အဘ"},{"en": "why are you","my": "မင်းဘာလို့လဲ"},{"en": "doing all this","my": "ဒါတွေအားလုံး လုပ်နေတယ်"},{"en": "for the naughty prodigal son?","my": "ညစ်ညမ်းသော သားငယ်အတွက်"}],
+      [{"en": "He deserves","my": "ထိုက်တန်တဲ့သူ"},{"en": "to be driven out.\"","my": "နှင်ထုတ်ရန်"}],
+      [{"en": "\"No, Dan,\"","my": "\"မဟုတ်ဘူး ဒန်\""},{"en": "said the father,","my": "အဘကလည်း"},{"en": "\"Yes, your brother","my": "\"ဟုတ်ကဲ့ အစ်ကို"},{"en": "was naughty but he","my": "မိုက်ပေမယ့် သူ"},{"en": "has repented","my": "နောင်တရပြီ"},{"en": "of his folly","my": "မိမိမိုက်မဲမှု"},{"en": "and has come back.","my": "ပြန်လာပါပြီ"}],
+      [{"en": "You","my": "ခင်ဗျား"},{"en": "lost a brother,","my": "ပျောက်တဲ့မောင်"},{"en": "and I","my": "နှင့် ငါ"},{"en": "lost a son,","my": "သားပျောက်"},{"en": "but now we","my": "ဒါပေမယ့် အခု ကျွန်တော်တို့"},{"en": "have found him.","my": "သူ့ကိုတွေ့ပြီ"}],
+      [{"en": "We should rejoice","my": "ဝမ်းမြောက်သင့်သည်"},{"en": "and celebrate.\"","my": "ဂုဏ်ပြုပါ။\""}]
+    ]
+  ],
+  "7:1": [
+    [
+      [{"en": "People normally have","my": "လူများ ပုံမှန် စားသုံးကြသည်"},{"en": "three meals a day","my": "တစ်နေ့သုံးနပ်"},{"en": "and between meals, they","my": "ထမင်းနပ်များကြားတွင်လည်း သူတို့က"},{"en": "eat something which","my": "တစ်ခုခု စားကြပြီး ထိုအစားအစာကို"},{"en": "is called a snack.","my": "သရေစာဟုခေါ်သည်","pronunciation": {"word": "snack","my": "စနက်ခ်"}}],
+      [{"en": "Most Myanmar local snacks","my": "မြန်မာအများစုသည် ဒေသထွက် အဆာပြေများ","pronunciation": {"word": "local","my": "လိုးကယ်လ်"}},{"en": "are made from rice","my": "ဆန်ဖြင့်ပြုလုပ်သည်"},{"en": "and glutinous rice.","my": "ကောက်ညှင်း"}],
+      [{"en": "Some of these","my": "ဤအရာအချို့"},{"en": "are traditionally","my": "ဘိုးစဉ်ဘောင်ဆက်"},{"en": "aromatic and lightly-prepared foods,","my": "အနံ့မွှေးပြီး ပေါ့ပေါ့ပါးပါး ပြင်ဆင်ထားတဲ့ အစားအစာတွေ"},{"en": "using a delicate balance","my": "သိမ်မွေ့သော ချိန်ခွင်လျှာကို အသုံးပြုခြင်း"},{"en": "of quick stir-frying,","my": "အမြန်မွှေကြော်"},{"en": "steaming, or boiling,","my": "ပြုတ်ခြင်း၊ သို့မဟုတ် ပြုတ်ခြင်း"},{"en": "supplemented with spices","my": "နံ့သာမျိုးဖြင့် ဖြည့်စွက်ပါ"},{"en": "and seasonings.","my": "ဟင်းခတ်အနှစ်"}],
+      [{"en": "One important point","my": "အရေးကြီးသောအချက်တစ်ချက်"},{"en": "to note","my": "မှတ်သားရန်"},{"en": "is that the style","my": "အဲဒါက စတိုင်လ်"},{"en": "of preparing","my": "ပြင်ဆင်ခြင်း"},{"en": "snacks may vary","my": "သရေစာများ ကွဲပြားနိုင်သည်"},{"en": "from region to region,","my": "ဒေသတစ်ခုမှ"},{"en": "and from culture","my": "နှင့် ယဉ်ကျေးမှုတို့မှ"},{"en": "to culture.","my": "ယဉ်ကျေးမှု"}]
+    ],
+    [
+      [{"en": "For instance,","my": "သာဓကအားဖြင့်"},{"en": "what we","my": "ကျွန်တော်တို့"},{"en": "know as mont-ti","my": "မွန့်တီအဖြစ်သိသည်"},{"en": "is available","my": "ရရှိနိုင်ပါသည်"},{"en": "in two varieties","my": "နှစ်မျိုးကွဲ"},{"en": "such as Mandalay mont-ti","my": "မန္တလေးမုတ်တိ"},{"en": "and Rakhine mont-ti.","my": "ရခိုင်မုတ်တိ"}]
+    ]
+  ],
+  "7:2": [
+    [
+      [{"en": "Rice noodles","my": "ထမင်းခေါက်ဆွဲ"},{"en": "in gravy (mont-hin-gah).","my": "အဆီအနှစ် (မုန့်ဟင်းခါး)"}],
+      [{"en": "Mont-hin-gah, rice noodles","my": "မုန့်ဟင်းခါး ထမင်းခေါက်ဆွဲ"},{"en": "in gravy,","my": "အဆီအနှစ်"},{"en": "is the most","my": "က အများဆုံး"},{"en": "popular Myanmar snack.","my": "နာမည်ကြီး မြန်မာ့သရေစာ","pronunciation": {"word": "snack","my": "စနက်ခ်"}}],
+      [{"en": "It","my": "အဲဒါ"},{"en": "can be taken","my": "ယူနိုင်ပါတယ်"},{"en": "as a snack","my": "သရေစာအဖြစ်","pronunciation": {"word": "snack","my": "စနက်ခ်"}},{"en": "as well","my": "လည်း"},{"en": "as a full meal.","my": "ဆွမ်းအပြည့်"}],
+      [{"en": "To make mont-hin-gah gravy,","my": "မုတ်-ဟင်-ဂါအရည်လုပ်ရန်"},{"en": "a variety","my": "မျိုးစုံ"},{"en": "of ingredients are required","my": "ပါဝင်ပစ္စည်းများ လိုအပ်ပါသည်"},{"en": "but the main ingredients","my": "အဓိကပါဝင်ပစ္စည်းများ"},{"en": "are fish,","my": "ငါးများမှာ"},{"en": "sliced pith","my": "လှီးထားသော ဖော့"},{"en": "of banana stem,","my": "ငှက်ပျောပင်စည်"},{"en": "roasted rice flour,","my": "ဆန်လှော်မှုန့်"},{"en": "roasted pea flour,","my": "ပဲလှော်မှုန့်"},{"en": "lemon grass, ginger,","my": "စပါးလင် ဂျင်း"},{"en": "onions, garlic, eggs","my": "ကြက်သွန်နီ ကြက်သွန်ဖြူဥ"},{"en": "and good quality fish sauce.","my": "အရည်အသွေးကောင်း ငါးငံပြာရည်"}]
+    ],
+    [
+      [{"en": "Roasted rice flour","my": "ဆန်မှုန့်"},{"en": "and roasted pea flour","my": "ပဲလှော်မှုန့်"},{"en": "thicken the mont-hin-gah gravy","my": "မွှန်ဂါအနှစ်ကို ထူအောင်တည်ပါ"},{"en": "whereas lemon grass","my": "စပါးလင်"},{"en": "and ginger give","my": "ဂျင်း ပေးလှူပါ"},{"en": "a zesty flavour","my": "စပ်ပြီး စားချင်စဖွယ် အရသာ"},{"en": "to it.","my": "အဲဒါကို"}]
+    ]
+  ],
+  "7:3": [
+    [
+      [{"en": "Many like","my": "တော်တော်များများကြိုက်တယ်"},{"en": "to have mont-hin-gah","my": "မွန်-ဟင်ဂါရှိရန်"},{"en": "with a variety","my": "မျိုးစုံနှင့်"},{"en": "of fritters","my": "ကြော်၏"},{"en": "such as gourd fritters (bu-thee-gyaw),","my": "ဘူးသီးကြော်ကဲ့သို့သော"},{"en": "pea fritters (pe-gyaw)","my": "ပဲကြော် (ပဲကြော်)"},{"en": "and deep-fried twisted","my": "လိမ်ကြော်"},{"en": "dough sticks (i-kyar-kwei).","my": "မုန့်စိမ်းချောင်း (အီကြာကွေး)"}],
+      [{"en": "Some people","my": "လူတချို့"},{"en": "like to eat mont-hin-gah","my": "မွန်-ဟင်ဂါ စားရတာ ကြိုက်တယ်"},{"en": "with coriander leaves,","my": "နံနံရွက်"},{"en": "a dash","my": "ဒက်ရှ်"},{"en": "of lime juice","my": "သံပုရာရည်"},{"en": "and roasted chilli powder.","my": "ငရုပ်သီးလှော်မှုန့်"}],
+      [{"en": "Shops selling mont-hin-gah","my": "မွန်-ဟင်ဂါ ရောင်းချသည့်ဆိုင်များ"},{"en": "can be found","my": "တွေ့နိုင်သည်"},{"en": "in any city,","my": "မည်သည့်မြို့"},{"en": "town and village","my": "မြို့ရွာ"},{"en": "in our country.","my": "ငါတို့နိုင်ငံမှာ"}],
+      [{"en": "In most alms-giving ceremonies,","my": "ဆွမ်းလှူပွဲအများစုတွင်"},{"en": "mont-hin-gah","my": "မွန်-ဟင်-ဂါ"},{"en": "is almost always","my": "အမြဲလိုလို"},{"en": "a must simply","my": "ရိုးရိုးရှင်းရှင်းပဲ လုပ်ရမယ်"},{"en": "because it","my": "ကြောင်နေလို့"},{"en": "is a preference","my": "သည် နှစ်ခြိုက်သည်"},{"en": "of both hosts","my": "နှစ်ဖက်လုံးဗိုလ်"},{"en": "and guests.","my": "နှင့် ဧည့်သည်"}]
+    ]
+  ],
+  "7:4": [
+    [
+      [{"en": "Steamed glutinous rice (kauk-hnyin-baung).","my": "ကောက်ညှင်းပေါင်း ( ကောက်ညှင်းပေါင်း )"}],
+      [{"en": "To make kauk-hnyin-baung,","my": "ကော့ကရိတ် - ဘောင်"},{"en": "glutinous rice","my": "ကောက်ညှင်း"},{"en": "is steamed.","my": "ပေါင်းထားသည်"}],
+      [{"en": "There are two kinds","my": "နှစ်မျိုးရှိပါတယ်"},{"en": "of glutinous rice:","my": "ကောက်ညှင်း"},{"en": "white and black.","my": "အဖြူအမည်း"}],
+      [{"en": "The black","my": "အနက်ရောင်"},{"en": "is delicious and crispy.","my": "အရသာရှိပြီး ကြွပ်"}],
+      [{"en": "It","my": "အဲဒါ"},{"en": "can be taken","my": "ယူနိုင်ပါတယ်"},{"en": "with boiled peas soaked","my": "ပဲပြုတ်စိမ်"},{"en": "in sesame oil,","my": "နှမ်းဆီ"},{"en": "or with a sprinkling","my": "သို့မဟုတ်ဖြန်းနှင့်"},{"en": "of shredded coconut","my": "အုန်းသီးကြေအောင်"},{"en": "and a pinch","my": "ဖြစ်တော့တယ်"},{"en": "of roasted brown sesame powder","my": "နှမ်းညိုထောင်း"},{"en": "with salt.","my": "ဆားနဲ့လား"}],
+      [{"en": "It","my": "အဲဒါ"},{"en": "goes equally well","my": "အညီအမျှ ကောင်းစွာ သွားသည်"},{"en": "with fried chicken","my": "ကြက်သားကြော်"},{"en": "or fried fish.","my": "သို့မဟုတ် ငါးကြော်"}],
+      [{"en": "City folks usually have","my": "မြို့သူမြို့သားများမှာ ရှိတတ်သည်"},{"en": "it as breakfast","my": "မနက်စာအဖြစ်"},{"en": "with hot coffee","my": "ကော်ဖီပူပူနဲ့"},{"en": "whereas people","my": "လူကြရင်တော့"},{"en": "in rural areas","my": "ကျေးလက်ဒေသ","pronunciation": {"word": "rural","my": "ရူးရယ်လ်"}},{"en": "prefer to have it","my": "ပိုကြိုက်တယ်"},{"en": "with plain green tea.","my": "ရိုးရိုး ရေနွေးကြမ်းနဲ့"}]
+    ]
+  ],
+  "7:5": [
+    [
+      [{"en": "Viscous glutinous snack (hta-ma-ne).","my": "ကောက်ညှင်းပျစ် (ထာ-မနီ)","pronunciation": {"word": "snack","my": "စနက်ခ်"}}],
+      [{"en": "Hta-ma-ne","my": "ထာ-မနီ"},{"en": "is a mixture","my": "အရောအနှော"},{"en": "of glutinous rice,","my": "ကောက်ညှင်း"},{"en": "roasted sesame seeds,","my": "နှမ်းလှော်"},{"en": "roasted peanuts,","my": "မြေပဲလှော်"},{"en": "coconut slices","my": "အုန်းချပ်"},{"en": "and a generous amount","my": "စေတနာ ပမာဏ","pronunciation": {"word": "generous","my": "ဂျဲနရပ်စ်"}},{"en": "of cooking oil.","my": "ဟင်းချက်ဆီ"}],
+      [{"en": "Flavoured with ginger,","my": "အရသာ ဂျင်း"},{"en": "hta-ma-ne goes well","my": "ထမနဲ ကောင်းကောင်းသွားမယ်"},{"en": "with the cold weather","my": "ရာသီဥတုအေးခဲ"},{"en": "of the harvest season.","my": "စပါးရိတ်သိမ်းရာသီ"}],
+      [{"en": "It is said","my": "ဟုဆိုသည်"},{"en": "that the word hta-ma-ne","my": "ပရမဏ ဟူသော စကားလုံး"},{"en": "comes from hnan-ma-ne;","my": "ဟန်မနီမှ ဆင်းသက်လာသည်"},{"en": "hnan in Myanmar","my": "မြန်မာနိုင်ငံမှာ"},{"en": "is sesame seeds","my": "နှမ်းစေ့"},{"en": "and ma-ne means","my": "မနဲ ဆိုသည်မှာ"},{"en": "large in amount.","my": "ကြီးမားသောပမာဏ"}],
+      [{"en": "The snack","my": "မုံ့","pronunciation": {"word": "snack","my": "စနက်ခ်"}},{"en": "is called hnan-ma-ne","my": "နှမ်းမနဲဟု ခေါ်သည်"},{"en": "because a large amount","my": "ပမာဏကြီးသောကြောင့်"},{"en": "of sesame seeds","my": "နှမ်းစေ့"},{"en": "is required","my": "လိုအပ်ပါသည်"},{"en": "to make it.","my": "ကြောင်"}]
+    ],
+    [
+      [{"en": "Though it","my": "ခိခိ"},{"en": "is available in markets","my": "စျေးကွက်များတွင်ရရှိနိုင်ပါသည်"},{"en": "all the year round,","my": "တစ်နှစ်ပတ်လုံး"},{"en": "it is regularly","my": "ပုံမှန်"},{"en": "made in Ta-bo-dwe,","my": "တာဘိုဒွမြို့"},{"en": "the eleventh month","my": "ဒသမလ"},{"en": "of the Myanmar calendar which","my": "မြန်မာပြက္ခဒိန်၏"},{"en": "falls in February.","my": "ဖေဖော်ဝါရီလတွင်ကျရောက်သည်"}],
+      [{"en": "At such a time,","my": "ဒီလောက်အချိန်"},{"en": "hta-ma-ne-making competitions","my": "ပထမမနီ-လုပ်ပြိုင်ပွဲများ"},{"en": "are held","my": "ကျင်းပကြသည်"},{"en": "in many parts","my": "အပိုင်းများစွာ"},{"en": "of the country","my": "နိုင်ငံ"},{"en": "to celebrate","my": "ဂုဏ်ပြုပွဲ"},{"en": "the harvest festival.","my": "စပါးရိတ်သိမ်းပွဲတော်"}]
+    ]
+  ],
+  "7:6": [
+    [
+      [{"en": "The competition","my": "ပြိုင်ပွဲ"},{"en": "is like a big gathering","my": "စုဝေးမှုကြီးတစ်ခုလိုပါပဲ"},{"en": "because many hands","my": "လက်ထဲမှာလည်း ရှိလို့"},{"en": "are needed","my": "လိုအပ်နေပါသည်"},{"en": "to get perfect hta-ma-ne.","my": "ပြီးပြည့်စုံသော သမာသမတ်ကို ရရှိရန်"}],
+      [{"en": "Perfect hta-ma-ne requires","my": "ပြီးပြည့်စုံသော ထမနဲ လိုအပ်သည်"},{"en": "both a well-balanced proportion","my": "အချိုးညီညီ နှစ်မျိုးလုံး"},{"en": "of the ingredients","my": "ပါဝင်ပစ္စည်းများ"},{"en": "and cooperative strength","my": "သမဝါယမအင်အား"},{"en": "of the team members.","my": "အဖွဲ"}]
+    ]
+  ],
+  "7:7": [
+    [
+      [{"en": "Darby-and-Joan Myanmar","my": "ဒါဘီနှင့် ဂျုံး မြန်မာ"},{"en": "mini pancakes (mont-lin-ma-yar).","my": "ပန်ကိတ်အသေး (မိုင်းလင်း-မယာ)"}],
+      [{"en": "A popular Myanmar street food","my": "လူကြိုက်များသော မြန်မာ့ လမ်းဘေးအစားအစာ"},{"en": "with a rather","my": "တစ်ယောက်နဲ့ တစ်ယောက် ပြေတယ်"},{"en": "unusual name is mont-lin-ma-yar.","my": "ထူးထူးခြားခြား နာမည်က မုတ်လင်-မယာ"}],
+      [{"en": "Literally, the word","my": "စာသားအရ စကားလုံး"},{"en": "means husband-and-wife pancakes.","my": "လင်မယား ပန်ကိတ်ကို ဆိုလိုသည်"}],
+      [{"en": "Like most Myanmar snacks,","my": "မြန်မာအဆာပြေ အများစုလိုပဲ"},{"en": "rice is used","my": "ထမင်းသုံးသည်"},{"en": "as the main ingredient","my": "အဓိကပါဝင်ပစ္စည်းအဖြစ်"},{"en": "to make this.","my": "ဒီလိုဖြစ်အောင်"}],
+      [{"en": "It is made","my": "ပြုလုပ်ထားသည်"},{"en": "from rice batter","my": "ဆန်မုန့်မှ"},{"en": "in the form","my": "ပုံစံ"},{"en": "of two small hemispheres,","my": "သေးငယ်သော စက်လုံးခြမ်းများ နှစ်ခု၏"},{"en": "each","my": "စီ"},{"en": "facing the other","my": "မျက်နှာချင်းဆိုင်"},{"en": "forming a loving couple.","my": "မေတ္တာဖွဲ့ စုံတွဲ"}],
+      [{"en": "It is eaten","my": "အဲဒါစားတယ်"},{"en": "with roasted sesame powder","my": "နှမ်းလှော်ထောင်း"},{"en": "with salt","my": "ဆားဖြင့်နယ်ပါ"},{"en": "and boiled green peas.","my": "ပဲတီစိမ်းပြုတ်"}],
+      [{"en": "Some people","my": "လူတချို့"},{"en": "put coconut milk","my": "အုန်းနို့ထည့်ပါ"},{"en": "in the mixing batter","my": "ရောစပ်ထားသော မုန့်နှစ်"},{"en": "and some prepare","my": "နှင့်အချို့ပြင်ဆင်ပါ"},{"en": "the mini pancakes","my": "အဆိုပါ မုန့်ပြားဝိုင်းငယ်များ"},{"en": "with a quail egg","my": "ငုံးဥနှင့်"},{"en": "in each hemisphere.","my": "ကမ္ဘာတစ်ခြမ်းစီ"}]
+    ],
+    [
+      [{"en": "Mont-lin-ma-yar","my": "မန္တန်-မယာ"},{"en": "is a popular snack sold","my": "လူကြိုက်များရောင်းတဲ့ သရေစာပါ","pronunciation": {"word": "snack","my": "စနက်ခ်"}},{"en": "at the food stalls","my": "အစားအသောက်ဆိုင်များတွင်"},{"en": "of pagoda festivals.","my": "ဘုရားပွဲတော်များ"}],
+      [{"en": "However, it","my": "သို့ရာတွင်"},{"en": "is available anytime,","my": "အချိန်မရွေးရနိုင်"},{"en": "anywhere and liked","my": "ကြိုက်တယ်ဗျား"},{"en": "by all Myanmar people","my": "မြန်မာနိုင်ငံသားအားလုံး"},{"en": "— young","my": "— လူငယ်"},{"en": "and old —","my": "နှင့်အဟောင်း —"},{"en": "because it","my": "ကြောင်နေလို့"},{"en": "is delicious, nutritious","my": "အရသာ၊အာဟာရ","pronunciation": {"word": "nutritious","my": "နျူထရစ်ရှပ်စ်"}},{"en": "and not costly","my": "ငွေကုန်ကြေးကျမခံပါနဲ့"},{"en": "to make.","my": "လုပ်ဖြစ်အောင်လုပ်"}]
+    ]
+  ],
+  "7:8": [
+    [
+      [{"en": "Gourd fritters (bu-thee-gyaw).","my": "ဘူးသီးကြော် (ဘူးသီးကြော်)"}],
+      [{"en": "To prepare gourd fritters,","my": "ဘူးသီးကြော်များ ပြင်ဆင်ရန်"},{"en": "tender gourd chips","my": "ဘူးသီးကြော်"},{"en": "dipped in rice batter","my": "ဆန်မုန့်နှစ်နှစ်"},{"en": "are fried until they","my": "ကြော်သည်အထိ ကြော်ပါ"},{"en": "become golden brown.","my": "ရွှေအိုရောင်ဖြစ်လာသည်"}],
+      [{"en": "It","my": "အဲဒါ"},{"en": "is a tradition","my": "အစဉ်အလာတစ်ခုဖြစ်သည်"},{"en": "of Myanmar","my": "မြန်မာ"},{"en": "to eat bu-thee-gyaw","my": "ဘူးသီးကြော် စားဖို့"},{"en": "together with lettuce","my": "ဆလတ်နှင့်တွဲ"},{"en": "and a sauce made","my": "ငံပြာရည်နဲ့ လုပ်ထားတာ"},{"en": "from tamarind pulp","my": "မန်ကျည်းပျော့ဖတ်"},{"en": "in which","my": "ဘယ်ဟာလဲ"},{"en": "crushed chillies","my": "ထောင်းထားသော ငရုတ်သီးတောင့်"},{"en": "and garlic are mixed.","my": "ကြက်သွန်ဖြူ ရောမွှေပါ"}],
+      [{"en": "A plate","my": "တစ်ပန်းကန်"},{"en": "of bu-thee-gyaw with lettuce","my": "ဆလတ်ရွက်နဲ့ ဘူသီလေး"},{"en": "on the side,","my": "စောင်း"},{"en": "with a bowl","my": "ပန်းကန်လုံးနှင့်"},{"en": "of tamarind sauce","my": "မန်ကျည်းငံပြာရည်"},{"en": "to be taken","my": "ခေါ်ဆောင်ရန်"},{"en": "with a cup","my": "ခွက်တစ်ခုနှင့်"},{"en": "of plain green tea","my": "ရိုးရိုး ရေနွေးကြမ်း"},{"en": "is hard to resist.","my": "ခုခံရန် ခဲယဉ်းသည်"}]
+    ],
+    [
+      [{"en": "Bu-thee-gyaw","my": "ဘူးသီးကြော်"},{"en": "is available anytime","my": "အချိန်မရွေးရနိုင်သည်"},{"en": "and almost everywhere","my": "နေရာတိုင်းလိုလို"},{"en": "in Myanmar.","my": "မြန်မာနိုင်ငံတွင်"}],
+      [{"en": "There is","my": "ရှိသည်"},{"en": "always an abundance","my": "အမြဲများပြားသော"},{"en": "of shops selling bu-thee-gyaw","my": "ဘူသီးရောင်းဆိုင်များ"},{"en": "in the food stalls","my": "ထမင်းဆိုင်"},{"en": "of any pagoda festivals","my": "မည်သည့်ဘုရားပွဲတော်များ"},{"en": "throughout the country.","my": "မြန်မာပြည်အနှံ့"}],
+      [{"en": "There are indeed","my": "အမှန်တကယ်ရှိတယ်"},{"en": "many other snacks,","my": "အခြားသော အဆာပြေ"},{"en": "namely hsa-nwin-ma-kin,","my": "အမည်ရ ဦးဇနဝင်း-မ-ခင်"},{"en": "mont-pyit-tha-let, mont-lone-ye-baw, ye-mont,","my": "မုတ် ပစ်သလက်, မုန့်လုံးရေပေါ်, ရေမုန့်"},{"en": "mont-hsi-gyaw, mont-kywea-thea, etc.","my": "မုတ်ဆိုင်းကြီး၊ မုတ်ကြီးဘုရား စသဖြင့်"}],
+      [{"en": "Each","my": "စီ"},{"en": "of these snacks has","my": "အဲဒီအဆာပြေတွေရှိတယ်"},{"en": "its own unique taste.","my": "၎င်း၏ကိုယ်ပိုင်ထူးခြားသောအရသာ"}],
+      [{"en": "The reason","my": "အကြောင်းပြချက်"},{"en": "why Myanmar snacks","my": "ဘာကြောင့် မြန်မာ့အဆာပြေ"},{"en": "are widely known","my": "သိနေပါတယ်"},{"en": "is simply because they","my": "က သူတို့ရှိလို့"},{"en": "are delicious","my": "အရသာရှိတယ်"},{"en": "and not too costly.","my": "ငွေကုန်ကြေးကျလည်း မများဘူး"}]
+    ]
+  ],
+  "8:1": [
+    [
+      [{"en": "All living things","my": "သက်ရှိအားလုံးသည်"},{"en": "need food.","my": "အစာ လိုအပ်သည်"}],
+      [{"en": "Plants","my": "အပင်"},{"en": "are living things,","my": "သတ္တဝါတို့သည်"},{"en": "so they","my": "ဒါ သူတို့"},{"en": "need food.","my": "အစာ လိုအပ်သည်"}],
+      [{"en": "The question is:","my": "မေးခွန်းမှာ-"},{"en": "\"Where do plants","my": "“အပင်တွေ ဘယ်မှာလဲ"},{"en": "get their food from?\"","my": "သူတို့ဆီက အစားအစာတွေ ယူမလား?\""}],
+      [{"en": "Well, plants","my": "အင်း အပင်"},{"en": "make their own food","my": "သူတို့ကိုယ်ပိုင်အစားအစာလုပ်ပါ"},{"en": "by using carbon dioxide","my": "ကာဗွန်ဒိုင်အောက်ဆိုဒ်ကို အသုံးပြု","pronunciation": {"word": "carbon dioxide","my": "ကာဗွန် ဒိုင်အောက်ဆိုက်"}},{"en": "from the air","my": "လေထဲမှ"},{"en": "and water","my": "ရေ"},{"en": "from the soil","my": "မြေဆီလွှာ"},{"en": "in the presence","my": "အထံ၌"},{"en": "of sunlight as they","my": "နေရောင်ခြည်၏အဖြစ်"},{"en": "possess green pigments.","my": "အစိမ်းရောင် ရောင်ခြယ်ဓာတ်များ ပါဝင်သည်","pronunciation": {"word": "pigments","my": "ပစ်ဂ်မန့်(စ်)"}}],
+      [{"en": "Animals,","my": "တိရစ္ဆာန်များ"},{"en": "on the other hand,","my": "အခြားတစ်ဖက်တွင်"},{"en": "cannot make","my": "မလုပ်နိုင်ဘူး"},{"en": "their own food,","my": "ကိုယ့်အစားအစာ"},{"en": "so they","my": "ဒါ သူတို့"},{"en": "must eat plants","my": "အပင်စားရမယ်"},{"en": "or other living things.","my": "သို့မဟုတ် အခြားသော သက်ရှိများ"}]
+    ],
+    [
+      [{"en": "For example, grass","my": "ဥပမာ မြက်ပင်"},{"en": "grows in a field,","my": "လယ်ကွင်း"},{"en": "and we all","my": "ငါတို့အားလုံး"},{"en": "know that \"rabbits","my": "” ယုန်"},{"en": "eat grass,","my": "မြက်စား"},{"en": "and hawks","my": "သိမ်းငှက်"},{"en": "eat rabbits.\"","my": "ယုန်ကိုစားပါ"}],
+      [{"en": "Now, we","my": "အခု ကျွန်တော်တို့"},{"en": "may rewrite that sentence","my": "ထိုဝါကျကို ပြန်ရေးနိုင်သည်"},{"en": "in the passive voice,","my": "ခံရသူကို ကတ္တားထားသော ဝါကျပုံစံ မှာ"},{"en": "and we","my": "ကျွန်တော်တို့"},{"en": "will get: \"grass","my": "မြက်ရလိမ့်မည်"},{"en": "is eaten by rabbits,","my": "ယုန်ကစား"},{"en": "and rabbits","my": "ယုန်"},{"en": "are eaten by hawks.\"","my": "သိမ်းငှက်တွေ စားတယ်။\""}],
+      [{"en": "That","my": "အဲဒါ"},{"en": "is an example","my": "ဥပမာ"},{"en": "of a simple food chain.","my": "ရိုးရှင်းသောအစားအစာကွင်းဆက်"}],
+      [{"en": "Now, instead of writing","my": "အခုရေးမယ့်အစား"},{"en": "a full sentence,","my": "ဝါကျအပြည့်အစုံ"},{"en": "let us use","my": "သုံးကြကုန်အံ့"},{"en": "an arrow (→)","my": "မြှားတစ်စင်း (→)"},{"en": "to show \"what","my": "\"ဘာလဲ"},{"en": "is eaten by what.\"","my": "ဘာနဲ့စားလဲ။\""}]
+    ],
+    [
+      [{"en": "Then we get","my": "ဒါဆို ငါတို့ရပြီ"},{"en": "a simple diagram","my": "ရိုးရိုးကားချပ်"},{"en": "of a simple food chain","my": "ရိုးရှင်းသောအစားအစာကွင်းဆက်"},{"en": "like this:","my": "ဤကဲ့သို့"},{"en": "grass →","my": "မြက် →"},{"en": "rabbit → hawk","my": "ယုန် → သိမ်းငှက်"}]
+    ]
+  ],
+  "8:2": [
+    [
+      [{"en": "Now, instead","my": "အခု အစား"},{"en": "of writing \"grass","my": "\"မြက်ခင်းပြင်\" လို့ ရေးထားတယ်"},{"en": "is eaten by cows","my": "နွားတွေစားတယ်"},{"en": "and cows are eaten","my": "နွားတွေစားတယ်"},{"en": "by tigers,\" we","my": "ကျားတွေက “ငါတို့"},{"en": "may use","my": "သုံးနိုင်သည်"},{"en": "a simple diagram","my": "ရိုးရိုးကားချပ်"},{"en": "like this:","my": "ဤကဲ့သို့"},{"en": "grass →","my": "မြက် →"},{"en": "cow → tiger","my": "နွားကို ကျားက စားသည်"}]
+    ]
+  ],
+  "8:3": [
+    [
+      [{"en": "To understand better,","my": "နားလည်အောင်"},{"en": "let us","my": "စို့"},{"en": "take a little","my": "နည်းနည်းကြာတယ်"},{"en": "larger food chain","my": "ပိုကြီးတဲ့ အစာကွင်းဆက်"},{"en": "where \"grass","my": "“မြက်ခင်းရှိရာ"},{"en": "is eaten by grasshoppers,","my": "နှံကောင်စားသည်"},{"en": "and grasshoppers by frogs,","my": "နှံကောင်ကိုလည်း ဖားက စားသည်"},{"en": "and frogs by snakes,","my": "မြွေဖြင့် ဖား"},{"en": "and snakes by hawks.\"","my": "နှင့် သိမ်းငှက်ဖြင့်မြွေ"}],
+      [{"en": "A simple diagram","my": "ရိုးရိုးကားချပ်"},{"en": "for that will be:","my": "အဲဒါက-"},{"en": "grass → grasshopper","my": "မြက် → နှံကောင်"},{"en": "→ frog →","my": "→ ဖား →"},{"en": "snake → hawk.","my": "မြွေ → သိမ်းငှက်"}],
+      [{"en": "But when the hawks","my": "ဒါပေမဲ့ သိမ်းငှက်က ဘယ်အချိန်လဲ"},{"en": "die one day,","my": "သေတစ်နေ့"},{"en": "their bodies","my": "သူတို့ကောင်"},{"en": "fall to earth,","my": "မြေကြီးပေါ်ကျ"},{"en": "and they","my": "သူတို့"},{"en": "are eaten","my": "စားကြသည်"},{"en": "by ants and bacteria.","my": "ပုရွက်ဆိတ်များနှင့် ဘက်တီးရီးယားများက","pronunciation": {"word": "bacteria","my": "ဘက်တီးရီးယား"}}],
+      [{"en": "Their bodies then","my": "သူတို့ ကောင် ပီး"},{"en": "decompose and become","my": "ပြိုကွဲပြီး ဖြစ်လာသည်"},{"en": "nutrients for plants.","my": "အပင်များအတွက် အာဟာရဓာတ်","pronunciation": {"word": "nutrients","my": "နူးထရီယန့်(စ်)"}}]
+    ],
+    [
+      [{"en": "Study the diagram","my": "ပုံကြမ်းကို လေ့လာပါ"},{"en": "to understand","my": "နားလည်ရန်"},{"en": "the food chain.","my": "အစာကွင်းဆက်"}],
+      [{"en": "(Diagram labels:","my": "(ပုံကြမ်း အညွှန်းများ-"},{"en": "snake, hawk, frog,","my": "မြွေ၊သိမ်းငှက်၊ဖား"},{"en": "grasshopper, grass, nutrients,","my": "နှံကောင်၊မြက်၊အာဟာရ","pronunciation": {"word": "nutrients","my": "နူးထရီယန့်(စ်)"}},{"en": "dead body of hawk,","my": "သိမ်းငှက်အသေကောင်"},{"en": "ants and bacteria)","my": "ပုရွက်ဆိတ်နှင့် ဘက်တီးရီးယား)","pronunciation": {"word": "bacteria","my": "ဘက်တီးရီးယား"}}]
+    ]
+  ],
+  "8:4": [
+    [
+      [{"en": "Birds such as vultures","my": "လင်းတ အစရှိသော ငှက်များ"},{"en": "and crows,","my": "ကျီးကန်း"},{"en": "and animals","my": "တိရစ္ဆာန်"},{"en": "such as hyenas","my": "ဟိုင်အီးနား တောခွေးများ ကဲ့သို့သော","pronunciation": {"word": "hyenas","my": "ဟိုင်အီးနာ(ဇ်)"}},{"en": "and jackals","my": "မြေခွေး"},{"en": "are called scavengers.","my": "အသေကောင်စား သတ္တဝါများ ဟုခေါ်ကြသည်","pronunciation": {"word": "scavengers","my": "စကဲဗင်ဂျာ(ဇ်)"}}],
+      [{"en": "These birds and animals","my": "ဤငှက်များနှင့်တိရစ္ဆာန်များ"},{"en": "eat the remains","my": "အကြွင်းကိုစားပါ"},{"en": "of what other animals","my": "အဘယ်သို့နည်း"},{"en": "have killed and eaten.","my": "သတ်စားပြီ"}],
+      [{"en": "In fact, vultures","my": "တကယ်တော့ လင်းတ"},{"en": "eat even","my": "စားပင်"},{"en": "the rotting flesh","my": "အသားပုပ်"},{"en": "of dead animals.","my": "အသေကောင်"}],
+      [{"en": "Thus, what these scavengers","my": "ထို့ကြောင့် ဤ အမှိုက်သမားများသည် အဘယ်နည်း","pronunciation": {"word": "scavengers","my": "စကဲဗင်ဂျာ(ဇ်)"}},{"en": "do is a kind","my": "လုပ်တာက တစ်မျိုး"},{"en": "of cleaning up job.","my": "သန့်ရှင်းရေးအလုပ်"}],
+      [{"en": "However, there","my": "သို့သော်"},{"en": "are still bones","my": "အရိုးတွေပဲ ရှိသေးတာ"},{"en": "and tiny pieces","my": "သေးငယ်သောအပိုင်းပိုင်း"},{"en": "of flesh left behind","my": "ကျန်ရစ်သောအသား"},{"en": "when the scavengers","my": "အမှိုက်ပစ်သောအခါ","pronunciation": {"word": "scavengers","my": "စကဲဗင်ဂျာ(ဇ်)"}},{"en": "have eaten","my": "စားပြီးပြီ"},{"en": "and gone away.","my": "ဝေးသွားပြီ"}]
+    ]
+  ],
+  "8:5": [
+    [
+      [{"en": "After the scavengers,","my": "အမှိုက်ပစ်သူများနောက်","pronunciation": {"word": "scavengers","my": "စကဲဗင်ဂျာ(ဇ်)"}},{"en": "come ants","my": "သနပ်ခါး လာပါ"},{"en": "and other insects","my": "အခြားအင်းဆက်များ"},{"en": "to eat up whatever","my": "ဘာပဲစားစား"},{"en": "is left behind.","my": "နောက်ကျကျန်ခဲ့တယ်"}],
+      [{"en": "Then, come the decomposers.","my": "ထို့နောက် ပြိုကွဲသူများ ပေါ်လာသည်","pronunciation": {"word": "decomposers","my": "ဒီကမ်ပိုဇာ(ဇ်)"}}],
+      [{"en": "These are bacteria","my": "ဒါတွေက ဘက်တီးရီးယားတွေပါ","pronunciation": {"word": "bacteria","my": "ဘက်တီးရီးယား"}},{"en": "and fungi,","my": "မှို","pronunciation": {"word": "fungi","my": "ဖန်ဂိုင်"}},{"en": "and they change","my": "ပြောင်းလဲသွားကြတယ်"},{"en": "all rotting flesh","my": "အသားပုပ်"},{"en": "and bones into nutrients.","my": "အရိုးများကို အာဟာရဖြစ်စေသည်","pronunciation": {"word": "nutrients","my": "နူးထရီယန့်(စ်)"}}],
+      [{"en": "We can, therefore,","my": "ထို့ကြောင့်"},{"en": "say that decomposers","my": "ပြိုကွဲသည်ဟု ဆိုရမည်","pronunciation": {"word": "decomposers","my": "ဒီကမ်ပိုဇာ(ဇ်)"}},{"en": "do the final","my": "နောက်ဆုံးလုပ်ပါ"},{"en": "cleaning up work.","my": "သန့်ရှင်းရေးအလုပ်"}],
+      [{"en": "For this reason,","my": "ဒီအတွက်ကြောင့်,"},{"en": "they are sometimes","my": "တခါတရံ"},{"en": "called \"garbage collectors\".","my": "\"အမှိုက်ကောက်သူ\" ဟုခေါ်သည်"}],
+      [{"en": "And when plants","my": "အပင်တွေ လဲလိုက်တာ"},{"en": "eat these nutrients, they","my": "ဒီအာဟာရကို စားကြပါ","pronunciation": {"word": "nutrients","my": "နူးထရီယန့်(စ်)"}},{"en": "start the food chain","my": "အစားအသောက်ကွင်းဆက်ကို စတင်ပါ"},{"en": "all over again.","my": "လုံးပြန်ပြီ"}],
+      [{"en": "Study the diagram","my": "ပုံကြမ်းကို လေ့လာပါ"},{"en": "to get","my": "ရယူရန်"},{"en": "a clear picture","my": "ကြည်လင်သောရုပ်ပုံလွှာ"},{"en": "of a food chain.","my": "အစာကွင်းဆက်တစ်ခု"}]
+    ],
+    [
+      [{"en": "(Diagram labels: tiger,","my": "ပုံပါ အညွှန်းများ၊ ကျား"},{"en": "dead body, cow,","my": "သေကောင် နွား"},{"en": "grass, scavengers (vultures,","my": "မြက်၊ အမှိုက်ပစ်သူများ (လင်းတ","pronunciation": {"word": "scavengers","my": "စကဲဗင်ဂျာ(ဇ်)"}},{"en": "crows, hyenas,","my": "ကျီးကန်းများ","pronunciation": {"word": "hyenas","my": "ဟိုင်အီးနာ(ဇ်)"}},{"en": "etc.), decomposers (bacteria","my": "စသည်တို့) ၊ အပျက်အစီးများ (ဘက်တီးရီးယား","pronunciation": {"word": "decomposers","my": "ဒီကမ်ပိုဇာ(ဇ်)"}},{"en": "and fungi), nutrients)","my": ") အာဟာရ) မှို","pronunciation": {"word": "nutrients","my": "နူးထရီယန့်(စ်)"}}]
+    ]
+  ],
+  "8:6": [
+    [
+      [{"en": "Moreover, some food chains","my": "ထို့အပြင် အချို့သော စားသောက်ကုန်များ"},{"en": "are connected","my": "ချိတ်ဆက်နေကြသည်"},{"en": "with many other food chains.","my": "အခြားသော အစားအသောက်ဆိုင်များစွာနှင့်"}],
+      [{"en": "This connection","my": "ဤချိတ်ဆက်မှု"},{"en": "of food chains","my": "ရိက္ခာကွင်းဆက်"},{"en": "is called","my": "ဟုခေါ်သည်"},{"en": "a food web.","my": "မု က်"}],
+      [{"en": "For example, squirrels","my": "ဥပမာ ရှဥ့်"},{"en": "eat nuts.","my": "အခွံမာသီးစားပါ"}],
+      [{"en": "Then, these squirrels","my": "ဒါဆို ဒီရှဥ့်"},{"en": "become food","my": "အစာဖြစ်လာသည်"},{"en": "for hawks, owls,","my": "သိမ်းငှက်၊ ဇီးကွက်တွေအတွက်"},{"en": "or foxes.","my": "သို့မဟုတ် မြေခွေး"}],
+      [{"en": "And when hawks,","my": "ထိုအခါ သိမ်းငှက်"},{"en": "owls and foxes die,","my": "ဇီးကွက် နှင့် မြေခွေးများ သေဆုံး"},{"en": "their dead bodies","my": "သူတို့သေကောင်"},{"en": "become food for scavengers.","my": "အမှိုက်သမားများအတွက် အစာဖြစ်လာသည်","pronunciation": {"word": "scavengers","my": "စကဲဗင်ဂျာ(ဇ်)"}}],
+      [{"en": "What the scavengers","my": "အမှိုက်ပစ်သူတွေ ဘာလဲ","pronunciation": {"word": "scavengers","my": "စကဲဗင်ဂျာ(ဇ်)"}},{"en": "leave behind becomes","my": "ချန်ထားရစ်သူ ဖြစ်လာသည်"},{"en": "food for decomposers.","my": "ဆွေးမြေ့သူများအတွက် အစာ","pronunciation": {"word": "decomposers","my": "ဒီကမ်ပိုဇာ(ဇ်)"}}],
+      [{"en": "These decomposers change","my": "ဤအပျက်အစီးများသည် ပြောင်းလဲသွားသည်","pronunciation": {"word": "decomposers","my": "ဒီကမ်ပိုဇာ(ဇ်)"}},{"en": "everything into nutrients.","my": "အရာရာကို အာဟာရဖြစ်အောင်","pronunciation": {"word": "nutrients","my": "နူးထရီယန့်(စ်)"}}],
+      [{"en": "Then, nutrients become","my": "ဒါမှ အာဟာရဖြစ်လာမယ်","pronunciation": {"word": "nutrients","my": "နူးထရီယန့်(စ်)"}},{"en": "food for plants,","my": "အပင်များအတွက် အစာ"},{"en": "and the food chain","my": "အစားအသောက်ကွင်းဆက်"},{"en": "starts again.","my": "ပြန်စတင်သည်"}]
+    ],
+    [
+      [{"en": "(Diagram labels:","my": "(ပုံကြမ်း အညွှန်းများ-"},{"en": "hawk, snake,","my": "သိမ်းငှက် မြွေ"},{"en": "owl, frog, fox,","my": "ဇီးကွက်၊ဖား၊မြေခွေး"},{"en": "dead body, rabbit,","my": "သေကောင် ယုန်"},{"en": "grasshopper, squirrel, scavengers","my": "နှံကောင်၊ရှဉ့်၊ပမ်းစား","pronunciation": {"word": "scavengers","my": "စကဲဗင်ဂျာ(ဇ်)"}},{"en": "eat the dead body","my": "အသေကောင်ကိုစား"},{"en": "and decomposers turn it","my": "နှင့် ပြိုကွဲသူများသည် လှည့်ပတ်သည်","pronunciation": {"word": "decomposers","my": "ဒီကမ်ပိုဇာ(ဇ်)"}},{"en": "into nutrients, grass,","my": "အာဟာရထဲသို့ မြက်","pronunciation": {"word": "nutrients","my": "နူးထရီယန့်(စ်)"}},{"en": "plants / nuts, nutrients)","my": "အပင်/အခွံမာသီး) အာဟာရ","pronunciation": {"word": "nutrients","my": "နူးထရီယန့်(စ်)"}}]
+    ]
+  ],
+  "8:7": [
+    [
+      [{"en": "The food web","my": "မု က်"},{"en": "above is just","my": "အပေါ်က သက်သက်ပါ"},{"en": "a sample that","my": "နမူနာဆိုလို့"},{"en": "shows only a few","my": "အနည်းငယ်မျှသာ ပြသသည်"},{"en": "of the food chains","my": "ရိက္ခာကွင်းဆက်"},{"en": "that may exist","my": "တည်ရှိစေသော"},{"en": "in one small area.","my": "သေးငယ်သောနေရာတစ်ခု၌"}],
+      [{"en": "A complete food web","my": "အစားအသောက် အပြည့်အစုံ"},{"en": "might include 50 or","my": "တွင် ၅၀ သို့မဟုတ်"},{"en": "more living things.","my": "သက်ရှိများ ပိုများသည်"}]
+    ]
+  ],
+  "9:1": [
+    [
+      [{"en": "A. Climate change","my": "က။ ရာသီဥတု ပြောင်းလဲမှု"},{"en": "is simply:","my": "ရိုးရိုးပြောရလျှင်"},{"en": "change in climate.","my": "ရာသီဥတုပြောင်းလဲမှု"}],
+      [{"en": "What we","my": "ကျွန်တော်တို့"},{"en": "should understand here","my": "ဒီနေရာမှာ နားလည်သင့်တယ်"},{"en": "is that climate","my": "အဲဒါ ရာသီဥတု"},{"en": "as used","my": "အဖြစ်အသုံးပြုသည်"},{"en": "in the title","my": "ခေါင်းစဉ်၌"},{"en": "of this lesson","my": "ဤသင်ခန်းစာ"},{"en": "refers not to the climate","my": "ရာသီဥတုကို မဆိုလိုပါ"},{"en": "of any particular country","my": "မည်သည့်နိုင်ငံ"},{"en": "or part","my": "သို့မဟုတ် တစ်စိတ်တစ်ပိုင်း"},{"en": "of the world.","my": "ကမ္ဘာ၏"}],
+      [{"en": "It refers","my": "ရည်ညွှန်းသည်"},{"en": "to the entire climate","my": "ရာသီဥတုတစ်ခုလုံး"},{"en": "of this earth","my": "ဤကမ္ဘာမြေ"},{"en": "of ours.","my": "ငါတို့၏"}],
+      [{"en": "It","my": "အဲဒါ"},{"en": "means the climate","my": "ရာသီဥတုကို ဆိုလိုသည်"},{"en": "of the whole world","my": "တကမ္ဘာလုံး၏"},{"en": "is changing.","my": "ပြောင်းလဲနေတယ်"}],
+      [{"en": "To be specific,","my": "တိတိကျကျပြောရလျှင်"},{"en": "the average temperature","my": "ပျမ်းမျှအပူချိန်"},{"en": "of the earth","my": "မြေကြီး"},{"en": "is rising,","my": "များနေပါတယ်"},{"en": "slowly and steadily.","my": "ဖြေးဖြေးမှန်မှန်"}]
+    ],
+    [
+      [{"en": "And our earth","my": "ငါတို့မြေကြီး"},{"en": "is getting warmer","my": "ပိုပူလာသည်"},{"en": "and warmer","my": "ပိုပူသည်"},{"en": "from year to year.","my": "တစ်နှစ်ထက်တစ်နှစ်"}],
+      [{"en": "This phenomenon,","my": "ဤဖြစ်စဉ်"},{"en": "or happening,","my": "သို့မဟုတ် ဖြစ်ပျက်"},{"en": "is called global warming.","my": "ကမ္ဘာကြီးပူနွေးလာမှုဟုခေါ်သည်"}]
+    ]
+  ],
+  "9:2": [
+    [
+      [{"en": "B. Climatologists,","my": "ခ။ ရာသီဥတုဗေဒပညာရှင်များ","pronunciation": {"word": "Climatologists","my": "ကလိုင်မတော်လဂျစ်စ်တ်စ်"}},{"en": "scientists who","my": "သိပ္ပံပညာရှင် ဘယ်သူလဲ"},{"en": "carry out scientific studies","my": "သိပ္ပံနည်းကျ လေ့လာမှုများ ဆောင်ရွက်သည်"},{"en": "of general weather conditions,","my": "အထွေထွေရာသီဥတုအခြေအနေ"},{"en": "say that greenhouse gases","my": "ဖန်လုံအိမ်ဓာတ်ငွေ့ ဟုဆိုသည်","pronunciation": {"word": "greenhouse gases","my": "ဂရင်းဟောက်စ် ဂဲဆစ်ဇ်"}},{"en": "(carbon dioxide,","my": "(ကာဗွန်ဒိုင်အောက်ဆိုဒ်","pronunciation": {"word": "carbon dioxide","my": "ကာဗွန် ဒိုင်အောက်ဆိုက်"}},{"en": "methane, nitrous oxide,","my": "မီသိန်း နိုက်ထရပ်အောက်ဆိုဒ်"},{"en": "ozone, fluorinated compounds,","my": "အိုဇုန်း၊ ဖလိုရင်းပါဝင်သော ဒြပ်ပေါင်းများ"},{"en": "and water vapour)","my": "ရေငွေ့)"},{"en": "in our earth's atmosphere act","my": "ကျွန်ုပ်တို့၏ ကမ္ဘာ့လေထုထဲတွင် လျှို့ဝှက်စွာ"},{"en": "as a blanket","my": "စောင်အဖြစ်"},{"en": "and have kept","my": "သို"},{"en": "our earth","my": "ငါတို့မြေ"},{"en": "constantly warm enough","my": "အဆက်မပြတ် နွေးနေလောက်ပြီ"},{"en": "for over four billion years","my": "နှစ်ပေါင်း လေးဘီလီယံကျော်"},{"en": "for living things","my": "သက်ရှိ"},{"en": "to be able","my": "နိုင်စေရန်"},{"en": "to live.","my": "နေထိုင်ရန်"}],
+      [{"en": "Without these gases","my": "အဲဒီ ဓာတ်ငွေ့တွေ ကင်းတယ်"},{"en": "as a blanket,","my": "စောင်အဖြစ်"},{"en": "the temperature","my": "အပူချိန်"},{"en": "of the earth","my": "မြေကြီး"},{"en": "would be 33°C cooler","my": "၃၃ ဒီဂရီ ဆဲလ်စီယပ်စ် ပိုအေးလာမယ်"},{"en": "than we","my": "ငါတို့ထက်"},{"en": "can stand,","my": "ရပ်တည်နိုင်"},{"en": "and most living things","my": "သက်ရှိအရှိဆုံးအရာ"},{"en": "would not be able","my": "မရနိုင်ပါ"},{"en": "to survive.","my": "ရှင်သန်ခြင်း"}]
+    ]
+  ],
+  "9:3": [
+    [
+      [{"en": "C. Today, climatologists","my": "ဂ။ ယနေ့ခေတ်တွင် ရာသီဥတုဗေဒပညာရှင်များ","pronunciation": {"word": "climatologists","my": "ကလိုင်မတော်လဂျစ်စ်တ်စ်"}},{"en": "agree that","my": "သဘောတူတယ်"},{"en": "carbon dioxide levels","my": "ကာဗွန်ဒိုင်အောက်ဆိုဒ် အဆင့်","pronunciation": {"word": "carbon dioxide","my": "ကာဗွန် ဒိုင်အောက်ဆိုက်"}},{"en": "in the atmosphere","my": "အငွေ့အသက်"},{"en": "have gradually risen.","my": "တဖြည်းဖြည်း မြင့်တက်လာပြီ"}],
+      [{"en": "So have the levels","my": "ဒီတော့ အဆင့်တွေ ရှိရမယ်"},{"en": "of other greenhouse gases.","my": "အခြားဖန်လုံအိမ်ဓာတ်ငွေ့များ","pronunciation": {"word": "greenhouse gases","my": "ဂရင်းဟောက်စ် ဂဲဆစ်ဇ်"}}],
+      [{"en": "As a result,","my": "ရလဒ်အနေဖြင့်"},{"en": "the temperature","my": "အပူချိန်"},{"en": "of the earth's atmosphere,","my": "ကမ္ဘာ့လေထု"},{"en": "its oceans","my": "၎င်း၏ သမုဒ္ဒရာများ"},{"en": "and landmasses is increasing","my": "မြေထုကြီး တိုးလာတယ်"},{"en": "day by day.","my": "တစ်နေ့ပြီးတစ်နေ့"}]
+    ]
+  ],
+  "9:4": [
+    [
+      [{"en": "D. Now, what","my": "ဃ။ ကဲ၊ ဘာလဲ"},{"en": "is making","my": "လုပ်တာ"},{"en": "this global temperature rise?","my": "ဒီကမ္ဘာ့အပူချိန် မြင့်တက်နေလား"}],
+      [{"en": "Who is responsible","my": "ဘယ်သူမှာ တာဝန်ရှိလဲ"},{"en": "for it?","my": "အဲဒါဘာလဲ?"}],
+      [{"en": "Frankly speaking, we","my": "ရှင်းရှင်းပြောရရင် ကျွန်တော်တို့"},{"en": "are responsible for it.","my": "တာဝန်ယူပါ"}],
+      [{"en": "Since the advent","my": "ထွန်းကတည်းက"},{"en": "of the Industrial Revolution","my": "စက်မှုတော်လှန်ရေး"},{"en": "in the 1700s, we","my": "၁၇၀၀ ပြည့်နှစ်များအတွင်း ကျွန်ုပ်တို့"},{"en": "have been burning","my": "ပူလောင်ခဲ့ပြီ"},{"en": "fossil fuels","my": "ရုပ်ကြွင်းလောင်စာများ","pronunciation": {"word": "fossil fuels","my": "ဖော့ဆယ်လ် ဖြူးအယ်လ်ဇ်"}},{"en": "such as coal, oil,","my": "ဥပမာ ကျောက်မီးသွေး၊ဆီ"},{"en": "and natural gas","my": "သဘာဝဓာတ်ငွေ့"},{"en": "to produce","my": "ထုတ်လုပ်ရန်"},{"en": "energy to run","my": "ပြေးရန်စွမ်းအင်"},{"en": "our cars, trains,","my": "ငါတို့ကား၊ရထား"},{"en": "ships, planes and","my": "သင်္ဘောများ၊လေယာဉ်များနှင့်"},{"en": "many other energy-consuming inventions.","my": "အခြားသော စွမ်းအင်သုံး တီထွင်မှုများစွာ"}],
+      [{"en": "The more fuels","my": "လောင်စာများများ"},{"en": "we burn, the","my": "ငါတို့မီးရှို့"},{"en": "higher the carbon dioxide level","my": "ကာဗွန်ဒိုင်အောက်ဆိုဒ်အဆင့် မြင့်မားခြင်း","pronunciation": {"word": "carbon dioxide","my": "ကာဗွန် ဒိုင်အောက်ဆိုက်"}},{"en": "in the atmosphere,","my": "လေထု"},{"en": "and the warmer","my": "ပူနွေးသော"},{"en": "the earth gets.","my": "မြေကြီးထပြီး"}]
+    ]
+  ],
+  "9:5": [
+    [
+      [{"en": "E. In addition, we","my": "င။ ထို့အပြင် ကျွန်ုပ်တို့"},{"en": "cut down many trees,","my": "သစ်ပင်များစွာခုတ်လှဲ"},{"en": "forgetting or not caring","my": "မေ့ပျောက်ခြင်း သို့မဟုတ် ဂရုမစိုက်ခြင်း"},{"en": "that trees","my": "သစ်ပင်များ"},{"en": "use carbon dioxide","my": "ကာဗွန်ဒိုင်အောက်ဆိုဒ်ကိုသုံးပါ","pronunciation": {"word": "carbon dioxide","my": "ကာဗွန် ဒိုင်အောက်ဆိုက်"}},{"en": "in the air","my": "လေထဲမှာ"},{"en": "to manufacture food,","my": "အစားအစာထုတ်လုပ်ရန်"},{"en": "and thereby","my": "ထိုကြောင့်"},{"en": "keep the level","my": "အဆင့်ကို စောင့်ရှောက်ပါ"},{"en": "of carbon dioxide","my": "ကာဗွန်ဒိုင်အောက်ဆိုဒ်","pronunciation": {"word": "carbon dioxide","my": "ကာဗွန် ဒိုင်အောက်ဆိုက်"}},{"en": "in the atmosphere","my": "အငွေ့အသက်"},{"en": "at a safe level","my": "လုံခြုံသောအဆင့်တွင်"},{"en": "for all.","my": "အားလုံးအတွက်"}],
+      [{"en": "With fewer and fewer","my": "ပိုနည်းသည်နှင့်"},{"en": "trees, not only","my": "သစ်ပင်များသာမက"},{"en": "does the level","my": "အဆင့်ကို မရောက်ဘူး"},{"en": "of carbon dioxide","my": "ကာဗွန်ဒိုင်အောက်ဆိုဒ်","pronunciation": {"word": "carbon dioxide","my": "ကာဗွန် ဒိုင်အောက်ဆိုက်"}},{"en": "in the atmosphere rise,","my": "လေထုအတွင်း မြင့်တက်လာခြင်း"},{"en": "but there is","my": "ဒါပေမယ့် ရှိတယ်"},{"en": "increasing soil erosion,","my": "မြေဆီလွှာတိုက်စားမှု တိုးလာခြင်း","pronunciation": {"word": "soil erosion","my": "ဆွိုင်းလ် အီရိုးရှန်"}},{"en": "which in turn","my": "အလှည့်ကျ"},{"en": "leads to loss","my": "အရှုံးကို ဦးတည်သည်"},{"en": "of vegetation.","my": "အသီးအရွက်"}]
+    ]
+  ],
+  "9:6": [
+    [
+      [{"en": "F. Then,","my": "စ။ ထို့နောက်"},{"en": "with the rise","my": "တက်လာခြင်း"},{"en": "in the temperature","my": "အပူချိန်"},{"en": "of the atmosphere,","my": "လေထု"},{"en": "there is","my": "ရှိသည်"},{"en": "a relative rise","my": "ဆွေမျိုးပေါက်ဖော်"},{"en": "in the temperature","my": "အပူချိန်"},{"en": "of oceans.","my": "သမုဒ္ဒရာများ"}],
+      [{"en": "This in turn causes","my": "ဒါက တစ်ဖန်ဖြစ်စေတယ်"},{"en": "more and more glaciers","my": "ရေခဲမြစ်များ ပိုများလာသည်"},{"en": "and sea ice","my": "ပင်လယ်ရေခဲ"},{"en": "to melt, which","my": "အရည်ပျော်ရန်"},{"en": "in turn causes","my": "တစ်ဖန် အကြောင်းတရားများ"},{"en": "sea levels to rise,","my": "ပင်လယ်ရေမျက်နှာပြင် မြင့်တက်ခြင်း"},{"en": "flooding many coastal regions","my": "ကမ်းရိုးတန်းဒေသများစွာ ရေကြီးရေလျှံ"},{"en": "leading to loss","my": "အရှုံးကို ဦးဆောင်ခြင်း"},{"en": "of property and life.","my": "ဥစ္စာနှင့်ဘဝ"}],
+      [{"en": "Then there are","my": "အော်"},{"en": "the El Niño","my": "အယ်လ်နီညို"},{"en": "and La Niña,","my": "လနီညို"},{"en": "warm and cold","my": "ပူနွေးအေး"},{"en": "currents respectively","my": "ရေစီးကြောင်း တွေ့ရ၏"},{"en": "of the South Pacific Ocean,","my": "တောင်ပစိဖိတ်သမုဒ္ဒရာ"},{"en": "that","my": "အဲဒါ"},{"en": "bring about severe changes","my": "ပြင်းထန်သောအပြောင်းအလဲများကိုဆောင်ကြဉ်း"},{"en": "in the climatic pattern","my": "ရာသီဥတုပုံစံ"},{"en": "resulting in changes","my": "အပြောင်းအလဲများ ဖြစ်ပေါ်ခြင်း"},{"en": "in temperature, snow,","my": "အပူချိန်၊ နှင်း"},{"en": "and track","my": "တစ်ပုဒ်"},{"en": "and intensity of storms.","my": "မုန်တိုင်း၏ပြင်းထန်မှု"}]
+    ]
+  ],
+  "9:7": [
+    [
+      [{"en": "G. All of those","my": "ဆ။ ထိုအရာအားလုံး"},{"en": "are undesirable results","my": "မလိုလားအပ်သောရလဒ်များ"},{"en": "of the increase","my": "ပွား၏"},{"en": "in the temperature","my": "အပူချိန်"},{"en": "of the earth.","my": "မြေကြီး"}],
+      [{"en": "What are we","my": "ငါတို့က ဘာလဲ"},{"en": "doing to prevent","my": "ဟန့်တား လုပ်နေတာ"},{"en": "the temperature","my": "အပူချိန်"},{"en": "from rising higher","my": "မြင့်လာခြင်းမှသည်"},{"en": "or to stop","my": "သို့မဟုတ် ရပ်တန့်ရန်"},{"en": "it completely?","my": "လုံးဝ?"}],
+      [{"en": "What should we","my": "ငါတို့ဘာလုပ်သင့်လဲ"},{"en": "do?","my": "ဘာလုပ်မလဲ?"}],
+      [{"en": "Many governments","my": "အစိုးရများစွာ"},{"en": "of the world","my": "လောက"},{"en": "are taking","my": "ယူပြီး"},{"en": "all possible measures","my": "ဖြစ်နိုင်သမျှအတိုင်းအတာ"},{"en": "to reduce emission","my": "ထုတ်လွှတ်မှုလျှော့ချရန်"},{"en": "of carbon dioxide,","my": "ကာဗွန်ဒိုင်အောက်ဆိုဒ်","pronunciation": {"word": "carbon dioxide","my": "ကာဗွန် ဒိုင်အောက်ဆိုက်"}},{"en": "and to devise","my": "ကြံစည်ခြင်း"},{"en": "feasible ways","my": "ဖြစ်နိုင်သောနည်းလမ်းများ"},{"en": "to utilize solar power,","my": "နေရောင်ခြည်ကို အသုံးချရန်"},{"en": "wind power,","my": "လေစွမ်းအား"},{"en": "and thermal power instead","my": "အပူပါဝါအစား"},{"en": "of burning fossil fuels.","my": "ရုပ်ကြွင်းလောင်စာများ","pronunciation": {"word": "fossil fuels","my": "ဖော့ဆယ်လ် ဖြူးအယ်လ်ဇ်"}}]
+    ],
+    [
+      [{"en": "As responsible citizens,","my": "တာဝန်သိနိုင်ငံသား"},{"en": "we ourselves should stop","my": "ငါတို့ကိုယ်တိုင် ရပ်တန့်သင့်တယ်"},{"en": "using fossil fuels,","my": "ရုပ်ကြွင်းလောင်စာသုံး","pronunciation": {"word": "fossil fuels","my": "ဖော့ဆယ်လ် ဖြူးအယ်လ်ဇ်"}},{"en": "plant more trees,","my": "သစ်ပင်များများစိုက်"},{"en": "and do","my": "ကျင့်ပါ"},{"en": "our utmost to keep","my": "အစွမ်းကုန် စောင့်ရှောက်"},{"en": "our planet earth","my": "ငါတို့ကမ္ဘာဂြိုဟ်"},{"en": "green and clean.","my": "အစိမ်းသန့်"}]
+    ]
+  ],
+  "10:1": [
+    [
+      [{"en": "All living things","my": "သက်ရှိအားလုံးသည်"},{"en": "need food.","my": "အစာ လိုအပ်သည်"}],
+      [{"en": "Plants need food;","my": "အပင်များ အစာလိုအပ်သည်"},{"en": "animals need food;","my": "တိရစ္ဆာန်များ အစာလိုအပ်သည်"},{"en": "and human beings","my": "လူသားတွေ"},{"en": "also need food.","my": "အစာလည်းလိုတယ်"}],
+      [{"en": "But: What is food?","my": "ဒါပေမယ့် အစားအသောက်ဆိုတာ ဘာလဲ?"}],
+      [{"en": "What do we","my": "ငါတို့ဘာလုပ်မလဲ"},{"en": "need food for?","my": "စားစရာလိုသလား?"}],
+      [{"en": "What kind","my": "ဘယ်လိုမျိုးလဲ"},{"en": "of food is good","my": "အစားအသောက် ကောင်း၏"},{"en": "for us?","my": "ကျွန်ုပ်တို့အတွက်လား"}],
+      [{"en": "What kind of food","my": "ဘယ်လိုအစားအစာမျိုးလဲ"},{"en": "is not good","my": "မကောင်းဘူး"},{"en": "for us?","my": "ကျွန်ုပ်တို့အတွက်လား"}],
+      [{"en": "What is food safety?","my": "အစားအသောက်ဘေးကင်းရေးဆိုတာဘာလဲ"}],
+      [{"en": "Read on to find","my": "ရှာရန် ဆက်ဖတ်ပါ"},{"en": "the answers","my": "အဖြေများ"},{"en": "to those vital questions.","my": "ထိုအရေးကြီးသောမေးခွန်းများ","pronunciation": {"word": "vital","my": "ဗိုင်တယ်လ်"}}]
+    ]
+  ],
+  "10:2": [
+    [
+      [{"en": "What is food?","my": "အစားအသောက်ဆိုတာ ဘာလဲ?"}],
+      [{"en": "Food","my": "အစားအသောက်"},{"en": "is something we","my": "ကျွန်တော်တို့"},{"en": "eat or drink.","my": "စားမသောက်"}],
+      [{"en": "Rice is food.","my": "ထမင်းသည် အစာ"}],
+      [{"en": "Milk is food.","my": "နို့သည် အစာဖြစ်သည်"}],
+      [{"en": "Bread is food.","my": "ပေါင်မုန့်သည် အစားအစာဖြစ်သည်"}],
+      [{"en": "Butter, cheese,","my": "ထောပတ်၊ဒိန်ခဲ"},{"en": "vegetables, beef,","my": "ဟင်းသီးဟင်းရွက် အမဲသား","pronunciation": {"word": "vegetables","my": "ဗက်ဂျ်တဘယ်လ်ဇ်"}},{"en": "mutton, fish, fruits","my": "သိုး၊ငါး၊သစ်သီး"},{"en": "are all food.","my": "အားလုံးသော အစားအစာများဖြစ်ကြသည်"}],
+      [{"en": "In fact, water","my": "တကယ်တော့ ရေ"},{"en": "too is food.","my": "အစားအသောက်လည်းဖြစ်တယ်"}]
+    ]
+  ],
+  "10:3": [
+    [
+      [{"en": "What do we","my": "ငါတို့ဘာလုပ်မလဲ"},{"en": "need food for?","my": "စားစရာလိုသလား?"}],
+      [{"en": "We primarily need","my": "အဓိကလိုအပ်ပါတယ်"},{"en": "food for health,","my": "ကျန်းမာရေးအတွက် အစားအသောက်"},{"en": "energy, and growth,","my": "စွမ်းအင်နှင့် ကြီးထွားမှု"},{"en": "requiring a daily supply","my": "နေ့စဉ်ထောက်ပံ့မှုလိုအပ်ခြင်း"},{"en": "of essential nutrients","my": "မရှိမဖြစ်လိုအပ်သောအာဟာရဓာတ်","pronunciation": {"word": "nutrients","my": "နူးထရီယန့်(စ်)"}},{"en": "like starch, sugar,","my": "ဓာတ်ကြိုက်၊သကြား"},{"en": "proteins, fats, vitamins,","my": "ပရိုတင်း၊အဆီ၊ဗီတာမင်","pronunciation": {"word": "vitamins","my": "ဗိုင်တမင်ဇ်"}},{"en": "and minerals found","my": "သတ္တုဓာတ်များ တွေ့ရှိရသည်"},{"en": "in various foods.","my": "အမျိုးမျိုးသောအစားအစာ"}],
+      [{"en": "While we sometimes","my": "တခါတရံ"},{"en": "eat purely for pleasure","my": "အပျော်သက်သက်စားပါ"},{"en": "(such as ice cream","my": "(ရေခဲမုန့်လိုမျိုး"},{"en": "or popcorn),","my": "သို့မဟုတ် ပေါက်ပေါက်)"},{"en": "our overall food requirement","my": "ကျွန်ုပ်တို့၏ အလုံးစုံ အစားအစာ လိုအပ်ချက်"},{"en": "increases with our level","my": "ကျွန်ုပ်တို့၏အဆင့်နှင့်အတူတိုးလာသည်"},{"en": "of physical activity.","my": "ကိုယ်လက်လှုပ်ရှားမှု"}]
+    ]
+  ],
+  "10:4": [
+    [
+      [{"en": "What kind","my": "ဘယ်လိုမျိုးလဲ"},{"en": "of food is good","my": "အစားအသောက် ကောင်း၏"},{"en": "for us?","my": "ကျွန်ုပ်တို့အတွက်လား"}],
+      [{"en": "Fresh fruits","my": "လတ်ဆတ်သောသစ်သီးများ"},{"en": "and vegetables are good","my": "အသီးအရွက်တွေ စားလို့ကောင်းတယ်","pronunciation": {"word": "vegetables","my": "ဗက်ဂျ်တဘယ်လ်ဇ်"}},{"en": "for us because they","my": "ငါတို့အတွက်ကြောင့်မို့လား"},{"en": "contain vitamins and minerals.","my": "ဗီတာမင်နဲ့ သတ္တုဓာတ်တွေ ပါဝင်ပါတယ်","pronunciation": {"word": "vitamins","my": "ဗိုင်တမင်ဇ်"}}],
+      [{"en": "Eggs, milk, cheese,","my": "ကြက်ဥ၊နို့၊ဒိန်ခဲ"},{"en": "fish, chicken, beef,","my": "ငါး၊ကြက်၊အမဲ"},{"en": "and mutton are good","my": "သိုးသားကောင်း"},{"en": "for us because they","my": "ငါတို့အတွက်ကြောင့်မို့လား"},{"en": "contain proteins.","my": "ပရိုတင်းဓာတ် ပါဝင်ပါတယ်"}],
+      [{"en": "Rice, bread,","my": "ထမင်းမုန့်"},{"en": "and potatoes","my": "အာလူး"},{"en": "give us carbohydrate","my": "ကစီဓာတ်ကို ပေးပါ"},{"en": "for the starch","my": "ဓာတ်"},{"en": "and sugar we need","my": "သကြားလိုအပ်ပါတယ်"},{"en": "for our daily activities.","my": "ကျွန်ုပ်တို့၏နေ့စဉ်လှုပ်ရှားမှုများအတွက်"}]
+    ]
+  ],
+  "10:5": [
+    [
+      [{"en": "One thing we","my": "တစ်ခုတော့ ကျွန်တော်တို့"},{"en": "need to be careful","my": "သတိထားရန်လိုသည်"},{"en": "about is that we","my": "အကြောင်းကတော့ ကျွန်တော်တို့"},{"en": "should never eat","my": "လုံးဝမစားသင့်ပါ"},{"en": "more than we","my": "ငါတို့ထက် ပို"},{"en": "need.","my": "အားပေးကြပါ"}],
+      [{"en": "After all, too","my": "နောက်ဆုံးတော့ ရယ်"},{"en": "much of anything","my": "တော်တော့်ကို တော်တယ်"},{"en": "is not good.","my": "မကောင်းဘူး"}],
+      [{"en": "All doctors advise","my": "ဆရာဝန်များအားလုံး အကြံဉာဏ်"},{"en": "us to have","my": "ငါတို့ဆီမှာ"},{"en": "a \"balanced diet\".","my": "\"မျှတသောအစားအစာ\"","pronunciation": {"word": "balanced","my": "ဘဲလန့်စ်တ်"}}],
+      [{"en": "A \"balanced diet\"","my": "\"မျှတသောအစားအစာ\"","pronunciation": {"word": "balanced","my": "ဘဲလန့်စ်တ်"}},{"en": "is \"a combination","my": "ပေါင်းစပ်မှုတစ်ခု ဖြစ်သည်"},{"en": "of the correct types","my": "မှန်ကန်သောအမျိုးအစားများ"},{"en": "and amounts of food\".","my": "နှင့်အစားအစာပမာဏ"}],
+      [{"en": "If we","my": "ကျွန်တော်တို့"},{"en": "have a balanced diet,","my": "မျှတသောအစားအသောက်","pronunciation": {"word": "balanced","my": "ဘဲလန့်စ်တ်"}},{"en": "we will get","my": "ငါတို့ရလိမ့်မယ်"},{"en": "the right amount","my": "မှန်ကန်သောပမာဏ"},{"en": "of vitamins and minerals","my": "ဗီတာမင်နှင့်သတ္တုဓာတ်","pronunciation": {"word": "vitamins","my": "ဗိုင်တမင်ဇ်"}},{"en": "for each day.","my": "နေ့ရက်တိုင်းအတွက်"}]
+    ]
+  ],
+  "10:6": [
+    [
+      [{"en": "What kind of food","my": "ဘယ်လိုအစားအစာမျိုးလဲ"},{"en": "is not good","my": "မကောင်းဘူး"},{"en": "for us?","my": "ကျွန်ုပ်တို့အတွက်လား"}],
+      [{"en": "Any fruit","my": "မည်သည့်အသီး"},{"en": "or vegetable that","my": "သို့မဟုတ် ဟင်းသီး ဟင်းရွက်"},{"en": "is not fresh","my": "မလတ်ဆတ်"},{"en": "is not good","my": "မကောင်းဘူး"},{"en": "for us.","my": "ကျွန်ုပ်တို့အတွက်"}],
+      [{"en": "Any fish","my": "ကြိုက်တဲ့ငါး"},{"en": "or meat that","my": "သို့မဟုတ် အသား"},{"en": "is not fresh","my": "မလတ်ဆတ်"},{"en": "is not good","my": "မကောင်းဘူး"},{"en": "for us.","my": "ကျွန်ုပ်တို့အတွက်"}],
+      [{"en": "Any vegetable","my": "အသီးအရွက်"},{"en": "or meat that","my": "သို့မဟုတ် အသား"},{"en": "is not well-cooked","my": "ကောင်းကောင်းမပြုတ်"},{"en": "is not good","my": "မကောင်းဘူး"},{"en": "for us.","my": "ကျွန်ုပ်တို့အတွက်"}],
+      [{"en": "Too much","my": "လွန်လွန်းတယ်"},{"en": "of any kind","my": "တစ်မျိုးမျိုး"},{"en": "of food","my": "ရိက္ခာ"},{"en": "is not good","my": "မကောင်းဘူး"},{"en": "for us.","my": "ကျွန်ုပ်တို့အတွက်"}]
+    ],
+    [
+      [{"en": "Generally speaking,","my": "လယ်လုပ်သူ"},{"en": "any food that","my": "မည်သည့်အစားအစာမဆို"},{"en": "makes us sick","my": "ဖျားနာစေတယ်"},{"en": "is not good","my": "မကောင်းဘူး"},{"en": "for us.","my": "ကျွန်ုပ်တို့အတွက်"}],
+      [{"en": "For example,","my": "ဥပမာ"},{"en": "certain mushrooms","my": "သေချာသောမှို"},{"en": "and certain types","my": "အချို့အမျိုးအစားများ"},{"en": "of seafood","my": "ပင်လယ်စာ"},{"en": "can make us sick,","my": "ငါတို့ကို ဖျားနာစေနိုင်တယ်"},{"en": "that is, they","my": "ဆိုလိုသည်မှာ သူတို့"},{"en": "make us vomit","my": "ငါတို့ကို အော့အန်စေတယ်"},{"en": "after eating them,","my": "စားပြီးလျှင်"},{"en": "and in certain cases,","my": "အချို့သော ကိစ္စများတွင်"},{"en": "can make us","my": "ငါတို့ကို ဖြစ်စေနိုင်ပါတယ်"},{"en": "break out in rash.","my": "အဖုအထွက်များခြင်း"}],
+      [{"en": "This is commonly known","my": "ဒါက အများအားဖြင့် သိတယ်"},{"en": "as food allergy.","my": "အစားအသောက်နှင့် ဓာတ်မတည့်ခြင်း အဖြစ်"}],
+      [{"en": "In some cases,","my": "တချို့ကိစ္စတွေ"},{"en": "a wrong combination","my": "မှားပေါင်းစပ်မှု"},{"en": "of food","my": "ရိက္ခာ"},{"en": "can cause food poisoning","my": "အစာအဆိပ်သင့်စေနိုင်ပါတယ်"},{"en": "and even death.","my": "သေခြင်းတရား"}]
+    ]
+  ],
+  "10:7": [
+    [
+      [{"en": "Moreover, many preserved foods","my": "ထိုမှတပါး၊များစွာသောရှောက်သီးအစားအစာ","pronunciation": {"word": "preserved","my": "ပရီဇာ့ဗ်ဒ်"}},{"en": "such as corned beef,","my": "ပြောင်းဖူးအသားလိုမျိုး"},{"en": "canned sardines, tuna,","my": "စည်သွတ်ဆာဒင်းတူနာငါး"},{"en": "sausages are not advisable.","my": "ဝက်အူချောင်းများကို မအကြံပြုလိုပါ","pronunciation": {"word": "advisable","my": "အက်ဒ်ဗိုင်ဇဘယ်လ်"}}],
+      [{"en": "So are artificially","my": "ဒါကြောင့် ဝင်လာပြီး"},{"en": "flavoured fruit juices.","my": "အရသာရှိသော သစ်သီးဖျော်ရည်"}],
+      [{"en": "All those canned fish","my": "ငါးသေတ္တာ"},{"en": "or meat","my": "သို့မဟုတ် အသား"},{"en": "and flavoured fruit juices","my": "အရသာရှိသော သစ်သီးဖျော်ရည်များ"},{"en": "contain additives","my": "ဖြည့်စွက်ပစ္စည်းများ တွေ ပါဝင်ပါတယ်"},{"en": "and colourants, which","my": "ရောင်စုံ"},{"en": "are chemicals that","my": "ဓါတုဗေဒ ပစ္စည်းများ ဖြစ်ကြပါသည်"},{"en": "can be harmful","my": "အန္တရာယ်ဖြစ်နိုင်သည်"},{"en": "to our health.","my": "ကျွန်ုပ်တို့၏ကျန်းမာရေး"}]
+    ]
+  ],
+  "10:8": [
+    [
+      [{"en": "Furthermore, many farmers","my": "ထို့ပြင် လယ်သမားများစွာ"},{"en": "today use chemical fertilizers","my": "ယနေ့ခေတ်တွင် ဓာတ်မြေဩဇာသုံးပါ","pronunciation": {"word": "fertilizers","my": "ဖာတီလိုက်ဇာဇ်"}},{"en": "and pesticides","my": "ပိုးသတ်ဆေး","pronunciation": {"word": "pesticides","my": "ပက်စ်တီဆိုက်ဒ်ဇ်"}},{"en": "for good reasons,","my": "အကြောင်းပြချက်ကောင်း"},{"en": "but in most cases,","my": "ကိစ္စအများစုတွင်"},{"en": "such fertilizers","my": "အဲဒီလို မြေသြဇာ","pronunciation": {"word": "fertilizers","my": "ဖာတီလိုက်ဇာဇ်"}},{"en": "and pesticides are overused.","my": "ပိုးသတ်ဆေး အလွန်အကျွံ သုံးစွဲခြင်း","pronunciation": {"word": "pesticides","my": "ပက်စ်တီဆိုက်ဒ်ဇ်"}}],
+      [{"en": "As a result,","my": "ရလဒ်အနေဖြင့်"},{"en": "the vegetables","my": "ဟင်းသီးဟင်းရွက်","pronunciation": {"word": "vegetables","my": "ဗက်ဂျ်တဘယ်လ်ဇ်"}},{"en": "and fruits we","my": "အသီးအနှံ ငါတို့"},{"en": "eat can contain","my": "ပါဝင်နိုင်သည်"},{"en": "traces of fertilizers","my": "မြေသြဇာခြေရာများ","pronunciation": {"word": "fertilizers","my": "ဖာတီလိုက်ဇာဇ်"}},{"en": "and pesticides.","my": "ပိုးသတ်ဆေး","pronunciation": {"word": "pesticides","my": "ပက်စ်တီဆိုက်ဒ်ဇ်"}}],
+      [{"en": "All these","my": "ဒါတွေအားလုံး"},{"en": "are harmful to health.","my": "ကျန်းမာရေးကို ထိခိုက်စေတယ်"}]
+    ]
+  ],
+  "10:9": [
+    [
+      [{"en": "What is food safety?","my": "အစားအသောက်ဘေးကင်းရေးဆိုတာဘာလဲ"}],
+      [{"en": "\"Food safety\"","my": "\"အစားအသောက် ဘေးကင်းရေး\""},{"en": "means \"food that","my": "ဆိုလိုသည်မှာ “အစာ"},{"en": "is safe to eat;","my": "စားရန်ဘေးကင်းသည်;"},{"en": "food that","my": "အစားအသောက်ဆိုလို့"},{"en": "will not be harmful","my": "အန္တရာယ်ဖြစ်မည်မဟုတ်"},{"en": "to our health\".","my": "ကျွန်ုပ်တို့၏ကျန်းမာရေး"}],
+      [{"en": "This means","my": "ဆိုလိုသည်မှာ"},{"en": "that food, right","my": "အစားအသောက် မှန်တယ်"},{"en": "from its production","my": "၎င်း၏ထုတ်လုပ်ရေးမှ"},{"en": "to our dining table","my": "ငါတို့ ထမင်းစားပွဲ"},{"en": "must be hygienically handled.","my": "တစ်ကိုယ်ရေသန့်ရှင်းစွာ ကိုင်တွယ်ရမည်"}],
+      [{"en": "This means","my": "ဆိုလိုသည်မှာ"},{"en": "that the vegetables","my": "အသီးအရွက်များ","pronunciation": {"word": "vegetables","my": "ဗက်ဂျ်တဘယ်လ်ဇ်"}},{"en": "and fruits we","my": "အသီးအနှံ ငါတို့"},{"en": "buy should not only","my": "မသင့်မဝယ်သာ"},{"en": "be fresh","my": "လန်းဆန်းပါစေ"},{"en": "but also free","my": "ဒါပေမယ့်လည်း အခမဲ့"},{"en": "of traces","my": "အစအန"},{"en": "of fertilizers and pesticides.","my": "မြေသြဇာနှင့် ပိုးသတ်ဆေး","pronunciation": {"word": "pesticides","my": "ပက်စ်တီဆိုက်ဒ်ဇ်"}}],
+      [{"en": "Similarly, the meat we","my": "ထို့အတူ ဘောဇဉ် ငါတို့သည်"},{"en": "buy should never","my": "ဘယ်တော့မှ မဝယ်သင့်ဘူး"},{"en": "be from diseased animals.","my": "ရောဂါရှိသော တိရစ္ဆာန်ဖြစ်ပါစေ"}]
+    ],
+    [
+      [{"en": "Canned meat, fish,","my": "စည်သွတ်အသား၊ငါး"},{"en": "fruit, and vegetables,","my": "သစ်သီး၊ဟင်းသီးဟင်းရွက်","pronunciation": {"word": "vegetables","my": "ဗက်ဂျ်တဘယ်လ်ဇ်"}},{"en": "as well","my": "လည်း"},{"en": "as flavoured fruit juices","my": "အရသာရှိသော သစ်သီးဖျော်ရည်များ"},{"en": "should contain","my": "ပါဝင်သင့်သည်"},{"en": "as little additives","my": "ဖြည့်စွက်ပစ္စည်း တတ်နိုင်သမျှ နည်းစွာ"},{"en": "and colourants as possible.","my": "တတ်နိုင်သမျှ အရောင်ခြယ်ပါ"}]
+    ]
+  ],
+  "10:10": [
+    [
+      [{"en": "Many countries","my": "နိုင်ငံများစွာ"},{"en": "have a department known","my": "သိထားသော ဌာနတစ်ခုရှိသည်"},{"en": "as \"Food and Drug Administration\" (FDA).","my": "\"အစားအသောက်နှင့် ဆေးဝါးကွပ်ကဲရေး\" (အစားအသောက်နှင့် ဆေးဝါးကွပ်ကဲရေးဌာန) အဖြစ်"}],
+      [{"en": "The department","my": "ဌာန"},{"en": "is responsible","my": "တာဝန်ရှိသည်"},{"en": "for the safety","my": "လုံခြုံရေးအတွက်"},{"en": "of food and drug","my": "အစားအသောက်နှင့်ဆေးဝါး"},{"en": "in the country.","my": "တိုင်းပြည်အတွက်"}]
+    ]
+  ],
+  "10:11": [
+    [
+      [{"en": "Nevertheless, we","my": "မည်သို့ပင်ဆိုစေကာမူ"},{"en": "ourselves must do","my": "ကိုယ့်ဟာကိုယ်လုပ်ရမယ်"},{"en": "our best to look","my": "ကျွန်ုပ်တို့၏အကောင်းဆုံးကြည့်ရှုရန်"},{"en": "after our own safety","my": "ငါတို့ကိုယ်တိုင် ဘေးကင်းပြီးနောက်"},{"en": "by having only","my": "ရှိခြင်းဖြင့်သာ"},{"en": "fresh fruits and vegetables,","my": "လတ်ဆတ်သော သစ်သီးဝလံနှင့် ဟင်းသီးဟင်းရွက်များ","pronunciation": {"word": "vegetables","my": "ဗက်ဂျ်တဘယ်လ်ဇ်"}},{"en": "only well-cooked meat","my": "ချက်ထားသော အသားများသာ"},{"en": "or fish,","my": "သို့မဟုတ် ငါး"},{"en": "and a balanced diet.","my": "မျှတသော အစားအသောက်","pronunciation": {"word": "balanced","my": "ဘဲလန့်စ်တ်"}}]
+    ]
+  ],
+  "11:1": [
+    [
+      [{"en": "With the booming","my": "တိုးတက်ထွန်းကားလာခြင်းနှင့်အတူ"},{"en": "of the beauty industry,","my": "အလှအပဆိုင်ရာ လုပ်ငန်း၏"},{"en": "there are more choices","my": "ရွေးချယ်စရာများ ပိုများသည်"},{"en": "for beauty products","my": "အလှကုန်ပစ္စည်း"},{"en": "such as make-ups,","my": "ဥပမာ - မိတ်ကပ်"},{"en": "lip care,","my": "နှုတ်ခမ်းလိမ်းဆေး"},{"en": "masks, creams,","my": "မျက်နှာကပ်ဆေးနှင့် လိမ်းဆေးခရင်မ်များ"},{"en": "moisturizers, spray deodorants,","my": "အသားအရေ စိုပြည်စေသောဆေးနှင့် ကိုယ်နံ့ပျောက် ဖြန်းဆေးများ","pronunciation": {"word": "moisturizers","my": "မွိုက်စ်ချရိုက်ဇာဇ်"}},{"en": "aftersave balms","my": "မုတ်ဆိတ်ရိတ်ပြီး လိမ်းသောဆေးများ"},{"en": "and countless others","my": "နှင့် မရေမတွက်နိုင်သော အခြားပစ္စည်းများ"},{"en": "than in the past.","my": "အတိတ်ကထက်"}],
+      [{"en": "In spite","my": "ေ လျှာက်"},{"en": "of new products","my": "ထုတ်ကုန်အသစ်"},{"en": "and brands being created","my": "နှင့် အမှတ်တံဆိပ်များ ဖန်တီးလျက်ရှိသည်"},{"en": "every day, thanakha","my": "နေ့တိုင်းသနပ်ခါး"},{"en": "is a unique beauty product","my": "တစ်မူထူးခြားသော အလှကုန်ပစ္စည်းတစ်ခုဖြစ်သည်"},{"en": "of Myanmar.","my": "မြန်မာနိုင်ငံ၏"}],
+      [{"en": "It is inseparable","my": "အဲဒါ ခွဲလို့ မရဘူး"},{"en": "from the daily life","my": "နေ့စဉ်ဘဝ"},{"en": "of most women","my": "အမျိုးသမီးအများစု"},{"en": "in Myanmar.","my": "မြန်မာနိုင်ငံတွင်"}],
+      [{"en": "In other countries,","my": "အခြားနိုင်ငံ"},{"en": "it is used mostly","my": "အများအားဖြင့် အသုံးပြုသည်"},{"en": "for medicinal purposes.","my": "ဆေးဖက်ဆိုင်ရာရည်ရွယ်ချက်"}]
+    ],
+    [
+      [{"en": "Only in Myanmar","my": "မြန်မာနိုင်ငံတွင်သာ"},{"en": "is it","my": "အဲဒါ"},{"en": "used mainly","my": "အဓိကအားဖြင့် သုံးသည်"},{"en": "as a cosmetic.","my": "အလှကုန်အဖြစ်"}]
+    ]
+  ],
+  "11:2": [
+    [
+      [{"en": "In Myanmar, thanakha","my": "မြန်မာနိုင်ငံတွင် သနပ်ခါး"},{"en": "means different things","my": "ကွဲပြားသောအရာကို ဆိုလိုသည်"},{"en": "to different groups","my": "ဒါမှီး"},{"en": "of people.","my": "လူတွေရဲ့"}],
+      [{"en": "To Myanmar children,","my": "မြန်မာနိုင်ငံကလေးများ"},{"en": "it means just","my": "ဆိုလိုသည်မှာ တရားမျှတခြင်း"},{"en": "a paste their mothers","my": "ငါးပိမိခင်"},{"en": "smear on their faces","my": "မျက်နှာပေါ်တွင် လိမ်းကျံခြင်း"},{"en": "and bodies","my": "ကောင်"},{"en": "after a bath.","my": "ရေချိုးပြီးနောက်"}],
+      [{"en": "To beauty","my": "အလှတရား"},{"en": "conscious young ladies,","my": "သတိရှိသော မိန်းမပျို"},{"en": "a thin layer","my": "တစ်လွှာလွှာ"},{"en": "of the best","my": "အကောင်းဆုံး"},{"en": "quality thanakha applied","my": "သနပ်ခါး လျှောက်ထားမှု အရည်အသွေး"},{"en": "to their faces","my": "သူတို့မျက်နှာ"},{"en": "somewhat covers pimples","my": "ဝက်ခြံများကို ဖုံးအုပ်ပေးသည်"},{"en": "and acne","my": "ဝက်ခြံ"},{"en": "on their faces.","my": "သူတို့ရဲ့မျက်နှာပေါ်မှာ"}],
+      [{"en": "It also","my": "အဲဒါကိုလည်း"},{"en": "keeps them sweet-scented,","my": "မွှေးကြိုင်စေသော"},{"en": "cool and fresh","my": "အေးမြလတ်ဆတ်သော"},{"en": "the whole day.","my": "တစ်နေ့လုံး"}]
+    ],
+    [
+      [{"en": "Some young ladies","my": "မိန်းမပျိုအချို့"},{"en": "find time","my": "အချိန်ရှာပါ"},{"en": "to make decorative patterns","my": "အလှဆင်ပုံစံများ ပြုလုပ်ခြင်း"},{"en": "such as that","my": "ထိုကဲ့သို့သော"},{"en": "of a leaf,","my": "သစ်ရွက်"},{"en": "or flower.","my": "ပန်းပွင့်"}],
+      [{"en": "To teenage boys, thanakha","my": "ဆယ်ကျော်သက်ကောင်လေးတွေ သနပ်ခါး"},{"en": "helps them hide","my": "သမ္မာဒိဋ္ဌိ ဖုံးကွယ်ခြင်း"},{"en": "the ugly pimples that","my": "အရုပ်ဆိုးသောဝက်ခြံများ"},{"en": "begin to appear","my": "စတင်ပေါ်လာသည်"},{"en": "on their faces just","my": "ကိုယ့်မျက်နှာပေါ်"},{"en": "at the age","my": "အသက်အရွယ်"},{"en": "when they","my": "သင်္ခါရတရား"},{"en": "want to look handsome.","my": "ရုပ်ချောချင်သည်"}],
+      [{"en": "To older women,","my": "အသက်ကြီးသော အမျိုးသမီးများ"},{"en": "thanakha makes them","my": "သနပ်ခါးလုပ်တယ်"},{"en": "feel protected","my": "ခံစားကာကွယ်သည်"},{"en": "from getting wrinkles","my": "အရေးအကြောင်းများလာပြီ"},{"en": "and freckles.","my": "တင်းတိပ်"}],
+      [{"en": "To those who","my": "သူများကို"},{"en": "have to toil","my": "ပင်ပန်းအောင်လုပ်ရမယ်"},{"en": "in the paddy fields,","my": "လယ်ကွင်း"},{"en": "or sell things","my": "ဥစ္စာရောင်း"},{"en": "in the tropical sun,","my": "အပူပိုင်းနေရောင်"},{"en": "a thick layer","my": "အထူတစ်လွှာ"},{"en": "of thanakha definitely serves","my": "သနပ်ခါးက သေချာပေါက် ဆောင်ရွက်ပေးတယ်"},{"en": "as a sun block,","my": "နေပူခံဘလောက်"},{"en": "protecting their faces","my": "မျက်နှာကိုကာကွယ်ခြင်း"},{"en": "and limbs from sunburn.","my": "ခြေလက်တွေ နေလောင်ခြင်း"}]
+    ],
+    [
+      [{"en": "To a young man","my": "လူငယ်တစ်ယောက်အတွက်"},{"en": "returning from a visit","my": "အလည်အပတ်မှပြန်လာ"},{"en": "to upper Myanmar,","my": "မြန်မာနိုင်ငံအထက်ပိုင်း"},{"en": "a sizable piece","my": "အရွယ်အစားကြီးမားသောအပိုင်း"},{"en": "of thanakha serves","my": "သနပ်ခါးက ဆောင်ရွက်ပေးတယ်"},{"en": "as a cherished gift","my": "မြတ်နိုးဖွယ်လက်ဆောင်"},{"en": "for his beloved.","my": "ချစ်သူရဲ့"}],
+      [{"en": "To indigenous medical men,","my": "တိုင်းရင်းသား ဆေးဘက်ဆိုင်ရာ အမျိုးသားများ"},{"en": "the roots","my": "အမြစ်"},{"en": "of thanakha trees","my": "သနပ်ခါးပင်"},{"en": "are of much value","my": "အလွန်တန်ဖိုးရှိသည်"},{"en": "as they","my": "သူတို့"},{"en": "form important ingredients","my": "အရေးကြီးသောပါဝင်ပစ္စည်းများဖွဲ့စည်း"},{"en": "in some medicines.","my": "အချို့သောဆေးဝါးများ"}]
+    ]
+  ],
+  "11:3": [
+    [
+      [{"en": "And what","my": "အဘယျသို့"},{"en": "might thanakha mean","my": "သနပ်ခါးဆိုလိုခြင်းငှာ"},{"en": "to a foreign woman","my": "တိုင်းတစ်ပါးမိန်းမ"},{"en": "visiting Myanmar","my": "မြန်မာနိုင်ငံသို့လာရောက်လည်ပတ်ခြင်း"},{"en": "for the first time?","my": "ပထမအကြိမ်လား?"}],
+      [{"en": "She is likely","my": "သူမသည် များပါသည်"},{"en": "to be bewildered","my": "စိတ်ရှုပ်ခြင်း"},{"en": "to see","my": "မြင်အောင်ကြည့်"},{"en": "most local women","my": "ဒေသခံအမျိုးသမီးအများစု","pronunciation": {"word": "local","my": "လိုးကယ်လ်"}},{"en": "with yellowish patches","my": "အဝါရောင်အကွက်များဖြင့်"},{"en": "on their faces","my": "သူတို့မျက်နှာပေါ်မှာ"},{"en": "and arms.","my": "လက်နက်"}],
+      [{"en": "She will likely","my": "သူမ ဖြစ်ဖို့များပါတယ်"},{"en": "ask a person","my": "လူတစ်ယောက်ကို မေးပါ"},{"en": "nearby what","my": "အနီးနားက ဘာတွေလဲ"},{"en": "those yellow patches are.","my": "ထိုအဝါရောင်အကွက်များ"}],
+      [{"en": "She will,","my": "သူမသည်"},{"en": "of course,","my": "သင်တန်း"},{"en": "be told","my": "ပြောပြသည်"},{"en": "that the yellowish patches","my": "အဝါရောင်အကွက်များ"},{"en": "are paste","my": "ငါးပိ"},{"en": "from the bark","my": "အခေါက်ကနေ"},{"en": "of the thanakha tree.","my": "သနပ်ခါးပင်"}]
+    ],
+    [
+      [{"en": "She may even","my": "သူမသည်ပင်လျှင်"},{"en": "be told","my": "ပြောပြသည်"},{"en": "that the paste","my": "ကြောင်ငါးပိ"},{"en": "is obtained","my": "ရရှိသည်"},{"en": "from grinding the bark","my": "အခေါက်ကြိတ်မှ"},{"en": "of thanakha","my": "သနပ်ခါး"},{"en": "with a bit","my": "တစ်နည်းနည်းဖြင့်"},{"en": "of water","my": "ရေ"},{"en": "on a kyauk pyin,","my": "ကျောက်ပြင်ပေါ်မှာ"},{"en": "a piece","my": "ဖာ"},{"en": "of flat stone.","my": "ကျောက်ပြား"}],
+      [{"en": "At the same time,","my": "တချိန်တည်း"},{"en": "she is likely","my": "သူမက များပါတယ်"},{"en": "to learn","my": "လေ့လာရန်"},{"en": "about its many benefits.","my": "၎င်း၏အကျိုးများစွာအကြောင်း"}]
+    ]
+  ],
+  "11:4": [
+    [
+      [{"en": "Thanakha comes","my": "သနပ်ခါး ကြွလာ"},{"en": "in different forms","my": "ပုံစံအမျိုးမျိုး"},{"en": "and sizes:","my": "နှင့် အရွယ်အစားများ"},{"en": "from pieces cut","my": "အပိုင်းပိုင်းဖြတ်"},{"en": "from the slender branches","my": "သွယ်ကိုင်း"},{"en": "to huge trunks,","my": "စည်ကြီး"},{"en": "which look like logs","my": "သစ်လုံးနှင့်တူသော"},{"en": "for the fireplace.","my": "မီးဖို"}],
+      [{"en": "It","my": "အဲဒါ"},{"en": "is also available","my": "ကိုလည်း ရရှိနိုင်ပါသည်"},{"en": "in the form","my": "ပုံစံ"},{"en": "of small cakes,","my": "ကိတ်မုန့်အသေး"},{"en": "creams, lotions and powders.","my": "လိမ်းဆေးရည်နှင့် အမှုန့်များ"}],
+      [{"en": "Today, thanakha paste","my": "ဒီနေ့ သနပ်ခါးငါးပိ"},{"en": "with fragrances of flowers","my": "ပန်းရနံ့"},{"en": "and fruits is available","my": "သစ်သီးဝလံများ ရရှိနိုင်ပါသည်"},{"en": "on the market.","my": "စျေးကွက်တွင်"}]
+    ]
+  ],
+  "11:5": [
+    [
+      [{"en": "Today, many forms","my": "ယနေ့ခေတ်တွင် ပုံစံအမျိုးမျိုး"},{"en": "of beauty products","my": "အလှကုန်ပစ္စည်းများ"},{"en": "may compete with thanakha,","my": "သနပ်ခါး"},{"en": "and many young and","my": "လူငယ်များစွာနှင့်"},{"en": "old Myanmar ladies","my": "ရှေးမြန်မာအမျိုးသမီးများ"},{"en": "may show preference","my": "ဦးစားပေးဖော်ပြနိုင်သည်"},{"en": "for western dresses","my": "အနောက်တိုင်းဝတ်စုံ"},{"en": "and beauty products,","my": "အလှကုန်ပစ္စည်းများ"},{"en": "but many","my": "ဒါပေမယ့် အများကြီး"},{"en": "of them may still","my": "သူတို့ထဲက ငြိမ်နေနိုင်တယ်"},{"en": "continue to rely","my": "ဆက်လက်အားကိုးပါ"},{"en": "on the power","my": "ပါဝါပေါ်မှ"},{"en": "of thanakha","my": "သနပ်ခါး"},{"en": "for their beauty","my": "အလှတရား"},{"en": "and comfort.","my": "ချမ်းသာခြင်း"}],
+      [{"en": "Currently, thanakha","my": "လောလောဆယ် သနပ်ခါး"},{"en": "is exported","my": "တင်ပို့သည်"},{"en": "in the form","my": "ပုံစံ"},{"en": "of cakes,","my": "ကိတ်မုန့်"},{"en": "creams and powders.","my": "လိမ်းဆေးများနှင့် အမှုန့်များ"}],
+      [{"en": "There are","my": "ရှိကြသည်"},{"en": "Myanmar entrepreneurs who","my": "မြန်မာ့စီးပွားရေးလုပ်ငန်းရှင်များ ဘယ်သူတွေလဲ"},{"en": "are doing their best","my": "အကောင်းဆုံး လုပ်နေတယ်"},{"en": "to promote the sale","my": "အရောင်းမြှင့်တင်ရန်"},{"en": "of thanakha abroad.","my": "ပြည်ပတွင် သနပ်ခါး၏"}]
+    ],
+    [
+      [{"en": "This will surely","my": "ဒါအမှန်ပဲ"},{"en": "help the world","my": "လောကီကူ"},{"en": "to recognize thanakha","my": "သနပ်ခါး အသိအမှတ်မပြုခြင်း"},{"en": "as a Myanmar","my": "မြန်မာတစ်ယောက်အနေနဲ့"},{"en": "cultural heritage.","my": "ယဉ်ကျေးမှုအမွေအနှစ်","pronunciation": {"word": "heritage","my": "ဟဲရတစ်ချ်"}}],
+      [{"en": "It might even","my": "ဒါတောင် ဖြစ်နိုင်တယ်"},{"en": "convince non-Myanmar women","my": "မြန်မာမဟုတ်သော အမျိုးသမီးများကို စည်းရုံးသိမ်းသွင်းခြင်း"},{"en": "that thanakha","my": "သနပ်ခါး"},{"en": "is good not only","my": "ကောင်းသည်သာမက"},{"en": "as a cosmetic","my": "အလှကုန်အဖြစ်"},{"en": "but also","my": "ဒါပေမယ့်လည်း"},{"en": "as a skincare product.","my": "အသားအရေထိန်းပစ္စည်းအဖြစ်"}]
+    ]
+  ],
+  "12:1": [
+    [
+      [{"en": "The word 'urbanization'","my": "မြို့ပြ ဖြစ်ထွန်းလာခြင်းဟူသော ဝေါဟာရ","pronunciation": {"word": "urbanization","my": "အာဘနိုက်ဇေးရှန်"}},{"en": "is the noun form","my": "နာမ်ပုံစံ ဖြစ်သည်"},{"en": "of the verb 'urbanize',","my": "မြို့ပြအဖြစ် ပြောင်းလဲသည်ဟူသော ကြိယာ၏"},{"en": "and 'urbanize' comes","my": "မြို့ပြအဖြစ် ပြောင်းလဲသည်ဟူသော စကားလုံးကလည်း ဆင်းသက်လာသည်"},{"en": "from the adjective 'urban',","my": "မြို့ပြဆိုင်ရာ ဟူသော နာမဝိသေသနမှ"},{"en": "which means 'of or","my": "ဆိုလိုသည်မှာ … နှင့် သက်ဆိုင်သော သို့မဟုတ်"},{"en": "in a city","my": "တစ်မြို့"},{"en": "or town'.","my": "သို့မဟုတ် မြို"}],
+      [{"en": "The simple diagram","my": "ရိုးရိုးကားချပ်"},{"en": "below should help","my": "အောက်တွင်ကူညီသင့်သည်"},{"en": "you see","my": "မင်းမြင်လား"},{"en": "how those three words","my": "အဲဒီသုံးမျိုးက ဘယ်လိုလဲ"},{"en": "are related.","my": "ဆက်စပ်နေပါသည်"}],
+      [{"en": "urban (adjective)","my": "မြို့ပြ (နာမဝိသေသန)"},{"en": "→ urbanize (verb)","my": "→ မြို့ပြအဖြစ် ပြောင်းလဲလာသည် (ကြိယာ)"},{"en": "→ urbanization (noun)","my": "→ မြို့ပြ (နာမ်)","pronunciation": {"word": "urbanization","my": "အာဘနိုက်ဇေးရှန်"}}]
+    ]
+  ],
+  "12:2": [
+    [
+      [{"en": "As most","my": "အဖြစ်ဆုံး"},{"en": "of us know,","my": "ငါတို့သိတယ်"},{"en": "people living","my": "လူနေထိုင်ခြင်း"},{"en": "in the countryside","my": "တောရွာ"},{"en": "often leave","my": "ထားခဲ့တတ်တယ်"},{"en": "their rural homes","my": "သူတို့ရဲ့ကျေးလက်အိမ်","pronunciation": {"word": "rural","my": "ရူးရယ်လ်"}},{"en": "to live","my": "အသက်ရှင်ရန်"},{"en": "in towns and cities.","my": "မြို့ကြီးမြို့"}],
+      [{"en": "This moving","my": "ဒီရွေ့လျား"},{"en": "of rural people","my": "ကျေးလက်နေပြည်သူများ","pronunciation": {"word": "rural","my": "ရူးရယ်လ်"}},{"en": "to towns","my": "မြို"},{"en": "and cities is urbanization.","my": "မြို့ကြီးသည် မြို့ပြဖြစ်လာသည်","pronunciation": {"word": "urbanization","my": "အာဘနိုက်ဇေးရှန်"}}],
+      [{"en": "Thus, urbanization","my": "ထို့ကြောင့် မြို့ပြ","pronunciation": {"word": "urbanization","my": "အာဘနိုက်ဇေးရှန်"}},{"en": "is 'the process","my": "လုပ်ငန်းစဉ် ဖြစ်တယ်"},{"en": "by which","my": "ထိုလုပ်ငန်းစဉ်မှတစ်ဆင့်"},{"en": "more and more people","my": "လူပိုများလာသည်"},{"en": "leave the countryside","my": "ကျေးလက်တော"},{"en": "to live in cities'.","my": "မြို့ကြီးတွေမှာ နေဖို့"}]
+    ]
+  ],
+  "12:3": [
+    [
+      [{"en": "Causes of urbanization.","my": "မြို့ပြဖြစ်ရခြင်းအကြောင်းရင်းများ","pronunciation": {"word": "urbanization","my": "အာဘနိုက်ဇေးရှန်"}}],
+      [{"en": "And these reasons","my": "ဤအကြောင်းများ"},{"en": "may be political,","my": "နိုင်ငံရေး"},{"en": "economic or social.","my": "စီးပွားရေး သို့မဟုတ် လူမှုရေး"}],
+      [{"en": "However, the root cause","my": "သို့သော် မူလဘူတ"},{"en": "is the natural desire","my": "အလိုဆန္ဒဇာတိ"},{"en": "of humans to look","my": "လူသားများကြည့်ရှုရန်"},{"en": "for greener pastures.","my": "ရေကြည်ရာမြက်နုရာ"}],
+      [{"en": "This means that","my": "ဆိုလိုသည်မှာ"},{"en": "as human beings,","my": "လူသားအဖြစ်"},{"en": "we wish","my": "ငါတို့ဆန္ဒရှိတယ်"},{"en": "to be better,","my": "ပိုကောင်းအောင်"},{"en": "that is we","my": "အဲဒါ ငါတို့ပဲ"},{"en": "wish to get","my": "ဆန္ဒရယူရန်"},{"en": "more, earn more,","my": "များများ၊ ပိုဝင်ငွေ"},{"en": "rise higher in rank,","my": "ရာထူးမြင့်မြင့်"},{"en": "and so on.","my": "စသည်တို့"}]
+    ]
+  ],
+  "12:4": [
+    [
+      [{"en": "So what","my": "ဒါဆို ဘာလဲ"},{"en": "do they do?","my": "သူတို့ ဘာလုပ်လဲ?"}],
+      [{"en": "They","my": "သူတို့"},{"en": "buy up land","my": "မြေဝယ်သည်"},{"en": "in the countryside","my": "တောရွာ"},{"en": "and establish modern livestock","my": "ခေတ်မီမွေးမြူရေးလုပ်ငန်းကို ထူထောင်ပါ"},{"en": "and dairy farms.","my": "နို့ထွက်ပစ္စည်းခြံ"}],
+      [{"en": "The rural farmers","my": "ကျေးလက်တောင်သူ","pronunciation": {"word": "rural","my": "ရူးရယ်လ်"}},{"en": "of that countryside","my": "ထိုကျေးလက်၏"},{"en": "begin to find","my": "စတင်ရှာဖွေပါ"},{"en": "it more and more","my": "ပိုလို့များလာတယ်"},{"en": "difficult to earn","my": "ဝင်ငွေရခက်"},{"en": "enough to meet","my": "ဆုံရလောက်အောင်"},{"en": "their daily needs.","my": "သူတို့ရဲ့နေ့စဉ်လိုအပ်ချက်"}],
+      [{"en": "So what","my": "ဒါဆို ဘာလဲ"},{"en": "do they do?","my": "သူတို့ ဘာလုပ်လဲ?"}],
+      [{"en": "They","my": "သူတို့"},{"en": "move to towns","my": "မြို့များသို့ ပြောင်းရွှေ့"},{"en": "or cities to find","my": "သို့မဟုတ်ရှာရန်မြို့များ"},{"en": "new forms of livelihood.","my": "အသက်မွေးဝမ်းကြောင်းမှုပုံစံသစ်"}],
+      [{"en": "Here, the reason","my": "ဒီမှာတော့ အကြောင်းပြချက်"},{"en": "is economic.","my": "က စီးပွားရေး"}],
+      [{"en": "Sometimes,","my": "တစ်ခါတစ်ရံ"},{"en": "in some parts","my": "တစ်စိတ်တစ်ပိုင်း"},{"en": "of the world,","my": "လောကီ"},{"en": "because of war,","my": "စစ်ကြောင့်"},{"en": "all the people","my": "လူအပေါင်းတို့"},{"en": "of a village","my": "ရွာတစ်ရွာ"},{"en": "are required","my": "လိုအပ်သည်"},{"en": "to abandon their homes","my": "အိုးအိမ်စွန့်"},{"en": "and find somewhere","my": "တစ်နေရာရာမှာ ရှာပါ"},{"en": "else to live.","my": "လဂ် အသက်ရှင်ရန်"}]
+    ],
+    [
+      [{"en": "Here, the reason","my": "ဒီမှာတော့ အကြောင်းပြချက်"},{"en": "is political.","my": "နိုင်ငံရေး"}],
+      [{"en": "The number","my": "နံပါတ်"},{"en": "may not be large","my": "ကြီးကြီးကျယ်ကျယ် မဖြစ်ပါစေနဲ့"},{"en": "but there are","my": "ဒါပေမယ့် ရှိတယ်"},{"en": "rural families who","my": "ကျေးလက်မိသားစုများ","pronunciation": {"word": "rural","my": "ရူးရယ်လ်"}},{"en": "move from the countryside","my": "ကျေးလက်မှရွှေ့"},{"en": "to towns","my": "မြို"},{"en": "and cities where there","my": "ဘယ်မြို့တွေရှိလဲ"},{"en": "are better schools,","my": "မြတ်ကျောင်း"},{"en": "colleges and universities","my": "ကောလိပ်များနှင့် တက္ကသိုလ်များ"},{"en": "for their children,","my": "သားသမီး"},{"en": "as well","my": "လည်း"},{"en": "as better hospitals,","my": "ပိုမိုကောင်းမွန်သော ဆေးရုံများ"},{"en": "healthcare centres,","my": "ကျန်းမာရေးစောင့်ရှောက်မှုဌာန"},{"en": "and other medical service providers","my": "အခြားဆေးဘက်ဆိုင်ရာဝန်ဆောင်မှုပေးသူများ"},{"en": "for the entire family.","my": "အဖေအမေ"}],
+      [{"en": "In such a case,","my": "ထိုသို့သော အခြေအနေမျိုးတွင်"},{"en": "the reason","my": "အကြောင်းပြချက်"},{"en": "is social.","my": "လူမှုရေး"}]
+    ]
+  ],
+  "12:5": [
+    [
+      [{"en": "Advantages and disadvantages.","my": "အားသာချက်များနှင့် အားနည်းချက်များ"}],
+      [{"en": "Urbanization certainly","my": "မြို့ပြဆိုတာ သေချာတယ်","pronunciation": {"word": "Urbanization","my": "အာဘနိုက်ဇေးရှန်"}},{"en": "brings about many advantages","my": "ကောင်းကျိုးများစွာကို ပေးသည်"},{"en": "such as a greater number","my": "ထိုကဲ့သို့သော ကြီးမြတ်သော ဂဏန်း"},{"en": "of hospitals and clinics,","my": "ဆေးရုံဆေးခန်း"},{"en": "all better equipped","my": "တပ်ဆင်ထားသမျှ ပိုကောင်းပါတယ်"},{"en": "and better staffed","my": "နှင့် ပိုမိုကောင်းမွန်သော ဝန်ထမ်း"},{"en": "with specialists;","my": "အထူးကုများနှင့်အတူ;"},{"en": "a greater number","my": "ပိုများသောနံပါတ်"},{"en": "of educational institutions","my": "ပညာရေးဆိုင်ရာအဖွဲ့အစည်းများ"},{"en": "such as schools,","my": "ဥပမာ-ကျောင်း"},{"en": "colleges, and universities;","my": "ကောလိပ်များနှင့် တက္ကသိုလ်များ;"},{"en": "an infrastructure more advanced","my": "အခြေခံအဆောက်အဦတစ်ခု ပိုမိုအဆင့်မြင့်လာသည်"},{"en": "than the one","my": "ထေရငင တငင ပငင"},{"en": "in the countryside;","my": "ကျေးလက်၌;"},{"en": "and of course,","my": "ချက်တာပေါ့"},{"en": "all the urban comforts","my": "မြို့ပြအားလုံး သက်တောင့်သက်သာ"},{"en": "and conveniences","my": "အဆင်ပြေပါစေ"},{"en": "such as recreation centres,","my": "အပန်းဖြေစခန်းများ"},{"en": "libraries, museums, parks,","my": "စာကြည့်တိုက်များ၊ပြတိုက်များ၊ပန်းခြံများ"},{"en": "beauty salons, hotels,","my": "အလှပြင်ဆိုင်၊ဟိုတယ်"},{"en": "and restaurants.","my": "စားသောက်ဆိုင်များ"}],
+      [{"en": "However, urbanization","my": "သို့သော် မြို့ပြ","pronunciation": {"word": "urbanization","my": "အာဘနိုက်ဇေးရှန်"}},{"en": "brings about","my": "အကြောင်းရှိစေတယ်"},{"en": "many undesirable results.","my": "များစွာသော မလိုလားအပ်သော ရလဒ်များ"}]
+    ],
+    [
+      [{"en": "These","my": "ဒါတွေ"},{"en": "may be classified","my": "ခွဲခြားနိုင်ပါသည်"},{"en": "as economic and","my": "စီးပွားရေးနှင့်"},{"en": "social ills.","my": "လူမှုရေးအဖျား"}],
+      [{"en": "One of them","my": "တယောက်က"},{"en": "is the growth","my": "ကြီးထွားမှု"},{"en": "of slums where people","my": "လူစုလူဝေးရှိရာ"},{"en": "live in shanties","my": "တဲအိမ်များ တွင်နေထိုင်ပါ"},{"en": "and hovels,","my": "တဲကုပ်"},{"en": "and sanitation","my": "သိရှိရပါတယ်"},{"en": "is inadequate.","my": "မလုံလောက်ပါ"}],
+      [{"en": "Then there are","my": "အော်"},{"en": "problems of unemployment,","my": "အလုပ်လက်မဲ့ပြဿနာများ"},{"en": "overcrowded living quarters,","my": "ကြိတ်ကြိတ်တိုးနေထိုင်သောရပ်ကွက်"},{"en": "traffic congestion,","my": "ယာဉ်ကြောပိတ်ဆို့မှု"},{"en": "and air pollution.","my": "လေထုညစ်ညမ်းမှု"}],
+      [{"en": "There is","my": "ရှိသည်"},{"en": "also a rise","my": "တက်လာသည်"},{"en": "in the cost","my": "ကုန်ကျစရိတ်"},{"en": "of living,","my": "လူနေမှု"},{"en": "and also a rise","my": "နှင့် တိုးလာသည်"},{"en": "in urban crime","my": "မြို့ပြမှုခင်း"},{"en": "such as mugging,","my": "လမ်းပေါ်တွင် လုယက်ခြင်း လိုမျိုး"},{"en": "stealing, drug abusing,","my": "ခိုးခြင်း၊မူးယစ်ခြင်း"},{"en": "prostitution and murder.","my": "ပြည့်တန်ဆာ လူသတ်မှု"}]
+    ],
+    [
+      [{"en": "As a result,","my": "ရလဒ်အနေဖြင့်"},{"en": "the urban areas","my": "မြို့ပြ"},{"en": "are not as","my": "ကဲ့သို့ မဟုတ်"},{"en": "safe as they","my": "ဘေးကင်းကြပါစေ"},{"en": "used to be.","my": "ဖြစ်ခဲ့ဖူးသည်"}]
+    ]
+  ],
+  "12:6": [
+    [
+      [{"en": "Some solutions","my": "ဖြေရှင်းချက်အချို့"},{"en": "to those problems","my": "သူများကို ပြဿနာတက်စေခြင်း"},{"en": "of urbanization.","my": "မြို့ပြနေ၏","pronunciation": {"word": "urbanization","my": "အာဘနိုက်ဇေးရှန်"}}],
+      [{"en": "With more and","my": "နှင့် ပို"},{"en": "more people","my": "လူပို"},{"en": "from the countryside","my": "တောထဲက"},{"en": "coming to stay","my": "ဒဂုန်တာရာ"},{"en": "in towns and cities,","my": "မြို့ကြီးမြို့"},{"en": "good housing plans","my": "ကောင်းမွန်သောအိမ်ရာစီမံကိန်းများ"},{"en": "should be drawn","my": "ဆွဲသင့်သည်"},{"en": "up and implemented.","my": "တက်လာပြီး အကောင်အထည်ဖော်သည်"}],
+      [{"en": "At the same time,","my": "တချိန်တည်း"},{"en": "sewage and","my": "မိလ္လာနှင့်"},{"en": "other drainage systems","my": "အခြားရေနုတ်မြောင်းစနစ်များ"},{"en": "should be well maintained.","my": "ကောင်းမွန်စွာ ထိန်းသိမ်းသင့်သည်"}],
+      [{"en": "To solve","my": "ဖြေရှင်းရန်"},{"en": "the unemployment problem,","my": "အလုပ်လက်မဲ့ပြဿနာ"},{"en": "private investments","my": "ပုဂ္ဂလိက ရင်းနှီးမြှုပ်နှံမှုများ"},{"en": "may be encouraged","my": "အားပေးနိုင်ပါသည်"},{"en": "in order","my": "ဲ"},{"en": "to create more jobs.","my": "အလုပ်အကိုင်များ ပိုမိုဖန်တီးပါ"}],
+      [{"en": "The police force","my": "ရဲတပ်ဖွဲ"},{"en": "may need","my": "လိုအပ်သည်"},{"en": "to be expanded","my": "ချဲ့ထွင်ရန်"},{"en": "in proportion","my": "အချိုးအစား"},{"en": "to the increase","my": "ပွားများရန်"},{"en": "in population and crime.","my": "လူဦးရေနှင့် မှုခင်း"}]
+    ],
+    [
+      [{"en": "Means to control","my": "ချုပ်ကိုင်ခြင်းကို ဆိုလိုသည်"},{"en": "the influx of people","my": "လူများဝင်ရောက်လာ"},{"en": "from the countryside","my": "တောထဲက"},{"en": "may need","my": "လိုအပ်သည်"},{"en": "to be adopted.","my": "မွေးစားရန်"}]
+    ]
+  ]
+}
