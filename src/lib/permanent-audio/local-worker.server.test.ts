@@ -7,6 +7,7 @@ import { syntheticWav } from "./test-wav";
 
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
+  audioDb: vi.fn(),
   stored: vi.fn(),
   upload: vi.fn(),
   version: vi.fn(),
@@ -86,6 +87,36 @@ describe("Mac companion exchange", () => {
       text: "မင်္ဂလာပါ။ Both and.",
       sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
+    expect(mocks.generateSpeech).not.toHaveBeenCalled();
+  });
+  it("sets local metadata on the existing version after claiming a moved job", async () => {
+    mocks.version.mockResolvedValueOnce({
+      clip_id: "clip",
+      script_hash: "hash",
+      provider: null,
+      script_text: "Existing queued revision",
+    });
+    const query = {
+      update: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      is: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: { id: job.version_id }, error: null }),
+    };
+    mocks.audioDb.mockReturnValue({ from: () => query });
+    const response = await localWorkerPost(request("claim"));
+    expect(await response.json()).toMatchObject({
+      state: "claimed",
+      text: "Existing queued revision",
+    });
+    expect(query.update).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: "voxcpm2_local", voice: "VoxCPM2 Burmese Teacher" }),
+    );
+    expect(query.eq.mock.calls).toEqual([
+      ["id", job.version_id],
+      ["status", "generating"],
+    ]);
+    expect(query.is).toHaveBeenCalledWith("provider", null);
     expect(mocks.generateSpeech).not.toHaveBeenCalled();
   });
   it("rejects stale leases before storage access", async () => {

@@ -280,7 +280,14 @@ export async function audioManagerGet(request: Request) {
       state: string;
       engine?: string;
       progress?: number;
-    }>("lesson_mp3_jobs", localEnabled ? "version_id,state,engine,progress" : "version_id,state");
+      attempts?: number;
+      allow_generation?: boolean;
+    }>(
+      "lesson_mp3_jobs",
+      localEnabled
+        ? "version_id,state,engine,progress,attempts,allow_generation"
+        : "version_id,state",
+    );
     const monitoring = await rpc<Record<string, unknown>>("lesson_mp3_stats");
     const price = Number(process.env.AUDIO_MP3_ESTIMATED_USD_PER_MINUTE);
     monitoring.estimatedCostUsd =
@@ -359,6 +366,7 @@ const actionSchema = z.object({
     "save-script",
     "queue-script",
     "process-selection",
+    "move-to-local",
     "remove-script",
     "restore-script",
     "delete-audio",
@@ -436,6 +444,51 @@ export async function audioManagerPost(request: Request) {
       return Response.json({ registered: catalog.length });
     }
     if (!ids.length) throw Error("Select at least one clip or version");
+    if (action === "move-to-local") {
+      if (!local) throw Error("Select VoxCPM2 Local to move queued clips");
+      if (ids.some((id) => !catalog.some((clip) => clip.id === id)))
+        throw Error("Select clips from the current audio catalog");
+      const requested = [...new Set(ids)];
+      let moved = 0;
+      for (let offset = 0; offset < requested.length; offset += 40) {
+        const { data: clips, error: clipError } = await audioDb()
+          .from("lesson_mp3_catalog")
+          .select("id")
+          .in("id", requested.slice(offset, offset + 40))
+          .eq("removed_from_lesson", false);
+        if (clipError) throw Error("Could not check the lesson catalog");
+        if (!clips?.length) continue;
+        // Conditional UPDATE and worker claims lock the same job row. A job the
+        // Gemini worker has already claimed is never reassigned.
+        const { data: changed, error } = await audioDb()
+          .from("lesson_mp3_jobs")
+          .update({ engine: "voxcpm2", progress: 0, updated_at: new Date().toISOString() })
+          .in(
+            "clip_id",
+            clips.map(({ id }) => id),
+          )
+          .eq("engine", "gemini")
+          .eq("state", "queued")
+          .eq("attempts", 0)
+          .eq("allow_generation", true)
+          .is("token", null)
+          .is("lease_until", null)
+          .select("id");
+        if (error) throw Error("Could not move queued clips. Refresh before retrying.");
+        moved += changed?.length ?? 0;
+      }
+      const skipped = requested.length - moved;
+      return Response.json({
+        ok: true,
+        action,
+        message: moved
+          ? "Moved " +
+            moved +
+            " to VoxCPM2. Start or leave the Mac companion running." +
+            (skipped ? " " + skipped + " were no longer eligible." : "")
+          : "No unstarted Gemini jobs were moved. Refresh the queue to see their current status.",
+      });
+    }
     if (action === "process-selection") {
       if (ids.some((id) => !catalog.find((c) => c.id === id)?.pilot))
         throw Error("Select clips eligible for cloud generation");
@@ -567,7 +620,17 @@ export async function audioManagerPost(request: Request) {
           });
         } else {
           const clip = catalog.find((c) => c.id === row.clip_id);
-          if (row.provider === "voxcpm2_local") {
+          let localVersion = row.provider === "voxcpm2_local";
+          if (!row.provider && localAudioEnabled()) {
+            const { data: job, error } = await audioDb()
+              .from("lesson_mp3_jobs")
+              .select("engine")
+              .eq("version_id", id)
+              .maybeSingle();
+            if (error) throw Error("Could not identify the audio job's provider");
+            localVersion = job?.engine === "voxcpm2";
+          }
+          if (localVersion) {
             if (!localAudioEnabled()) throw Error("Local companion is not configured");
             if (!clip) throw Error("Fixed script is unavailable");
             if (

@@ -14,7 +14,14 @@ type Clip = AudioCatalogRow & {
   pilot: boolean;
   legacyReady: boolean;
   versions: AudioVersion[];
-  jobs: { version_id: string; state: string; engine?: string; progress?: number }[];
+  jobs: {
+    version_id: string;
+    state: string;
+    engine?: string;
+    progress?: number;
+    attempts?: number;
+    allow_generation?: boolean;
+  }[];
 };
 type Data = {
   clips: Clip[];
@@ -163,28 +170,39 @@ export function AudioManager() {
     c.versions[0]?.status === "pending" ? [c.versions[0].id] : [],
   );
   const selectedReview = reviewIds.filter((id) => review.includes(id));
-  const queue = filtered
+  const routeToMac = (c: Clip, j: Clip["jobs"][number]) =>
+    j.engine
+      ? j.engine === "voxcpm2"
+      : c.versions.find((v) => v.id === j.version_id)?.provider === "voxcpm2_local";
+  const geminiQueue = filtered.filter((c) =>
+    c.jobs.some((j) => j.state === "queued" && !routeToMac(c, j)),
+  );
+  const queue = geminiQueue.filter((c) => c.pilot).map((c) => c.id);
+  const moveable = geminiQueue
     .filter(
       (c) =>
-        c.pilot &&
+        !c.removed_from_lesson &&
         c.jobs.some(
           (j) =>
             j.state === "queued" &&
-            j.engine !== "voxcpm2" &&
-            c.versions.find((v) => v.id === j.version_id)?.provider !== "voxcpm2_local",
+            j.engine === "gemini" &&
+            j.attempts === 0 &&
+            j.allow_generation === true,
         ),
     )
-    .map((c) => c.id);
-  const localJobs = filtered.flatMap((c) =>
-    c.jobs.filter(
-      (j) =>
-        j.engine === "voxcpm2" ||
-        c.versions.find((v) => v.id === j.version_id)?.provider === "voxcpm2_local",
-    ),
-  );
+    .map((c) => c.id)
+    .slice(0, 200);
+  const localJobs = filtered.flatMap((c) => c.jobs.filter((j) => routeToMac(c, j)));
   const localQueued = localJobs.filter((j) => j.state === "queued").length;
   const localRunning = localJobs.find((j) => j.state === "running");
   const eligible = (clip: Clip) => local || clip.pilot;
+  const canGenerate = (clip: Clip) =>
+    eligible(clip) &&
+    !clip.removed_from_lesson &&
+    !["queued", "generating", "pending"].includes(state(clip));
+  const generationIds = filtered
+    .filter((clip) => selected.includes(clip.id) && canGenerate(clip))
+    .map((clip) => clip.id);
   const processQueue = async () => {
     if (
       !window.confirm(
@@ -279,7 +297,9 @@ export function AudioManager() {
           action,
           ids,
           confirmed: true,
-          ...(local && ["enqueue", "regenerate"].includes(action) ? { engine: "voxcpm2" } : {}),
+          ...(local && ["enqueue", "regenerate", "move-to-local"].includes(action)
+            ? { engine: "voxcpm2" }
+            : {}),
         }),
       });
       setMessage(
@@ -289,7 +309,7 @@ export function AudioManager() {
       setSelected([]);
       setReview([]);
     } catch (e) {
-      if (action === "delete-audio") await refresh();
+      if (action === "delete-audio" || action === "move-to-local") await refresh();
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -546,10 +566,31 @@ export function AudioManager() {
             </select>
           </label>
           <span role="status">
-            {localQueued} local queued
+            {localQueued} VoxCPM2 queued · {geminiQueue.length} Gemini queued
             {localRunning ? ` · Mac working (${localRunning.progress ?? 0}% of job stages)` : ""}
           </span>
-          {local && <span>Start the Mac companion to process local jobs.</span>}
+          {local && localQueued > 0 && (
+            <span>Start the Mac companion to process VoxCPM2 jobs.</span>
+          )}
+          {local && geminiQueue.length > 0 && moveable.length === 0 && (
+            <span>Only unstarted Gemini jobs can be moved to VoxCPM2.</span>
+          )}
+          {local && moveable.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || !unit}
+              onClick={() =>
+                void run(
+                  "move-to-local",
+                  moveable,
+                  "Move these unstarted Gemini jobs to VoxCPM2 on your Mac? Approved audio and saved scripts stay in place.",
+                )
+              }
+            >
+              Move {moveable.length} queued to VoxCPM2
+            </Button>
+          )}
         </div>
       )}
       <div className="sticky top-0 z-10 flex flex-wrap gap-2 border-b bg-background py-3">
@@ -557,7 +598,7 @@ export function AudioManager() {
           disabled={busy || local || !unit || !queue.length}
           onClick={() => void processQueue()}
         >
-          Process Unit Queue ({queue.length})
+          Process Gemini Queue ({queue.length})
         </Button>
         <Button
           disabled={busy || !selectedReview.length}
@@ -601,26 +642,26 @@ export function AudioManager() {
           Prepare missing audio
         </Button>
         <Button
-          disabled={busy || !selected.length}
+          disabled={busy || !generationIds.length}
           onClick={() =>
             void run(
               "enqueue",
-              selected,
+              generationIds,
               local
                 ? "Queue selected clips for your Mac? Confirm you reviewed the fixed scripts."
                 : "Queue selected clips? Confirm you reviewed the scripts. Unedited clips can reuse cached WAVs. Updated scripts require new audio and may use provider credits.",
             )
           }
         >
-          Generate selected ({selected.length}/5)
+          Generate selected ({generationIds.length}/5)
         </Button>
         <Button
           variant="outline"
-          disabled={busy || !selected.length}
+          disabled={busy || !generationIds.length}
           onClick={() =>
             void run(
               "regenerate",
-              selected,
+              generationIds,
               local
                 ? "Queue replacement versions for your Mac? Existing approved audio plays until you approve a replacement."
                 : "Create NEW audio versions and spend provider credits? Existing approved audio stays published until the replacement is approved.",
@@ -679,6 +720,12 @@ export function AudioManager() {
         {visible.slice(pageIndex * 10, pageIndex * 10 + 10).map((clip) => {
           const latest = clip.versions[0],
             asset = clip.versions.find(hasMP3);
+          const job = clip.jobs.find((item) => item.version_id === latest?.id);
+          const providerLabel = job
+            ? routeToMac(clip, job)
+              ? "VoxCPM2 Local"
+              : "Gemini"
+            : undefined;
           const lastScript = clip.versions.find((v) => v.script_text)?.script_text;
           const deleteTarget = asset ?? clip.versions.find(canDelete);
           const active = ["queued", "generating", "pending"].includes(state(clip));
@@ -711,11 +758,7 @@ export function AudioManager() {
                         ? review.includes(latest.id)
                         : selected.includes(clip.id)
                     }
-                    disabled={
-                      busy ||
-                      (latest?.status !== "pending" &&
-                        (!eligible(clip) || clip.removed_from_lesson))
-                    }
+                    disabled={busy || (latest?.status !== "pending" && !canGenerate(clip))}
                     onChange={() =>
                       latest?.status === "pending"
                         ? setReview((ids) =>
@@ -732,16 +775,20 @@ export function AudioManager() {
                 </label>
                 <span className="rounded-full bg-primary/5 px-3 py-1 text-xs">
                   {clip.removed_from_lesson ? "Removed from lesson" : state(clip)}
-                  {!clip.pilot
-                    ? data?.localEnabled
-                      ? " · VoxCPM2 Local"
-                      : " · inventory only"
-                    : ""}
+                  {providerLabel && active
+                    ? " · " + providerLabel
+                    : !clip.pilot
+                      ? data?.localEnabled
+                        ? " · VoxCPM2 Local"
+                        : " · inventory only"
+                      : ""}
                 </span>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {latest?.voice ?? (local ? "VoxCPM2 Burmese Teacher" : "Puck")} ·{" "}
-                {clip.script_version} · WAV cache index:{" "}
+                {providerLabel === "VoxCPM2 Local" && active
+                  ? "VoxCPM2 Burmese Teacher"
+                  : (latest?.voice ?? (local ? "VoxCPM2 Burmese Teacher" : "Puck"))}{" "}
+                · {clip.script_version} · WAV cache index:{" "}
                 {clip.legacyReady ? "ready (validated on reuse)" : "not marked ready"}
               </p>
               <details className="mt-2 text-sm">

@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   drafts: vi.fn(),
   scripts: vi.fn(),
   published: vi.fn(),
+  move: vi.fn(),
+  moveCatalog: vi.fn(),
 }));
 vi.mock("../api-guard.server", () => ({ requireUser: mocks.auth }));
 vi.mock("../classroom/db.server", () => ({ classroomAdmin: mocks.admin }));
@@ -20,11 +22,16 @@ vi.mock(import("../classroom/manifest.server"), async (original) => ({
 vi.mock("./store.server", () => ({
   ...mocks,
   audioDb: () => ({
-    from: () => ({
+    from: (table: string) => ({
       upsert: mocks.register,
       select: (columns: string) => {
         if (columns === "id") {
-          return { in: (_column: string, ids: string[]) => ({ not: () => mocks.drafts(ids) }) };
+          return {
+            in: (_column: string, ids: string[]) => ({
+              not: () => mocks.drafts(ids),
+              eq: () => mocks.moveCatalog(ids),
+            }),
+          };
         }
         const query = { eq: vi.fn(), not: vi.fn(), order: vi.fn(), limit: mocks.scripts };
         query.eq.mockReturnValue(query);
@@ -32,11 +39,14 @@ vi.mock("./store.server", () => ({
         query.order.mockReturnValue(query);
         return query;
       },
-      update: (data: unknown) => ({
-        eq: (_column: string, id: string) => ({
-          select: () => ({ single: () => mocks.save(id, data) }),
-        }),
-      }),
+      update: (data: unknown) =>
+        table === "lesson_mp3_jobs"
+          ? mocks.move(data)
+          : {
+              eq: (_column: string, id: string) => ({
+                select: () => ({ single: () => mocks.save(id, data) }),
+              }),
+            },
     }),
   }),
 }));
@@ -227,6 +237,49 @@ it.each(["gemini", "voxcpm2"])("generates a saved teaching draft using %s", asyn
       engine === "gemini" ? "lesson_mp3_enqueue" : "lesson_mp3_local_enqueue",
       { p_clip: original.id, p_user: "admin", p_regenerate: false },
     );
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("moves only never-claimed Gemini job rows for the confirmed catalog selection", async () => {
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  const [clip, skipped] = (await audioCatalog()).filter((c) => c.grade === 10 && c.unit === 3);
+  const payload = { action: "move-to-local", ids: [clip.id, skipped.id], engine: "voxcpm2" };
+  vi.stubEnv("AUDIO_LOCAL_WORKER_SECRET", "a".repeat(64));
+  try {
+    mocks.admin.mockResolvedValue(false);
+    expect((await post({ ...payload, confirmed: true })).status).toBe(403);
+    mocks.admin.mockResolvedValue(true);
+    expect((await post(payload)).status).toBe(400);
+    expect(mocks.move).not.toHaveBeenCalled();
+
+    mocks.moveCatalog.mockResolvedValue({ data: [{ id: clip.id }, { id: skipped.id }] });
+    const update = {
+      in: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      is: vi.fn().mockReturnThis(),
+      select: vi.fn().mockResolvedValue({ data: [{ id: "moved" }], error: null }),
+    };
+    mocks.move.mockReturnValue(update);
+    const result = await post({ ...payload, confirmed: true });
+    expect(result.status).toBe(200);
+    expect((await result.json()).message).toMatch(/Moved 1.*1 were no longer eligible/);
+    expect(mocks.move).toHaveBeenCalledWith(
+      expect.objectContaining({ engine: "voxcpm2", progress: 0 }),
+    );
+    expect(update.in).toHaveBeenCalledWith("clip_id", [clip.id, skipped.id]);
+    expect(update.eq.mock.calls).toEqual([
+      ["engine", "gemini"],
+      ["state", "queued"],
+      ["attempts", 0],
+      ["allow_generation", true],
+    ]);
+    expect(update.is.mock.calls).toEqual([
+      ["token", null],
+      ["lease_until", null],
+    ]);
+    expect(mocks.rpc).not.toHaveBeenCalled();
   } finally {
     vi.unstubAllEnvs();
   }

@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { audioCatalog, type AudioClip } from "./catalog.server";
 import { inspectMp3, wavToMp3 } from "./codec.server";
-import { rpc, stored, upload, version } from "./store.server";
+import { audioDb, rpc, stored, upload, version } from "./store.server";
 import type { AudioJob } from "./types";
 
 const MAX_WAV_BYTES = 32 * 1024 * 1024;
@@ -49,17 +49,29 @@ async function step(job: Pick<AudioJob, "id" | "token">, stage: string, patch = 
   return current;
 }
 
-async function transcript(job: LocalJob) {
+async function transcript(job: LocalJob, initializeProvider = false) {
   const clip = (await audioCatalog()).find((item) => item.id === job.clip_id);
   const row = await version(job.version_id);
-  if (
-    !clip ||
-    !row ||
-    row.clip_id !== clip.id ||
-    row.provider !== "voxcpm2_local" ||
-    clip.script_hash !== row.script_hash
-  )
-    return null;
+  if (!clip || !row || row.clip_id !== clip.id || clip.script_hash !== row.script_hash) return null;
+  if (row.provider !== "voxcpm2_local") {
+    // A moved job gains its local version metadata under the local worker's
+    // claim. The queue move itself only changes the job's engine.
+    if (!initializeProvider || row.provider != null) return null;
+    const { data, error } = await audioDb()
+      .from("lesson_mp3_versions")
+      .update({
+        provider: "voxcpm2_local",
+        voice: "VoxCPM2 Burmese Teacher",
+        model: "VoxCPM2-Q8_0",
+      })
+      .eq("id", job.version_id)
+      .eq("status", "generating")
+      .is("provider", null)
+      .select("id")
+      .maybeSingle();
+    if (error) throw Error("Could not set the moved job's audio provider");
+    if (!data) return null;
+  }
   return { clip, text: row.script_text ?? clip.text };
 }
 
@@ -127,7 +139,7 @@ async function readBody(request: Request, limit: number) {
 async function claim() {
   const [job] = await rpc<LocalJob[]>("lesson_mp3_local_claim");
   if (!job) return json({ state: "idle" });
-  const source = await transcript(job);
+  const source = await transcript(job, true);
   if (!source?.text.trim() || source.text.length > 3500) {
     // Keep immutable versions intact; make stale-queue failures actionable.
     const current = (await audioCatalog()).find((clip) => clip.id === job.clip_id);
