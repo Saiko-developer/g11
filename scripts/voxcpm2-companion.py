@@ -98,11 +98,60 @@ def spoken_alternatives(notation):
 
 
 ENGLISH_PHRASE = re.compile(r"[A-Za-z][A-Za-z0-9'’ -]*(?:[.!?])?")
-ENGLISH_LABEL = re.compile(r"\(([A-Za-z][A-Za-z0-9'’ -]*)\)")
-ENGLISH_RUN = re.compile(r"\b[A-Za-z][A-Za-z0-9'’-]*(?:[ \t]+[A-Za-z][A-Za-z0-9'’-]*)+")
+ENGLISH_LABEL = re.compile(
+    r"\(([A-Za-z][A-Za-z0-9'’ -]*)\)"
+    r"|\[([A-Za-z][A-Za-z0-9'’ -]*)\]"
+    r"|\{([A-Za-z][A-Za-z0-9'’ -]*)\}"
+)
+# These alternatives occur in authored grammar narration. A slash in a URL,
+# path, calculation or unfamiliar notation does not have the same meaning.
+GRAMMAR_CHOICES = (
+    ("am", "is", "are"), ("do", "does", "did"), ("he", "she", "it"),
+    ("do", "does"), ("is", "are"), ("was", "were"), ("have", "has"),
+    ("did", "didn't"), ("is", "was"), ("s", "es"), ("a", "an"),
+    ("if", "whether"), ("many", "much"), ("yes", "no"), ("more", "less"),
+    ("said", "told"), ("so", "neither"), ("him", "her"), ("as", "so"),
+    ("subject", "receiver"), ("neither", "either"), ("adjective", "noun"),
+    ("noun", "adjective"), ("verb", "clause"), ("adjective", "adverb"),
+    ("noun", "pronoun"), ("command", "request"), ("time", "place"),
+    ("proximity rule", "rule of nearest subject"),
+    ("he", "she"), ("i", "he", "she", "it"), ("you", "we", "they"),
+    ("did", "was"), ("not", "was"),
+    ("ဘယ်သူလဲ", "ဘာအရာလဲ"), ("အချိန်", "နေရာ"), ("ပါ", "မပါ"), ("ရှိ", "မရှိ"),
+    ("လိုအပ်", "မလိုအပ်"), ("ဟုတ်", "မဟုတ်"),
+)
+CHOICE_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9_/.+-])(?:"
+    + "|".join(r"[ \t]*/[ \t]*".join(map(re.escape, words)) for words in GRAMMAR_CHOICES)
+    + r")(?![A-Za-z0-9_/]|\.[A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+PAIRED_CONJUNCTIONS = re.compile(r"\b(Either)\.{3}(or)[ \t]*/[ \t]*(Neither)\.{3}(nor)\b", re.I)
+SUFFIX_CHOICES = re.compile(
+    r"(?<![A-Za-z0-9_/])(?:\+s/es|(?:Verb)?-ed[ \t]*/[ \t]*irregular|-ing/-ed)"
+    r"(?![A-Za-z0-9_/])",
+    re.I,
+)
+SUFFIX_SPEECH = {
+    "+s/es": "add S or E S",
+    "-ed/irregular": "E D or irregular",
+    "verb-ed/irregular": "Verb E D or irregular",
+    "-ing/-ed": "I N G or E D",
+}
+GRAMMAR_BOARD_LINE = re.compile(
+    r"^([ \t]*ပုံစံကို ဘုတ်မှာ ဒီလို မှတ်ထားမယ်)[ \t]*[—–:][ \t]*([^\n]*)",
+    re.M,
+)
+BOARD_SEPARATOR = re.compile(r"[ \t]+\+[ \t]+")
+GROUPED_MATH = (
+    r"(?:\[[A-Za-z0-9_. +*=/^×÷−-]+\]|\{[A-Za-z0-9_. +*=/^×÷−-]+\})"
+    r"[ \t]*/[ \t]*\d+(?:\.\d+)?"
+)
+SYNTHESIS_EXPRESSION = re.compile(rf"{GROUPED_MATH}|{EXPRESSION.pattern}")
+ENGLISH_RUN = re.compile(r"\b[A-Za-z][A-Za-z0-9'’-]*(?:[ \t]+[A-Za-z0-9][A-Za-z0-9'’-]*)+")
 SPOKEN_PUNCTUATION = re.compile(
     r"(?P<stop>[!?။]+|(?<![A-Za-z0-9])\.|\.(?![A-Za-z0-9]))"
-    r"|[၊()“”\"]|(?<!\d),|,(?!\d)"
+    r"|[၊()\[\]{}|“”\":;—]|(?<!\d),|,(?!\d)"
 )
 
 
@@ -151,19 +200,39 @@ def synthesis_transcript(text):
     """Turn display punctuation into pauses while keeping the narrated words in order."""
     mixed = bool(re.search(r"[\u1000-\u109f]", text) and re.search(r"[A-Za-z]", text))
     text = normalize_for_voxcpm2(text, pause_english=mixed)
+    # Bracketed board labels use plus as a visual separator. Read each label
+    # in order with a pause. Other formulas keep their existing handling.
+    def board(match):
+        pattern = match[2]
+        if "[" in pattern:
+            pattern = BOARD_SEPARATOR.sub(", ", pattern)
+        return match[1] + "\n" + pattern
+
+    text = GRAMMAR_BOARD_LINE.sub(board, text)
 
     def pause_around(phrase):
         return f"\n{phrase}\n" if mixed else f" {phrase} "
 
     def strip_punctuation(prose):
-        prose = ENGLISH_LABEL.sub(lambda match: pause_around(match[1]), prose)
+        prose = ENGLISH_LABEL.sub(lambda match: pause_around(match[match.lastindex]), prose)
         prose = SPOKEN_PUNCTUATION.sub(lambda match: "\n" if match["stop"] else " ", prose)
         return ENGLISH_RUN.sub(lambda match: pause_around(match[0]), prose) if mixed else prose
 
     def prose_with_expressions(prose):
+        prose = PAIRED_CONJUNCTIONS.sub(r"\1 \2, and \3 \4", prose)
+        prose = SUFFIX_CHOICES.sub(
+            lambda match: SUFFIX_SPEECH[re.sub(r"\s+", "", match[0]).lower()], prose,
+        )
+        prose = re.sub(r"ကြိယာ\s*/\s*ကံ\s*/\s*ဝိသေသန", "ကြိယာ၊ ကံ၊ ဝိသေသန", prose)
+        prose = CHOICE_PATTERN.sub(
+            lambda match: re.sub(
+                r"[ \t]*/[ \t]*", " or " if match[0].isascii() else " သို့မဟုတ် ", match[0]
+            ),
+            prose,
+        )
         output = []
         start = 0
-        for expression in EXPRESSION.finditer(prose):
+        for expression in SYNTHESIS_EXPRESSION.finditer(prose):
             if not re.search(r"[+=*/^×÷−<>≤≥]", expression[0]):
                 continue
             output.extend((strip_punctuation(prose[start:expression.start()]), expression[0]))
@@ -173,15 +242,21 @@ def synthesis_transcript(text):
 
     output = []
     start = 0
+    previous_quoted = False
     for literal in PROTECTED_TEXT.finditer(text):
-        output.append(prose_with_expressions(text[start:literal.start()]))
         quoted = literal[0][0] in "\"“‘'"
+        gap = text[start:literal.start()]
+        if previous_quoted and quoted and gap.strip() == "/":
+            output.append("\n")
+        else:
+            output.append(prose_with_expressions(gap))
         if quoted:
             words = literal[0][1:-1]
             spoken = prose_with_expressions(words)
             output.append(pause_around(spoken) if ENGLISH_PHRASE.fullmatch(words) else f" {spoken} ")
         else:
             output.append(literal[0])
+        previous_quoted = quoted
         start = literal.end()
     output.append(prose_with_expressions(text[start:]))
     return "\n".join(line for line in (" ".join(line.split()) for line in "".join(output).splitlines()) if line)

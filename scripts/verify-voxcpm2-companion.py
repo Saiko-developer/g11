@@ -233,6 +233,50 @@ with wave.open(argv[argv.index('--output') + 1], 'wb') as output:
         )
         self.assertEqual(companion.synthesis_transcript(source), expected)
 
+    def test_nested_labels_keep_their_words_in_order(self):
+        text = 'ကဲ {Subject [Core noun]} နဲ့ (Predicate {main verb}) ကို ကြည့်ပါ။ “Who [Subject]?”'
+        spoken = companion.synthesis_transcript(text)
+        self.assertNotRegex(spoken, r"[\[\]{}()]")
+        self.assertEqual(
+            spoken.split(),
+            "ကဲ Subject Core noun နဲ့ Predicate main verb ကို ကြည့်ပါ Who Subject".split(),
+        )
+
+    def test_existing_grade_10_unit_3_board_checks(self):
+        source = Path(__file__).resolve().parent.parent / "src/data/classroom/grammar-rule-foundations.json"
+        topics = json.loads(source.read_text(encoding="utf-8"))["10:3"]["sections"]
+        board = "ပုံစံကို ဘုတ်မှာ ဒီလို မှတ်ထားမယ်"
+        for pattern, expected in [
+            (topics[0]["patterns"][0], "Subject Predicate Verb Rest"),
+            (topics[0]["patterns"][2], "There is or are True Subject Rest"),
+            (
+                topics[1]["patterns"][0],
+                "Either Subject 1 or Subject 2 nearest Verb agreeing with Subject 2 Rest",
+            ),
+            (topics[1]["patterns"][2], "Neither or Either of Plural Noun Singular Verb"),
+        ]:
+            with self.subTest(pattern=pattern):
+                spoken = companion.synthesis_transcript(f"{board} — {pattern}")
+                self.assertEqual(spoken.split(), (board + " " + expected).split())
+                self.assertEqual(companion.synthesis_transcript(spoken), spoken)
+        question = topics[0]["rules"][0]
+        spoken = companion.synthesis_transcript(question)
+        self.assertIn("ဘယ်သူလဲ သို့မဟုတ် ဘာအရာလဲ", spoken)
+        self.assertNotIn("/", spoken)
+
+    def test_spoken_choices_and_quoted_examples(self):
+        text = (
+            'ကဲ Either...or / Neither...nor ကို ကြည့်ပါ။ [Verb (+s/es)] '
+            '“Here it is.” / “There it goes.” {am/is/are} ကို ဖတ်ပါ။'
+        )
+        spoken = companion.synthesis_transcript(text)
+        self.assertEqual(
+            spoken.split(),
+            "ကဲ Either or and Neither nor ကို ကြည့်ပါ Verb add S or E S "
+            "Here it is There it goes am or is or are ကို ဖတ်ပါ".split(),
+        )
+        self.assertNotRegex(spoken, r"[/+\[\]{}()]")
+
     def test_synthesis_keeps_internal_punctuation_in_meaningful_text(self):
         self.assertEqual(
             companion.synthesis_transcript(
@@ -240,6 +284,13 @@ with wave.open(argv[argv.index('--output') + 1], 'wb') as output:
             ),
             "F(x) = 1,000.25\nI don't know she said\nhttps://example.org/V3",
         )
+
+    def test_grouped_calculation_and_non_grammar_slashes_are_preserved(self):
+        text = "Check [x + y] / 2 = 4. Paths A/B and https://example.org/have/has are valid."
+        spoken = companion.synthesis_transcript(text)
+        self.assertIn("[x + y] / 2 = 4", spoken)
+        self.assertIn("A/B", spoken)
+        self.assertIn("https://example.org/have/has", spoken)
 
     def test_origin_validation(self):
         with self.assertRaisesRegex(ValueError, "HTTPS"):
