@@ -29,11 +29,13 @@ export function ListeningTrackPlayer({
   reference = false,
   cues,
   grade,
+  playThrough = false,
 }: {
   track: { unit: number; src: string };
   reference?: boolean;
   cues: ReturnType<typeof getGrade11Captions>;
   grade: 11 | 12;
+  playThrough?: boolean;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [speed, setSpeed] = useState(1);
@@ -42,7 +44,7 @@ export function ListeningTrackPlayer({
   const [showEnglish, setShowEnglish] = useState(true);
   const [showMy, setShowMy] = useState(true);
   const stopAt = useRef<number | null>(null);
-  const active = useGrade11CaptionClock(audioRef, cues, stopAt);
+  const active = useGrade11CaptionClock(audioRef, cues, playThrough ? undefined : stopAt);
   const current = cues[active.cueIndex];
   const [playError, setPlayError] = useState("");
   const transcriptRef = useRef<HTMLDivElement>(null);
@@ -190,7 +192,9 @@ export function ListeningTrackPlayer({
           {(showEnglish || showMy) && (
             <details>
               <summary className="cursor-pointer text-sm font-medium text-primary">
-                စာတန်းအပြည့် / တစ်ကြောင်းချင်း နားထောင်မည်
+                {playThrough
+                  ? "စာတန်းအပြည့် / ရွေးထားသည့်နေရာမှ ဆက်နားထောင်မည်"
+                  : "စာတန်းအပြည့် / တစ်ကြောင်းချင်း နားထောင်မည်"}
               </summary>
               <div ref={transcriptRef} className="relative mt-3 max-h-72 space-y-2 overflow-y-auto">
                 {cues.map((cue, index) => (
@@ -204,7 +208,7 @@ export function ListeningTrackPlayer({
                       const audio = audioRef.current;
                       if (!audio) return;
                       setPlayError("");
-                      stopAt.current = cue.end;
+                      stopAt.current = playThrough ? null : cue.end;
                       audio.currentTime = cue.start;
                       try {
                         await audio.play();

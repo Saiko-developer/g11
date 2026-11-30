@@ -38,7 +38,7 @@ it.each(Array.from({ length: 12 }, (_, index) => index + 1))(
     render(<Grade12ListeningAudio unit={unit} />);
     expect(screen.getByLabelText(`Unit ${unit} listening track`)).toHaveAttribute(
       "src",
-      `/audio/grade12/unit${unit}.mp3`,
+      `/audio/grade12/unit${unit}.mp3?v=${audioSha256.slice(0, 12)}`,
     );
   },
 );
@@ -64,6 +64,30 @@ it("seeks the recording and independently toggles the live subtitle languages", 
   expect(subtitle.querySelector('[lang="en"]')).toBeVisible();
 });
 
+it.each([false, true])(
+  "plays through transcript boundaries (speaking reference: %s)",
+  (reference) => {
+    render(<Grade12ListeningAudio unit={12} reference={reference} />);
+    const audio = screen.getByLabelText("Unit 12 listening track") as HTMLAudioElement;
+    fireEvent.loadedMetadata(audio);
+    const cue = transcripts["12"].cues[5];
+    const next = transcripts["12"].cues[6];
+
+    const transcript = screen.getByText(/စာတန်းအပြည့်/).closest("details")!;
+    transcript.open = true;
+    fireEvent.click(within(transcript).getByText(cue.en).closest("button")!);
+    expect(audio.currentTime).toBe(cue.start);
+    expect(audio.play).toHaveBeenCalledOnce();
+
+    audio.currentTime = next.start;
+    fireEvent.timeUpdate(audio);
+    expect(audio.pause).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("region", { name: "Live audio subtitles" }).querySelector('[lang="en"]'),
+    ).toHaveTextContent(next.en);
+  },
+);
+
 it("keeps textbook practice available and plays the selected Grade 12 recorded sentence", () => {
   render(
     <Grade12SpeakingFollowAlong
@@ -87,7 +111,10 @@ it("keeps textbook practice available and plays the selected Grade 12 recorded s
     }),
   );
   const audio = screen.getByLabelText("Unit 2 original shadowing audio") as HTMLAudioElement;
-  expect(audio).toHaveAttribute("src", "/audio/grade12/unit2.mp3");
+  expect(audio).toHaveAttribute(
+    "src",
+    `/audio/grade12/unit2.mp3?v=${transcripts["2"].audioSha256.slice(0, 12)}`,
+  );
   fireEvent.loadedMetadata(audio);
   const cue = transcripts["2"].cues[3];
   fireEvent.click(screen.getByRole("button", { name: (name) => name === `4. ${cue.en}` }));

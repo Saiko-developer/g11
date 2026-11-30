@@ -1,6 +1,6 @@
 {
   "1": {
-    "audioSha256": "66df5b6b8a93f5dab4618663c9f837f369cda82dceacba05b2c7f3b484e7d95c",
+    "audioSha256": "c192109dfa97f5121458e9fa505879edfb8a65c6bf4e1e13efa6b66389ae1a41",
     "cues": [
       {"id": "g12-audio-1-1", "start": 0.0, "end": 2.41, "en": "Unit 1, Good Manners.", "words": [{"start": 0.0, "end": 0.52, "word": "Unit"}, {"start": 0.52, "end": 0.86, "word": " 1,"}, {"start": 1.16, "end": 1.24, "word": " Good"}, {"start": 1.24, "end": 2.41, "word": " Manners."}], "my": "သင်ခန်းစာ ၁။ အမူအကျင့်ကောင်းများ။"},
       {"id": "g12-audio-1-2", "start": 2.41, "end": 6.08, "en": "1D. Listening and Speaking.", "words": [{"start": 2.41, "end": 3.58, "word": "1D."}, {"start": 4.82, "end": 5.2, "word": " Listening"}, {"start": 5.2, "end": 5.58, "word": " and"}, {"start": 5.58, "end": 6.08, "word": " Speaking."}], "my": "နားထောင်ခြင်းနှင့် စကားပြောခြင်း။"},
@@ -57,7 +57,7 @@
     ]
   },
   "2": {
-    "audioSha256": "ff99dcb9173818424c0665046e50e6263ef030d09d7a758a38bf5bf14ab8947b",
+    "audioSha256": "c7ee85881b31e67ea7d75bc867b82af22c444b09522fc047fe50787cc8f831db",
     "cues": [
       {"id": "g12-audio-2-1", "start": 0.0, "end": 0.94, "en": "Unit 2.", "words": [{"start": 0.0, "end": 0.5, "word": "Unit"}, {"start": 0.5, "end": 0.94, "word": " 2."}], "my": "သင်ခန်းစာ ၂။"},
       {"id": "g12-audio-2-2", "start": 1.26, "end": 2.79, "en": "Key to Happiness.", "words": [{"start": 1.26, "end": 1.3, "word": "Key"}, {"start": 1.3, "end": 1.54, "word": " to"}, {"start": 1.54, "end": 2.79, "word": " Happiness."}], "my": "ပျော်ရွှင်မှုရရှိရန် သော့ချက်။"},
@@ -85,7 +85,7 @@
     ]
   },
   "3": {
-    "audioSha256": "17f60414752ff6cc563c1a6e604012ddbb0a278927bfd47528c89984047c4853",
+    "audioSha256": "7cbd0ff6816d9727bb32eded5b479c27f5553c9564fbd3865b3bfbea397bb663",
     "cues": [
       {"id": "g12-audio-3-1", "start": 0.0, "end": 1.08, "en": "Unit 3.", "words": [{"start": 0.0, "end": 0.56, "word": "Unit"}, {"start": 0.56, "end": 1.08, "word": " 3."}], "my": "သင်ခန်းစာ ၃။"},
       {"id": "g12-audio-3-2", "start": 1.58, "end": 2.85, "en": "Diet and Nutrition.", "words": [{"start": 1.58, "end": 1.8, "word": "Diet"}, {"start": 1.8, "end": 2.12, "word": " and"}, {"start": 2.12, "end": 2.85, "word": " Nutrition."}], "my": "အစားအသောက်နှင့် အာဟာရ။"},
@@ -112,7 +112,7 @@
     ]
   },
   "4": {
-    "audioSha256": "eeedc4975a1020c3a5f295d90e78f1cd92c7e6266962d242de2a2a51b304ddfa",
+    "audioSha256": "e4004f0ff7e72e42481de38dca3cd7b8c7061099e649cd6ac8aa03e95b7517d9",
     "cues": [
       {"id": "g12-audio-4-1", "start": 0.0, "end": 1.08, "en": "Unit 4.", "words": [{"start": 0.0, "end": 0.6, "word": "Unit"}, {"start": 0.6, "end": 1.08, "word": " 4."}], "my": "သင်ခန်းစာ ၄။"},
       {"id": "g12-audio-4-2", "start": 1.52, "end": 2.8, "en": "Emotional Well-Being.", "words": [{"start": 1.52, "end": 2.02, "word": "Emotional"}, {"start": 2.02, "end": 2.8, "word": " Well-Being."}], "my": "စိတ်ခံစားမှု ကောင်းမွန်ခြင်း။"},
@@ -162,7 +162,7 @@
     ]
   },
   "5": {
-    "audioSha256": "cfba1dcbc487fcdbf8e40ed306a59f0c9bbead5b7e0bcff542cf0e713d21f148",
+    "audioSha256": "074dc8f8124bb746eeb7fc8adffd7a60cf18705512dbf1c5af7c1ef17bf5ce83",
     "cues": [
       {"id": "g12-audio-5-1", "start": 0.0, "end": 1.59, "en": "Unit 5.", "words": [{"start": 0.0, "end": 0.6, "word": "Unit"}, {"start": 0.6, "end": 1.59, "word": " 5."}], "my": "သင်ခန်းစာ ၅။"},
       {"id": "g12-audio-5-2", "start": 1.59, "end": 2.59, "en": "Colours.", "words": [{"start": 1.59, "end": 2.59, "word": "Colours."}], "my": "အရောင်များ။"},
@@ -222,7 +222,7 @@
     ]
   },
   "6": {
-    "audioSha256": "70b16d2a14626d57f051f628ca4daf50a1d98f4245c82b08cffdef3db2df61b4",
+    "audioSha256": "afcf4561e24fbc242f0e9f3fdfc7618f90909eace30b9c820925fadc6ecf613c",
     "cues": [
       {"id": "g12-audio-6-1", "start": 0.0, "end": 1.1, "en": "Unit 6.", "words": [{"start": 0.0, "end": 0.58, "word": "Unit"}, {"start": 0.58, "end": 1.1, "word": " 6."}], "my": "သင်ခန်းစာ ၆။"},
       {"id": "g12-audio-6-2", "start": 2.04, "end": 2.88, "en": "Artificial Intelligence.", "words": [{"start": 2.04, "end": 2.04, "word": "Artificial"}, {"start": 2.04, "end": 2.88, "word": " Intelligence."}], "my": "ဉာဏ်ရည်တု။"},
@@ -258,7 +258,7 @@
     ]
   },
   "7": {
-    "audioSha256": "3e9b86b13779e080392e5def9fe3555d11909b45f6b9cb28f2e33d43c53ae30a",
+    "audioSha256": "ff45404ee6ec49457b6fc514ea5b8fbd0ab0beaf93f40c15110e86232b512384",
     "cues": [
       {"id": "g12-audio-7-1", "start": 0.0, "end": 1.17, "en": "Unit 7.", "words": [{"start": 0.0, "end": 0.6, "word": "Unit"}, {"start": 0.6, "end": 1.17, "word": " 7."}], "my": "သင်ခန်းစာ ၇။"},
       {"id": "g12-audio-7-2", "start": 1.17, "end": 4.86, "en": "Pollution: A Hazard to Our Environment.", "words": [{"start": 1.17, "end": 1.75, "word": "Pollution:"}, {"start": 1.75, "end": 2.32, "word": " A"}, {"start": 2.32, "end": 2.9, "word": " Hazard"}, {"start": 2.9, "end": 3.18, "word": " to"}, {"start": 3.18, "end": 4.02, "word": " Our"}, {"start": 4.02, "end": 4.86, "word": " Environment."}], "my": "ညစ်ညမ်းမှု- ကျွန်ုပ်တို့၏ပတ်ဝန်းကျင်ကို အန္တရာယ်ဖြစ်စေသည်။"},
@@ -312,7 +312,7 @@
     ]
   },
   "8": {
-    "audioSha256": "f20523ff02386b9a243794f7c33578ac842c5e2611ed84ec1e32efd287989306",
+    "audioSha256": "bbfdf05aa0b8132b4a3fd78f72a88399e1c1caa486926d8a4ac061ee3360dce1",
     "cues": [
       {"id": "g12-audio-8-1", "start": 0.0, "end": 1.2, "en": "Unit 8.", "words": [{"start": 0.0, "end": 0.64, "word": "Unit"}, {"start": 0.64, "end": 1.2, "word": " 8."}], "my": "သင်ခန်းစာ ၈။"},
       {"id": "g12-audio-8-2", "start": 1.92, "end": 3.42, "en": "Renewable Energy.", "words": [{"start": 1.92, "end": 2.24, "word": "Renewable"}, {"start": 2.24, "end": 3.42, "word": " Energy."}], "my": "ပြန်လည်ပြည့်ဖြိုးမြဲ စွမ်းအင်။"},
@@ -349,7 +349,7 @@
     ]
   },
   "9": {
-    "audioSha256": "d55b22d87031df57fe4535dde4fa9819092bf4e7b1e22141b45fad404b281ef7",
+    "audioSha256": "6394b2b432323e5e061adfc08ca6e070d41491bccb238b19eb6a1715b4f7d6db",
     "cues": [
       {"id": "g12-audio-9-1", "start": 0.0, "end": 1.1, "en": "Unit 9.", "words": [{"start": 0.0, "end": 0.6, "word": "Unit"}, {"start": 0.6, "end": 1.1, "word": " 9."}], "my": "သင်ခန်းစာ ၉။"},
       {"id": "g12-audio-9-2", "start": 1.7, "end": 2.52, "en": "Helen Keller.", "words": [{"start": 1.7, "end": 1.86, "word": "Helen"}, {"start": 1.86, "end": 2.52, "word": " Keller."}], "my": "ဟယ်လင် ကယ်လာ ။"},
@@ -414,7 +414,7 @@
     ]
   },
   "10": {
-    "audioSha256": "8a1a94b9414e73e2f6a1d09ebef366487877ade23b97beb74da8192afaac3121",
+    "audioSha256": "521fde5230b2de5b77716ea32648056143207df5feb940b73dcfe72ace244df1",
     "cues": [
       {"id": "g12-audio-10-1", "start": 0.0, "end": 1.36, "en": "Unit 10.", "words": [{"start": 0.0, "end": 0.6, "word": "Unit"}, {"start": 0.6, "end": 1.36, "word": " 10."}], "my": "သင်ခန်းစာ ၁၀။"},
       {"id": "g12-audio-10-2", "start": 1.36, "end": 4.16, "en": "Why Improve Communication Skills?", "words": [{"start": 1.36, "end": 1.46, "word": "Why"}, {"start": 1.46, "end": 2.36, "word": " Improve"}, {"start": 2.36, "end": 3.26, "word": " Communication"}, {"start": 3.26, "end": 4.16, "word": " Skills?"}], "my": "ဆက်သွယ်ရေးစွမ်းရည်ကို အဘယ်ကြောင့်တိုးတက်စေသနည်း။"},
@@ -446,7 +446,7 @@
     ]
   },
   "11": {
-    "audioSha256": "c78232f6959c2c3a99e3d0c8f74917603a0c8ff348d23782159f3f0277a0f318",
+    "audioSha256": "7b4aa386cee3880782f37a5a4569ea0d871929fe99f585af567fe55ff25be26a",
     "cues": [
       {"id": "g12-audio-11-1", "start": 0.0, "end": 1.2, "en": "Unit 11.", "words": [{"start": 0.0, "end": 0.6, "word": "Unit"}, {"start": 0.6, "end": 1.2, "word": " 11."}], "my": "သင်ခန်းစာ ၁၁။"},
       {"id": "g12-audio-11-2", "start": 1.2, "end": 3.0, "en": "A Day's Wait.", "words": [{"start": 1.2, "end": 1.8, "word": "A"}, {"start": 1.8, "end": 2.4, "word": " Day's"}, {"start": 2.4, "end": 3.0, "word": " Wait."}], "my": "တစ်ရက်စောင့်။"},
@@ -512,7 +512,7 @@
     ]
   },
   "12": {
-    "audioSha256": "a31e1d6a7b4b7a41090a1aad4d7c5ecc67a1f85c486d6728b5e746872cb9b8e8",
+    "audioSha256": "59893cc2cf87b62fa7e0831c4d16f9408379ff629d4505f6da66f23261225c0a",
     "cues": [
       {"id": "g12-audio-12-1", "start": 0.0, "end": 1.06, "en": "Unit 12.", "words": [{"start": 0.0, "end": 0.6, "word": "Unit"}, {"start": 0.6, "end": 1.06, "word": " 12."}], "my": "သင်ခန်းစာ ၁၂။"},
       {"id": "g12-audio-12-2", "start": 1.72, "end": 3.52, "en": "Intercultural Communication.", "words": [{"start": 1.72, "end": 2.16, "word": "Intercultural"}, {"start": 2.16, "end": 3.52, "word": " Communication."}], "my": "ယဉ်ကျေးမှု မတူသူများအကြား ဆက်သွယ်ပြောဆိုခြင်း။"},
