@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   AUDIO_DELETE_MIGRATION_MESSAGE,
+  MAC_QUEUE_MIGRATION_MESSAGE,
+  type MacQueueScope,
   type AudioCatalogRow,
   type AudioVersion,
 } from "@/lib/permanent-audio/types";
@@ -26,6 +28,7 @@ type Clip = AudioCatalogRow & {
 type Data = {
   clips: Clip[];
   localEnabled?: boolean;
+  macQueueScope?: MacQueueScope | null;
   audioDeletionAvailable?: boolean;
   requiredInRepository: number;
   stats: Record<string, number | string | null>;
@@ -194,7 +197,18 @@ export function AudioManager() {
     .slice(0, 200);
   const localJobs = filtered.flatMap((c) => c.jobs.filter((j) => routeToMac(c, j)));
   const localQueued = localJobs.filter((j) => j.state === "queued").length;
-  const localRunning = localJobs.find((j) => j.state === "running");
+  const macQueueScope = data?.macQueueScope;
+  const macRunningClip = data?.clips.find((clip) =>
+    clip.jobs.some((job) => job.state === "running" && routeToMac(clip, job)),
+  );
+  const localRunning = macRunningClip?.jobs.find(
+    (job) => job.state === "running" && routeToMac(macRunningClip, job),
+  );
+  const selectedMacUnit = grade && unit ? { grade: Number(grade), unit: Number(unit) } : null;
+  const isMacUnitSelected =
+    macQueueScope?.grade === selectedMacUnit?.grade &&
+    macQueueScope?.unit === selectedMacUnit?.unit;
+
   const eligible = (clip: Clip) => local || clip.pilot;
   const canGenerate = (clip: Clip) =>
     eligible(clip) &&
@@ -279,9 +293,10 @@ export function AudioManager() {
   const run = async (
     action: string,
     ids: string[] = [],
-    confirmation = "Confirm this audio management action?",
+    confirmation: string | null = "Confirm this audio management action?",
+    macQueueScope?: MacQueueScope | null,
   ) => {
-    if (!window.confirm(confirmation)) return;
+    if (confirmation && !window.confirm(confirmation)) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -297,6 +312,7 @@ export function AudioManager() {
           action,
           ids,
           confirmed: true,
+          macQueueScope,
           ...(local && ["enqueue", "regenerate", "move-to-local"].includes(action)
             ? { engine: "voxcpm2" }
             : {}),
@@ -567,11 +583,50 @@ export function AudioManager() {
           </label>
           <span role="status">
             {localQueued} VoxCPM2 queued · {geminiQueue.length} Gemini queued
-            {localRunning ? ` · Mac working (${localRunning.progress ?? 0}% of job stages)` : ""}
+            {macRunningClip &&
+              localRunning &&
+              " · Mac working on Grade " +
+                macRunningClip.grade +
+                " · Unit " +
+                macRunningClip.unit +
+                " (" +
+                (localRunning.progress ?? 0) +
+                "% of job stages)"}
           </span>
-          {local && localQueued > 0 && (
-            <span>Start the Mac companion to process VoxCPM2 jobs.</span>
-          )}
+          {local &&
+            (macQueueScope === undefined ? (
+              <p className="w-full text-muted-foreground">{MAC_QUEUE_MIGRATION_MESSAGE}</p>
+            ) : (
+              <div className="flex w-full flex-wrap items-center gap-2 border-t pt-3">
+                <p role="status">
+                  {macQueueScope
+                    ? "Mac queue target · Grade " +
+                      macQueueScope.grade +
+                      " · Unit " +
+                      macQueueScope.unit
+                    : "Mac queue paused"}
+                </p>
+                <Button
+                  size="sm"
+                  disabled={busy || !selectedMacUnit || isMacUnitSelected}
+                  onClick={() => void run("set-mac-queue-scope", [], null, selectedMacUnit)}
+                >
+                  Process this unit on Mac
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || !macQueueScope}
+                  onClick={() => void run("set-mac-queue-scope", [], null, null)}
+                >
+                  Pause Mac queue
+                </Button>
+                <p className="basis-full text-xs text-muted-foreground">
+                  Keep the Mac companion running. The selected grade and unit apply to the next
+                  clip. Any clip already rendering can finish.
+                </p>
+              </div>
+            ))}
           {local && geminiQueue.length > 0 && moveable.length === 0 && (
             <span>Only unstarted Gemini jobs can be moved to VoxCPM2.</span>
           )}

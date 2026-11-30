@@ -79,6 +79,19 @@ describe("Mac companion exchange", () => {
     expect((await localWorkerPost(request("claim"))).status).toBe(503);
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
+  it("waits without falling back to the global queue when the selected unit has no jobs", async () => {
+    mocks.rpc.mockResolvedValueOnce([]);
+    expect(await (await localWorkerPost(request("claim"))).json()).toEqual({ state: "idle" });
+    expect(mocks.rpc.mock.calls).toEqual([["lesson_mp3_local_claim_scoped"]]);
+    expect(mocks.version).not.toHaveBeenCalled();
+  });
+  it("fails closed if migration 0027 is missing", async () => {
+    mocks.rpc.mockRejectedValueOnce(Error("Audio operation failed: lesson_mp3_local_claim_scoped"));
+    const response = await localWorkerPost(request("claim"));
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toContain("migration 0027");
+    expect(mocks.rpc.mock.calls).toEqual([["lesson_mp3_local_claim_scoped"]]);
+  });
   it("returns the exact authored script and order", async () => {
     const response = await localWorkerPost(request("claim"));
     expect(await response.json()).toMatchObject({

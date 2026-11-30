@@ -271,3 +271,40 @@ it("separates both queues and moves only new Gemini jobs to the Mac after confir
     engine: "voxcpm2",
   });
 });
+
+it("starts only the explicitly selected Mac unit and can pause without clearing jobs", async () => {
+  let scope: { grade: number; unit: number } | null = null;
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method === "POST") {
+      scope = JSON.parse(String(init.body)).macQueueScope;
+      return Response.json({ ok: true });
+    }
+    return Response.json({ ...data, localEnabled: true, macQueueScope: scope });
+  });
+  render(<AudioManager />);
+  fireEvent.change(await screen.findByLabelText("Voice provider"), {
+    target: { value: "voxcpm2" },
+  });
+  expect(screen.getByText("Mac queue paused")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "3" } });
+  expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Process this unit on Mac" }));
+  await screen.findByText("Mac queue target · Grade 11 · Unit 3");
+  fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "4" } });
+  expect(screen.getByText("Mac queue target · Grade 11 · Unit 3")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Pause Mac queue" }));
+  await screen.findByText("Mac queue paused");
+  expect(
+    fetcher.mock.calls
+      .filter(([, init]) => init?.method === "POST")
+      .map(([, init]) => JSON.parse(String(init?.body))),
+  ).toEqual([
+    {
+      action: "set-mac-queue-scope",
+      ids: [],
+      confirmed: true,
+      macQueueScope: { grade: 11, unit: 3 },
+    },
+    { action: "set-mac-queue-scope", ids: [], confirmed: true, macQueueScope: null },
+  ]);
+});

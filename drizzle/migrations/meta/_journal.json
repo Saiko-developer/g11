@@ -190,6 +190,13 @@
       "when": 1795626254286,
       "tag": "0026_apply_audio_deletion_support",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796040232376,
+      "tag": "0027_scope_mac_audio_queue",
+      "breakpoints": true
     }
   ]
 }

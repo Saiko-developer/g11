@@ -8,7 +8,12 @@ import { inspectMp3 } from "./codec.server";
 import { zipStream } from "./zip.server";
 import { localAudioEnabled } from "./local-worker.server";
 import { workOneAudioJob } from "./worker.server";
-import { AudioDeletionUnavailableError, type AudioCatalogRow, type AudioVersion } from "./types";
+import {
+  MAC_QUEUE_MIGRATION_MESSAGE,
+  AudioDeletionUnavailableError,
+  type AudioCatalogRow,
+  type AudioVersion,
+} from "./types";
 import { z } from "zod";
 export async function audioAdmin(request: Request) {
   const auth = await requireUser(request, { enforceAccountStatus: true });
@@ -270,11 +275,7 @@ export async function audioManagerGet(request: Request) {
       ...(legacy ?? []).filter((r) => r.status === "ready").map((r) => `walkthrough-${r.hash}`),
       ...(classroom ?? []).filter((r) => r.state === "ready").map((r) => `classroom-${r.hash}`),
     ]);
-    const controls = await audioDb()
-      .from("lesson_mp3_control")
-      .select("blocked_until,next_request_at")
-      .eq("id", 1)
-      .single();
+    const controls = await audioDb().from("lesson_mp3_control").select("*").eq("id", 1).single();
     const jobs = await rows<{
       version_id: string;
       state: string;
@@ -324,7 +325,20 @@ export async function audioManagerGet(request: Request) {
           versions.length === 0 || Object.hasOwn(versions[0], "audio_deleted_at"),
         requiredInRepository: manifest.length,
         stats: monitoring,
-        control: controls.data,
+        control: {
+          blocked_until: controls.data?.blocked_until ?? null,
+          next_request_at: controls.data?.next_request_at ?? null,
+        },
+        ...(controls.data &&
+          Object.hasOwn(controls.data, "local_grade") && {
+            macQueueScope:
+              controls.data.local_grade === null
+                ? null
+                : {
+                    grade: controls.data.local_grade,
+                    unit: controls.data.local_unit,
+                  },
+          }),
         unitArchiveParts: Object.fromEntries(
           AUDIO_GRADES.flatMap((g) =>
             Array.from({ length: 12 }, (_, i) => [
@@ -367,10 +381,18 @@ const actionSchema = z.object({
     "queue-script",
     "process-selection",
     "move-to-local",
+    "set-mac-queue-scope",
     "remove-script",
     "restore-script",
     "delete-audio",
   ]),
+  macQueueScope: z
+    .object({
+      grade: z.union([z.literal(10), z.literal(11), z.literal(12)]),
+      unit: z.number().int().min(1).max(12),
+    })
+    .nullable()
+    .optional(),
   ids: z.array(z.string().min(1).max(150)).max(200).default([]),
   script: z.string().trim().min(1).max(3500).optional(),
   confirmed: z.boolean().default(false),
@@ -426,6 +448,36 @@ export async function audioManagerPost(request: Request) {
     return Response.json({ error: "Please confirm this audio management action" }, { status: 400 });
   try {
     if (action === "work") return Response.json(await workOneAudioJob());
+    if (action === "set-mac-queue-scope") {
+      const scope = parsed.data.macQueueScope;
+      if (scope === undefined || ids.length)
+        return Response.json(
+          { error: "Select one grade and unit, or pause the Mac queue" },
+          { status: 400 },
+        );
+      if (!localAudioEnabled())
+        return Response.json({ error: "Local companion is not configured" }, { status: 503 });
+      const { error } = await audioDb()
+        .from("lesson_mp3_control")
+        .update({ local_grade: scope?.grade ?? null, local_unit: scope?.unit ?? null })
+        .eq("id", 1)
+        .select("id")
+        .single();
+      if (error) {
+        const message = ["42703", "PGRST204"].includes(error.code)
+          ? MAC_QUEUE_MIGRATION_MESSAGE
+          : "Could not update the Mac queue. Refresh before retrying.";
+        return Response.json({ error: message }, { status: 503 });
+      }
+      return Response.json({
+        ok: true,
+        action,
+        message: scope
+          ? "Mac queue set to Grade " + scope.grade + " · Unit " + scope.unit + "."
+          : "Mac queue paused after the current clip.",
+      });
+    }
+
     if (action === "delete-audio") {
       if (ids.length !== 1 || !z.string().uuid().safeParse(ids[0]).success)
         throw Error("Select one generated audio version");

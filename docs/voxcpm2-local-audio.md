@@ -4,7 +4,7 @@ Use this workflow for fixed Grade 10 and 11 narration in the Audio Manager catal
 
 ## Setup after approval
 
-1. Apply Drizzle migration `0022_voxcpm2_local_audio` to a separate test project through the approved migration workflow, then deploy this branch to that test project.
+1. Apply Drizzle migrations through `0027_scope_mac_audio_queue` to a separate test project through the approved migration workflow, then deploy this branch to that test project.
 2. Generate a dedicated secret with `openssl rand -hex 32` and save it as `AUDIO_LOCAL_WORKER_SECRET` in the test server's secrets. Keep it separate from the Gemini, Supabase, and cloud queue credentials. The Audio Manager shows the new provider once this secret is configured.
 3. Save [the companion script](../scripts/voxcpm2-companion.py) to your Mac. Use the exact folder that already ran `benchmark.py`.
 
@@ -24,7 +24,7 @@ Use the test academy's HTTPS origin. The companion refuses redirects and uses on
 ## Queue and approve
 
 1. Open **Admin → Audio Manager**, register the current catalog if needed, and select **VoxCPM2 Local** under **Voice provider**.
-2. Use **Generate selected** or **Prepare missing audio**. Use **Regenerate selected** if an approved version already exists. Start the companion to process the local queue. The progress indicator reports job stages. Gemini jobs continue through **Process Unit Queue** under the Gemini selection.
+2. Use **Generate selected** or **Prepare missing audio**. Use **Regenerate selected** if an approved version already exists. Select the grade and unit, then click **Process this unit on Mac**. Keep the companion running. **Pause Mac queue** prevents new claims, and selecting another unit takes effect after any clip already rendering. Other units stay queued. Gemini jobs continue through **Process Gemini Queue** under the Gemini selection.
 3. Open **Review** when the job finishes. Preview the full MP3, then approve it if it matches the teaching script. The existing approved pointer switches only at approval. Version History, Download MP3, and ZIP backup and restore use the existing library workflows.
 
 If a local job fails, check the Mac Terminal and the Audio Manager error. **Resume stored audio** checks the private WAV saved during the previous upload. **Retry failed audio** allows the Mac to render again if that WAV is unavailable. An expired lease requires an explicit resume or retry. For pronunciation and voice continuity, listen across adjacent clips and the joins in longer clips.

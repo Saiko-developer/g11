@@ -284,3 +284,27 @@ it("moves only never-claimed Gemini job rows for the confirmed catalog selection
     vi.unstubAllEnvs();
   }
 });
+
+it("allows only an admin to set a valid Mac queue scope or pause it", async () => {
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.save.mockResolvedValue({ error: null });
+  const action = { action: "set-mac-queue-scope", confirmed: true };
+  vi.stubEnv("AUDIO_LOCAL_WORKER_SECRET", "a".repeat(64));
+  try {
+    mocks.admin.mockResolvedValue(false);
+    expect((await post({ ...action, macQueueScope: null })).status).toBe(403);
+    mocks.admin.mockResolvedValue(true);
+    expect((await post({ ...action, macQueueScope: { grade: 10, unit: 13 } })).status).toBe(400);
+    expect((await post(action)).status).toBe(400);
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect((await post({ ...action, macQueueScope: { grade: 10, unit: 3 } })).status).toBe(200);
+    expect((await post({ ...action, macQueueScope: null })).status).toBe(200);
+    expect(mocks.save.mock.calls).toEqual([
+      [1, { local_grade: 10, local_unit: 3 }],
+      [1, { local_grade: null, local_unit: null }],
+    ]);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

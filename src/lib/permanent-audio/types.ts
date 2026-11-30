@@ -45,3 +45,7 @@ export const AUDIO_DELETE_MIGRATION_MESSAGE =
   "Deleting generated audio requires Audio Manager migration 0025.";
 
 export class AudioDeletionUnavailableError extends Error {}
+
+export type MacQueueScope = { grade: number; unit: number };
+export const MAC_QUEUE_MIGRATION_MESSAGE =
+  "Mac queue selection requires Audio Manager migration 0027.";

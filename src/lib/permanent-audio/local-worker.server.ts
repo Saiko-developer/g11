@@ -3,7 +3,7 @@ import { z } from "zod";
 import { audioCatalog, type AudioClip } from "./catalog.server";
 import { inspectMp3, wavToMp3 } from "./codec.server";
 import { audioDb, rpc, stored, upload, version } from "./store.server";
-import type { AudioJob } from "./types";
+import { MAC_QUEUE_MIGRATION_MESSAGE, type AudioJob } from "./types";
 
 const MAX_WAV_BYTES = 32 * 1024 * 1024;
 const uuid = z.string().uuid();
@@ -137,7 +137,7 @@ async function readBody(request: Request, limit: number) {
 }
 
 async function claim() {
-  const [job] = await rpc<LocalJob[]>("lesson_mp3_local_claim");
+  const [job] = await rpc<LocalJob[]>("lesson_mp3_local_claim_scoped");
   if (!job) return json({ state: "idle" });
   const source = await transcript(job, true);
   if (!source?.text.trim() || source.text.length > 3500) {
@@ -225,7 +225,10 @@ export async function localWorkerPost(request: Request) {
         : await step(data, "failed", { error: failures[data.reason] });
     return job ? json({ state: job.state }) : conflict();
   } catch (error) {
-    console.error("[local-audio]", error instanceof Error ? error.message : "Operation failed");
+    const message = error instanceof Error ? error.message : "Operation failed";
+    console.error("[local-audio]", message);
+    if (message === "Audio operation failed: lesson_mp3_local_claim_scoped")
+      return json({ error: MAC_QUEUE_MIGRATION_MESSAGE }, 503);
     return json(
       { error: "The local audio operation failed. Check WAV format, storage, or migration 0022." },
       503,
