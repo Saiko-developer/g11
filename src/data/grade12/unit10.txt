@@ -106,20 +106,20 @@
 # listening | 120–121
 + A. Listen to Professor Lin Lin talking about some useful guidelines for effective communication. Tick the statements that the speaker has mentioned in her talk. | ပါမောက္ခ လင်းလင်း၏ ထိရောက်သော ဆက်သွယ်ရေး လမ်းညွှန်ချက်ကို နားထောင်ပြီး ဟောပြောချက်ပါ ဝါကျများ အမှန်ခြစ်ပါ။
 > While you are having a conversation with someone, | တစ်ဦးနှင့် စကားပြောနေစဉ်
-- you should not use a lot of unfamiliar words. | နားမလည်နိုင်သော စကားလုံးများစွာ မသုံးသင့်ပါ။
-- you should make eye contact with him or her. | တစ်ဖက်သားကို မျက်လုံးချင်းဆုံအောင် ကြည့်သင့်သည်။
-- you should not speak too fast. | မြန်လွန်းစွာ မပြောသင့်ပါ။
-- you should not speak to another person on the phone. | ဖုန်းဖြင့် တခြားသူနှင့် မပြောသင့်ပါ။
-- you should not interrupt while he or she is talking. | တစ်ဖက်သား ပြောနေစဉ် မဖြတ်ပြောသင့်ပါ။
+- you should not use a lot of unfamiliar words. | နားမလည်နိုင်သော စကားလုံးများစွာ မသုံးသင့်ပါ။| no
+- you should make eye contact with him or her. | တစ်ဖက်သားကို မျက်လုံးချင်းဆုံအောင် ကြည့်သင့်သည်။| yes
+- you should not speak too fast. | မြန်လွန်းစွာ မပြောသင့်ပါ။| yes
+- you should not speak to another person on the phone. | ဖုန်းဖြင့် တခြားသူနှင့် မပြောသင့်ပါ။| no
+- you should not interrupt while he or she is talking. | တစ်ဖက်သား ပြောနေစဉ် မဖြတ်ပြောသင့်ပါ။| yes
 ! B. Listen again and say whether the following statements are True or False. | ထပ်နားထောင်ပြီး အောက်ပါ ဝါကျများ မှန်၊ မှား ရွေးပါ။
-- There are five guidelines in the talk. | ဟောပြောချက်တွင် လမ်းညွှန်ချက် ငါးခု ပါသည်။ || True · False
-- The message is sometimes conveyed through body language. | သတင်းအချက်ကို တစ်ခါတစ်ရံ ကိုယ်ဟန်ဖြင့် ဖော်ပြသည်။ || True · False
-- While talking with someone, you should not stand with your back half-turned to him. | စကားပြောနေစဉ် နောက်ကျောတစ်ဝက် လှည့်မထားသင့်ပါ။ || True · False
-- If you play with a pen while talking with someone, he or she will be annoyed. | စကားပြောနေစဉ် ဘောပင်ကစားလျှင် တစ်ဖက်သား စိတ်အနှောင့်အယှက် ဖြစ်မည်။ || True · False
-- If you speak too fast, the other person can understand everything clearly. | မြန်လွန်းစွာ ပြောလျှင် တစ်ဖက်သား အားလုံး ရှင်းလင်းစွာ နားလည်နိုင်သည်။ || True · False
-- Maintaining eye contact with someone you are talking with shows your interest and attention. | မျက်လုံးချင်းဆုံအောင် ကြည့်ခြင်းက စိတ်ဝင်စား၊ အာရုံစိုက်ကြောင်း ပြသည်။ || True · False
-- Interrupting while someone is talking is always good. | သူတစ်ပါး ပြောနေစဉ် ဖြတ်ပြောခြင်း အမြဲကောင်းသည်။ || True · False
-- Interrupting while communicating with someone makes him or her feel important. | စကားဖြတ်ပြောခြင်းက တစ်ဖက်သားကို အရေးပါသည်ဟု ခံစားစေသည်။ || True · False
+- There are five guidelines in the talk. | ဟောပြောချက်တွင် လမ်းညွှန်ချက် ငါးခု ပါသည်။ | False | True · False
+- The message is sometimes conveyed through body language. | သတင်းအချက်ကို တစ်ခါတစ်ရံ ကိုယ်ဟန်ဖြင့် ဖော်ပြသည်။ | True | True · False
+- While talking with someone, you should not stand with your back half-turned to him. | စကားပြောနေစဉ် နောက်ကျောတစ်ဝက် လှည့်မထားသင့်ပါ။ | True | True · False
+- If you play with a pen while talking with someone, he or she will be annoyed. | စကားပြောနေစဉ် ဘောပင်ကစားလျှင် တစ်ဖက်သား စိတ်အနှောင့်အယှက် ဖြစ်မည်။ | True | True · False
+- If you speak too fast, the other person can understand everything clearly. | မြန်လွန်းစွာ ပြောလျှင် တစ်ဖက်သား အားလုံး ရှင်းလင်းစွာ နားလည်နိုင်သည်။ | False | True · False
+- Maintaining eye contact with someone you are talking with shows your interest and attention. | မျက်လုံးချင်းဆုံအောင် ကြည့်ခြင်းက စိတ်ဝင်စား၊ အာရုံစိုက်ကြောင်း ပြသည်။ | True | True · False
+- Interrupting while someone is talking is always good. | သူတစ်ပါး ပြောနေစဉ် ဖြတ်ပြောခြင်း အမြဲကောင်းသည်။ | False | True · False
+- Interrupting while communicating with someone makes him or her feel important. | စကားဖြတ်ပြောခြင်းက တစ်ဖက်သားကို အရေးပါသည်ဟု ခံစားစေသည်။ | False | True · False
 # speaking | 121
 ! C. In pairs, role-play a conversation between you and your sister using the information given below. Then switch roles. | အောက်ပါ အချက်များသုံး၍ သင်နှင့် အစ်မကြား စကားပြောခန်းကို နှစ်ယောက်တွဲ သရုပ်ဆောင်ပါ။ ပြီးလျှင် နေရာလဲပါ။
 > Student A. You are going to have an interview for a student exchange programme. You want useful tips on how to communicate with the interviewers. Ask your sister for advice. Begin: Can you tell me how to prepare for an interview? | ကျောင်းသား က။ ကျောင်းသားဖလှယ်ရေး အစီအစဉ်အတွက် လူတွေ့ ဖြေမည်။ မေးမြန်းသူများနှင့် မည်သို့ ပြောရမည်ကို အစ်မထံ အကြံတောင်းပါ။ လူတွေ့အတွက် ဘယ်လို ပြင်ဆင်ရမလဲဟု စမေးပါ။

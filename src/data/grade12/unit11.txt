@@ -112,26 +112,26 @@
 - Nilar went to a restaurant to have lunch with her friends. | သူငယ်ချင်းများနှင့် နေ့လယ်စာစားရန် နီလာ စားသောက်ဆိုင်သို့ သွားသည်။ | To have lunch with her friends, Nilar went to a restaurant.
 # listening | 132–133
 + A. Listen to a conversation between two students, Yoon Yati and Sandy. They are talking about their favourite author on the way to the library. Listen and tick the expressions that you hear. | စာကြည့်တိုက်သွားရင်း အကြိုက်ဆုံး စာရေးသူအကြောင်း ပြောနေသော ယွန်းရတီနှင့် ဆန်ဒီတို့ကို နားထောင်ပါ။ ကြားရသော စကားစုများကို အမှန်ခြစ်ပါ။
-- The Snows of Kilimanjaro | ကီလီမန်ဂျာရိုမှ နှင်းများ
-- poetry | ကဗျာ
-- plot | ဇာတ်ကွက်
-- homework | အိမ်စာ
-- take-home assignment | အိမ်မှာ လုပ်ရန် ပေးစာ
-- novella | ဝတ္ထုလတ်
-- A little learning is a dangerous thing. | ဗဟုသုတ အနည်းငယ်သာရှိခြင်းက အန္တရာယ်ရှိသည်။
-- False knowledge is dangerous. | အသိမှားက အန္တရာယ်ရှိသည်။
+- The Snows of Kilimanjaro | ကီလီမန်ဂျာရိုမှ နှင်းများ| yes
+- poetry | ကဗျာ| no
+- plot | ဇာတ်ကွက်| no
+- homework | အိမ်စာ| no
+- take-home assignment | အိမ်မှာ လုပ်ရန် ပေးစာ| yes
+- novella | ဝတ္ထုလတ်| yes
+- A little learning is a dangerous thing. | ဗဟုသုတ အနည်းငယ်သာရှိခြင်းက အန္တရာယ်ရှိသည်။| yes
+- False knowledge is dangerous. | အသိမှားက အန္တရာယ်ရှိသည်။| no
 ! B. Listen again and choose the correct option a, b or c. | ထပ်နားထောင်ပြီး က၊ ခ၊ ဂ ထဲမှ အဖြေမှန် ရွေးပါ။
-- Why did Sandy go to the library? | ဆန်ဒီ ဘာကြောင့် စာကြည့်တိုက်ကို သွားသလဲ။ စာအုပ်ငှား၊ ပြန်အပ်၊ သက်တမ်းတိုး။ || to borrow a book · to return a book · to renew a book
-- What was the title of the book that Sandy was holding in her hands? | ဆန်ဒီကိုင်ထားသော စာအုပ် ခေါင်းစဉ်က ဘာလဲ။ အဘိုးအိုနှင့် ပင်လယ်၊ မိုးထဲက ကြောင်၊ နစ်ခ်အဒမ်၏ ပုံပြင်များ။ || The Old Man and the Sea · Cat in the Rain · Nick Adam’s Stories
-- What happened to the boy in the story ‘A Day’s Wait’ when he heard that his temperature was 102? | အပူချိန် ၁၀၂ ဟု ကြားသောအခါ ကောင်လေး ဘယ်လိုဖြစ်သလဲ။ ထိတ်လန့်၊ မပျော်၊ ကြောက်ရွံ့။ || shocked · unhappy · frightened
-- What is the main message of ‘The Old Man and the Sea’? | အဘိုးအိုနှင့် ပင်လယ်၏ အဓိက သတင်းစကားက ဘာလဲ။ အခက်အခဲများ၊ စိတ်နေသဘောထား၊ စိတ်ပျက်မှု။ || the old man’s hardships · the old man’s mindset · the old man’s disappointment
-- What did Yoon Yati tell her friend to do when they reached the reception desk of the library? | စာကြည့်တိုက် ကောင်တာရောက်တော့ ယွန်းရတီက သူငယ်ချင်းကို ဘာလုပ်ရန် ပြောသလဲ။ စာကြည့်တိုက်ကတ် ယူသွားရန်၊ လျှောက်ရန်၊ ထုတ်ရန်။ || to take away the library cards · to apply for the library cards · to take out the library cards
+- Why did Sandy go to the library? | ဆန်ဒီ ဘာကြောင့် စာကြည့်တိုက်ကို သွားသလဲ။ စာအုပ်ငှား၊ ပြန်အပ်၊ သက်တမ်းတိုး။ | to renew a book | to borrow a book · to return a book · to renew a book
+- What was the title of the book that Sandy was holding in her hands? | ဆန်ဒီကိုင်ထားသော စာအုပ် ခေါင်းစဉ်က ဘာလဲ။ အဘိုးအိုနှင့် ပင်လယ်၊ မိုးထဲက ကြောင်၊ နစ်ခ်အဒမ်၏ ပုံပြင်များ။ | Nick Adam’s Stories | The Old Man and the Sea · Cat in the Rain · Nick Adam’s Stories
+- What happened to the boy in the story ‘A Day’s Wait’ when he heard that his temperature was 102? | အပူချိန် ၁၀၂ ဟု ကြားသောအခါ ကောင်လေး ဘယ်လိုဖြစ်သလဲ။ ထိတ်လန့်၊ မပျော်၊ ကြောက်ရွံ့။ | shocked | shocked · unhappy · frightened
+- What is the main message of ‘The Old Man and the Sea’? | အဘိုးအိုနှင့် ပင်လယ်၏ အဓိက သတင်းစကားက ဘာလဲ။ အခက်အခဲများ၊ စိတ်နေသဘောထား၊ စိတ်ပျက်မှု။ | the old man’s hardships | the old man’s hardships · the old man’s mindset · the old man’s disappointment
+- What did Yoon Yati tell her friend to do when they reached the reception desk of the library? | စာကြည့်တိုက် ကောင်တာရောက်တော့ ယွန်းရတီက သူငယ်ချင်းကို ဘာလုပ်ရန် ပြောသလဲ။ စာကြည့်တိုက်ကတ် ယူသွားရန်၊ လျှောက်ရန်၊ ထုတ်ရန်။ | to take out the library cards | to take away the library cards · to apply for the library cards · to take out the library cards
 ! C. Say whether the following statements are True or False. | အောက်ပါ ဝါကျများ မှန်၊ မှား ရွေးပါ။
-- Sandy enjoys reading books which are not difficult to understand. | ဆန်ဒီ နားလည်ရန် မခက်သော စာအုပ်များ ဖတ်ရတာ နှစ်သက်သည်။ || True · False
-- Hemingway is a scriptwriter. | ဟဲမင်းဝေးက ဇာတ်ညွှန်းရေးသူ ဖြစ်သည်။ || True · False
-- The boy in ‘A Day’s Wait’ failed to notice the different measurement systems of body temperature in France and Britain. | ဇာတ်လမ်းထဲမှ ကောင်လေးက ပြင်သစ်နှင့် ဗြိတိန်၏ ကိုယ်အပူချိန်တိုင်းစနစ် မတူကြောင်း သတိမထားမိခဲ့ပါ။ || True · False
+- Sandy enjoys reading books which are not difficult to understand. | ဆန်ဒီ နားလည်ရန် မခက်သော စာအုပ်များ ဖတ်ရတာ နှစ်သက်သည်။ | True | True · False
+- Hemingway is a scriptwriter. | ဟဲမင်းဝေးက ဇာတ်ညွှန်းရေးသူ ဖြစ်သည်။ | False | True · False
+- The boy in ‘A Day’s Wait’ failed to notice the different measurement systems of body temperature in France and Britain. | ဇာတ်လမ်းထဲမှ ကောင်လေးက ပြင်သစ်နှင့် ဗြိတိန်၏ ကိုယ်အပူချိန်တိုင်းစနစ် မတူကြောင်း သတိမထားမိခဲ့ပါ။ | False | True · False
 - Sandy said that they had to read more, learn more and explore more. | ပိုဖတ်၊ ပိုသင်၊ ပိုစူးစမ်းရမည်ဟု ဆန်ဒီ ဆိုသည်။ || True · False
-- Hemingway won the Pulitzer Prize for the fiction. | ဟဲမင်းဝေး ဝတ္ထုအတွက် ပူလစ်ဇာဆု ရခဲ့သည်။ || True · False
+- Hemingway won the Pulitzer Prize for the fiction. | ဟဲမင်းဝေး ဝတ္ထုအတွက် ပူလစ်ဇာဆု ရခဲ့သည်။ | True | True · False
 # speaking | 133
 ! D. Choose a personal story which is always in your mind. Then, give a title to your story. Think of the ideas you would like to include. | စိတ်ထဲ အမြဲရှိနေသော ကိုယ်ပိုင် အဖြစ်အပျက် ရွေး၍ ခေါင်းစဉ်ပေးပါ။ ထည့်မည့် အကြောင်းအရာများ စဉ်းစားပါ။
 - Setting: When and where did the story take place? | အခင်းအကျင်း။ ဇာတ်လမ်း ဘယ်မှာ ဘယ်တုန်းက ဖြစ်သလဲ။

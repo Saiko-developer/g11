@@ -1,8 +1,3 @@
-import type { Grade11Caption } from "@/lib/grade11Captions";
-
-// Add timed cues here after checking the supplied Grade 12 recording.
-export const unit1Captions: Grade11Caption[] = [];
-
 export const listeningMy = {
   a: "နိုင်ငံလေးနိုင်ငံရှိ အမူအကျင့်ကောင်းများအကြောင်း ရေဒီယိုအစီအစဉ်ကို နားထောင်ပါ။ ဖော်ပြထားသော အကြံပြုချက်များကို အမှန်ခြစ်ပါ။ ပထမတစ်ခုကို နမူနာဖြေထားသည်။",
   b: "ထပ်နားထောင်၍ မှန်ကန်သော အဖြေကို ရွေးပါ။",

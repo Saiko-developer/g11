@@ -29,7 +29,7 @@ import { unit3Affixes, unit3ReadingMy, unit3SpeakingTopics } from "@/data/grade1
 import { GrammarExerciseGenerator } from "@/components/lesson/GrammarExerciseGenerator";
 import { GrammarScriptView } from "@/components/lesson/GrammarScriptView";
 import { UnitGrammarVideos } from "@/components/grade11/Grade11GrammarVideos";
-import { PracticePanel } from "@/components/grade11/Grade11SpeakingPractice";
+import { Grade12ListeningAudio, Grade12SpeakingFollowAlong } from "./ListeningAudio";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { unit2Grammar } from "@/data/grade12/unit2-grammar";
@@ -356,11 +356,7 @@ export function TextbookUnitLesson({ unit, skill }: { unit: 2 | 3 | 4; skill: Gr
           <p className="text-xs text-muted-foreground">Textbook pages {pages[unit][skill]}</p>
         </header>
       )}
-      {skill === "listening" && (
-        <p lang="my" className="rounded-xl bg-muted p-3 text-sm">
-          မူရင်းနားထောင်ရန် အသံဖိုင် မထည့်ရသေးပါ။
-        </p>
-      )}
+      {skill === "listening" && <Grade12ListeningAudio unit={unit} />}
       {skill === "grammar" && (
         <>
           <GrammarScriptView grammar={grammarLessons[unit]} />
@@ -395,8 +391,11 @@ export function TextbookUnitLesson({ unit, skill }: { unit: 2 | 3 | 4; skill: Gr
           )}
         </nav>
       )}
-      {speakingMode === "shadowing" && (
-        <PracticePanel grade={12} unit={unit} textbookLines={speakingLines[unit]} />
+      {skill === "speaking" && speakingMode === "lesson" && (
+        <Grade12ListeningAudio unit={unit} reference />
+      )}
+      {skill === "speaking" && speakingMode === "shadowing" && (
+        <Grade12SpeakingFollowAlong key={unit} unit={unit} textbookLines={speakingLines[unit]} />
       )}
       {unit === 3 && skill === "speaking" && speakingMode === "ai" && (
         <section className="space-y-3 rounded-xl border bg-card p-4" aria-label="Practise with AI">

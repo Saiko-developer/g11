@@ -50,5 +50,3 @@ With love,
 Nyimalay`,
   },
 ] as const;
-
-export const unit1AudioUrl: string | null = null;

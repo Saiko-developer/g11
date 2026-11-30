@@ -125,16 +125,16 @@
 ! A. Listen to a talk on motor cars. Which of the following titles is suitable for the talk? | မော်တော်ကား ဟောပြောချက်ကို နားထောင်ပြီး သင့်တော်သော ခေါင်းစဉ် ရွေးပါ။
 - Which title is suitable? | မော်တော်ကားသမိုင်း၊ ကားအမျိုးအစားများ၊ မောင်းသူမဲ့ကားများ။ | Self-driving Cars | History of Motor Cars · Different Types of Cars · Self-driving Cars
 + B. Listen again and tick the following phrases mentioned in the talk. | ထပ်နားထောင်ပြီး ဟောပြောချက်၌ ပါသော စကားစုများကို အမှန်ခြစ်ပါ။
-- sensors in a self-driving car | မောင်းသူမဲ့ကားထဲရှိ အာရုံခံကိရိယာများ
-- speech recognition | စကားသံ မှတ်မိစနစ်
-- how a self-driving car operates | မောင်းသူမဲ့ကား လည်ပတ်ပုံ
-- video cameras | ဗီဒီယို ကင်မရာများ
-- actuators to control acceleration, braking and steering | အရှိန်၊ ဘရိတ်နှင့် စတီယာရင် ထိန်းသည့် ကိရိယာများ
-- snowstorms | ဆီးနှင်းမုန်တိုင်းများ
-- advantages and disadvantages of self-driving cars | မောင်းသူမဲ့ကားများ၏ အားသာချက်နှင့် အားနည်းချက်
-- young children travelling in a driverless car | မောင်းသူမဲ့ကားဖြင့် ခရီးသွားသော ကလေးငယ်များ
-- lowering CO₂ emissions | ကာဗွန်ဒိုင်အောက်ဆိုက် ထုတ်လွှတ်မှု လျှော့ချခြင်း
-- cutting transportation costs | သယ်ယူပို့ဆောင်ရေး စရိတ် လျှော့ချခြင်း
+- sensors in a self-driving car | မောင်းသူမဲ့ကားထဲရှိ အာရုံခံကိရိယာများ| yes
+- speech recognition | စကားသံ မှတ်မိစနစ်| no
+- how a self-driving car operates | မောင်းသူမဲ့ကား လည်ပတ်ပုံ| yes
+- video cameras | ဗီဒီယို ကင်မရာများ| yes
+- actuators to control acceleration, braking and steering | အရှိန်၊ ဘရိတ်နှင့် စတီယာရင် ထိန်းသည့် ကိရိယာများ| yes
+- snowstorms | ဆီးနှင်းမုန်တိုင်းများ| no
+- advantages and disadvantages of self-driving cars | မောင်းသူမဲ့ကားများ၏ အားသာချက်နှင့် အားနည်းချက်| yes
+- young children travelling in a driverless car | မောင်းသူမဲ့ကားဖြင့် ခရီးသွားသော ကလေးငယ်များ| no
+- lowering CO₂ emissions | ကာဗွန်ဒိုင်အောက်ဆိုက် ထုတ်လွှတ်မှု လျှော့ချခြင်း| yes
+- cutting transportation costs | သယ်ယူပို့ဆောင်ရေး စရိတ် လျှော့ချခြင်း| yes
 ! C. Listen again and circle a, b or c. | နောက်တစ်ကြိမ် နားထောင်ပြီး က၊ ခ၊ ဂ မှ ရွေးပါ။
 - In a self-driving car, ___ are used to check the environment of the car. | ကားပတ်ဝန်းကျင်ကို စစ်ဆေးရန် ___ သုံးသည်။ တွက်ချက်ကိရိယာ၊ အာရုံခံ၊ လှုပ်ရှားထိန်းချုပ်ကိရိယာ။ | sensors | processors · sensors · actuators
 - Radar sensors in a self-driving car can detect the ___ of nearby vehicles. | ရေဒါ အာရုံခံကိရိယာက အနီးရှိယာဉ်များ၏ ___ ကို သိနိုင်သည်။ တည်နေရာ၊ အရောင်၊ အင်ဂျင်။ | positions | positions · colours · engines
@@ -142,8 +142,8 @@
 - It is too difficult to decide who is responsible for the ___ caused by a driverless car. | မောင်းသူမဲ့ကားကြောင့် ဖြစ်သော ___ အတွက် ဘယ်သူ တာဝန်ရှိသလဲ ဆုံးဖြတ်ရန် ခက်သည်။ မတော်တဆမှု၊ ညစ်ညမ်းမှု၊ ယာဉ်ကြပ်မှု။ | accidents | accidents · pollution · congestion
 - Self-driving cars can help the ___ and the disabled enjoy independence as they do not need to rely on others for travelling. | အခြားသူကို အားကိုးရန် မလိုသဖြင့် ___ နှင့် မသန်စွမ်းသူများ ကိုယ်တိုင် သွားလာနိုင်သည်။ လမ်းလျှောက်သူ၊ ယာဉ်မောင်း၊ သက်ကြီးရွယ်အို။ | elderly | pedestrians · drivers · elderly
 - Travelling in a driverless car is ___ than travelling in an ordinary car. | သာမန်ကားထက် မောင်းသူမဲ့ကားဖြင့် သွားခြင်းက ပို၍ ___ သည်။ မြန်၊ လုံခြုံ၊ လွယ်ကူ။ | safer | faster · safer · easier
-- By ___, driverless cars will be able to reduce traffic congestion. | ___ ခုနှစ်အရောက် မောင်းသူမဲ့ကားများ ယာဉ်ကြပ်မှု လျှော့ချနိုင်မည်။ ၂၀၅၀၊ ၂၀၁၅၊ ၂၀၅၁။ || 2050 · 2015 · 2051
-- Driverless cars will reduce urban CO₂ emissions by ___ worldwide. | ကမ္ဘာ့မြို့ပြ ကာဗွန်ဒိုင်အောက်ဆိုက် ထုတ်လွှတ်မှုကို ___ ရာခိုင်နှုန်း လျှော့မည်။ ၈၃၊ ၁၈၊ ၈၀။ || 83% · 18% · 80%
+- By ___, driverless cars will be able to reduce traffic congestion. | ___ ခုနှစ်အရောက် မောင်းသူမဲ့ကားများ ယာဉ်ကြပ်မှု လျှော့ချနိုင်မည်။ ၂၀၅၀၊ ၂၀၁၅၊ ၂၀၅၁။ | 2050 | 2050 · 2015 · 2051
+- Driverless cars will reduce urban CO₂ emissions by ___ worldwide. | ကမ္ဘာ့မြို့ပြ ကာဗွန်ဒိုင်အောက်ဆိုက် ထုတ်လွှတ်မှုကို ___ ရာခိုင်နှုန်း လျှော့မည်။ ၈၃၊ ၁၈၊ ၈၀။ | 80% | 83% · 18% · 80%
 # speaking | 67–68
 ! D. In groups of four, prepare a presentation on one of the following, using the information given in the table. | လေးယောက်တစ်ဖွဲ့ ဖွဲ့ပြီး ဇယားပါ အချက်များကို သုံး၍ အောက်ပါ ခေါင်းစဉ်ထဲမှ တစ်ခုကို တင်ပြရန် ပြင်ဆင်ပါ။
 > A self-driving car — a vehicle which operates without a human driver; sensors to detect the environment of the car and create a map of its surroundings; acceleration, braking, and steering actuators to make the car move. | လူမောင်းမလိုဘဲ လည်ပတ်သော ကားဖြစ်သည်။ အာရုံခံကိရိယာဖြင့် ပတ်ဝန်းကျင်ကို သိရှိကာ မြေပုံဖော်သည်။ အရှိန်၊ ဘရိတ်နှင့် စတီယာရင်ထိန်းကိရိယာများဖြင့် ရွေ့လျားသည်။

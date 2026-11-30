@@ -1,10 +1,10 @@
-import { getGrade11Captions, GRADE11_TRANSCRIPTS } from "@/lib/grade11Captions";
+import { getGrade11Captions, type Grade11Caption } from "@/lib/grade11Captions";
 import tracks from "@/data/grade11/listeningAudio.json";
 import { useGrade11CaptionClock } from "./useGrade11CaptionClock";
 import { Grade11CaptionText } from "./Grade11CaptionText";
 import { Grade11RequireSignIn as RequireSignIn } from "./Grade11RequireSignIn";
 import { Grade11RolePlay } from "./Grade11RolePlay";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { GRADE11_SPEAKING_LINES, type Grade11SpeakingLine } from "@/data/grade11/speakingPractice";
@@ -14,19 +14,13 @@ import { useSpeechRecognition } from "@/hooks/use-voice";
 type PracticeState = { drafts: Record<string, string>; completed: string[] };
 type PracticeLine = Grade11SpeakingLine & { start?: number; end?: number };
 const EMPTY_LINES: PracticeLine[] = [];
-const RECORDING_LINES: Record<number, PracticeLine[]> = Object.fromEntries(
-  Object.entries(GRADE11_TRANSCRIPTS).map(([unit, transcript]) => [
-    unit,
-    transcript.cues.map((cue) => ({
-      id: cue.id,
-      en: cue.en,
-      my: cue.my ?? "",
-      page: 0,
-      start: cue.start,
-      end: cue.end,
-    })),
-  ]),
-);
+export type ListeningRecording = { src: string; cues: Grade11Caption[] };
+
+function recordingLines(cues: Grade11Caption[]): PracticeLine[] {
+  return cues.map(({ id, en, my, start, end }) => ({ id, en, my: my ?? "", page: 0, start, end }));
+}
+
+const EMPTY_CUES: Grade11Caption[] = [];
 const emptyState = (): PracticeState => ({ drafts: {}, completed: [] });
 
 /** Grade 11 only. Existing lesson controls and Grade 10 endpoints keep their behavior. */
@@ -74,8 +68,20 @@ export function Grade11SpeakingPractice({ unit, children }: { unit: number; chil
   );
 }
 
-function ShadowingModes({ unit }: { unit: number }) {
-  const [source, setSource] = useState<"recording" | "textbook">("recording");
+export function ShadowingModes({
+  unit,
+  grade = 11,
+  recording,
+  textbookLines,
+}: {
+  unit: number;
+  grade?: 11 | 12;
+  recording?: ListeningRecording;
+  textbookLines?: readonly Grade11SpeakingLine[];
+}) {
+  const [source, setSource] = useState<"recording" | "textbook">(
+    grade === 12 ? "textbook" : "recording",
+  );
   return (
     <div className="space-y-3">
       <nav aria-label="Shadowing source" className="flex flex-wrap gap-2">
@@ -96,7 +102,14 @@ function ShadowingModes({ unit }: { unit: number }) {
           📖 စာအုပ်စကားရပ်
         </Button>
       </nav>
-      <PracticePanel key={`${unit}:${source}`} unit={unit} recorded={source === "recording"} />
+      <PracticePanel
+        key={`${grade}:${unit}:${source}`}
+        grade={grade}
+        unit={unit}
+        recorded={source === "recording"}
+        recordingSource={recording}
+        textbookLines={textbookLines}
+      />
     </div>
   );
 }
@@ -106,21 +119,28 @@ export function PracticePanel({
   recorded = false,
   grade = 11,
   textbookLines,
+  recordingSource,
 }: {
   unit: number;
   recorded?: boolean;
+  recordingSource?: ListeningRecording;
   grade?: 11 | 12;
   textbookLines?: readonly Grade11SpeakingLine[];
 }) {
-  const lines: readonly PracticeLine[] =
-    (recorded ? RECORDING_LINES[unit] : (textbookLines ?? GRADE11_SPEAKING_LINES[unit])) ??
-    EMPTY_LINES;
+  const cues = recorded
+    ? (recordingSource?.cues ?? (grade === 11 ? getGrade11Captions(unit) : EMPTY_CUES))
+    : EMPTY_CUES;
+  const recordedLines = useMemo(() => recordingLines(cues), [cues]);
+  const lines: readonly PracticeLine[] = recorded
+    ? recordedLines
+    : (textbookLines ?? (grade === 11 ? GRADE11_SPEAKING_LINES[unit] : EMPTY_LINES) ?? EMPTY_LINES);
   const audioRef = useRef<HTMLAudioElement>(null);
   const stopAt = useRef<number | null>(null);
   const [audioReady, setAudioReady] = useState(false);
-  const cues = getGrade11Captions(recorded ? unit : -1);
   const active = useGrade11CaptionClock(audioRef, cues, stopAt);
-  const track = tracks.find((item) => item.unit === unit);
+  const audioSrc =
+    recordingSource?.src ??
+    (grade === 11 ? tracks.find((item) => item.unit === unit)?.src : undefined);
   const [index, setIndex] = useState(0);
   const line = lines[index];
   const [state, setState] = useState<PracticeState>(emptyState);
@@ -153,7 +173,7 @@ export function PracticePanel({
     const playback = playId;
     const audio = audioRef.current;
     if (audio) {
-      if (!audio.getAttribute("src") && track) audio.src = track.src;
+      if (!audio.getAttribute("src") && audioSrc) audio.src = audioSrc;
       setAudioReady(audio.readyState >= 1);
     }
     const restored = emptyState();
@@ -197,7 +217,7 @@ export function PracticePanel({
         audio.load();
       }
     };
-  }, [storageKey, lines, track]);
+  }, [storageKey, lines, audioSrc]);
 
   const finishRecording = () => {
     const id = recordingId.current;
@@ -341,10 +361,10 @@ export function PracticePanel({
           လေ့ကျင့်ပြီး {state.completed.length} / {lines.length}
         </p>
       </header>
-      {recorded && track && (
+      {recorded && audioSrc && (
         <audio
           ref={audioRef}
-          src={track.src}
+          src={audioSrc}
           preload="metadata"
           aria-label={`Unit ${unit} original shadowing audio`}
           onLoadedMetadata={() => setAudioReady(true)}
@@ -402,7 +422,7 @@ export function PracticePanel({
           <p className="text-xs text-muted-foreground">
             {recorded
               ? `MP3 · ${line.start?.toFixed(1)}–${line.end?.toFixed(1)}s`
-              : `Textbook page ${line.page - 5}`}
+              : `Textbook page ${grade === 11 ? line.page - 5 : line.page}`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

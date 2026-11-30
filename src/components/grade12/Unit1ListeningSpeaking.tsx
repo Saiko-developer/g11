@@ -1,20 +1,22 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ToggleReveal } from "@/components/lesson/ExerciseKit";
-import { ListeningTrackPlayer } from "@/components/grade11/Grade11AudioPlayer";
-import { PracticePanel } from "@/components/grade11/Grade11SpeakingPractice";
+import { Grade12ListeningAudio, Grade12SpeakingFollowAlong } from "./ListeningAudio";
 import { Grade11RequireSignIn } from "@/components/grade11/Grade11RequireSignIn";
 import { Grade11RolePlay } from "@/components/grade11/Grade11RolePlay";
 import {
   grade12Unit1Roleplay,
   type Grade12Unit1RoleplayExercise,
 } from "@/data/grade12/unit1-roleplay";
-import { unit1AudioUrl } from "@/data/grade12/unit1";
-import { unit1Captions, speakingMy, listeningMy, practiceLines } from "@/data/grade12/unit1-media";
+import { speakingMy, listeningMy, practiceLines } from "@/data/grade12/unit1-media";
 import textbook from "@/data/grade12/unit1-listening-speaking.json";
 
 const panel = "space-y-3 rounded-2xl border bg-card p-4 sm:p-5";
 const roleplays = Object.keys(grade12Unit1Roleplay) as Grade12Unit1RoleplayExercise[];
+
+// The recording discusses every topic except dress code. The first is the textbook example.
+const listeningTopicAnswers = [1, 3, 4, 5];
+const listeningChoiceAnswers = [2, 1, 0, 1, 0];
 
 function Translation({ text }: { text: string }) {
   return (
@@ -23,27 +25,6 @@ function Translation({ text }: { text: string }) {
         {text}
       </p>
     </ToggleReveal>
-  );
-}
-
-function AudioCard({ reference = false }: { reference?: boolean }) {
-  if (unit1AudioUrl) {
-    return (
-      <ListeningTrackPlayer
-        grade={12}
-        track={{ unit: 1, src: unit1AudioUrl }}
-        cues={unit1Captions}
-        reference={reference}
-      />
-    );
-  }
-  return (
-    <section className={panel} aria-label="Grade 12 Unit 1 listening audio">
-      <h2 className="font-semibold">🎧 Unit 1 · Listening audio</h2>
-      <p lang="my" className="text-sm text-muted-foreground">
-        မူရင်းနားထောင်ရန် အသံဖိုင် မထည့်ရသေးပါ။
-      </p>
-    </section>
   );
 }
 
@@ -70,9 +51,11 @@ function Listening() {
   const { instructionA, topics, instructionB, questions } = textbook.listening;
   const [checked, setChecked] = useState<number[]>([]);
   const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [topicResult, setTopicResult] = useState("");
+  const [choiceResult, setChoiceResult] = useState("");
   return (
     <>
-      <AudioCard />
+      <Grade12ListeningAudio unit={1} />
       <Progress answered={Object.keys(answers).length} total={questions.length} />
       <section className={panel}>
         <h2 className="font-semibold">{instructionA}</h2>
@@ -90,6 +73,7 @@ function Listening() {
                 disabled={index === 0}
                 onChange={(event) => {
                   const selected = event.currentTarget.checked;
+                  setTopicResult("");
                   setChecked((previous) =>
                     selected ? [...previous, index] : previous.filter((value) => value !== index),
                   );
@@ -104,6 +88,29 @@ function Listening() {
             </label>
           ))}
         </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={checked.length === 0}
+          onClick={() => {
+            const matches =
+              checked.length === listeningTopicAnswers.length &&
+              listeningTopicAnswers.every((index) => checked.includes(index));
+            setTopicResult(
+              matches
+                ? "Matches the suggested selections."
+                : "Listen again and review your selections.",
+            );
+          }}
+        >
+          Check selections
+        </Button>
+        {topicResult && (
+          <p role="status" className="text-sm">
+            {topicResult}
+          </p>
+        )}
       </section>
       <section className={panel}>
         <h2 className="font-semibold">{instructionB}</h2>
@@ -125,7 +132,10 @@ function Listening() {
                     name={`grade12-listening-${index}`}
                     className="mt-1 accent-primary"
                     checked={answers[index] === choice}
-                    onChange={() => setAnswers((previous) => ({ ...previous, [index]: choice }))}
+                    onChange={() => {
+                      setChoiceResult("");
+                      setAnswers((previous) => ({ ...previous, [index]: choice }));
+                    }}
                   />
                   <span>
                     ({String.fromCharCode(97 + choice)}) {option}
@@ -135,6 +145,25 @@ function Listening() {
             </div>
           </fieldset>
         ))}
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={Object.keys(answers).length !== questions.length}
+          onClick={() => {
+            const count = listeningChoiceAnswers.filter(
+              (choice, index) => answers[index] === choice,
+            ).length;
+            setChoiceResult(`${count} / ${questions.length} match the suggested answers.`);
+          }}
+        >
+          Check answers
+        </Button>
+        {choiceResult && (
+          <p role="status" className="text-sm">
+            {choiceResult}
+          </p>
+        )}
       </section>
     </>
   );
@@ -170,7 +199,7 @@ function Speaking() {
       </nav>
       {mode === "lesson" && (
         <>
-          <AudioCard reference />
+          <Grade12ListeningAudio unit={1} reference />
           <Progress
             answered={Object.values(drafts).filter((draft) => draft.trim()).length}
             total={textbook.speaking.length}
@@ -210,7 +239,7 @@ function Speaking() {
           ))}
         </>
       )}
-      {mode === "practice" && <PracticePanel grade={12} unit={1} textbookLines={practiceLines} />}
+      {mode === "practice" && <Grade12SpeakingFollowAlong unit={1} textbookLines={practiceLines} />}
       {mode === "roleplay" && (
         <>
           <div

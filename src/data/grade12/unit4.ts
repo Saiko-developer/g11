@@ -659,59 +659,58 @@ const listening = [
     "A. Listen to a psychologist talking about some strategies to deal with stress and number the strategies that you hear.",
     "စိတ်ဖိစီးမှု ကိုင်တွယ်နည်းအကြောင်း စိတ်ပညာရှင် ပြောတာ နားထောင်ပြီး နားထောင်ရတဲ့ အစီအစဉ်အတိုင်း နံပါတ်တပ်ပါ။",
     [
-      [
-        "Taking regular exercise",
-        "ပုံမှန် ကိုယ်လက်လှုပ်ရှားခြင်း",
-        undefined,
-        ["1", "2", "3", "4"],
-      ],
-      ["Keeping a mood journal", "စိတ်ခံစားမှု မှတ်တမ်းရေးခြင်း", undefined, ["1", "2", "3", "4"]],
-      [
-        "Mindfulness",
-        "လက်ရှိအခိုက်အတန့်ကို သတိနဲ့ အာရုံစိုက်ခြင်း",
-        undefined,
-        ["1", "2", "3", "4"],
-      ],
-      ["Laughter", "ရယ်မောခြင်း", undefined, ["1", "2", "3", "4"]],
+      ["Taking regular exercise", "ပုံမှန် ကိုယ်လက်လှုပ်ရှားခြင်း", "3", ["1", "2", "3", "4"]],
+      ["Keeping a mood journal", "စိတ်ခံစားမှု မှတ်တမ်းရေးခြင်း", "4", ["1", "2", "3", "4"]],
+      ["Mindfulness", "လက်ရှိအခိုက်အတန့်ကို သတိနဲ့ အာရုံစိုက်ခြင်း", "1", ["1", "2", "3", "4"]],
+      ["Laughter", "ရယ်မောခြင်း", "2", ["1", "2", "3", "4"]],
     ],
   ),
   exercise("B. Listen again and complete the sentences.", "ထပ်နားထောင်ပြီး ဝါကျတွေကို ဖြည့်ပါ။", [
     [
       "In his talk, the psychologist refers to stress as the ______ of the 21st century.",
       "စိတ်ပညာရှင်က စိတ်ဖိစီးမှုကို ၂၁ ရာစုရဲ့ ______ အဖြစ် ရည်ညွှန်းပါတယ်။",
+      "disease",
     ],
     [
       "The ______ of a loved one is one of the major life-changing events that can lead to stress.",
       "ချစ်ရသူတစ်ဦး ______ ခြင်းက စိတ်ဖိစီးစေနိုင်တဲ့ ဘဝပြောင်းလဲမှုကြီးတွေထဲက တစ်ခုပါ။",
+      "death",
     ],
     [
       "If you do not have enough ______ over a long period of time, you are likely to have high levels of stress.",
       "အချိန်ကြာကြာ ______ လုံလောက်မှု မရှိရင် စိတ်ဖိစီးမှု မြင့်နိုင်ပါတယ်။",
+      "sleep",
     ],
     [
       "Stress can make us put on or lose ______ over a short period of time.",
       "စိတ်ဖိစီးမှုက အချိန်တိုအတွင်း ______ တိုးစေ၊ လျော့စေနိုင်ပါတယ်။",
+      "weight",
     ],
     [
       "Mindfulness is a great way to ______ the ups and downs of our emotions.",
       "သတိနဲ့ အာရုံစိုက်ခြင်းက စိတ်ခံစားမှု အတက်အကျတွေကို ______ ဖို့ နည်းလမ်းကောင်းတစ်ခုပါ။",
+      "manage",
     ],
     [
       "Laughter produces ______ that make you feel happier.",
       "ရယ်မောခြင်းက ပိုပျော်စေတဲ့ ______ တွေကို ထုတ်ပေးပါတယ်။",
+      "chemicals",
     ],
     [
       "In many countries, laughter is used in hospitals as a strategy to make patients feel less ______.",
       "နိုင်ငံအများအပြားရဲ့ ဆေးရုံတွေမှာ လူနာတွေ ______ နည်းစေဖို့ ရယ်မောခြင်းကို အသုံးပြုကြတယ်။",
+      "pain",
     ],
     [
       "You should exercise ______ times a week to reduce stress.",
       "စိတ်ဖိစီးမှု လျော့ဖို့ တစ်ပတ် ______ ကြိမ် ကိုယ်လက်လှုပ်ရှားသင့်တယ်။",
+      "three or four",
     ],
-    ["Swimming is a good way of ______.", "ရေကူးတာဟာ ______ ဖို့ နည်းလမ်းကောင်းပါ။"],
+    ["Swimming is a good way of ______.", "ရေကူးတာဟာ ______ ဖို့ နည်းလမ်းကောင်းပါ။", "exercising"],
     [
       "Keeping a ______ really helps us to reduce stress.",
       "______ ထားတာက စိတ်ဖိစီးမှု လျော့ဖို့ တကယ် ကူညီတယ်။",
+      "mood journal",
     ],
   ]),
 ];

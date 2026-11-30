@@ -168,17 +168,17 @@
 - Who are the speakers? How are they related? | ပြောနေသူများ ဘယ်သူတွေလဲ။ ဘယ်လို တော်စပ်သလဲ။
 - What are they talking about? | သူတို့ ဘာအကြောင်း ပြောနေသလဲ။
 ! C. Listen again and say whether the following statements are True or False. | ထပ်နားထောင်ပြီး ဝါကျများ မှန်၊ မှား ရွေးပါ။
-- The TV programme was broadcast in celebration of World Sight Day 2022. | ၂၀၂၂ ကမ္ဘာ့မျက်စိကျန်းမာရေးနေ့ အထိမ်းအမှတ် ရုပ်သံအစီအစဉ် ထုတ်လွှင့်ခဲ့သည်။ || True · False
-- The theme of the International Day of Disabled Persons Contest 2022 was ‘Love Your Eyes’. | ၂၀၂၂ နိုင်ငံတကာ မသန်စွမ်းသူများနေ့ ပြိုင်ပွဲ ခေါင်းစဉ်မှာ မျက်လုံးကို ချစ်ပါ ဖြစ်သည်။ || True · False
-- The first deaf-blind person to get a degree was Stephen Hawking. | မမြင်မကြားရသူထဲ ပထမဆုံး ဘွဲ့ရသူမှာ စတီဖင် ဟော့ကင်း ဖြစ်သည်။ || True · False
-- Beethoven composed five famous piano concertos. | ဘီသိုဗင်က နာမည်ကြီး စန္ဒရား ကွန်ချဲတို ငါးပုဒ် ရေးစပ်ခဲ့သည်။ || True · False
-- Hawking was a famous scientist who discovered the theory of black holes. | ဟော့ကင်းသည် တွင်းနက်သီအိုရီကို ရှာဖွေတွေ့ရှိသည့် နာမည်ကြီး သိပ္ပံပညာရှင် ဖြစ်သည်။ || True · False
+- The TV programme was broadcast in celebration of World Sight Day 2022. | ၂၀၂၂ ကမ္ဘာ့မျက်စိကျန်းမာရေးနေ့ အထိမ်းအမှတ် ရုပ်သံအစီအစဉ် ထုတ်လွှင့်ခဲ့သည်။ | False | True · False
+- The theme of the International Day of Disabled Persons Contest 2022 was ‘Love Your Eyes’. | ၂၀၂၂ နိုင်ငံတကာ မသန်စွမ်းသူများနေ့ ပြိုင်ပွဲ ခေါင်းစဉ်မှာ မျက်လုံးကို ချစ်ပါ ဖြစ်သည်။ | False | True · False
+- The first deaf-blind person to get a degree was Stephen Hawking. | မမြင်မကြားရသူထဲ ပထမဆုံး ဘွဲ့ရသူမှာ စတီဖင် ဟော့ကင်း ဖြစ်သည်။ | False | True · False
+- Beethoven composed five famous piano concertos. | ဘီသိုဗင်က နာမည်ကြီး စန္ဒရား ကွန်ချဲတို ငါးပုဒ် ရေးစပ်ခဲ့သည်။ | True | True · False
+- Hawking was a famous scientist who discovered the theory of black holes. | ဟော့ကင်းသည် တွင်းနက်သီအိုရီကို ရှာဖွေတွေ့ရှိသည့် နာမည်ကြီး သိပ္ပံပညာရှင် ဖြစ်သည်။ | False | True · False
 ! D. Listen again and fill in the blanks. | ထပ်နားထောင်ပြီး ကွက်လပ်ဖြည့်ပါ။
-- The purpose of the programme was to celebrate the International Day of Disabled Persons ___. | အစီအစဉ်၏ ရည်ရွယ်ချက်မှာ နိုင်ငံတကာ မသန်စွမ်းသူများနေ့ ___ ကျင်းပရန် ဖြစ်သည်။
-- There were ___ contestants taking part in the contest. | ပြိုင်ပွဲဝင် ___ ဦး ပါဝင်ခဲ့သည်။
-- The theme of the International Day of Disabled Persons Contest 2022 was “Transformative solutions for inclusive ___: the role of innovation in fuelling an accessible and equitable world.” | ၂၀၂၂ ပြိုင်ပွဲ ခေါင်းစဉ်မှာ အားလုံးပါဝင်သော ___ အတွက် ပြောင်းလဲတိုးတက်သည့် ဖြေရှင်းချက်၊ လက်လှမ်းမီပြီး မျှတသော ကမ္ဘာအတွက် တီထွင်ဆန်းသစ်မှု အခန်းကဏ္ဍ ဖြစ်သည်။
-- Beethoven created a new form of music after turning ___. | ဘီသိုဗင်သည် ___ ဖြစ်လာပြီးနောက် ဂီတပုံစံသစ် ဖန်တီးသည်။
-- Beethoven continued to hear music in his ___ even though he was deaf. | နားမကြားသော်လည်း ဘီသိုဗင်သည် သူ၏ ___ ထဲတွင် ဂီတ ဆက်ကြားသည်။
+- The purpose of the programme was to celebrate the International Day of Disabled Persons ___. | အစီအစဉ်၏ ရည်ရွယ်ချက်မှာ နိုင်ငံတကာ မသန်စွမ်းသူများနေ့ ___ ကျင်းပရန် ဖြစ်သည်။| 2023
+- There were ___ contestants taking part in the contest. | ပြိုင်ပွဲဝင် ___ ဦး ပါဝင်ခဲ့သည်။| five; 5
+- The theme of the International Day of Disabled Persons Contest 2022 was “Transformative solutions for inclusive ___: the role of innovation in fuelling an accessible and equitable world.” | ၂၀၂၂ ပြိုင်ပွဲ ခေါင်းစဉ်မှာ အားလုံးပါဝင်သော ___ အတွက် ပြောင်းလဲတိုးတက်သည့် ဖြေရှင်းချက်၊ လက်လှမ်းမီပြီး မျှတသော ကမ္ဘာအတွက် တီထွင်ဆန်းသစ်မှု အခန်းကဏ္ဍ ဖြစ်သည်။| development
+- Beethoven created a new form of music after turning ___. | ဘီသိုဗင်သည် ___ ဖြစ်လာပြီးနောက် ဂီတပုံစံသစ် ဖန်တီးသည်။| deaf
+- Beethoven continued to hear music in his ___ even though he was deaf. | နားမကြားသော်လည်း ဘီသိုဗင်သည် သူ၏ ___ ထဲတွင် ဂီတ ဆက်ကြားသည်။| mind’s ear
 # speaking | 108
 ! E. In groups of four, discuss the following question. | လေးယောက်တစ်ဖွဲ့ ဖွဲ့ပြီး အောက်ပါ မေးခွန်းကို ဆွေးနွေးပါ။
 > tolerance · perseverance · intelligence · diligence · determination · talent | သည်းခံမှု၊ ဇွဲ၊ ဉာဏ်ရည်၊ လုံ့လ၊ စိတ်ပိုင်းဖြတ်မှု၊ ပါရမီ

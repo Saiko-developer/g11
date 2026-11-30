@@ -3,7 +3,7 @@ import { Grade11Pronunciation } from "@/components/grade11/Grade11Pronunciation"
 import { Grade11RequireSignIn } from "@/components/grade11/Grade11RequireSignIn";
 import { Grade11RolePlay } from "@/components/grade11/Grade11RolePlay";
 import { UnitGrammarVideos } from "@/components/grade11/Grade11GrammarVideos";
-import { PracticePanel } from "@/components/grade11/Grade11SpeakingPractice";
+import { Grade12ListeningAudio, Grade12SpeakingFollowAlong } from "./ListeningAudio";
 import { ToggleReveal } from "@/components/lesson/ExerciseKit";
 import { GrammarExerciseGenerator } from "@/components/lesson/GrammarExerciseGenerator";
 import { GrammarScriptView } from "@/components/lesson/GrammarScriptView";
@@ -38,6 +38,13 @@ function Exercise({
   const { source, translation, structure, entries, informational } = group;
   const tick = group.input === "tick" || group.input === "personal";
   const pronunciation = informational && skill === "vocabulary";
+  const [checked, setChecked] = useState<number[]>([]);
+  const [checklistResult, setChecklistResult] = useState("");
+  const hasChecklistKey =
+    skill === "listening" &&
+    group.input === "tick" &&
+    source.items.length > 0 &&
+    source.items.every(({ answer }) => answer === "yes" || answer === "no");
 
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
@@ -76,7 +83,23 @@ function Exercise({
           <div key={position} className="space-y-2 border-t pt-3">
             <div className="flex items-start gap-2">
               {tick && (
-                <input type="checkbox" aria-label={text} className="mt-1.5 size-4 shrink-0" />
+                <input
+                  type="checkbox"
+                  aria-label={text}
+                  className="mt-1.5 size-4 shrink-0"
+                  checked={hasChecklistKey ? checked.includes(index) : undefined}
+                  onChange={
+                    hasChecklistKey
+                      ? (event) => {
+                          const next = event.currentTarget.checked;
+                          setChecked((selected) =>
+                            next ? [...selected, index] : selected.filter((item) => item !== index),
+                          );
+                          setChecklistResult("");
+                        }
+                      : undefined
+                  }
+                />
               )}
               {!informational && !tick && !/^\([a-z]\)/i.test(text) && (
                 <span className="shrink-0 text-muted-foreground">{index + 1}.</span>
@@ -128,6 +151,33 @@ function Exercise({
           </div>
         );
       })}
+      {hasChecklistKey && (
+        <div className="space-y-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={checked.length === 0}
+            onClick={() => {
+              const matches = source.items.every(
+                ({ answer }, index) => checked.includes(index) === (answer === "yes"),
+              );
+              setChecklistResult(
+                matches
+                  ? "Matches the suggested selections."
+                  : "Listen again and review your selections.",
+              );
+            }}
+          >
+            Check selections
+          </Button>
+          {checklistResult && (
+            <p role="status" className="text-sm">
+              {checklistResult}
+            </p>
+          )}
+        </div>
+      )}
       {!informational && source.items.length === 0 && (
         <Answer prompt={source.instruction} subjective />
       )}
@@ -189,12 +239,7 @@ export function AdditionalTextbookLesson({
           <p className="text-xs text-muted-foreground">Textbook pages {pages}</p>
         </header>
       )}
-      {skill === "listening" && (
-        <p lang="my" className="rounded-lg bg-muted p-3 text-sm">
-          မူရင်းနားထောင်ရန် အသံဖိုင် မထည့်ရသေးပါ။
-          {unit !== 7 && " အသံနှင့် တိုက်စစ်ရမည့် အဖြေအချို့ကို ဖိုင်ရပြီးမှ ထည့်ပါမည်။"}
-        </p>
-      )}
+      {skill === "listening" && <Grade12ListeningAudio unit={unit} />}
       {skill === "grammar" && (
         <>
           <GrammarScriptView grammar={additionalGrammar[unit]} />
@@ -221,8 +266,9 @@ export function AdditionalTextbookLesson({
           <Grade11RolePlay unit={unit} exercise={additionalRoleplay[unit].id} />
         </Grade11RequireSignIn>
       )}
+      {speaking && speakingMode === "lesson" && <Grade12ListeningAudio unit={unit} reference />}
       {speaking && speakingMode === "shadowing" && (
-        <PracticePanel grade={12} unit={unit} textbookLines={shadowing} />
+        <Grade12SpeakingFollowAlong key={unit} unit={unit} textbookLines={shadowing} />
       )}
       {skill === "reading" ? (
         <ReadingWorkspace

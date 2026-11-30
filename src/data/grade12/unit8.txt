@@ -151,21 +151,21 @@
 - If you had taken a taxi, ___ | တက္ကစီ စီးခဲ့လျှင် ___
 # listening | 94–95
 ! A. Listen to a talk on renewable energy and decide whether the following statements are True, False or Not Given. | ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင် ဟောပြောချက်ကို နားထောင်ပြီး မှန်၊ မှား၊ မဖော်ပြဟု ရွေးပါ။
-- Future generations have full responsibility for energy conservation. | နောင်မျိုးဆက်များသည် စွမ်းအင်ချွေတာရန် အပြည့်အဝ တာဝန်ရှိသည်။ || True · False · Not Given
-- It is necessary for us to take action in advance before energy resources are running out. | စွမ်းအင်ရင်းမြစ် မကုန်မီ ကြိုတင် ဆောင်ရွက်ရန် လိုသည်။ || True · False · Not Given
-- Renewable energy depends mainly on nature. | ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင်သည် သဘာဝကို အဓိက မှီခိုသည်။ || True · False · Not Given
-- Renewable resources are harmful to the environment. | ပြန်လည်ပြည့်ဖြိုးမြဲ ရင်းမြစ်များသည် ပတ်ဝန်းကျင်ကို ထိခိုက်စေသည်။ || True · False · Not Given
-- Renewable energy is cheap. | ပြန်လည်ပြည့်ဖြိုးမြဲ စွမ်းအင် စရိတ်သက်သာသည်။ || True · False · Not Given
-- Air pollution can cause premature deaths. | လေထုညစ်ညမ်းမှုက အရွယ်မတိုင်မီ သေဆုံးစေနိုင်သည်။ || True · False · Not Given
-- Man-made activities emit fewer amounts of greenhouse gases than the manufacturing of machinery to generate renewable energy. | လူ့လုပ်ငန်းများမှ ထွက်သည့် ဖန်လုံအိမ်ဓာတ်ငွေ့က ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင် စက်ထုတ်လုပ်မှုထက် နည်းသည်။ || True · False · Not Given
-- It is true that renewable energy makes our lives better. | ပြန်လည်ပြည့်ဖြိုးမြဲ စွမ်းအင်က လူ့ဘဝ တိုးတက်စေသည်မှာ မှန်သည်။ || True · False · Not Given
+- Future generations have full responsibility for energy conservation. | နောင်မျိုးဆက်များသည် စွမ်းအင်ချွေတာရန် အပြည့်အဝ တာဝန်ရှိသည်။ | Not Given | True · False · Not Given
+- It is necessary for us to take action in advance before energy resources are running out. | စွမ်းအင်ရင်းမြစ် မကုန်မီ ကြိုတင် ဆောင်ရွက်ရန် လိုသည်။ | True | True · False · Not Given
+- Renewable energy depends mainly on nature. | ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင်သည် သဘာဝကို အဓိက မှီခိုသည်။ | True | True · False · Not Given
+- Renewable resources are harmful to the environment. | ပြန်လည်ပြည့်ဖြိုးမြဲ ရင်းမြစ်များသည် ပတ်ဝန်းကျင်ကို ထိခိုက်စေသည်။ | False | True · False · Not Given
+- Renewable energy is cheap. | ပြန်လည်ပြည့်ဖြိုးမြဲ စွမ်းအင် စရိတ်သက်သာသည်။ | Not Given | True · False · Not Given
+- Air pollution can cause premature deaths. | လေထုညစ်ညမ်းမှုက အရွယ်မတိုင်မီ သေဆုံးစေနိုင်သည်။ | True | True · False · Not Given
+- Man-made activities emit fewer amounts of greenhouse gases than the manufacturing of machinery to generate renewable energy. | လူ့လုပ်ငန်းများမှ ထွက်သည့် ဖန်လုံအိမ်ဓာတ်ငွေ့က ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင် စက်ထုတ်လုပ်မှုထက် နည်းသည်။ | False | True · False · Not Given
+- It is true that renewable energy makes our lives better. | ပြန်လည်ပြည့်ဖြိုးမြဲ စွမ်းအင်က လူ့ဘဝ တိုးတက်စေသည်မှာ မှန်သည်။ | True | True · False · Not Given
 ! B. Listen again and complete the notes about the advantages and disadvantages of renewable energy. | ထပ်နားထောင်ပြီး ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင်၏ အားသာ၊ အားနည်းချက် မှတ်စု ဖြည့်ပါ။
-- The excessive use of natural resources such as gas and oil leads to resource ___. | ဓာတ်ငွေ့နှင့် ရေနံ အလွန်အကျွံ သုံးခြင်းက ရင်းမြစ် ___ စေသည်။
-- Renewable energy is never ___. | ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင် ဘယ်တော့မှ ___ မည်မဟုတ်ပါ။
-- Renewable energy is clean, green and ___. | ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင် သန့်ရှင်းပြီး သဘာဝနှင့် သင့်လျော်ကာ ___ သည်။
-- Producing renewable energy could harm ___ and animal migration. | ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင် ထုတ်လုပ်ခြင်းက ___ နှင့် သတ္တဝါ ရွှေ့ပြောင်းမှုကို ထိခိုက်နိုင်သည်။
-- Cutting down trees and building dams could damage the ___. | သစ်ပင်ခုတ်ခြင်းနှင့် ဆည်ဆောက်ခြင်းက ___ ကို ထိခိုက်နိုင်သည်။
-- Burning fossil fuels is one of the ___ activities that can emit greenhouse gases. | ရုပ်ကြွင်းလောင်စာ မီးရှို့ခြင်းက ဖန်လုံအိမ်ဓာတ်ငွေ့ ထုတ်နိုင်သော ___ လုပ်ရပ်တစ်ခုဖြစ်သည်။
+- The excessive use of natural resources such as gas and oil leads to resource ___. | ဓာတ်ငွေ့နှင့် ရေနံ အလွန်အကျွံ သုံးခြင်းက ရင်းမြစ် ___ စေသည်။| shortages; shortage
+- Renewable energy is never ___. | ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင် ဘယ်တော့မှ ___ မည်မဟုတ်ပါ။| used up
+- Renewable energy is clean, green and ___. | ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင် သန့်ရှင်းပြီး သဘာဝနှင့် သင့်လျော်ကာ ___ သည်။| non-polluting
+- Producing renewable energy could harm ___ and animal migration. | ပြန်လည်ပြည့်ဖြိုးမြဲစွမ်းအင် ထုတ်လုပ်ခြင်းက ___ နှင့် သတ္တဝါ ရွှေ့ပြောင်းမှုကို ထိခိုက်နိုင်သည်။| wildlife
+- Cutting down trees and building dams could damage the ___. | သစ်ပင်ခုတ်ခြင်းနှင့် ဆည်ဆောက်ခြင်းက ___ ကို ထိခိုက်နိုင်သည်။| ecosystem
+- Burning fossil fuels is one of the ___ activities that can emit greenhouse gases. | ရုပ်ကြွင်းလောင်စာ မီးရှို့ခြင်းက ဖန်လုံအိမ်ဓာတ်ငွေ့ ထုတ်နိုင်သော ___ လုပ်ရပ်တစ်ခုဖြစ်သည်။| man-made
 # speaking | 95–96
 ! C. Study the following dialogue and underline the language expressions used to agree or disagree. The first one is done for you. | စကားပြောခန်းကို လေ့လာပြီး သဘောတူ၊ မတူကြောင်း ဖော်ပြသည့် စကားစုများကို မျဉ်းသားပါ။ ပထမတစ်ခုကို လုပ်ပြထားသည်။
 > Student A: What is your opinion on constructing a hydropower plant? | ကျောင်းသား က။ ရေအားစက်ရုံ ဆောက်ဖို့ ဘယ်လို ထင်သလဲ။

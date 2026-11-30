@@ -292,7 +292,7 @@ export const unit2Exercises: Record<
         "A. Listen to four students talking about what makes them happy. Then match the students (1–4) with the things (a–e) that make them happy. There is an extra.",
       items: items(
         ["Student 1", "Student 2", "Student 3", "Student 4"],
-        [],
+        ["playing sports", "spending time with friends", "having time off work", "going shopping"],
         [
           "spending time with friends",
           "going shopping",
@@ -316,7 +316,7 @@ export const unit2Exercises: Record<
           "Student 4 — She is disappointed when she cannot find the things she wants to buy.",
           "Student 4 — She always does the window shopping without buying anything.",
         ],
-        [],
+        ["False", "False", "True", "True", "True", "False", "False", "False"],
         trueFalse,
       ),
     },

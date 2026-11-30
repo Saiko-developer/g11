@@ -51,7 +51,7 @@ it("opens a Unit 1 skill and returns to the expanded curriculum card", async () 
   }
   fireEvent.click(screen.getByRole("link", { name: "Listening Good manners in four countries" }));
   const back = await screen.findByRole("link", { name: "Grade 12 Units" });
-  expect(screen.getByRole("region", { name: "Grade 12 Unit 1 listening audio" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "Grade 12 Unit 1 original audio" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Grade 12 Saya Owl" })).toHaveAttribute(
     "title",
     expect.stringContaining("[Exercise B · Question 1 | source Grade 12 Unit 1]"),

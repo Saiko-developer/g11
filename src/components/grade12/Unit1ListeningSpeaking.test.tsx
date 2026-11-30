@@ -6,7 +6,7 @@ afterEach(cleanup);
 
 it("shows the listening audio status and updates progress for textbook selections", () => {
   render(<Unit1ListeningSpeaking skill="listening" />);
-  expect(screen.getByRole("region", { name: "Grade 12 Unit 1 listening audio" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "Grade 12 Unit 1 original audio" })).toBeVisible();
   expect(screen.getAllByRole("checkbox")).toHaveLength(6);
   expect(screen.getAllByRole("radio")).toHaveLength(15);
   expect(screen.getByText("Progress: 0 / 5 answered")).toBeVisible();
