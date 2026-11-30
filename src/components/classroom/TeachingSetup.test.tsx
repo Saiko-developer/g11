@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TeachingSetup } from "./TeachingSetup";
+import { getUnitLesson } from "@/lib/classroom/unit-course";
+import { lessonClipCount, spokenStepAt } from "@/lib/classroom/types";
 const auth = vi.hoisted(() => ({ admin: true }));
 vi.mock("@/components/AuthGate", () => ({
   useAuth: () => ({
@@ -107,37 +109,55 @@ it("clears Reading approval acknowledgement when switching preparation sections"
   expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
 });
 
-it("edits the selected narration clip and saves a draft to Audio Manager without queueing audio", async () => {
+it("edits the correct split clip inside its existing teacher checking topic", async () => {
+  const lesson = getUnitLesson(10, 3, "grammar")!;
+  const split = Array.from({ length: lessonClipCount(lesson) }, (_, cursor) =>
+    spokenStepAt(lesson, cursor),
+  ).findIndex(
+    ({ segmentIndex, parts, partIndex }) => segmentIndex === 0 && parts && partIndex === 1,
+  );
+  expect(split).toBeGreaterThan(0);
   const originalFetch = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation(async (input, init) =>
     String(input).startsWith("/api/audio-manager?scripts=1")
       ? Response.json({
           clips: [
-            { id: "clip-1", source: "classroom", order: 1, text: "Original first script" },
-            { id: "clip-2", source: "classroom", order: 2, text: "Original second script" },
+            { id: "other-clip", source: "classroom", order: split, text: "Other clip" },
+            {
+              id: "split-clip",
+              source: "classroom",
+              order: split + 1,
+              text: "Previously saved narration",
+              draft: true,
+            },
           ],
         })
       : originalFetch(input, init),
   );
   render(<TeachingSetup />);
-  fireEvent.change(screen.getByRole("combobox", { name: "Unit" }), { target: { value: "2" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Unit" }), { target: { value: "3" } });
   fireEvent.click(screen.getByRole("button", { name: "Grammar" }));
-  fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
-  const editor = await screen.findByRole("textbox", { name: "Narration text" });
-  fireEvent.change(screen.getByRole("combobox", { name: "Narration clip" }), {
-    target: { value: "1" },
-  });
-  expect(editor).toHaveValue("Original second script");
-  fireEvent.change(editor, { target: { value: "Revised second script" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save script" }));
-  await screen.findByText(/Audio Manager will use this draft/);
+  expect(screen.queryByRole("heading", { name: "Audio narration script" })).not.toBeInTheDocument();
+  const summary = screen.getByText(/Grammar · Subject and predicate/, { selector: "summary" });
+  fireEvent.click(summary);
+  const topic = within(summary.closest("details")!);
+  const clipText = await topic.findByText("Previously saved narration");
+  const clip = within(clipText.parentElement!);
+  expect(clip.getByText(/Part 2\//)).toBeInTheDocument();
+  fireEvent.click(clip.getByRole("button", { name: "Edit script" }));
+  const editor = clip.getByRole("textbox", { name: /Part 2.*narration text/ });
+  expect(editor).toHaveValue("Previously saved narration");
+  fireEvent.change(editor, { target: { value: "Revised split narration" } });
+  fireEvent.click(clip.getByRole("button", { name: "Save script" }));
+  await clip.findByText("Revised split narration");
+  expect(clip.getByRole("status")).toHaveTextContent(/Audio Manager will use this draft/);
   const writes = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST");
   expect(writes).toHaveLength(1);
   expect(writes[0][0]).toBe("/api/audio-manager");
   expect(JSON.parse(writes[0][1]!.body as string)).toEqual({
     action: "save-script",
-    ids: ["clip-2"],
-    script: "Revised second script",
+    ids: ["split-clip"],
+    script: "Revised split narration",
     confirmed: true,
   });
 });

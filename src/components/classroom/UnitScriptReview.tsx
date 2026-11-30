@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getUnitLesson, type UnitSkill } from "@/lib/classroom/unit-course";
-import { CLASSROOM_STEPS, segmentNarration } from "@/lib/classroom/types";
+import { TeachingScriptEditor } from "./TeachingScriptEditor";
 import { classroomRequest } from "./useClassroom";
 
 /** Rendered only inside the admin setup; API independently checks the admin role. */
@@ -65,19 +65,15 @@ export function UnitScriptReview({
         စာအုပ်အကြောင်းအရာနဲ့ ဆက်စပ်ရေးထားသော သင်ကြားရေးမူကြမ်းပါ။ အတည်ပြုပြီးမှ ကျောင်းသားအသံအတန်း
         ဖွင့်နိုင်ပါမယ်။ အသံကို ပထမဆုံးလိုအပ်ချိန်မှာ ပြင်ဆင်ပြီး shared cache ထဲ သိမ်းပါမယ်။
       </p>
-      {lesson.segments.map((s, i) => (
-        <details key={s.id} className="rounded-lg border p-4">
-          <summary>
-            {i + 1}.{" "}
-            {lesson.section === "writing" ? `${lesson.title} · သင်ကြားပိုင်း ${i + 1}` : s.english}
-          </summary>
-          {CLASSROOM_STEPS.map((step) => (
-            <p key={step} className="mt-4 whitespace-pre-wrap text-sm leading-loose">
-              {segmentNarration(s, step)}
-            </p>
-          ))}
-        </details>
-      ))}
+      <TeachingScriptEditor
+        lesson={lesson}
+        editable={skill === "grammar" || skill === "writing"}
+        titleForSegment={
+          skill === "writing"
+            ? (index) => index + 1 + ". " + lesson.title + " · သင်ကြားပိုင်း " + (index + 1)
+            : undefined
+        }
+      />
       {published ? (
         <p role="status">ဒီ script version ကို အတည်ပြုပြီးပါပြီ။</p>
       ) : (

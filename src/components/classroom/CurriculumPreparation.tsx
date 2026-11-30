@@ -31,6 +31,7 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
   const selected = curriculumSection(grade, unit, skill)!;
   const blueprint = teachingBlueprints[skill];
   const pilot = selected.classroomDelivery === "current-pilot";
+  const readingLesson = skill === "reading" ? getReadingLesson(grade) : null;
   const format = {
     text: "စာသား data ရှိသည်",
     mixed: "စာသားနှင့် scan တွဲပါသည်",
@@ -120,16 +121,6 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
           ရှိပြီးသား textbook lesson ကို ကြည့်မယ် →
         </a>
       </section>
-      {(skill === "grammar" ||
-        skill === "writing" ||
-        (skill === "reading" && getReadingLesson(grade)?.unit === unit)) && (
-        <TeachingScriptEditor
-          key={grade + ":" + unit + ":" + skill}
-          grade={grade}
-          unit={unit}
-          section={skill}
-        />
-      )}
       {pilot ? (
         children
       ) : skill === "grammar" || skill === "writing" || (grade === 10 && unit === 1) ? (
@@ -146,6 +137,9 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
             ဒီ section အတွက် automatic classroom ကို မဖွင့်ရသေးပါ။ မူရင်းစာကို တိုက်စစ်ပြီး
             ဆရာရှင်းပြချက်၊ ဘုတ်မှတ်စု၊ assessment နှင့် အသံကို စစ်ဆေးပြီးမှ ချိတ်ဆက်ပါမယ်။
           </p>
+          {readingLesson?.unit === unit && (
+            <TeachingScriptEditor key={readingLesson.id} lesson={readingLesson} editable />
+          )}
           {selected.sourceFormat !== "text" && (
             <p className="mt-3 text-amber-800 dark:text-amber-200">
               Scan ပါဝင်သော material ကို စာသားပြည့်စုံသကဲ့သို့ မယူဆဘဲ transcription နှင့် source

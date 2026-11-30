@@ -1,61 +1,94 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { lessonClipCount, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
 
 type ScriptClip = {
   id: string;
-  source: string;
+  source: "classroom" | "walkthrough";
   order: number;
-  part?: { number: number; total: number };
   draft: boolean;
   text: string;
 };
 
-export function TeachingScriptEditor({
-  grade,
-  unit,
-  section,
-}: {
-  grade: number;
-  unit: number;
-  section: string;
-}) {
-  const [clips, setClips] = useState<ScriptClip[] | null>(null);
-  const [selected, setSelected] = useState(0);
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  const clip = clips?.[selected];
-  const draft = text.trim();
-  const changed = clip && draft !== clip.text.trim();
+const stepLabels = {
+  english: "English",
+  translation: "Translation",
+  explanation: "Explanation",
+  reasoning: "Reasoning",
+};
 
-  async function open() {
-    setError("");
-    setSaved(false);
-    setBusy(true);
-    try {
-      const response = await fetch(
-        "/api/audio-manager?scripts=1&grade=" + grade + "&unit=" + unit + "&section=" + section,
-        { cache: "no-store" },
-      );
-      const data = await response.json();
-      if (!response.ok) throw Error(data.error ?? "Could not load scripts");
-      setClips(data.clips);
-      setSelected(0);
-      setText(data.clips[0]?.text ?? "");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load scripts");
-    } finally {
-      setBusy(false);
+export function TeachingScriptEditor({
+  lesson,
+  editable,
+  titleForSegment,
+}: {
+  lesson: ReadingLesson;
+  editable: boolean;
+  titleForSegment?: (index: number) => string;
+}) {
+  const [clips, setClips] = useState<ScriptClip[]>([]);
+  const request = useRef<Promise<ScriptClip[]> | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [openedClip, setOpenedClip] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [savedId, setSavedId] = useState("");
+  const [error, setError] = useState("");
+  const section = lesson.section ?? "reading";
+  const steps = lesson.segments.map(
+    () => [] as (ReturnType<typeof spokenStepAt> & { order: number })[],
+  );
+  for (let cursor = 0; cursor < lessonClipCount(lesson); cursor++) {
+    const step = spokenStepAt(lesson, cursor);
+    steps[step.segmentIndex].push({ ...step, order: cursor + 1 });
+  }
+  const classroom = new Map(
+    clips.filter((clip) => clip.source === "classroom").map((clip) => [clip.order, clip]),
+  );
+
+  function loadScripts() {
+    if (!request.current) {
+      setError("");
+      const query = new URLSearchParams({
+        scripts: "1",
+        grade: String(lesson.grade),
+        unit: String(lesson.unit),
+        section,
+      });
+      request.current = fetch("/api/audio-manager?" + query, { cache: "no-store" })
+        .then(async (response) => {
+          const data = await response.json();
+          if (!response.ok || !Array.isArray(data.clips))
+            throw Error(data.error ?? "Could not load scripts");
+          const items: ScriptClip[] = data.clips;
+          setClips(items);
+          setLoaded(true);
+          return items;
+        })
+        .catch((err: unknown) => {
+          request.current = null;
+          setError(err instanceof Error ? err.message : "Could not load scripts");
+          return [];
+        });
     }
+    return request.current;
   }
 
-  async function save() {
-    if (!clip || !changed || !draft || draft.length > 3500 || busy) return;
+  async function startEdit(source: ScriptClip["source"], order: number) {
+    if (editing || openedClip || busy) return;
+    setSavedId("");
+    setOpenedClip(source + ":" + order);
+    const items = loaded ? clips : await loadScripts();
+    const clip = items.find((item) => item.source === source && item.order === order);
+    if (clip) setEditing({ id: clip.id, text: clip.text });
+    setOpenedClip("");
+  }
+
+  async function save(clip: ScriptClip, text: string) {
+    if (busy || !text || text.length > 3500 || text === clip.text.trim()) return;
     setBusy(true);
     setError("");
-    setSaved(false);
     try {
       const response = await fetch("/api/audio-manager", {
         method: "POST",
@@ -63,20 +96,17 @@ export function TeachingScriptEditor({
         body: JSON.stringify({
           action: "save-script",
           ids: [clip.id],
-          script: draft,
+          script: text,
           confirmed: true,
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw Error(data.error ?? "Could not save script");
-      setClips(
-        (previous) =>
-          previous?.map((item) =>
-            item.id === clip.id ? { ...item, text: draft, draft: true } : item,
-          ) ?? null,
+      if (!response.ok || !data.ok) throw Error(data.error ?? "Could not save script");
+      setClips((previous) =>
+        previous.map((item) => (item.id === clip.id ? { ...item, text, draft: true } : item)),
       );
-      setText(draft);
-      setSaved(true);
+      setEditing(null);
+      setSavedId(clip.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save script");
     } finally {
@@ -84,94 +114,138 @@ export function TeachingScriptEditor({
     }
   }
 
+  function scriptRow(
+    source: ScriptClip["source"],
+    order: number,
+    label: string,
+    original: string,
+    clip?: ScriptClip,
+  ) {
+    const active = editing && clip && editing.id === clip.id;
+    const draft = active ? editing.text.trim() : "";
+    return (
+      <div key={order} className="space-y-2 border-t py-3 text-sm leading-loose">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-medium">
+            {label}
+            {clip?.draft && <span className="ml-2 text-xs text-primary">Saved draft</span>}
+          </p>
+          {editable && !active && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!!editing || !!openedClip || (loaded && !clip)}
+              onClick={() => void startEdit(source, order)}
+            >
+              {openedClip === source + ":" + order ? "Loading…" : "Edit script"}
+            </Button>
+          )}
+        </div>
+        {active ? (
+          <>
+            <Textarea
+              aria-label={label + " narration text"}
+              rows={8}
+              value={editing.text}
+              disabled={busy}
+              onChange={(event) => setEditing({ id: clip.id, text: event.target.value })}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy || !draft || draft.length > 3500 || draft === clip.text.trim()}
+                onClick={() => void save(clip, draft)}
+              >
+                {busy ? "Saving…" : "Save script"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setEditing(null);
+                  setError("");
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+            {draft.length > 3500 && (
+              <p className="text-destructive">Use 3,500 characters or fewer for this clip.</p>
+            )}
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="whitespace-pre-wrap">{clip?.text ?? original}</p>
+        )}
+        {clip && savedId === clip.id && (
+          <p role="status" className="text-primary">
+            Saved. Audio Manager will use this draft for the next generation.
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <section className="space-y-3 rounded-2xl border bg-card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">Audio narration script</h2>
-        <Button
-          type="button"
-          variant="outline"
-          aria-expanded={!!clips}
-          disabled={busy}
-          onClick={() => {
-            if (!clips) {
-              void open();
-            } else if (!changed || window.confirm("Discard unsaved script changes?")) {
-              setClips(null);
-              setError("");
-              setSaved(false);
-            }
+    <>
+      {lesson.segments.map((segment, index) => (
+        <details
+          key={segment.id}
+          className="rounded-lg border p-4"
+          onToggle={(event) => {
+            if (editable && event.currentTarget.open && !loaded) void loadScripts();
           }}
         >
-          {clips ? "Close editor" : busy ? "Loading scripts…" : "Edit script"}
-        </Button>
-      </div>
-      {clips?.length === 0 && <p>No fixed audio scripts for this lesson yet.</p>}
-      {clip && (
-        <>
-          <p className="text-sm text-muted-foreground">
-            Saving sends the draft to Audio Manager. Generate and review the replacement there. The
-            currently approved audio stays available until you approve a replacement.
-          </p>
-          <label className="block space-y-1 text-sm font-medium">
-            Narration clip
-            <select
-              className="block w-full rounded-lg border bg-background p-2"
-              value={selected}
-              disabled={busy}
-              onChange={(event) => {
-                if (changed && !window.confirm("Discard unsaved script changes?")) return;
-                const next = Number(event.target.value);
-                if (!clips?.[next]) return;
-                setSelected(next);
-                setText(clips[next].text);
-                setError("");
-                setSaved(false);
-              }}
-            >
-              {clips?.map((item, index) => (
-                <option key={item.id} value={index}>
-                  {item.source === "walkthrough" ? "Textbook walkthrough" : "AI Classroom"}
-                  {" · Clip "}
-                  {item.order}
-                  {item.part ? " · Part " + item.part.number + "/" + item.part.total : ""}
-                  {item.draft ? " · Saved draft" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1 text-sm font-medium">
-            Narration text
-            <Textarea
-              rows={9}
-              value={text}
-              disabled={busy}
-              onChange={(event) => {
-                setText(event.target.value);
-                setSaved(false);
-              }}
-            />
-          </label>
-          <Button
-            type="button"
-            disabled={!changed || !draft || draft.length > 3500 || busy}
-            onClick={() => void save()}
-          >
-            {busy ? "Saving…" : "Save script"}
-          </Button>
-          {draft.length > 3500 && (
-            <p className="text-sm text-destructive">Use 3,500 characters or fewer for this clip.</p>
-          )}
-        </>
+          <summary className="cursor-pointer">
+            {titleForSegment?.(index) ?? index + 1 + ". " + segment.english}
+          </summary>
+          <div className="mt-3">
+            {steps[index].map(({ order, step, narration, parts, partIndex, originalCursor }) =>
+              scriptRow(
+                "classroom",
+                order,
+                stepLabels[step] +
+                  " · Clip " +
+                  (originalCursor + 1) +
+                  (parts ? " · Part " + (partIndex + 1) + "/" + parts.length : ""),
+                narration,
+                classroom.get(order),
+              ),
+            )}
+          </div>
+        </details>
+      ))}
+      {lesson.grade === 11 && section === "grammar" && (
+        <details
+          className="rounded-lg border p-4"
+          onToggle={(event) => {
+            if (event.currentTarget.open && !loaded) void loadScripts();
+          }}
+        >
+          <summary className="cursor-pointer">Textbook walkthrough</summary>
+          <div className="mt-3">
+            {!loaded && !error && <p role="status">Loading scripts…</p>}
+            {clips
+              .filter((clip) => clip.source === "walkthrough")
+              .map((clip) =>
+                scriptRow("walkthrough", clip.order, "Clip " + clip.order, clip.text, clip),
+              )}
+          </div>
+        </details>
       )}
-      {saved && (
-        <p role="status">Saved. Audio Manager will use this draft for the next generation.</p>
-      )}
-      {error && (
+      {error && !editing && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
       )}
-    </section>
+    </>
   );
 }

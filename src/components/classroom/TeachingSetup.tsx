@@ -4,7 +4,7 @@ import { RequireSignIn } from "@/components/RequireSignIn";
 import { Button } from "@/components/ui/button";
 import { getReadingLesson } from "@/lib/classroom/lessons";
 import { CurriculumPreparation } from "./CurriculumPreparation";
-import { spokenStepAt } from "@/lib/classroom/types";
+import { TeachingScriptEditor } from "./TeachingScriptEditor";
 
 type Status = {
   config: { database: boolean; serviceRole: boolean; speechProvider: boolean };
@@ -107,19 +107,13 @@ function PilotSetup() {
         </p>
         <details className="rounded-xl border p-4">
           <summary className="cursor-pointer font-semibold">ဆရာသင်ကြားမည့် စာသားကို ဖတ်မယ်</summary>
-          <ol className="mt-4 space-y-5">
-            {Array.from({ length: lesson.segments.length * 4 }, (_, cursor) => {
-              const clip = spokenStepAt(lesson, cursor);
-              return (
-                <li key={cursor} className="space-y-2 border-t pt-3 text-sm leading-loose">
-                  <p className="font-semibold">
-                    ဝါကျ {Math.floor(cursor / 4) + 1} · {clip.step}
-                  </p>
-                  <p className="whitespace-pre-wrap">{clip.narration}</p>
-                </li>
-              );
-            })}
-          </ol>
+          <div className="mt-4 space-y-3">
+            <TeachingScriptEditor
+              lesson={lesson}
+              editable
+              titleForSegment={(index) => "ဝါကျ " + (index + 1)}
+            />
+          </div>
         </details>
         {!status?.published && (
           <>
