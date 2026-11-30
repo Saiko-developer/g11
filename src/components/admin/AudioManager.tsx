@@ -594,7 +594,7 @@ export function AudioManager() {
                 .map((c) => c.id),
               local
                 ? "Queue missing clips for your Mac? Confirm you reviewed the fixed scripts."
-                : "Queue missing clips for the selected unit and filters? Confirm you reviewed these fixed scripts. Existing WAV is reused first; missing audio may use provider credits.",
+                : "Queue missing clips for the selected unit and filters? Confirm you reviewed the scripts. Unedited clips can reuse cached WAVs. Updated scripts require new audio and may use provider credits.",
             )
           }
         >
@@ -608,7 +608,7 @@ export function AudioManager() {
               selected,
               local
                 ? "Queue selected clips for your Mac? Confirm you reviewed the fixed scripts."
-                : "Queue selected clips? Confirm their fixed scripts are approved for narration. Provider credits may be used only when cached audio is missing.",
+                : "Queue selected clips? Confirm you reviewed the scripts. Unedited clips can reuse cached WAVs. Updated scripts require new audio and may use provider credits.",
             )
           }
         >
@@ -808,6 +808,11 @@ export function AudioManager() {
                       Close
                     </Button>
                   </div>
+                )}
+                {clip.script_draft && (
+                  <p className="mt-2 text-sm font-medium text-primary">
+                    Saved script · used for the next generation
+                  </p>
                 )}
                 <p className="mt-2 whitespace-pre-wrap leading-relaxed">
                   {clip.script_draft ?? lastScript ?? clip.script}

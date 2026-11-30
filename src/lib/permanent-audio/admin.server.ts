@@ -60,12 +60,91 @@ function filename(clip: AudioCatalogRow, versionId: string) {
     "-",
   );
 }
+const scriptSelection = z.object({
+  grade: z.coerce.number().refine((grade) => grade === 10 || grade === 11),
+  unit: z.coerce.number().int().min(1).max(12),
+  section: z.enum(["reading", "grammar", "writing"]),
+});
+
+function catalogEntry(clip: AudioClip) {
+  const {
+    id,
+    grade,
+    unit,
+    lesson_id,
+    section,
+    segment_id,
+    segment_order,
+    script_hash,
+    script_version,
+  } = clip;
+  return {
+    id,
+    grade,
+    unit,
+    lesson_id,
+    section,
+    segment_id,
+    segment_order,
+    script_hash,
+    script_version,
+  };
+}
+
+async function teachingScriptList(url: URL) {
+  const parsed = scriptSelection.safeParse(Object.fromEntries(url.searchParams));
+  if (!parsed.success) return Response.json({ error: "Invalid lesson selection" }, { status: 400 });
+  const { grade, unit, section } = parsed.data;
+  const clips = (await audioCatalog())
+    .filter((clip) => clip.grade === grade && clip.unit === unit && clip.section === section)
+    .sort((a, b) => a.lesson_id.localeCompare(b.lesson_id) || a.segment_order - b.segment_order);
+
+  const saved = new Map(
+    clips.length
+      ? await audioDb()
+          .from("lesson_mp3_catalog")
+          .select(
+            "id,script_draft,versions:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(id,script_text,created_at)",
+          )
+          .eq("grade", grade)
+          .eq("unit", unit)
+          .eq("section", section)
+          .not("versions.script_text", "is", null)
+          .order("created_at", { referencedTable: "versions", ascending: false })
+          .order("id", { referencedTable: "versions", ascending: false })
+          .limit(1, { referencedTable: "versions" })
+          .then(({ data, error }) => {
+            if (error) throw Error("Could not load saved audio scripts");
+            return (data ?? []).map((row) => [row.id, row] as const);
+          })
+      : [],
+  );
+
+  return Response.json(
+    {
+      clips: clips.map((clip) => {
+        const row = saved.get(clip.id);
+        return {
+          id: clip.id,
+          source: clip.source,
+          order: clip.segment_order,
+          part: clip.part,
+          draft: row?.script_draft != null,
+          text: row?.script_draft ?? row?.versions[0]?.script_text ?? clip.text,
+        };
+      }),
+    },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
+}
+
 export async function audioManagerGet(request: Request) {
   const access = await audioAdmin(request);
   if (access instanceof Response) return access;
   try {
     const url = new URL(request.url),
       assetId = url.searchParams.get("version");
+    if (url.searchParams.get("scripts") === "1") return await teachingScriptList(url);
     if (assetId) {
       if (!z.string().uuid().safeParse(assetId).success)
         return Response.json({ error: "Invalid audio version" }, { status: 400 });
@@ -348,31 +427,7 @@ export async function audioManagerPost(request: Request) {
     const catalog = await audioCatalog();
     if (action === "register") {
       for (let offset = 0; offset < catalog.length; offset += 200) {
-        const batch = catalog
-          .slice(offset, offset + 200)
-          .map(
-            ({
-              id,
-              grade,
-              unit,
-              lesson_id,
-              section,
-              segment_id,
-              segment_order,
-              script_hash,
-              script_version,
-            }) => ({
-              id,
-              grade,
-              unit,
-              lesson_id,
-              section,
-              segment_id,
-              segment_order,
-              script_hash,
-              script_version,
-            }),
-          );
+        const batch = catalog.slice(offset, offset + 200).map(catalogEntry);
         const { error } = await audioDb()
           .from("lesson_mp3_catalog")
           .upsert(batch, { onConflict: "id" });
@@ -420,6 +475,10 @@ export async function audioManagerPost(request: Request) {
       if (ids.length !== 1 || !clip || !canEditAudioScript(clip) || !script)
         throw Error("Select one editable clip and enter a script");
       if (action === "save-script") {
+        const { error: registrationError } = await audioDb()
+          .from("lesson_mp3_catalog")
+          .upsert(catalogEntry(clip), { onConflict: "id", ignoreDuplicates: true });
+        if (registrationError) throw Error("Audio catalog entry could not be registered");
         const { error } = await audioDb()
           .from("lesson_mp3_catalog")
           .update({ script_draft: script })
@@ -457,13 +516,26 @@ export async function audioManagerPost(request: Request) {
       await rpc("lesson_mp3_approve_selection", { p_versions: versions, p_user: access.userId });
       return Response.json({ ok: true, action, message: `Approved ${versions.length} clips` });
     }
+    const withDrafts = new Set<string>();
+    if (action === "enqueue") {
+      // Keep the query URL within PostgREST proxy limits for large selections.
+      for (let offset = 0; offset < ids.length; offset += 40) {
+        const { data, error } = await audioDb()
+          .from("lesson_mp3_catalog")
+          .select("id")
+          .in("id", ids.slice(offset, offset + 40))
+          .not("script_draft", "is", null);
+        if (error) throw Error("Could not check for updated scripts before generation");
+        for (const row of data ?? []) withDrafts.add(row.id);
+      }
+    }
     for (const id of ids) {
       if (action === "enqueue" || action === "regenerate") {
         const clip = catalog.find((c) => c.id === id);
         if (!clip || (!local && !clip.pilot))
           throw Error("This clip is unavailable for the selected provider");
         if (!local) await requireClassroomPublication(clip);
-        if (action === "regenerate") {
+        if (action === "regenerate" || withDrafts.has(id)) {
           await rpc("lesson_mp3_regenerate", {
             p_clip: id,
             p_user: access.userId,

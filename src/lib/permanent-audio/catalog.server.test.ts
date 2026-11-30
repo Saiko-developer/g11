@@ -41,6 +41,6 @@ it("registers every authored Grade 12 grammar unit and exposes the right editabl
     true,
   );
   for (const clip of clips) {
-    expect(canEditAudioScript(clip)).toBe(clip.grade !== 11 || clip.source === "walkthrough");
+    expect(canEditAudioScript(clip)).toBe(true);
   }
 });

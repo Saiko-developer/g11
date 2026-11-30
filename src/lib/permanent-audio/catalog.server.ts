@@ -32,7 +32,11 @@ export type AudioClip = {
   pilot: boolean;
 };
 export function canEditAudioScript(clip: AudioClip) {
-  return clip.grade === 10 || clip.grade === 12 || clip.source === "walkthrough";
+  return (
+    clip.source === "classroom" ||
+    clip.source === "walkthrough" ||
+    clip.source === "grade12-grammar"
+  );
 }
 let catalog: Promise<AudioClip[]> | undefined;
 export function audioCatalog(): Promise<AudioClip[]> {

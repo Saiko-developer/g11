@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   rows: vi.fn(),
   deleteAudioVersion: vi.fn(),
   save: vi.fn(),
+  register: vi.fn(),
+  drafts: vi.fn(),
+  scripts: vi.fn(),
   published: vi.fn(),
 }));
 vi.mock("../api-guard.server", () => ({ requireUser: mocks.auth }));
@@ -18,6 +21,17 @@ vi.mock("./store.server", () => ({
   ...mocks,
   audioDb: () => ({
     from: () => ({
+      upsert: mocks.register,
+      select: (columns: string) => {
+        if (columns === "id") {
+          return { in: (_column: string, ids: string[]) => ({ not: () => mocks.drafts(ids) }) };
+        }
+        const query = { eq: vi.fn(), not: vi.fn(), order: vi.fn(), limit: mocks.scripts };
+        query.eq.mockReturnValue(query);
+        query.not.mockReturnValue(query);
+        query.order.mockReturnValue(query);
+        return query;
+      },
       update: (data: unknown) => ({
         eq: (_column: string, id: string) => ({
           select: () => ({ single: () => mocks.save(id, data) }),
@@ -29,7 +43,11 @@ vi.mock("./store.server", () => ({
 import { audioManagerGet, audioManagerPost, archiveParts } from "./admin.server";
 import { audioCatalog } from "./catalog.server";
 import { AUDIO_DELETE_MIGRATION_MESSAGE, AudioDeletionUnavailableError } from "./types";
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.register.mockResolvedValue({ error: null });
+  mocks.drafts.mockResolvedValue({ data: [], error: null });
+});
 describe("audio management access and limits", () => {
   it("rejects anonymous preview, downloads and job actions before privileged reads", async () => {
     mocks.auth.mockResolvedValue(new Response("Sign in", { status: 401 }));
@@ -37,6 +55,7 @@ describe("audio management access and limits", () => {
       "https://app/api/audio-manager",
       "https://app/api/audio-manager?version=123",
       "https://app/api/audio-manager?format=zip&grade=11",
+      "https://app/api/audio-manager?scripts=1&grade=11&unit=1&section=grammar",
     ])
       expect((await audioManagerGet(new Request(url))).status).toBe(401);
     expect(
@@ -88,24 +107,32 @@ const post = (body: Record<string, unknown>) =>
     }),
   );
 
-it.each([10, 12])("lets admins save and regenerate a Grade %i script", async (grade) => {
+it.each([10, 11, 12])("lets admins save and regenerate a Grade %i script", async (grade) => {
   mocks.auth.mockResolvedValue({ userId: "admin" });
   mocks.admin.mockResolvedValue(true);
   mocks.save.mockResolvedValue({ error: null });
   mocks.published.mockResolvedValue(true);
-  const clip = (await audioCatalog()).find((c) => c.grade === grade && c.section === "grammar")!;
+  const clip = (await audioCatalog()).find(
+    (c) =>
+      c.grade === grade && c.section === "grammar" && (grade !== 11 || c.source === "classroom"),
+  )!;
   const ids = [clip.id];
   expect(
     (await post({ action: "save-script", ids, script: "New script", confirmed: true })).status,
   ).toBe(200);
+  expect(mocks.register).toHaveBeenCalledWith(
+    expect.objectContaining({ id: clip.id, script_hash: clip.script_hash }),
+    { onConflict: "id", ignoreDuplicates: true },
+  );
   expect(mocks.save).toHaveBeenCalledWith(clip.id, { script_draft: "New script" });
+  expect(mocks.rpc).not.toHaveBeenCalled();
   expect((await post({ action: "regenerate", ids, confirmed: true })).status).toBe(200);
   expect(mocks.rpc).toHaveBeenCalledWith("lesson_mp3_regenerate", {
     p_clip: clip.id,
     p_user: "admin",
     p_engine: "gemini",
   });
-  expect(mocks.published).toHaveBeenCalledTimes(grade === 10 ? 1 : 0);
+  expect(mocks.published).toHaveBeenCalledTimes(grade <= 11 ? 1 : 0);
 });
 
 it("allows only a confirmed admin to delete a specific generated version", async () => {
@@ -145,4 +172,62 @@ it("keeps unit ZIPs scoped and grade backup parts ordered without mixing units",
   expect(unit.map((part) => part.map((row) => row.clip.segment_order))).toEqual([[1, 3]]);
   const grade = lessonArchiveParts(items, 11);
   expect(grade.map((part) => part.map((row) => row.clip.unit))).toEqual([[1], [2, 2], [10]]);
+});
+
+it("lists the selected lesson's scripts using the shared draft and latest audio version", async () => {
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  const [first, second, third] = (await audioCatalog()).filter(
+    (clip) => clip.grade === 10 && clip.unit === 2 && clip.section === "grammar",
+  );
+  mocks.scripts.mockResolvedValue({
+    data: [
+      { id: first.id, script_draft: "Saved in Audio Manager", versions: [{ script_text: "Old" }] },
+      { id: second.id, script_draft: null, versions: [{ script_text: "Last revision" }] },
+    ],
+  });
+  const result = await audioManagerGet(
+    new Request("https://app/api/audio-manager?scripts=1&grade=10&unit=2&section=grammar"),
+  );
+  expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({
+    clips: expect.arrayContaining([
+      expect.objectContaining({ id: first.id, text: "Saved in Audio Manager", draft: true }),
+      expect.objectContaining({ id: second.id, text: "Last revision", draft: false }),
+      expect.objectContaining({ id: third.id, text: third.text, draft: false }),
+    ]),
+  });
+  expect(mocks.rpc).not.toHaveBeenCalled();
+});
+
+it.each(["gemini", "voxcpm2"])("generates a saved teaching draft using %s", async (engine) => {
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  mocks.published.mockResolvedValue(true);
+  vi.stubEnv("AUDIO_LOCAL_WORKER_SECRET", "a".repeat(64));
+  const [edited, original] = (await audioCatalog()).filter(
+    (clip) => clip.grade === 10 && clip.unit === 2 && clip.section === "grammar",
+  );
+  mocks.drafts.mockResolvedValue({ data: [{ id: edited.id }], error: null });
+  try {
+    const result = await post({
+      action: "enqueue",
+      ids: [edited.id, original.id],
+      confirmed: true,
+      engine,
+    });
+    expect(result.status, await result.text()).toBe(200);
+    expect(mocks.rpc).toHaveBeenNthCalledWith(1, "lesson_mp3_regenerate", {
+      p_clip: edited.id,
+      p_user: "admin",
+      p_engine: engine,
+    });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(
+      2,
+      engine === "gemini" ? "lesson_mp3_enqueue" : "lesson_mp3_local_enqueue",
+      { p_clip: original.id, p_user: "admin", p_regenerate: false },
+    );
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

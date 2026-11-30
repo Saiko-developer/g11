@@ -1,3 +1,5 @@
+import { TeachingScriptEditor } from "./TeachingScriptEditor";
+import { getReadingLesson } from "@/lib/classroom/lessons";
 import { UnitScriptReview } from "./UnitScriptReview";
 import { useState, type ReactNode } from "react";
 import { useAuth } from "@/components/AuthGate";
@@ -118,6 +120,16 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
           ရှိပြီးသား textbook lesson ကို ကြည့်မယ် →
         </a>
       </section>
+      {(skill === "grammar" ||
+        skill === "writing" ||
+        (skill === "reading" && getReadingLesson(grade)?.unit === unit)) && (
+        <TeachingScriptEditor
+          key={grade + ":" + unit + ":" + skill}
+          grade={grade}
+          unit={unit}
+          section={skill}
+        />
+      )}
       {pilot ? (
         children
       ) : skill === "grammar" || skill === "writing" || (grade === 10 && unit === 1) ? (
