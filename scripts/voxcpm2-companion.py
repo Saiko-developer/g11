@@ -262,6 +262,89 @@ def synthesis_transcript(text):
     return "\n".join(line for line in (" ".join(line.split()) for line in "".join(output).splitlines()) if line)
 
 
+# These are display annotations containing English words, rather than numbers,
+# code or arbitrary symbols. Parentheses inside a label can carry spoken words.
+LABEL_WORDS = r"(?:[A-Za-z0-9'’ ()/,:.+-]*[A-Za-z]{2}[A-Za-z0-9'’ ()/,:.+-]*|I|a|V[123])"
+BRACKET_LABEL = re.compile(
+    rf"(?<![A-Za-z0-9_])(?:\[[ \t]*{LABEL_WORDS}[ \t]*\]|\{{[ \t]*{LABEL_WORDS}[ \t]*\}})"
+)
+FORMULA_LEAD = re.compile(r"^[^\n]*?[\u1000-\u109f][^\n]*?[—–:：][ \t]*")
+
+
+def bracketed_formula_transcript(formula):
+    # Preserve clause boundaries in the isolated English input. Flattening
+    # the entire formula into one unpunctuated run can swallow small words.
+    terms = re.split(r"[ \t]*\+(?!(?i:s/es)\b)[ \t]*", formula)
+    spoken = []
+    separator = ""
+    for term in terms:
+        words = " ".join(synthesis_transcript(term).split())
+        if not words:
+            continue
+        words = re.sub(r"\bSubject (\d+)\b", r"subject \1", words)
+        connector = words.lower()
+        if spoken and connector in {"and", "or", "nor", "of"}:
+            separator = ", "
+        spoken.append(separator + words)
+        separator = " " if connector in {"either", "neither", "and", "or", "nor", "of"} else ". "
+    return "".join(spoken).rstrip(".") + "."
+
+
+def synthesis_sections(text):
+    """Give English display labels their own inference input in mixed narration."""
+    protected = [
+        match.span()
+        for match in PROTECTED_TEXT.finditer(text)
+        if match[0][0] not in "\"“‘'"
+    ]
+    protected += [match.span() for match in re.finditer(GROUPED_MATH, text)]
+
+    def is_protected(start, end):
+        return any(start < right and end > left for left, right in protected)
+
+    sections = []
+    start = 0
+
+    def isolate(left, right, english):
+        nonlocal start
+        before = synthesis_transcript(text[start:left])
+        if before:
+            sections.append(before)
+        if english:
+            sections.append(english)
+        start = right
+
+    mixed = bool(re.search(r"[\u1000-\u109f]", text))
+    line_start = 0
+    for line in text.splitlines(keepends=True):
+        end = line_start + len(line.rstrip())
+        lead = FORMULA_LEAD.match(line)
+        formula_start = line_start + (lead.end() if lead else 0)
+        formula = text[formula_start:end]
+        labels = list(BRACKET_LABEL.finditer(formula))
+        # A bracketed grammar formula is one English passage. Keep its
+        # connectors and labels together instead of starting a render per label.
+        outside_labels = BRACKET_LABEL.sub("", formula)
+        if (
+            len(labels) >= 2
+            and "+" in outside_labels
+            and re.fullmatch(r"[A-Za-z+ \t.]*", outside_labels)
+            and not is_protected(formula_start, end)
+        ):
+            isolate(formula_start, end, bracketed_formula_transcript(formula))
+        elif mixed:
+            for label in BRACKET_LABEL.finditer(line):
+                left, right = line_start + label.start(), line_start + label.end()
+                if not is_protected(left, right):
+                    isolate(left, right, " ".join(synthesis_transcript(label[0]).split()))
+        line_start += len(line)
+
+    remainder = synthesis_transcript(text[start:])
+    if remainder:
+        sections.append(remainder)
+    return sections
+
+
 def split_transcript(text):
     """Keep source bytes and order, preferring a sentence boundary."""
     while len(text.encode("utf-8")) > PART_BYTES:
@@ -399,11 +482,14 @@ def process_job(args, kit, exchange, job):
         text = job["text"]
         if hashlib.sha256(text.encode("utf-8")).hexdigest() != job["sha256"]:
             raise ValueError("Fixed transcript checksum did not match")
-        narration = synthesis_transcript(text)
-        parts = list(split_transcript(narration))
+        sections = synthesis_sections(text)
+        parts = [part for section in sections for part in split_transcript(section)]
         if not parts:
             raise ValueError("Fixed transcript is empty")
-        identity = json.dumps([job["id"], job["sha256"], narration, VOICE, args.timesteps])
+        # Preserve recovery keys for ordinary clips. An isolated English
+        # section must never reuse a WAV rendered before that split.
+        spoken = sections[0] if len(sections) == 1 else sections
+        identity = json.dumps([job["id"], job["sha256"], spoken, VOICE, args.timesteps])
         recovery = kit / "upload-recovery" / f"{hashlib.sha256(identity.encode()).hexdigest()}.wav"
         if recovery.is_file():
             reason = "upload"

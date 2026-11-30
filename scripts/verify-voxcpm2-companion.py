@@ -292,6 +292,65 @@ with wave.open(argv[argv.index('--output') + 1], 'wb') as output:
         self.assertIn("A/B", spoken)
         self.assertIn("https://example.org/have/has", spoken)
 
+    def test_isolates_each_bracketed_formula_with_its_english_connectors(self):
+        text = (
+            "ပထမတစ်ခုက — Either + [Subject 1] + or + [Subject 2 (nearest)] + "
+            "[Verb agreeing with Subject 2] + [Rest]\n"
+            "ဒုတိယတစ်ခုက — Neither + [Subject 1] + nor + [Subject 2 (nearest)] + "
+            "{Positive Verb agreeing with Subject 2} + [Rest]\n"
+            "တတိယတစ်ခုကကျတော့ — [Neither/Either] + of + [Plural Noun] + [Singular Verb]"
+        )
+        expected = [
+            "ပထမတစ်ခုက",
+            "Either subject 1, or subject 2 nearest. Verb agreeing with subject 2. Rest.",
+            "ဒုတိယတစ်ခုက",
+            "Neither subject 1, nor subject 2 nearest. Positive Verb agreeing with subject 2. Rest.",
+            "တတိယတစ်ခုကကျတော့",
+            "Neither or Either, of Plural Noun. Singular Verb.",
+        ]
+        rendered = []
+        args = types.SimpleNamespace(timeout=600, timesteps=6)
+        job = {
+            "id": "formula",
+            "token": "lease",
+            "text": text,
+            "sha256": hashlib.sha256(text.encode()).hexdigest(),
+        }
+
+        def render(_args, _kit, part, path, _beat):
+            rendered.append(part)
+            with wave.open(str(path), "wb") as wav:
+                wav.setparams((1, 2, 48000, 0, "NONE", "not compressed"))
+                wav.writeframes(b"\x10\x00" * 48)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(companion, "render_part", side_effect=render):
+                self.assertTrue(companion.process_job(args, Path(tmp), FakeExchange(), job))
+        self.assertEqual(rendered, expected)
+        self.assertEqual(job["text"], text)
+
+    def test_nested_grammar_notation_keeps_words_in_the_formula(self):
+        text = "ပုံစံက — [Subject]+{Predicate: Verb + Rest}"
+        self.assertEqual(companion.synthesis_sections(text), ["ပုံစံက", "Subject. Predicate Verb. Rest."])
+
+    def test_isolates_inline_labels_without_affecting_unrelated_text(self):
+        text = "ဒီမှာ [Plural Noun] နဲ့ {Singular Verb} ကို ကြည့်ပါ။ နောက် [I] နဲ့ {V3}"
+        self.assertEqual(
+            companion.synthesis_sections(text),
+            ["ဒီမှာ", "Plural Noun", "နဲ့", "Singular Verb", "ကို ကြည့်ပါ\nနောက်",
+             "I", "နဲ့", "Verb Form Three"],
+        )
+        for unmodified in [
+            'ကဲ “a tall man” ကို ကြည့်ပါ။',
+            'Read {Subject} and [Object].',
+            'ကဲ `[Subject]` နဲ့ [x + y] / 2 https://example.org/[Subject] ကို ကြည့်ပါ။',
+        ]:
+            with self.subTest(text=unmodified):
+                self.assertEqual(
+                    companion.synthesis_sections(unmodified),
+                    [companion.synthesis_transcript(unmodified)],
+                )
+
     def test_origin_validation(self):
         with self.assertRaisesRegex(ValueError, "HTTPS"):
             companion.Exchange("http://localhost:1234", "token")
