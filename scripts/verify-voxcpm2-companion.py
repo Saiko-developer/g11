@@ -199,9 +199,9 @@ class CompanionTest(unittest.TestCase):
 import sys, wave
 argv = sys.argv[1:]
 assert '--cpu' in argv and argv[argv.index('--timesteps') + 1] == '6'
-assert argv[argv.index('--text') + 1].endswith(
-    'နာမဝိသေသနစု\\nAdjectival Phrase\\nဆိုတာပါ\\na tall man\\nကဲ့သို့'
-)
+assert argv[argv.index('--text') + 1].split(')', 1)[1] in {
+    'နာမဝိသေသနစု', 'Adjectival Phrase', 'ဆိုတာပါ', 'a tall man', 'ကဲ့သို့',
+}
 assert argv[-2].endswith('/models/VoxCPM2-BaseLM-Q8_0.gguf')
 assert argv[-1].endswith('/models/VoxCPM2-Acoustic-F16.gguf')
 with wave.open(argv[argv.index('--output') + 1], 'wb') as output:
@@ -218,7 +218,7 @@ with wave.open(argv[argv.index('--output') + 1], 'wb') as output:
                 file.write(exchange.events[-1][1]["wav"])
                 file.seek(0)
                 with wave.open(file, "rb") as wav:
-                    self.assertEqual(wav.getnframes(), 48)
+                    self.assertEqual(wav.getnframes(), 5 * 48)
 
     def test_mixed_labels_and_examples_survive_without_display_punctuation(self):
         source = (
@@ -341,7 +341,6 @@ with wave.open(argv[argv.index('--output') + 1], 'wb') as output:
              "I", "နဲ့", "Verb Form Three"],
         )
         for unmodified in [
-            'ကဲ “a tall man” ကို ကြည့်ပါ။',
             'Read {Subject} and [Object].',
             'ကဲ `[Subject]` နဲ့ [x + y] / 2 https://example.org/[Subject] ကို ကြည့်ပါ။',
         ]:
@@ -350,6 +349,33 @@ with wave.open(argv[argv.index('--output') + 1], 'wb') as output:
                     companion.synthesis_sections(unmodified),
                     [companion.synthesis_transcript(unmodified)],
                 )
+
+    def test_numbered_board_formulas_speak_each_label_and_burmese_number(self):
+        text = (
+            "• ပုံစံ (၁): Subject+ Predicate: Verb + Rest\n"
+            "• ပုံစံ (၂): Subject 1+ and + Subject 2 + Plural Verb + Rest\n"
+            "• ပုံစံ (၃): There + is are+ True Subject+ Rest"
+        )
+        self.assertEqual(
+            companion.synthesis_sections(text),
+            [
+                "ပုံစံ တစ်", "Subject. Predicate Verb. Rest.",
+                "ပုံစံ နှစ်", "subject 1, and subject 2. Plural Verb. Rest.",
+                "ပုံစံ သုံး", "There. is or are. True Subject. Rest.",
+            ],
+        )
+        calculation = "• ပုံစံ (၁): 2 + 3 = 5"
+        self.assertEqual(
+            companion.synthesis_sections(calculation),
+            [companion.synthesis_transcript(calculation)],
+        )
+
+    def test_parentheses_and_english_examples_get_separate_input(self):
+        source = 'ကဲ (Adjectival Phrase) နဲ့ (ဥပမာ a tall man ပါ) “I saw a man.” ကို ကြည့်ပါ။'
+        self.assertEqual(
+            companion.synthesis_sections(source),
+            ["ကဲ", "Adjectival Phrase", "နဲ့ ဥပမာ", "a tall man", "ပါ", "I saw a man.", "ကို ကြည့်ပါ"],
+        )
 
     def test_origin_validation(self):
         with self.assertRaisesRegex(ValueError, "HTTPS"):

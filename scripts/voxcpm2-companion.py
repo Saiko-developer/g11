@@ -268,6 +268,20 @@ LABEL_WORDS = r"(?:[A-Za-z0-9'’ ()/,:.+-]*[A-Za-z]{2}[A-Za-z0-9'’ ()/,:.+-]*
 BRACKET_LABEL = re.compile(
     rf"(?<![A-Za-z0-9_])(?:\[[ \t]*{LABEL_WORDS}[ \t]*\]|\{{[ \t]*{LABEL_WORDS}[ \t]*\}})"
 )
+ENGLISH_INSERT = re.compile(
+    rf"{BRACKET_LABEL.pattern}"
+    rf"|(?<![A-Za-z0-9_])\([ \t]*{LABEL_WORDS}[ \t]*\)"
+    r'|"[A-Za-z][A-Za-z0-9’\' (),:;.!?-]*"|“[A-Za-z][A-Za-z0-9’\' (),:;.!?-]*”'
+)
+MIXED_PARENTHESIS = re.compile(r"(?<![A-Za-z0-9_])\([^()\n]*[\u1000-\u109f][^()\n]*\)")
+ENGLISH_IN_PARENTHESIS = re.compile(
+    r"[A-Za-z][A-Za-z0-9'’/-]*(?:[ \t]+[A-Za-z0-9][A-Za-z0-9'’/-]*)*"
+)
+NUMBERED_FORMULA = re.compile(
+    r"^[ \t]*(?:[•●▪][ \t]*)?ပုံစံ[ \t]*\(([1-9၁-၉])\)[ \t]*[:：][ \t]*"
+)
+BURMESE_NUMBER = ("", "တစ်", "နှစ်", "သုံး", "လေး", "ငါး", "ခြောက်", "ခုနစ်", "ရှစ်", "ကိုး")
+GRAMMAR_WORD = re.compile(r"\b(?:subject|predicate|verb|object|noun|rest)\b", re.I)
 FORMULA_LEAD = re.compile(r"^[^\n]*?[\u1000-\u109f][^\n]*?[—–:：][ \t]*")
 
 
@@ -305,11 +319,13 @@ def synthesis_sections(text):
     sections = []
     start = 0
 
-    def isolate(left, right, english):
+    def isolate(left, right, english, burmese_lead=None):
         nonlocal start
         before = synthesis_transcript(text[start:left])
         if before:
             sections.append(before)
+        if burmese_lead:
+            sections.append(burmese_lead)
         if english:
             sections.append(english)
         start = right
@@ -318,7 +334,8 @@ def synthesis_sections(text):
     line_start = 0
     for line in text.splitlines(keepends=True):
         end = line_start + len(line.rstrip())
-        lead = FORMULA_LEAD.match(line)
+        numbered = NUMBERED_FORMULA.match(line)
+        lead = numbered or FORMULA_LEAD.match(line)
         formula_start = line_start + (lead.end() if lead else 0)
         formula = text[formula_start:end]
         labels = list(BRACKET_LABEL.finditer(formula))
@@ -326,6 +343,24 @@ def synthesis_sections(text):
         # connectors and labels together instead of starting a render per label.
         outside_labels = BRACKET_LABEL.sub("", formula)
         if (
+            numbered
+            and "+" in formula
+            and re.fullmatch(r"[A-Za-z0-9+ \t:./'-]+", formula)
+            and len(GRAMMAR_WORD.findall(formula)) >= 2
+            and not is_protected(formula_start, end)
+        ):
+            # In this formula the two forms are alternatives. Say both English
+            # words explicitly, and give the Burmese ordinal a spoken form.
+            formula = re.sub(
+                r"(?<=\+)\s*is[ \t]+are(?=[ \t]*\+)", " is or are", formula, flags=re.I,
+            )
+            isolate(
+                line_start,
+                end,
+                bracketed_formula_transcript(formula),
+                "ပုံစံ " + BURMESE_NUMBER[int(numbered[1])],
+            )
+        elif (
             len(labels) >= 2
             and "+" in outside_labels
             and re.fullmatch(r"[A-Za-z+ \t.]*", outside_labels)
@@ -333,10 +368,24 @@ def synthesis_sections(text):
         ):
             isolate(formula_start, end, bracketed_formula_transcript(formula))
         elif mixed:
-            for label in BRACKET_LABEL.finditer(line):
-                left, right = line_start + label.start(), line_start + label.end()
-                if not is_protected(left, right):
-                    isolate(left, right, " ".join(synthesis_transcript(label[0]).split()))
+            inserts = [
+                (label.start(), label.end(), label[0], label[0][-2])
+                for label in ENGLISH_INSERT.finditer(line)
+            ]
+            for parenthesis in MIXED_PARENTHESIS.finditer(line):
+                for label in ENGLISH_IN_PARENTHESIS.finditer(
+                    line, parenthesis.start() + 1, parenthesis.end() - 1,
+                ):
+                    inserts.append((label.start(), label.end(), label[0], ""))
+            for left, right, original, stop in sorted(inserts):
+                left += line_start
+                right += line_start
+                if left < start or is_protected(left, right):
+                    continue
+                english = " ".join(synthesis_transcript(original).split())
+                if english and stop and stop in ".!?":
+                    english += stop
+                isolate(left, right, english)
         line_start += len(line)
 
     remainder = synthesis_transcript(text[start:])
