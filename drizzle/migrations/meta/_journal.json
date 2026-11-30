@@ -197,6 +197,13 @@
       "when": 1796040232376,
       "tag": "0027_scope_mac_audio_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796055556908,
+      "tag": "0028_use_latest_saved_mac_script",
+      "breakpoints": true
     }
   ]
 }
