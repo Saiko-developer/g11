@@ -8,6 +8,7 @@ import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_MODEL, VOX_CLOUD_PROVIDER } from "./vox-c
 import {
   saveVoxCloudProfile,
   uploadCloudReference,
+  voxCloudConfigured,
   voxCloudEnabled,
   voxCloudProfile,
   voxCloudProfileSchema,
@@ -292,6 +293,7 @@ export async function audioManagerGet(request: Request) {
       ...(classroom ?? []).filter((r) => r.state === "ready").map((r) => `classroom-${r.hash}`),
     ]);
     const controls = await audioDb().from("lesson_mp3_control").select("*").eq("id", 1).single();
+    const cloudEnabled = voxCloudConfigured(controls.data?.vox_cloud_settings);
     const jobs = await rows<{
       version_id: string;
       state: string;
@@ -301,7 +303,7 @@ export async function audioManagerGet(request: Request) {
       allow_generation?: boolean;
     }>(
       "lesson_mp3_jobs",
-      localEnabled || voxCloudEnabled()
+      localEnabled || cloudEnabled
         ? "version_id,state,engine,progress,attempts,allow_generation"
         : "version_id,state",
     );
@@ -337,11 +339,8 @@ export async function audioManagerGet(request: Request) {
             : [];
         }),
         localEnabled,
-        voxCloudEnabled:
-          voxCloudEnabled() &&
-          !!controls.data &&
-          Object.hasOwn(controls.data, "vox_cloud_settings"),
-        voxCloudProfile: voxCloudEnabled()
+        voxCloudEnabled: cloudEnabled,
+        voxCloudProfile: cloudEnabled
           ? voxCloudProfile(controls.data?.vox_cloud_settings ?? VOX_CLOUD_DEFAULTS)
           : undefined,
         audioDeletionAvailable:
@@ -436,7 +435,7 @@ export async function audioManagerPost(request: Request) {
   if (query.get("mp3") === "import")
     return importLessonMp3(request, query.get("clip"), access.userId);
   if (query.get("vox-reference") === "1") {
-    if (!voxCloudEnabled())
+    if (!(await voxCloudEnabled()))
       return Response.json({ error: "VoxCPM2 Cloud API is disabled." }, { status: 503 });
     try {
       return Response.json({ id: await uploadCloudReference(request) }, { status: 201 });
@@ -483,7 +482,7 @@ export async function audioManagerPost(request: Request) {
   const { action, ids, confirmed, engine } = parsed.data;
   const local = engine === "voxcpm2";
   const cloud = engine === VOX_CLOUD_PROVIDER;
-  if ((cloud || action === "save-vox-cloud-profile") && !voxCloudEnabled())
+  if ((cloud || action === "save-vox-cloud-profile") && !(await voxCloudEnabled()))
     return Response.json({ error: "VoxCPM2 Cloud API is disabled." }, { status: 503 });
   if (local && !localAudioEnabled())
     return Response.json({ error: "Local companion is not configured" }, { status: 503 });
@@ -742,7 +741,7 @@ export async function audioManagerPost(request: Request) {
         } else {
           const clip = catalog.find((c) => c.id === row.clip_id);
           if (row.provider === VOX_CLOUD_PROVIDER) {
-            if (!voxCloudEnabled()) throw Error("VoxCPM2 Cloud API is disabled.");
+            if (!(await voxCloudEnabled())) throw Error("VoxCPM2 Cloud API is disabled.");
             if (
               !(await rpc<boolean>("lesson_mp3_vox_cloud_requeue", {
                 p_version: id,

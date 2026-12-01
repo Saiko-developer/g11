@@ -5,7 +5,21 @@ import { inspectMp3, pcm16Wav } from "./codec.server";
 import { readAudioBytes } from "./vox-cloud-api.server";
 import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_LIMIT_BYTES, VOX_REFERENCE_ID } from "./vox-cloud-settings";
 
-export const voxCloudEnabled = () => process.env.AUDIO_VOXCPM2_CLOUD_ENABLED === "true";
+export function voxCloudConfigured(settings: unknown) {
+  if (typeof settings !== "object" || settings === null) return false;
+  const override = process.env.AUDIO_VOXCPM2_CLOUD_ENABLED?.trim();
+  if (override === "true" || override === "false") return override === "true";
+  return "enabled" in settings && settings.enabled === true;
+}
+
+export async function voxCloudEnabled() {
+  const { data, error } = await audioDb()
+    .from("lesson_mp3_control")
+    .select("vox_cloud_settings")
+    .eq("id", 1)
+    .maybeSingle();
+  return !error && voxCloudConfigured(data?.vox_cloud_settings);
+}
 export const voxCloudProfileSchema = z.object({
   instruction: z.string().trim().min(1).max(400),
   speed: z.number().min(0.8).max(1.2),
@@ -30,11 +44,24 @@ export async function readVoxReference(id: string) {
 
 export async function saveVoxCloudProfile(profile: ReturnType<typeof voxCloudProfile>) {
   if (profile.reference) await readVoxReference(profile.reference);
-  const { error } = await audioDb()
-    .from("lesson_mp3_control")
-    .update({ vox_cloud_settings: profile })
-    .eq("id", 1);
-  if (error) throw Error("Could not save VoxCPM2 settings. Check migration 0031.");
+  const control = audioDb().from("lesson_mp3_control");
+  const { data, error: readError } = await control
+    .select("vox_cloud_settings")
+    .eq("id", 1)
+    .maybeSingle();
+  if (readError || !data || !voxCloudConfigured(data.vox_cloud_settings))
+    throw Error("VoxCPM2 Cloud API is disabled or its settings are unavailable.");
+  const previous = data.vox_cloud_settings;
+  const write = control.update({ vox_cloud_settings: { ...previous, ...profile } }).eq("id", 1);
+  // A simultaneous switch change takes precedence over a voice edit.
+  const { data: saved, error } = await (
+    typeof previous.enabled === "boolean"
+      ? write.eq("vox_cloud_settings->>enabled", String(previous.enabled))
+      : write.is("vox_cloud_settings->>enabled", null)
+  )
+    .select("id")
+    .maybeSingle();
+  if (error || !saved) throw Error("Could not save VoxCPM2 settings. Refresh and try again.");
 }
 
 export async function uploadCloudReference(request: Request) {

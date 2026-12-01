@@ -3,7 +3,7 @@
 The provider uses the official [OpenBMB Space](https://huggingface.co/spaces/openbmb/VoxCPM-Demo) through the Gradio queue. The existing Gemini provider, Mac companion, and review and approval workflow are available alongside it.
 
 1. Apply Drizzle migration `0031_voxcpm2_cloud_audio` through the project's migration runner.
-2. Set the server environment variable `AUDIO_VOXCPM2_CLOUD_ENABLED=true`. Set `HF_TOKEN` as a server secret if authenticated Hugging Face requests are needed.
+2. Enable the provider through the server variable `AUDIO_VOXCPM2_CLOUD_ENABLED=true` or set the boolean `enabled` in `lesson_mp3_control.vox_cloud_settings` for row `id=1`. An explicit server variable value of `true` or `false` overrides the project setting. Set `HF_TOKEN` as a server secret if authenticated Hugging Face requests are needed.
 3. Open **Admin → Audio Manager**, choose **VoxCPM2 Cloud API**, and save any changes under **VoxCPM2 Cloud voice settings**.
 4. Queue a clip, process the selected unit's Cloud queue, and listen to the complete result before approving it. The worker reads the latest saved Teacher Setup revision when it claims the clip. Voice settings are saved with the job when it is queued.
 5. Optionally use the existing worker secret with `POST /api/audio-worker?engine=voxcpm2_cloud` to process one job per scheduler request.
