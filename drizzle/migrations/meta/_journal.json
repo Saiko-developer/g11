@@ -204,6 +204,13 @@
       "when": 1796055556908,
       "tag": "0028_use_latest_saved_mac_script",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796084730688,
+      "tag": "0029_lesson_section_completions",
+      "breakpoints": true
     }
   ]
 }

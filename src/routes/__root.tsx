@@ -1,3 +1,4 @@
+import { LessonCompletionProvider } from "@/lib/lessonCompletion";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -148,13 +149,15 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <AuthGate>
-          <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-            <OfflineBanner />
-            <AnnouncementBanner />
-            <Outlet />
-            <Toaster richColors position="top-center" />
-          </div>
-          <MobileBottomNav />
+          <LessonCompletionProvider>
+            <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+              <OfflineBanner />
+              <AnnouncementBanner />
+              <Outlet />
+              <Toaster richColors position="top-center" />
+            </div>
+            <MobileBottomNav />
+          </LessonCompletionProvider>
         </AuthGate>
       </LanguageProvider>
     </QueryClientProvider>

@@ -872,6 +872,30 @@ export type Database = {
         }
         Relationships: []
       }
+      lesson_section_completions: {
+        Row: {
+          completed_at: string
+          grade: number
+          skill: string
+          unit: number
+          user_id: string
+        }
+        Insert: {
+          completed_at?: string
+          grade: number
+          skill: string
+          unit: number
+          user_id?: string
+        }
+        Update: {
+          completed_at?: string
+          grade?: number
+          skill?: string
+          unit?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       lesson_mp3_catalog: {
         Row: {
           approved_version: string | null

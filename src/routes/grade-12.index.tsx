@@ -1,4 +1,11 @@
 import {
+  CompletedSkillMark,
+  completedSectionClass,
+  LessonSection,
+  UnitCompletionRing,
+} from "@/components/lesson/LessonCompletion";
+import { useCompletedSkills } from "@/lib/lessonCompletion";
+import {
   TextbookPoem,
   TextbookReview,
   supplementNumbers,
@@ -101,6 +108,7 @@ const skillGroups = [
 
 function UnitSkillCards({ unit }: { unit: number }) {
   const topics = grade12SkillTopics[unit];
+  const completed = useCompletedSkills(12, unit);
   const lessonUnit = textbookUnitNumbers.find((number) => number === unit);
   return (
     <div className="grid gap-4 md:grid-cols-3">
@@ -115,13 +123,15 @@ function UnitSkillCards({ unit }: { unit: number }) {
                     <Icon aria-hidden="true" className="size-4" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-semibold">{skillTitle}</span>
+                    <span className="flex items-center gap-1.5 text-sm font-semibold">
+                      {skillTitle}
+                      {completed.has(id) && <CompletedSkillMark />}
+                    </span>
                     <span className="block text-sm text-muted-foreground">{topics[id]}</span>
                   </span>
                 </>
               );
-              const card =
-                "flex items-start gap-3 rounded-xl border border-primary/40 bg-primary/5 p-3";
+              const card = `flex items-start gap-3 rounded-xl border p-3 ${completed.has(id) ? completedSectionClass : "border-primary/40 bg-primary/5"}`;
               return unit === 1 || lessonUnit ? (
                 <Link
                   key={id}
@@ -149,6 +159,7 @@ function UnitSkillCards({ unit }: { unit: number }) {
 
 function SkillLinks({ current, unit }: { current: Grade12Skill; unit: AvailableGrade12Unit }) {
   const nav = useRef<HTMLElement>(null);
+  const completed = useCompletedSkills(12, unit);
 
   useEffect(() => {
     const rail = nav.current;
@@ -173,9 +184,10 @@ function SkillLinks({ current, unit }: { current: Grade12Skill; unit: AvailableG
           key={skill}
           activeOptions={{ exact: true, explicitUndefined: true }}
           aria-current={skill === current ? "page" : undefined}
-          className={`inline-flex min-h-9 shrink-0 items-center rounded-lg border px-2.5 text-sm font-medium capitalize focus-visible:outline-2 focus-visible:-outline-offset-2 ${skill === current ? "bg-primary text-primary-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}
+          className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium capitalize focus-visible:outline-2 focus-visible:-outline-offset-2 ${completed.has(skill) ? completedSectionClass : skill === current ? "bg-primary text-primary-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}
         >
           {skill}
+          {completed.has(skill) && <CompletedSkillMark />}
         </Link>
       ))}
     </nav>
@@ -215,6 +227,7 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
                   </span>
                   <span className="block font-semibold">{title}</span>
                 </span>
+                <UnitCompletionRing grade={12} unit={number} />
                 <ChevronDown
                   aria-hidden="true"
                   className={`size-5 shrink-0 text-muted-foreground ${open === number ? "rotate-180" : ""}`}
@@ -326,6 +339,7 @@ function Grade12Home() {
                 <h1 className="text-base font-bold leading-snug sm:text-lg">
                   {grade12Units[unit - 1].title}
                 </h1>
+                <UnitCompletionRing grade={12} unit={unit} />
                 <p lang="my" className="text-xs text-muted-foreground">
                   {
                     [
@@ -348,26 +362,33 @@ function Grade12Home() {
             </header>
             <SkillLinks current={skill} unit={unit} />
             <div data-saya-home-section>
-              {isAdditionalUnit(unit) ? (
-                <AdditionalTextbookLesson key={`${unit}:${skill}`} unit={unit} skill={skill} />
-              ) : unit !== 1 ? (
-                <TextbookUnitLesson key={`${unit}:${skill}`} unit={unit} skill={skill} />
-              ) : skill === "listening" || skill === "speaking" ? (
-                <Unit1ListeningSpeaking key={skill} skill={skill} />
-              ) : (
-                section && (
-                  <article
-                    className={
-                      skill === "reading"
-                        ? undefined
-                        : "space-y-3 rounded-xl border bg-card p-3 sm:p-4"
-                    }
-                  >
-                    {skill !== "reading" && <h2 className="font-semibold">{section.topic}</h2>}
-                    <Unit1Lesson section={section} key={section.id} />
-                  </article>
-                )
-              )}
+              <LessonSection
+                grade={12}
+                unit={unit}
+                skill={skill}
+                title={grade12Units[unit - 1].title}
+              >
+                {isAdditionalUnit(unit) ? (
+                  <AdditionalTextbookLesson key={`${unit}:${skill}`} unit={unit} skill={skill} />
+                ) : unit !== 1 ? (
+                  <TextbookUnitLesson key={`${unit}:${skill}`} unit={unit} skill={skill} />
+                ) : skill === "listening" || skill === "speaking" ? (
+                  <Unit1ListeningSpeaking key={skill} skill={skill} />
+                ) : (
+                  section && (
+                    <article
+                      className={
+                        skill === "reading"
+                          ? undefined
+                          : "space-y-3 rounded-xl border bg-card p-3 sm:p-4"
+                      }
+                    >
+                      {skill !== "reading" && <h2 className="font-semibold">{section.topic}</h2>}
+                      <Unit1Lesson section={section} key={section.id} />
+                    </article>
+                  )
+                )}
+              </LessonSection>
             </div>
           </>
         ) : (

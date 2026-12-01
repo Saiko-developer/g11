@@ -1,3 +1,5 @@
+import { CompletionRing, LessonSkillLink } from "@/components/lesson/LessonCompletion";
+import { lessonSkills, useLessonCompletions } from "@/lib/lessonCompletion";
 import { UnitProgressSummary } from "@/components/classroom/UnitProgressSummary";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -30,10 +32,38 @@ function ProgressPage() {
         <Link to="/classrooms" className="mb-6 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted">
           🏫 Classrooms — အတန်းဖွင့်ရန် / Class Code ဖြင့် ဝင်ရန်
         </Link>
+        {session && <LessonProgressSummary />}
         {session && <UnitProgressSummary key={session.user.id} userId={session.user.id} />}
         {session && <TeacherRequestCard userId={session.user.id} />}
         {session ? <StudentProgress userId={session.user.id} /> : <p>Sign in first.</p>}
       </main>
     </div>
+  );
+}
+
+function LessonProgressSummary() {
+  const { rows } = useLessonCompletions();
+  const grades = [10, 11, 12] as const;
+  const units = grades.flatMap((grade) =>
+    Array.from({ length: 12 }, (_, index) => index + 1).flatMap((unit) => {
+      const finished = rows.filter((row) => row.grade === grade && row.unit === unit);
+      return finished.length ? [{ grade, unit, finished }] : [];
+    }),
+  );
+  if (!units.length) return null;
+  return (
+    <section className="mb-5 rounded-xl border p-4">
+      <h2 className="font-bold">Textbook progress</h2>
+      <ul className="mt-3 space-y-2">
+        {units.map(({ grade, unit, finished }) => (
+          <li key={`${grade}:${unit}`} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <LessonSkillLink grade={grade} unit={unit} skill={lessonSkills.find((skill) => !finished.some((row) => row.skill === skill))} className="font-medium hover:underline">
+              Grade {grade} · Unit {unit}
+            </LessonSkillLink>
+            <CompletionRing count={finished.length} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

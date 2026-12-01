@@ -1,3 +1,4 @@
+import { useSectionActivityCompletion } from "@/components/lesson/LessonCompletion";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ToggleReveal } from "@/components/lesson/ExerciseKit";
@@ -53,6 +54,7 @@ function Listening() {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [topicResult, setTopicResult] = useState("");
   const [choiceResult, setChoiceResult] = useState("");
+  useSectionActivityCompletion(Boolean(topicResult && choiceResult));
   return (
     <>
       <Grade12ListeningAudio unit={1} />
