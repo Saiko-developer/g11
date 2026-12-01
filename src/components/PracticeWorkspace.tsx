@@ -1,21 +1,12 @@
 import {
-  CompletedSkillMark,
-  completedSectionClass,
+  SectionIcon,
   LessonSection,
   LessonSkillLink,
   UnitCompletionRing,
 } from "@/components/lesson/LessonCompletion";
-import { lessonSkills, useCompletedSkills } from "@/lib/lessonCompletion";
+import { lessonSkills } from "@/lib/lessonCompletion";
 import { useState } from "react";
-import {
-  ArrowLeft,
-  BookOpen,
-  Headphones,
-  MessageSquare,
-  PenLine,
-  SpellCheck,
-  Type,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { SayaOwl } from "@/components/SayaOwl";
 import { SayaOwlHome } from "@/components/SayaOwlHome";
@@ -23,15 +14,6 @@ import { UnitSkillView } from "@/components/lesson/UnitSkillView";
 import { getSyllabusUnit } from "@/lib/localData";
 import type { PracticeSkill } from "@/lib/practice";
 import { PracticeProgressProvider, usePracticeProgress } from "@/lib/practiceProgress";
-
-const SKILL_ICONS: Record<PracticeSkill, typeof BookOpen> = {
-  reading: BookOpen,
-  vocabulary: SpellCheck,
-  grammar: Type,
-  listening: Headphones,
-  speaking: MessageSquare,
-  writing: PenLine,
-};
 
 type PracticeWorkspaceProps = {
   unit: string;
@@ -59,11 +41,9 @@ export function PracticeWorkspace({
 }: PracticeWorkspaceProps) {
   const unitNumber = Number(unit);
   const syllabus = getSyllabusUnit(unitNumber);
-  const completed = useCompletedSkills(10, unitNumber);
   const [activeQuestion] = useState<string | null>(null);
 
   const label = skill.charAt(0).toUpperCase() + skill.slice(1);
-  const Icon = SKILL_ICONS[skill];
   const lessonContext = `Unit ${unit} — ${syllabus?.title ?? "Grade 10 English"} · ${label}`;
 
   return (
@@ -77,9 +57,7 @@ export function PracticeWorkspace({
       </button>
 
       <header className="mt-4 flex items-start gap-4 rounded-2xl border border-border bg-card p-5">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Icon className="h-5 w-5" />
-        </span>
+        <SectionIcon grade={10} unit={unitNumber} skill={skill} />
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
             Unit {unit} · {label}
@@ -95,11 +73,11 @@ export function PracticeWorkspace({
       {syllabus && (
         <nav aria-label={`Unit ${unitNumber} skills`} className="mt-3 flex flex-wrap gap-1.5">
           {lessonSkills.map((item) => {
-            const style = `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm capitalize ${completed.has(item) ? completedSectionClass : "bg-card hover:bg-muted"}`;
+            const style = `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm capitalize bg-card hover:bg-muted`;
             return item === skill ? (
               <span key={item} aria-current="page" className={style}>
+                <SectionIcon grade={10} unit={unitNumber} skill={item} />
                 {item}
-                {completed.has(item) && <CompletedSkillMark />}
               </span>
             ) : (
               <LessonSkillLink
@@ -109,8 +87,8 @@ export function PracticeWorkspace({
                 skill={item}
                 className={style}
               >
+                <SectionIcon grade={10} unit={unitNumber} skill={item} />
                 {item}
-                {completed.has(item) && <CompletedSkillMark />}
               </LessonSkillLink>
             );
           })}

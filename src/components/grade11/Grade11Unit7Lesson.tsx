@@ -1,3 +1,5 @@
+import { useLessonCompletions } from "@/lib/lessonCompletion";
+import { useSectionActivity } from "@/components/lesson/LessonCompletion";
 import { ReadingPhraseSwitch } from "@/components/lesson/ReadingPhraseSwitch";
 import { getGrade11ReadingPhrases } from "@/data/reading/grade11-phrases";
 import { useEffect, useRef, useState } from "react";
@@ -21,7 +23,8 @@ export function Grade11Unit7Lesson({ kind }: { kind: G11SkillKind }) {
 }
 function Unit7Workspace({ kind }: { kind: G11SkillKind }) {
   const content = UPPER_UNITS[7].skills[kind];
-  const storageKey = `grade11:unit7:${kind}:drafts:v1`;
+  const { userId } = useLessonCompletions();
+  const storageKey = `grade11:unit7:${kind}:drafts:v1${userId ? `:${userId}` : ""}`;
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const drafts = useRef<Record<string, string>>({});
   const [loaded, setLoaded] = useState(false);
@@ -52,6 +55,7 @@ function Unit7Workspace({ kind }: { kind: G11SkillKind }) {
   };
   const tasks = content.groups.flatMap((g) => g.items);
   const done = tasks.filter((q) => answers[q.id]?.trim()).length;
+  useSectionActivity(done, tasks.length);
   const context = unit7Reference(kind);
   const translations = UNIT7_TEXT.questionTranslations as Record<string, string>;
   return (

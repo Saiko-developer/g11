@@ -1,3 +1,5 @@
+import { useLessonCompletions } from "@/lib/lessonCompletion";
+import { useSectionActivity } from "@/components/lesson/LessonCompletion";
 import { ReadingPhraseSwitch } from "@/components/lesson/ReadingPhraseSwitch";
 import { getGrade11ReadingPhrases } from "@/data/reading/grade11-phrases";
 import { Grade11ExerciseRoleplay } from "./Grade11ExerciseRoleplay";
@@ -42,7 +44,8 @@ export function Grade11Unit2Workspace({ kind }: { kind: G11SkillKind }) {
   );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [loadedKey, setLoadedKey] = useState("");
-  const storageKey = `grade11:unit2:${kind}:drafts`;
+  const { userId } = useLessonCompletions();
+  const storageKey = `grade11:unit2:${kind}:drafts${userId ? `:${userId}` : ""}`;
   useEffect(() => {
     let restored: Record<string, string> = {};
     try {
@@ -70,6 +73,7 @@ export function Grade11Unit2Workspace({ kind }: { kind: G11SkillKind }) {
   const free = kind === "speaking" || kind === "writing";
   const ids = [...tasks.map((b) => b.id), ...(free ? ["free"] : [])];
   const done = ids.filter((id) => answers[id]?.trim()).length;
+  useSectionActivity(done, ids.length);
   const question = (block: Unit1Block, instructions: string, classification = false) => (
     <Unit2Question
       key={block.id}

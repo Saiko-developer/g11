@@ -1,10 +1,8 @@
 import {
-  CompletedSkillMark,
-  completedSectionClass,
+  SectionIcon,
   LessonSection,
   UnitCompletionRing,
 } from "@/components/lesson/LessonCompletion";
-import { useCompletedSkills } from "@/lib/lessonCompletion";
 import { StartClassCard } from "@/components/classroom/StartClassCard";
 import { Link } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -25,7 +23,6 @@ export function Grade11UnitPage({
   unitNumber: number;
   skill?: G11SkillKind;
 }) {
-  const completed = useCompletedSkills(11, unitNumber);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
@@ -47,10 +44,10 @@ export function Grade11UnitPage({
               to="/grade-11/$unit/$skill"
               params={{ unit: String(unitNumber), skill: kind }}
               aria-current={kind === skill ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${completed.has(kind) ? completedSectionClass : kind === skill ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"}`}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${kind === skill ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"}`}
             >
+              <SectionIcon grade={11} unit={unitNumber} skill={kind} />
               {label}
-              {completed.has(kind) && <CompletedSkillMark />}
             </Link>
           ))}
         </nav>

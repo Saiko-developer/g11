@@ -1,6 +1,14 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Link } from "@tanstack/react-router";
-import { Check } from "lucide-react";
+import { BookOpen, Headphones, MessageSquare, PenLine, SpellCheck, Type } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   lessonSkills,
@@ -10,8 +18,6 @@ import {
 } from "@/lib/lessonCompletion";
 import type { PracticeSkill } from "@/lib/practice";
 
-export const completedSectionClass =
-  "border-teal-400 bg-teal-50 text-teal-900 hover:bg-teal-100 dark:border-teal-600 dark:bg-teal-950 dark:text-teal-100 dark:hover:bg-teal-900";
 const completeUnitClass =
   "border-amber-400 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100";
 const buttonClass =
@@ -64,12 +70,56 @@ export function UnitCompletionRing({ grade, unit }: { grade: LessonGrade; unit: 
   return ready ? <CompletionRing count={completed.size} /> : null;
 }
 
-export function CompletedSkillMark() {
+const icons = {
+  reading: BookOpen,
+  vocabulary: SpellCheck,
+  grammar: Type,
+  listening: Headphones,
+  speaking: MessageSquare,
+  writing: PenLine,
+};
+
+export function SectionIcon({
+  grade,
+  unit,
+  skill,
+}: {
+  grade: LessonGrade;
+  unit: number;
+  skill: PracticeSkill;
+}) {
+  const { rows, activity } = useLessonCompletions();
+  const complete = rows.some(
+    (row) => row.grade === grade && row.unit === unit && row.skill === skill,
+  );
+  const progress = activity[`${grade}:${unit}:${skill}`];
+  const Icon = icons[skill];
+
   return (
-    <>
-      <Check className="size-4 shrink-0" aria-hidden="true" />
-      <span className="sr-only"> complete</span>
-    </>
+    <span
+      className="relative inline-flex size-7 shrink-0 items-center justify-center rounded-full"
+      aria-hidden="true"
+      data-section-stage={complete ? "complete" : progress ? "started" : "unstarted"}
+    >
+      <svg
+        viewBox="0 0 28 28"
+        className={`absolute inset-0 size-full fill-none ${complete ? "text-teal-600 drop-shadow-[0_0_2px_#14b8a6] dark:text-teal-400" : progress ? "text-blue-600 drop-shadow-[0_0_2px_#60a5fa] dark:text-blue-400" : "text-muted-foreground/35"}`}
+      >
+        <circle cx="14" cy="14" r="12.75" className="stroke-current opacity-25" />
+        <circle
+          cx="14"
+          cy="14"
+          r="12.75"
+          pathLength="1"
+          transform="rotate(-90 14 14)"
+          strokeDasharray={complete || progress === true || !progress ? undefined : `${progress} 1`}
+          className="stroke-current"
+          strokeLinecap="round"
+          strokeWidth={complete || progress ? 1.75 : 1}
+        />
+      </svg>
+      <Icon className="size-3.5" />
+    </span>
   );
 }
 
@@ -134,6 +184,16 @@ export function useSectionActivityCompletion(finished: boolean) {
   }, [finish, finished]);
 }
 
+const reportActivity = createContext<((value: number | true) => void) | null>(null);
+
+export function useSectionActivity(answered: number, total?: number) {
+  const report = useContext(reportActivity);
+  useEffect(() => {
+    if (answered > 0 && report)
+      report(total && total > 0 ? Math.min(answered / total, 0.99) : true);
+  }, [answered, total, report]);
+}
+
 type LessonSectionProps = {
   grade: LessonGrade;
   unit: number;
@@ -150,7 +210,7 @@ export function LessonSection(props: LessonSectionProps) {
 }
 
 function LessonSectionState({ grade, unit, skill, title, children }: LessonSectionProps) {
-  const { userId, ready, loadError, reload, save } = useLessonCompletions();
+  const { userId, ready, loadError, reload, save, recordActivity } = useLessonCompletions();
   const completed = useCompletedSkills(grade, unit);
   const done = completed.has(skill);
   const unitDone = completed.size === lessonSkills.length;
@@ -162,6 +222,14 @@ function LessonSectionState({ grade, unit, skill, title, children }: LessonSecti
   const canSave = Boolean(
     userId && ready && !done && unit >= 1 && unit <= 12 && Number.isInteger(unit),
   );
+
+  const report = useCallback(
+    (value: number | true) => recordActivity(grade, unit, skill, value),
+    [grade, unit, skill, recordActivity],
+  );
+  useEffect(() => {
+    if (userId && !done) report(true);
+  }, [userId, done, report]);
 
   async function finish() {
     if (!canSave || inFlight.current) return;
@@ -181,7 +249,9 @@ function LessonSectionState({ grade, unit, skill, title, children }: LessonSecti
 
   return (
     <finishActivity.Provider value={canSave ? () => void finish() : null}>
-      {children}
+      <reportActivity.Provider value={userId && !done ? report : null}>
+        {children}
+      </reportActivity.Provider>
       {loadError && (
         <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
           <p role="alert">Couldn’t load your lesson progress.</p>
@@ -204,7 +274,7 @@ function LessonSectionState({ grade, unit, skill, title, children }: LessonSecti
       )}
       {done && (
         <section
-          className={`relative mt-5 flex flex-wrap items-center gap-3 rounded-2xl border p-4 ${unitDone ? completeUnitClass : completedSectionClass} ${celebrate ? "lesson-completion-enter" : ""}`}
+          className={`relative mt-5 flex flex-wrap items-center gap-3 rounded-2xl border p-4 ${unitDone ? completeUnitClass : "border-border bg-card"} ${celebrate ? "lesson-completion-enter" : ""}`}
         >
           {unitDone ? (
             <img
@@ -215,10 +285,7 @@ function LessonSectionState({ grade, unit, skill, title, children }: LessonSecti
               className={`size-14 shrink-0 ${celebrate ? "lesson-trophy-enter" : ""}`}
             />
           ) : (
-            <Check
-              aria-hidden="true"
-              className={`size-5 shrink-0 ${celebrate ? "lesson-check-enter" : ""}`}
-            />
+            <SectionIcon grade={grade} unit={unit} skill={skill} />
           )}
           <div role="status" className="min-w-0 flex-1">
             <h2 className="text-base font-bold">

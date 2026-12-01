@@ -5,7 +5,9 @@ import { lessonSkills, LessonCompletionProvider, type Completion } from "@/lib/l
 import type { PracticeSkill } from "@/lib/practice";
 import {
   LessonSection,
+  SectionIcon,
   UnitCompletionRing,
+  useSectionActivity,
   useSectionActivityCompletion,
 } from "./LessonCompletion";
 
@@ -52,6 +54,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 beforeEach(() => {
+  localStorage.clear();
   mock.account = "student";
   mock.records.clear();
   mock.rejectSave = false;
@@ -76,7 +79,7 @@ function lesson(client: QueryClient, skill: PracticeSkill, finished = false) {
   );
 }
 
-it("uses teal for individual sections, gold for all six and isolates the next account", async () => {
+it("keeps the section card neutral, uses gold for all six and isolates the next account", async () => {
   const client = new QueryClient();
   const view = render(lesson(client, "reading"));
   for (const [index, skill] of lessonSkills.entries()) {
@@ -85,7 +88,7 @@ it("uses teal for individual sections, gold for all six and isolates the next ac
     const done = await screen.findByRole("heading", {
       name: index === 5 ? "Unit complete" : new RegExp(`${skill} complete`, "i"),
     });
-    expect(done.closest("section")).toHaveClass(index === 5 ? "bg-amber-50" : "bg-teal-50");
+    expect(done.closest("section")).toHaveClass(index === 5 ? "bg-amber-50" : "bg-card");
   }
   expect(screen.getAllByRole("img", { name: "6 of 6 sections complete" })).toHaveLength(2);
   expect(screen.getByRole("link", { name: /continue to unit 5/i })).toBeVisible();
@@ -112,4 +115,53 @@ it("saves an automatic activity completion only once and offers retry after a fa
   expect(await screen.findByRole("heading", { name: "Listening complete" })).toBeVisible();
   view.rerender(lesson(client, "listening", true));
   await waitFor(() => expect(mock.records.get("student")).toHaveLength(1));
+});
+
+function ReadingActivity() {
+  useSectionActivity(3, 6);
+  return null;
+}
+
+it("draws a half border for counted activity and keeps that activity private to the account", async () => {
+  const client = new QueryClient();
+  const icon = () => <SectionIcon grade={11} unit={4} skill="reading" />;
+  const wrap = (children: React.ReactNode) => (
+    <QueryClientProvider client={client}>
+      <LessonCompletionProvider>{children}</LessonCompletionProvider>
+    </QueryClientProvider>
+  );
+  const { container, rerender } = render(
+    wrap(
+      <>
+        {icon()}
+        <LessonSection grade={11} unit={4} skill="reading" title="Unit 4">
+          <ReadingActivity />
+        </LessonSection>
+      </>,
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      container.querySelector("[data-section-stage=started] circle[stroke-dasharray]"),
+    ).toHaveAttribute("stroke-dasharray", "0.5 1"),
+  );
+  rerender(wrap(icon()));
+  mock.account = "teacher";
+  rerender(wrap(icon()));
+  await waitFor(() =>
+    expect(container.querySelector("[data-section-stage=unstarted]")).toBeInTheDocument(),
+  );
+  mock.account = "student";
+  rerender(wrap(icon()));
+  await waitFor(() =>
+    expect(
+      container.querySelector("[data-section-stage=started] circle[stroke-dasharray]"),
+    ).toHaveAttribute("stroke-dasharray", "0.5 1"),
+  );
+  mock.records.set("student", [{ grade: 11, unit: 4, skill: "reading" }]);
+  await client.invalidateQueries({ queryKey: ["lesson-section-completions", "student"] });
+  await waitFor(() =>
+    expect(container.querySelector("[data-section-stage=complete]")).toBeInTheDocument(),
+  );
+  expect(container.querySelector("circle[stroke-dasharray]")).toBeNull();
 });

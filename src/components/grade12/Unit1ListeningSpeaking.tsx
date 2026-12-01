@@ -1,4 +1,7 @@
-import { useSectionActivityCompletion } from "@/components/lesson/LessonCompletion";
+import {
+  useSectionActivity,
+  useSectionActivityCompletion,
+} from "@/components/lesson/LessonCompletion";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ToggleReveal } from "@/components/lesson/ExerciseKit";
@@ -54,6 +57,10 @@ function Listening() {
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [topicResult, setTopicResult] = useState("");
   const [choiceResult, setChoiceResult] = useState("");
+  useSectionActivity(
+    Object.keys(answers).length + Number(Boolean(topicResult)),
+    questions.length + 1,
+  );
   useSectionActivityCompletion(Boolean(topicResult && choiceResult));
   return (
     <>

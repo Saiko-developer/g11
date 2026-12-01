@@ -1,3 +1,5 @@
+import { useLessonCompletions } from "@/lib/lessonCompletion";
+import { useSectionActivity } from "@/components/lesson/LessonCompletion";
 import { ReadingPhraseSwitch } from "@/components/lesson/ReadingPhraseSwitch";
 import { getGrade11ReadingPhrases } from "@/data/reading/grade11-phrases";
 import { Grade11TravelReadingTable } from "./Grade11TravelReadingTable";
@@ -65,7 +67,8 @@ export function Grade11SourceWorkspace({
   );
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [activeSpeakingExercise, setActiveSpeakingExercise] = useState<string | null>(null);
-  const storageKey = `grade11:unit${unitNumber}:${kind}:drafts:v1`;
+  const { userId } = useLessonCompletions();
+  const storageKey = `grade11:unit${unitNumber}:${kind}:drafts:v1${userId ? `:${userId}` : ""}`;
   const [loadedKey, setLoadedKey] = useState("");
   useEffect(() => {
     let restored: Record<string, string> = {};
@@ -116,6 +119,7 @@ export function Grade11SourceWorkspace({
   const done = [...taskIds, ...freeTasks.map((task) => task.id)].filter((id) =>
     answers[id]?.trim(),
   ).length;
+  useSectionActivity(done, total);
   const setAnswer = (id: string, value: string) => setAnswers((old) => ({ ...old, [id]: value }));
 
   return (

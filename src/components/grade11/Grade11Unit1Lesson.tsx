@@ -1,3 +1,4 @@
+import { useSectionActivity } from "@/components/lesson/LessonCompletion";
 import { Grade11GrammarVideos } from "./Grade11GrammarVideos";
 import { Grade11Unit1Workspace } from "./Grade11Unit1Workspace";
 import { useState } from "react";
@@ -53,6 +54,7 @@ export function Grade11SourceLesson({
   const done = [...tasks.map((b) => b.id), ...(writeFree ? ["free"] : [])].filter((id) =>
     answers[id]?.trim(),
   ).length;
+  useSectionActivity(done, total);
   const setAnswer = (id: string, value: string) => setAnswers((old) => ({ ...old, [id]: value }));
 
   return (

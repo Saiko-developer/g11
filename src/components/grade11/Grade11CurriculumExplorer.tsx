@@ -1,5 +1,4 @@
-import { CompletedSkillMark, completedSectionClass, UnitCompletionRing } from "@/components/lesson/LessonCompletion";
-import { useLessonCompletions } from "@/lib/lessonCompletion";
+import { SectionIcon, UnitCompletionRing } from "@/components/lesson/LessonCompletion";
 import { grade11RevisionContext } from "@/lib/grade11Revision";
 import { Grade11GrammarVideos } from "./Grade11GrammarVideos";
 import { Grade11ReviewView, Grade11PoemView } from "@/components/grade11/Grade11Revision";
@@ -9,26 +8,13 @@ import {
   ArrowLeft,
   BookOpen,
   ChevronDown,
-  Headphones,
   ListChecks,
-  MessageSquare,
-  PenLine,
-  SpellCheck,
   Sparkles,
-  Type,
 } from "lucide-react";
 import { Grade11TextLesson, hasGrade11Text } from "@/components/grade11/Grade11TextLesson";
 import { Grade11PopupTutor } from "./Grade11PopupTutor";
 import { G11_SYLLABUS, pageUrl, type G11SkillKind } from "@/data/grade11/syllabus";
 
-const SKILL_ICONS: Record<G11SkillKind, typeof BookOpen> = {
-  listening: Headphones,
-  reading: BookOpen,
-  speaking: MessageSquare,
-  writing: PenLine,
-  vocabulary: SpellCheck,
-  grammar: Type,
-};
 const GROUPS: { title: string; hint: string; kinds: G11SkillKind[] }[] = [
   { title: "Receptive Skills", hint: "Take language in", kinds: ["listening", "reading"] },
   { title: "Productive Skills", hint: "Put language out", kinds: ["speaking", "writing"] },
@@ -48,7 +34,6 @@ type View = {
 };
 
 export function Grade11CurriculumExplorer() {
-  const { rows } = useLessonCompletions();
   const [openUnit, setOpenUnit] = useState<number | null>(1);
   const [view, setView] = useState<View | null>(null);
 
@@ -197,7 +182,6 @@ export function Grade11CurriculumExplorer() {
           );
         }
         const isOpen = openUnit === node.number;
-        const completed = new Set(rows.filter((row) => row.grade === 11 && row.unit === node.number).map((row) => row.skill));
         return (
           <div
             key={node.number}
@@ -241,19 +225,16 @@ export function Grade11CurriculumExplorer() {
                       <div className="mt-3 space-y-2">
                         {group.kinds.map((kind) => {
                           const skill = node.skills.find((s) => s.kind === kind)!;
-                          const Icon = SKILL_ICONS[kind];
                           return (
                             <Link
                               key={kind}
                               to="/grade-11/$unit/$skill"
                               params={{ unit: String(node.number), skill: kind }}
-                              className={`group flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition hover:shadow-md ${completed.has(kind) ? completedSectionClass : "border-primary/40 bg-primary/5 hover:border-primary hover:bg-primary/10"}`}
+                              className="group flex w-full cursor-pointer items-start gap-3 rounded-xl border border-primary/40 bg-primary/5 p-3 text-left transition hover:border-primary hover:bg-primary/10 hover:shadow-md"
                             >
-                              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
-                                <Icon className="h-3.5 w-3.5" />
-                              </span>
+                              <SectionIcon grade={11} unit={node.number} skill={kind} />
                               <span className="min-w-0">
-                                <span className="flex items-center gap-1.5 text-xs font-semibold">{skill.label}{completed.has(kind) && <CompletedSkillMark />}</span>
+                                <span className="block text-xs font-semibold">{skill.label}</span>
                                 <span className="block text-xs text-muted-foreground">
                                   {skill.detail}
                                 </span>

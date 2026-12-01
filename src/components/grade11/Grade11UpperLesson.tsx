@@ -1,3 +1,5 @@
+import { useLessonCompletions } from "@/lib/lessonCompletion";
+import { useSectionActivity } from "@/components/lesson/LessonCompletion";
 import { Grade11UpperText } from "./Grade11UpperText";
 import { Grade11AIReview } from "./Grade11AIReview";
 import { Grade11UpperStudyNotes } from "./Grade11UpperStudyNotes";
@@ -40,7 +42,8 @@ export function Grade11UpperLesson({ unit, kind }: { unit: UpperUnitNumber; kind
 function UpperWorkspace({ unit, kind }: { unit: UpperUnitNumber; kind: G11SkillKind }) {
   const content = UPPER_UNITS[unit].skills[kind];
   const context = useMemo(() => upperStudyContext(unit, kind), [unit, kind]);
-  const storageKey = `grade11:unit${unit}:${kind}:drafts:v1`;
+  const { userId } = useLessonCompletions();
+  const storageKey = `grade11:unit${unit}:${kind}:drafts:v1${userId ? `:${userId}` : ""}`;
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState(false);
   const drafts = useRef<Record<string, string>>({});
@@ -61,6 +64,7 @@ function UpperWorkspace({ unit, kind }: { unit: UpperUnitNumber; kind: G11SkillK
   }, [storageKey]);
   const tasks = content.groups.flatMap((group) => group.items);
   const done = tasks.filter((item) => answers[item.id]?.trim()).length;
+  useSectionActivity(done, tasks.length);
   const setAnswer = (id: string, value: string) => {
     const next = { ...drafts.current, [id]: value };
     drafts.current = next;

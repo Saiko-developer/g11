@@ -1,10 +1,8 @@
 import {
-  CompletedSkillMark,
-  completedSectionClass,
+  SectionIcon,
   LessonSection,
   UnitCompletionRing,
 } from "@/components/lesson/LessonCompletion";
-import { useCompletedSkills } from "@/lib/lessonCompletion";
 import {
   TextbookPoem,
   TextbookReview,
@@ -24,17 +22,7 @@ import { Grade11RequireSignIn } from "@/components/grade11/Grade11RequireSignIn"
 import { grade12TutorContext } from "@/lib/grade12TutorContext";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  BookOpen,
-  ChevronDown,
-  Headphones,
-  MessageSquare,
-  PenLine,
-  Sparkles,
-  SpellCheck,
-  Type,
-} from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronDown, Sparkles } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { GradeSwitcher } from "@/components/grade11/GradeSwitcher";
 import { Unit1Lesson } from "@/components/grade12/Unit1Lesson";
@@ -81,16 +69,15 @@ const skillGroups = [
       {
         id: "listening",
         title: "Listening",
-        Icon: Headphones,
       },
-      { id: "reading", title: "Reading", Icon: BookOpen },
+      { id: "reading", title: "Reading" },
     ],
   },
   {
     title: "Productive Skills",
     skills: [
-      { id: "speaking", title: "Speaking", Icon: MessageSquare },
-      { id: "writing", title: "Writing", Icon: PenLine },
+      { id: "speaking", title: "Speaking" },
+      { id: "writing", title: "Writing" },
     ],
   },
   {
@@ -99,16 +86,14 @@ const skillGroups = [
       {
         id: "vocabulary",
         title: "Vocabulary",
-        Icon: SpellCheck,
       },
-      { id: "grammar", title: "Grammar", Icon: Type },
+      { id: "grammar", title: "Grammar" },
     ],
   },
 ] as const;
 
 function UnitSkillCards({ unit }: { unit: number }) {
   const topics = grade12SkillTopics[unit];
-  const completed = useCompletedSkills(12, unit);
   const lessonUnit = textbookUnitNumbers.find((number) => number === unit);
   return (
     <div className="grid gap-4 md:grid-cols-3">
@@ -116,22 +101,19 @@ function UnitSkillCards({ unit }: { unit: number }) {
         <section key={title} className="space-y-3">
           <h2 className="text-xs font-bold uppercase tracking-widest text-primary">{title}</h2>
           <div className="grid gap-2">
-            {skills.map(({ id, title: skillTitle, Icon }) => {
+            {skills.map(({ id, title: skillTitle }) => {
               const content = (
                 <>
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/20 text-primary">
-                    <Icon aria-hidden="true" className="size-4" />
-                  </span>
+                  <SectionIcon grade={12} unit={unit} skill={id} />
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 text-sm font-semibold">
                       {skillTitle}
-                      {completed.has(id) && <CompletedSkillMark />}
                     </span>
                     <span className="block text-sm text-muted-foreground">{topics[id]}</span>
                   </span>
                 </>
               );
-              const card = `flex items-start gap-3 rounded-xl border p-3 ${completed.has(id) ? completedSectionClass : "border-primary/40 bg-primary/5"}`;
+              const card = `flex items-start gap-3 rounded-xl border p-3 border-primary/40 bg-primary/5`;
               return unit === 1 || lessonUnit ? (
                 <Link
                   key={id}
@@ -159,7 +141,6 @@ function UnitSkillCards({ unit }: { unit: number }) {
 
 function SkillLinks({ current, unit }: { current: Grade12Skill; unit: AvailableGrade12Unit }) {
   const nav = useRef<HTMLElement>(null);
-  const completed = useCompletedSkills(12, unit);
 
   useEffect(() => {
     const rail = nav.current;
@@ -184,10 +165,10 @@ function SkillLinks({ current, unit }: { current: Grade12Skill; unit: AvailableG
           key={skill}
           activeOptions={{ exact: true, explicitUndefined: true }}
           aria-current={skill === current ? "page" : undefined}
-          className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium capitalize focus-visible:outline-2 focus-visible:-outline-offset-2 ${completed.has(skill) ? completedSectionClass : skill === current ? "bg-primary text-primary-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}
+          className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium capitalize focus-visible:outline-2 focus-visible:-outline-offset-2 ${skill === current ? "bg-primary text-primary-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}
         >
+          <SectionIcon grade={12} unit={unit} skill={skill} />
           {skill}
-          {completed.has(skill) && <CompletedSkillMark />}
         </Link>
       ))}
     </nav>
