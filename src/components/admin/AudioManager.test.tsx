@@ -308,3 +308,51 @@ it("starts only the explicitly selected Mac unit and can pause without clearing 
     { action: "set-mac-queue-scope", ids: [], confirmed: true, macQueueScope: null },
   ]);
 });
+
+it("compares a selected MP3 with the saved clip script and requires confirmation before upload", async () => {
+  const script = "ကဲ၊ Subject and Predicate ကို လေ့လာကြမယ်။";
+  const objectUrl = vi.stubGlobal(
+    "URL",
+    Object.assign(URL, {
+      createObjectURL: vi.fn(() => "blob:preview"),
+      revokeObjectURL: vi.fn(),
+    }),
+  );
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/api/transcribe") return Response.json({ text: "ကဲ၊ Subject ကို လေ့လာကြမယ်။" });
+    if (String(url).includes("mp3=import")) {
+      return Response.json(
+        init?.method === "POST" ? { versionId: "uploaded" } : { script, fingerprint: "expected" },
+      );
+    }
+    return Response.json(data);
+  });
+  try {
+    render(<AudioManager />);
+    fireEvent.click(await screen.findByRole("button", { name: "All (1)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Upload MP3" }));
+    const file = new File(["demo"], "clip.mp3", { type: "audio/mpeg" });
+    fireEvent.change(await screen.findByLabelText(/MP3 file/), { target: { files: [file] } });
+    expect(screen.getByText(script)).toBeTruthy();
+    const upload = screen.getByRole<HTMLButtonElement>("button", { name: "Upload for review" });
+    expect(upload.disabled).toBe(true);
+    const checkbox = screen.getByRole("checkbox", { name: /I listened and confirmed/ });
+    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole("button", { name: /Compare transcript/ }));
+    await screen.findByText(/The transcript differs/);
+    expect(upload.disabled).toBe(true);
+    fireEvent.click(checkbox);
+    fireEvent.click(upload);
+    await screen.findByText("MP3 uploaded and ready for review");
+    expect(fetcher).toHaveBeenCalledWith(
+      "/api/audio-manager?mp3=import&clip=pilot",
+      expect.objectContaining({
+        method: "POST",
+        body: file,
+        headers: { "Content-Type": "audio/mpeg", "X-Audio-Script-Reviewed": "expected" },
+      }),
+    );
+  } finally {
+    objectUrl.unstubAllGlobals();
+  }
+});

@@ -151,3 +151,32 @@ it("restores edited Grade 12 narration together with the saved text", async () =
     expect.anything(),
   );
 });
+
+it("restores uploaded MP3s with their reviewed script and provenance", async () => {
+  const scriptText = "ဒီနေ့မှာ Grammar သင်ကြမယ်။";
+  const { entry, request } = await backup(false, {
+    voice: "Uploaded MP3",
+    provider: "manual_upload",
+    scriptVersion: `uploaded-${id}`,
+    scriptText,
+  });
+  const path = `grade-10/unit-01/writing/${id}/audio.mp3`;
+  mocks.version.mockResolvedValueOnce(null).mockResolvedValueOnce({
+    clip_id: "g10-clip",
+    script_hash: hash,
+    script_version: entry.scriptVersion,
+    status: "approved",
+    storage_path: path,
+    bytes: entry.bytes,
+    script_text: scriptText,
+  });
+  expect(await restoreAudio(request, id, true)).toEqual([{ file: "clip.mp3", status: "Imported" }]);
+  expect(mocks.upsert).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      voice: "Uploaded MP3",
+      provider: "manual_upload",
+      script_text: scriptText,
+    }),
+    expect.anything(),
+  );
+});

@@ -19,8 +19,8 @@ const manifestSchema = z.object({
         scriptVersion: z.string().max(150),
         scriptText: z.string().min(1).max(3500).nullable().optional(),
         versionId: z.string().uuid(),
-        voice: z.enum(["Puck", "VoxCPM2 Burmese Teacher"]),
-        provider: z.literal("voxcpm2_local").optional(),
+        voice: z.enum(["Puck", "VoxCPM2 Burmese Teacher", "Uploaded MP3"]),
+        provider: z.enum(["voxcpm2_local", "manual_upload"]).optional(),
         model: z.literal("VoxCPM2-Q8_0").optional(),
         bytes: z.number().int().positive(),
       }),
@@ -79,6 +79,7 @@ export async function restoreAudio(request: Request, userId: string, apply: bool
     const clip = catalog.find(
       (c) =>
         (c.pilot ||
+          entry.provider === "manual_upload" ||
           (entry.voice === "VoxCPM2 Burmese Teacher" && entry.provider === "voxcpm2_local")) &&
         c.grade === entry.grade &&
         c.unit === entry.unit &&
@@ -101,13 +102,17 @@ export async function restoreAudio(request: Request, userId: string, apply: bool
     report.push(result);
     if (
       (entry.voice === "VoxCPM2 Burmese Teacher") !== (entry.provider === "voxcpm2_local") ||
-      (entry.provider === "voxcpm2_local") !== Boolean(entry.model)
+      (entry.provider === "voxcpm2_local") !== Boolean(entry.model) ||
+      (entry.voice === "Uploaded MP3") !== (entry.provider === "manual_upload")
     ) {
       result.status = "Backup voice and provider do not match";
     } else if (
       !clip ||
       !(
         (entry.scriptVersion === clip.script_version && !entry.scriptText) ||
+        (entry.provider === "manual_upload" &&
+          entry.scriptVersion === `uploaded-${entry.versionId}` &&
+          entry.scriptText?.trim()) ||
         (canEditAudioScript(clip) &&
           entry.scriptVersion.startsWith("edited-") &&
           entry.scriptText?.trim())

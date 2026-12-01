@@ -40,6 +40,7 @@ export type AudioJob = {
   regenerate: boolean;
   attempts: number;
 };
+export const MAX_MP3_UPLOAD_BYTES = 8 * 1024 * 1024;
 export const AUDIO_BUCKET = "saya-owl-lesson-audio";
 export const AUDIO_DELETE_MIGRATION_MESSAGE =
   "Deleting generated audio requires Audio Manager migration 0025.";

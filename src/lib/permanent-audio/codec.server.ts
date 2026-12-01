@@ -1,4 +1,5 @@
 import { Mp3Encoder } from "@breezystack/lamejs";
+import { MAX_MP3_UPLOAD_BYTES } from "./types";
 export function pcm16Wav(bytes: Uint8Array) {
   if (bytes.length < 44 || bytes.length > 32 * 1024 * 1024) throw Error("Invalid WAV size");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -48,7 +49,7 @@ export function inspectMp3(bytes: Uint8Array) {
   let offset = 0,
     frames = 0,
     duration = 0;
-  if (bytes.length < 100 || bytes.length > 8 * 1024 * 1024) throw Error("Invalid MP3 size");
+  if (bytes.length < 100 || bytes.length > MAX_MP3_UPLOAD_BYTES) throw Error("Invalid MP3 size");
   if (String.fromCharCode(...bytes.subarray(0, 3)) === "ID3") {
     if (bytes.subarray(6, 10).some((x) => x > 127)) throw Error("Invalid ID3 header");
     offset =
@@ -57,6 +58,14 @@ export function inspectMp3(bytes: Uint8Array) {
       (bytes[5] & 16 ? 10 : 0);
   }
   while (offset < bytes.length) {
+    // External encoders may append a fixed-length ID3v1 metadata block.
+    if (
+      bytes.length - offset === 128 &&
+      bytes[offset] === 84 &&
+      bytes[offset + 1] === 65 &&
+      bytes[offset + 2] === 71
+    )
+      break;
     if (offset + 4 > bytes.length || bytes[offset] !== 255 || (bytes[offset + 1] & 224) !== 224)
       throw Error("Malformed MP3 frame");
     const version = (bytes[offset + 1] >> 3) & 3,

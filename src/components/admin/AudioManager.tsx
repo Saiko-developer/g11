@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { AudioMp3Upload } from "./AudioMp3Upload";
 import { Button } from "@/components/ui/button";
 import {
   AUDIO_DELETE_MIGRATION_MESSAGE,
@@ -73,6 +74,7 @@ export function AudioManager() {
     [script, setScript] = useState("");
   const [engine, setEngine] = useState<"gemini" | "voxcpm2">("gemini");
   const local = engine === "voxcpm2" && data?.localEnabled === true;
+  const [uploadClip, setUploadClip] = useState<string | null>(null);
   const [backup, setBackup] = useState<File | null>(null);
   const [backupReport, setBackupReport] = useState<{ file: string; status: string }[]>([]);
   const restoreBackup = async (apply: boolean) => {
@@ -776,11 +778,14 @@ export function AudioManager() {
           const latest = clip.versions[0],
             asset = clip.versions.find(hasMP3);
           const job = clip.jobs.find((item) => item.version_id === latest?.id);
-          const providerLabel = job
-            ? routeToMac(clip, job)
-              ? "VoxCPM2 Local"
-              : "Gemini"
-            : undefined;
+          const providerLabel =
+            latest?.provider === "manual_upload"
+              ? "Uploaded MP3"
+              : job
+                ? routeToMac(clip, job)
+                  ? "VoxCPM2 Local"
+                  : "Gemini"
+                : undefined;
           const lastScript = clip.versions.find((v) => v.script_text)?.script_text;
           const deleteTarget = asset ?? clip.versions.find(canDelete);
           const active = ["queued", "generating", "pending"].includes(state(clip));
@@ -832,7 +837,7 @@ export function AudioManager() {
                   {clip.removed_from_lesson ? "Removed from lesson" : state(clip)}
                   {providerLabel && active
                     ? " · " + providerLabel
-                    : !clip.pilot
+                    : !clip.pilot && latest?.provider !== "manual_upload"
                       ? data?.localEnabled
                         ? " · VoxCPM2 Local"
                         : " · inventory only"
@@ -920,6 +925,27 @@ export function AudioManager() {
                   {clip.script_draft ?? lastScript ?? clip.script}
                 </p>
               </details>
+              {latest?.status === "pending" && latest.provider === "manual_upload" && (
+                <details className="mt-2 text-sm">
+                  <summary>Script matched to this MP3</summary>
+                  <p className="mt-2 whitespace-pre-wrap leading-relaxed">{latest.script_text}</p>
+                </details>
+              )}
+              {uploadClip === clip.id && (
+                <AudioMp3Upload
+                  clipId={clip.id}
+                  grade={clip.grade}
+                  requestJson={requestJson}
+                  onCancel={() => setUploadClip(null)}
+                  onUploaded={async () => {
+                    setUploadClip(null);
+                    setStatus("pending");
+                    setPage(0);
+                    setMessage("MP3 uploaded and ready for review");
+                    await refresh();
+                  }}
+                />
+              )}
               {latest?.last_error && (
                 <p className="mt-2 text-sm text-destructive">{latest.last_error}</p>
               )}
@@ -932,6 +958,16 @@ export function AudioManager() {
                     onClick={() => void file(`/api/audio-manager?version=${asset.id}`, true)}
                   >
                     Preview MP3
+                  </Button>
+                )}
+                {!clip.removed_from_lesson && !active && uploadClip !== clip.id && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setUploadClip(clip.id)}
+                  >
+                    Upload MP3
                   </Button>
                 )}
                 {eligible(clip) && !clip.removed_from_lesson && (

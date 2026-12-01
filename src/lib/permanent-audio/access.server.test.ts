@@ -85,6 +85,9 @@ describe("audio management access and limits", () => {
     mocks.auth.mockResolvedValue({ userId: "student" });
     mocks.admin.mockResolvedValue(false);
     expect((await audioManagerGet(new Request("https://app/api/audio-manager"))).status).toBe(403);
+    const uploadUrl = "https://app/api/audio-manager?mp3=import&clip=pilot";
+    expect((await audioManagerGet(new Request(uploadUrl))).status).toBe(403);
+    expect((await audioManagerPost(new Request(uploadUrl, { method: "POST" }))).status).toBe(403);
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
   it("requires confirmation before queueing paid work", async () => {

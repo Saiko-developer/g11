@@ -4,6 +4,7 @@ import { publishedLesson } from "../classroom/manifest.server";
 import { resolveClassroomLesson } from "../classroom/unit-course";
 import { AUDIO_GRADES, audioCatalog, canEditAudioScript, type AudioClip } from "./catalog.server";
 import { audioDb, deleteAudioVersion, rows, rpc, version, stored } from "./store.server";
+import { importLessonMp3 } from "./import.server";
 import { inspectMp3 } from "./codec.server";
 import { zipStream } from "./zip.server";
 import { localAudioEnabled } from "./local-worker.server";
@@ -149,6 +150,8 @@ export async function audioManagerGet(request: Request) {
   try {
     const url = new URL(request.url),
       assetId = url.searchParams.get("version");
+    if (url.searchParams.get("mp3") === "import")
+      return await importLessonMp3(request, url.searchParams.get("clip"), access.userId);
     if (url.searchParams.get("scripts") === "1") return await teachingScriptList(url);
     if (assetId) {
       if (!z.string().uuid().safeParse(assetId).success)
@@ -223,6 +226,7 @@ export async function audioManagerGet(request: Request) {
         scriptText: v.script_text ?? null,
         voice: v.voice,
         ...(v.provider === "voxcpm2_local" ? { provider: v.provider, model: v.model } : {}),
+        ...(v.provider === "manual_upload" ? { provider: v.provider } : {}),
         duration: v.duration,
         bytes: v.bytes,
         versionId: v.id,
@@ -407,7 +411,10 @@ async function requireClassroomPublication(clip: AudioClip) {
 export async function audioManagerPost(request: Request) {
   const access = await audioAdmin(request);
   if (access instanceof Response) return access;
-  const mode = new URL(request.url).searchParams.get("backup");
+  const query = new URL(request.url).searchParams;
+  if (query.get("mp3") === "import")
+    return importLessonMp3(request, query.get("clip"), access.userId);
+  const mode = query.get("backup");
   if (mode === "check" || mode === "restore") {
     try {
       const { restoreAudio } = await import("./restore.server");

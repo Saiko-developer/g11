@@ -211,6 +211,13 @@
       "when": 1796084730688,
       "tag": "0029_lesson_section_completions",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796109428424,
+      "tag": "0030_import_lesson_mp3",
+      "breakpoints": true
     }
   ]
 }
