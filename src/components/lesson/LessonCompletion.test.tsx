@@ -142,8 +142,8 @@ it("draws a half border for counted activity and keeps that activity private to 
   );
   await waitFor(() =>
     expect(
-      container.querySelector("[data-section-stage=started] circle[stroke-dasharray]"),
-    ).toHaveAttribute("stroke-dasharray", "0.5 1"),
+      container.querySelectorAll("[data-section-stage=started] [data-filled=true]"),
+    ).toHaveLength(5),
   );
   rerender(wrap(icon()));
   mock.account = "teacher";
@@ -155,13 +155,16 @@ it("draws a half border for counted activity and keeps that activity private to 
   rerender(wrap(icon()));
   await waitFor(() =>
     expect(
-      container.querySelector("[data-section-stage=started] circle[stroke-dasharray]"),
-    ).toHaveAttribute("stroke-dasharray", "0.5 1"),
+      container.querySelectorAll("[data-section-stage=started] [data-filled=true]"),
+    ).toHaveLength(5),
   );
   mock.records.set("student", [{ grade: 11, unit: 4, skill: "reading" }]);
   await client.invalidateQueries({ queryKey: ["lesson-section-completions", "student"] });
   await waitFor(() =>
     expect(container.querySelector("[data-section-stage=complete]")).toBeInTheDocument(),
   );
-  expect(container.querySelector("circle[stroke-dasharray]")).toBeNull();
+  expect(
+    container.querySelectorAll("[data-section-stage=complete] [data-filled=true]"),
+  ).toHaveLength(10);
+  expect(container).not.toHaveTextContent(/%/);
 });

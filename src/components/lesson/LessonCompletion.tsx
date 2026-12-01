@@ -79,6 +79,19 @@ const icons = {
   writing: PenLine,
 };
 
+const segmentColors = [
+  "#166534",
+  "#15803d",
+  "#2e9b43",
+  "#6ba524",
+  "#a1b91f",
+  "#d1bd15",
+  "#e2aa19",
+  "#e98d20",
+  "#e66a26",
+  "#cf3c36",
+] as const;
+
 export function SectionIcon({
   grade,
   unit,
@@ -93,6 +106,13 @@ export function SectionIcon({
     (row) => row.grade === grade && row.unit === unit && row.skill === skill,
   );
   const progress = activity[`${grade}:${unit}:${skill}`];
+  const filled = complete
+    ? segmentColors.length
+    : typeof progress === "number"
+      ? Math.min(segmentColors.length - 1, Math.max(1, Math.floor(progress * segmentColors.length)))
+      : progress
+        ? 1
+        : 0;
   const Icon = icons[skill];
 
   return (
@@ -101,22 +121,27 @@ export function SectionIcon({
       aria-hidden="true"
       data-section-stage={complete ? "complete" : progress ? "started" : "unstarted"}
     >
-      <svg
-        viewBox="0 0 28 28"
-        className={`absolute inset-0 size-full fill-none ${complete ? "text-teal-600 drop-shadow-[0_0_2px_#14b8a6] dark:text-teal-400" : progress ? "text-blue-600 drop-shadow-[0_0_2px_#60a5fa] dark:text-blue-400" : "text-muted-foreground/35"}`}
-      >
-        <circle cx="14" cy="14" r="12.75" className="stroke-current opacity-25" />
-        <circle
-          cx="14"
-          cy="14"
-          r="12.75"
-          pathLength="1"
-          transform="rotate(-90 14 14)"
-          strokeDasharray={complete || progress === true || !progress ? undefined : `${progress} 1`}
-          className="stroke-current"
-          strokeLinecap="round"
-          strokeWidth={complete || progress ? 1.75 : 1}
-        />
+      <svg viewBox="0 0 28 28" className="absolute inset-0 size-full fill-none">
+        {segmentColors.map((color, index) => (
+          <circle
+            key={color}
+            cx="14"
+            cy="14"
+            r="12.25"
+            pathLength="100"
+            transform={`rotate(${index * 36 - 87} 14 14)`}
+            strokeDasharray="8.3 91.7"
+            strokeWidth="2.5"
+            strokeLinecap="butt"
+            data-filled={index < filled}
+            stroke={index < filled ? color : undefined}
+            className={
+              index < filled
+                ? "drop-shadow-[0_0_1px_rgba(22,101,52,0.25)]"
+                : "stroke-muted-foreground/25"
+            }
+          />
+        ))}
       </svg>
       <Icon className="size-3.5" />
     </span>
