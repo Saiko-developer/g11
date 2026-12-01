@@ -32,6 +32,74 @@ export function decodeVoxAudio(bytes: Uint8Array) {
   return { pcm, rate: decoder.sampleRate, duration: pcm.length / decoder.sampleRate };
 }
 
+function speechWindows(pcm: Int16Array, rate: number) {
+  const size = Math.round(rate / 50);
+  const energy: number[] = [];
+  for (let start = 0; start + size <= pcm.length; start += size) {
+    let sum = 0;
+    for (let i = start; i < start + size; i += 4) sum += pcm[i] * pcm[i];
+    energy.push(Math.sqrt((sum * 4) / size));
+  }
+  const peak = energy.reduce((max, rms) => Math.max(max, rms), 0);
+  return { size, voiced: energy.map((rms) => rms > Math.max(100, peak * 0.025)) };
+}
+
+export function voxVoiceAnchor(pcm: Int16Array, rate: number) {
+  const { size, voiced } = speechWindows(pcm, rate);
+  const first = voiced.indexOf(true);
+  if (first < 0) return null;
+  const from = Math.max(0, (first - 4) * size);
+  const to = Math.min(pcm.length, from + rate * 8);
+  const active = voiced.slice(Math.floor(from / size), Math.floor(to / size)).filter(Boolean);
+  if (active.length < 80) return null;
+  const samples = pcm.subarray(from, to);
+  const wav = new Uint8Array(44 + samples.byteLength);
+  const header = new DataView(wav.buffer);
+  const label = (offset: number, name: string) => {
+    for (let i = 0; i < name.length; i++) wav[offset + i] = name.charCodeAt(i);
+  };
+  label(0, "RIFF");
+  header.setUint32(4, wav.length - 8, true);
+  label(8, "WAVEfmt ");
+  header.setUint32(16, 16, true);
+  header.setUint16(20, 1, true);
+  header.setUint16(22, 1, true);
+  header.setUint32(24, rate, true);
+  header.setUint32(28, rate * 2, true);
+  header.setUint16(32, 2, true);
+  header.setUint16(34, 16, true);
+  label(36, "data");
+  header.setUint32(40, samples.byteLength, true);
+  for (let i = 0; i < samples.length; i++) header.setInt16(44 + i * 2, samples[i], true);
+  return wav;
+}
+
+export function voxPaceFactors(parts: { text: string; samples: Int16Array }[], rate: number) {
+  if (parts.length < 2) return parts.map(() => 1);
+  const measured = parts.map(({ text, samples }) => {
+    // Compare similar language mixes. Myanmar letters and Latin words have
+    // different relationships to speaking time.
+    const myanmar = (text.match(/[က-အ]/gu) ?? []).length;
+    const latin = (text.match(/[A-Za-z0-9]+/g) ?? []).length;
+    const units = myanmar + latin * 2;
+    const { size, voiced } = speechWindows(samples, rate);
+    const seconds = (voiced.filter(Boolean).length * size) / rate;
+    return units >= 12 && seconds >= 1.75 ? { mix: myanmar / units, pace: units / seconds } : null;
+  });
+  return measured.map((part) => {
+    if (!part) return 1;
+    const comparable = measured
+      .flatMap((other) => (other && Math.abs(other.mix - part.mix) <= 0.2 ? [other.pace] : []))
+      .sort((a, b) => a - b);
+    if (comparable.length < 2) return 1;
+    const mid = Math.floor(comparable.length / 2);
+    const median = (comparable[mid] + comparable[Math.floor((comparable.length - 1) / 2)]) / 2;
+    const correction = median / part.pace;
+    if (Math.abs(correction - 1) < 0.08) return 1;
+    return Math.min(1.1, Math.max(0.9, 1 + (correction - 1) * 0.65));
+  });
+}
+
 // Align overlapping waveform windows around the expected hop before blending.
 // Duration changes without resampling pitch or cutting words at chunk boundaries.
 export function pitchPreservingSpeed(input: Int16Array, rate: number, speed: number) {

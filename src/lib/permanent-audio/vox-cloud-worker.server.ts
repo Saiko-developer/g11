@@ -9,7 +9,13 @@ import {
   VoxCloudError,
   VoxCloudLengthError,
 } from "./vox-cloud-api.server";
-import { decodeVoxAudio, encodeVoxAudio, pitchPreservingSpeed } from "./vox-cloud-audio.server";
+import {
+  decodeVoxAudio,
+  encodeVoxAudio,
+  pitchPreservingSpeed,
+  voxPaceFactors,
+  voxVoiceAnchor,
+} from "./vox-cloud-audio.server";
 import {
   readVoxReference,
   voxCloudDailyRequestLimit,
@@ -54,8 +60,11 @@ export async function workOneVoxCloudJob(clips?: string[]) {
     if (!mp3) {
       let rate = 0;
       let outputSamples = 0;
-      const rendered: { samples: Int16Array; sentenceEnd: boolean }[] = [];
+      const rendered: { text: string; samples: Int16Array; sentenceEnd: boolean }[] = [];
       let reference: Awaited<ReturnType<typeof uploadVoxReference>> | null = null;
+      const useSavedReference = profile.referenceEnabled && profile.reference;
+      let anchor: ReturnType<typeof voxVoiceAnchor> = null;
+      let anchorAttempted = false;
       let dailyLimit: number | null | undefined;
 
       const splits = new Set<string>();
@@ -111,14 +120,25 @@ export async function workOneVoxCloudJob(clips?: string[]) {
         if (!bytes) {
           if (!job.allow_generation)
             throw Error("Stored audio is incomplete. Explicit Retry is required for new requests.");
-          if (!reference && profile.referenceEnabled && profile.reference) {
+          if (!reference && useSavedReference) {
             stage = "preparing the voice reference";
-            const sample = await readVoxReference(profile.reference);
+            const sample = await readVoxReference(useSavedReference);
             reference = await uploadVoxReference(
               sample.bytes,
               sample.format,
               AbortSignal.any([deadline, AbortSignal.timeout(30000)]),
             );
+          }
+          if (!useSavedReference && anchor && !anchorAttempted) {
+            anchorAttempted = true;
+            // A generated reference is optional. An upload failure can safely
+            // fall back to voice instructions without repeating generation.
+            reference = await uploadVoxReference(
+              anchor,
+              "wav",
+              AbortSignal.any([deadline, AbortSignal.timeout(15000)]),
+            ).catch(() => null);
+            deadline.throwIfAborted();
           }
           stage = "submitting a script part to Hugging Face";
           if (dailyLimit === undefined) dailyLimit = await voxCloudDailyRequestLimit();
@@ -182,12 +202,14 @@ export async function workOneVoxCloudJob(clips?: string[]) {
         if (rate && rate !== audio.rate)
           throw Error("VoxCPM2 returned parts with inconsistent sample rates.");
         rate = audio.rate;
-        const samples = pitchPreservingSpeed(audio.pcm, rate, profile.speed);
-        outputSamples += samples.length;
-        if ((outputSamples / rate) * 12000 >= MAX_MP3_UPLOAD_BYTES)
+        if (!useSavedReference && !anchor && remaining.length)
+          anchor = voxVoiceAnchor(audio.pcm, rate);
+        outputSamples += audio.pcm.length;
+        if ((outputSamples / rate / profile.speed) * 12000 >= MAX_MP3_UPLOAD_BYTES)
           throw Error("Split this long teaching script into shorter Audio Manager clips.");
         rendered.push({
-          samples,
+          text: part.text,
+          samples: audio.pcm,
           sentenceEnd: part.sentenceEnd,
         });
         completed += part.share;
@@ -195,6 +217,10 @@ export async function workOneVoxCloudJob(clips?: string[]) {
         await step({ progress: Math.round(completed * 90) });
       }
       stage = "combining the audio parts";
+      const pace = voxPaceFactors(rendered, rate);
+      for (const [index, part] of rendered.entries()) {
+        part.samples = pitchPreservingSpeed(part.samples, rate, profile.speed * pace[index]);
+      }
       mp3 = encodeVoxAudio(rendered, rate, profile.pauseMs);
       stage = "saving the combined MP3";
       await upload(mp3Path, mp3, "audio/mpeg");

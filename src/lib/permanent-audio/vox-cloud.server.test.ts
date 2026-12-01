@@ -4,7 +4,13 @@ import {
   uploadVoxReference,
   VoxCloudLengthError,
 } from "./vox-cloud-api.server";
-import { decodeVoxAudio, encodeVoxAudio, pitchPreservingSpeed } from "./vox-cloud-audio.server";
+import {
+  decodeVoxAudio,
+  encodeVoxAudio,
+  pitchPreservingSpeed,
+  voxPaceFactors,
+  voxVoiceAnchor,
+} from "./vox-cloud-audio.server";
 import {
   prepareVoxCloudScript,
   splitVoxCloudPart,
@@ -156,4 +162,37 @@ it("uses a smaller token budget for Burmese and keeps all characters across a sp
   expect(children.every((child) => !voxCloudNeedsShorterPart(child) && child.sentenceEnd)).toBe(
     true,
   );
+});
+
+it("extracts a short playable anchor and skips fragments with too little speech", () => {
+  const source = decodeVoxAudio(syntheticWav(9));
+  const wav = voxVoiceAnchor(source.pcm, source.rate);
+  expect(wav).not.toBeNull();
+  expect(decodeVoxAudio(wav!).duration).toBe(8);
+  expect(voxVoiceAnchor(source.pcm.subarray(0, source.rate), source.rate)).toBeNull();
+});
+
+it("reduces pace drift between comparable parts without changing the odd language out", () => {
+  const text = "ဒီနေ့ အင်္ဂလိပ်စာကို အတူတူ လေ့လာကြမယ်။ စာကြောင်းတွေ ဖတ်ကြမယ်။";
+  const fast = decodeVoxAudio(syntheticWav(2));
+  const normal = decodeVoxAudio(syntheticWav(3));
+  const parts = [
+    { text, samples: fast.pcm },
+    { text, samples: normal.pcm },
+    {
+      text: "The class will read the passage and then answer every question together.",
+      samples: fast.pcm,
+    },
+  ];
+  const [a, b, c] = voxPaceFactors(parts, fast.rate);
+  expect(a).toBeLessThan(1);
+  expect(a).toBeGreaterThanOrEqual(0.9);
+  expect(b).toBeGreaterThan(1);
+  expect(b).toBeLessThanOrEqual(1.1);
+  expect(c).toBe(1);
+  const before = normal.pcm.length - fast.pcm.length;
+  const after =
+    pitchPreservingSpeed(normal.pcm, fast.rate, b).length -
+    pitchPreservingSpeed(fast.pcm, fast.rate, a).length;
+  expect(after).toBeLessThan(before);
 });

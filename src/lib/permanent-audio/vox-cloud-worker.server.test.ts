@@ -8,6 +8,7 @@ const mock = vi.hoisted(() => ({
   stored: vi.fn(),
   upload: vi.fn(),
   generate: vi.fn(),
+  referenceUpload: vi.fn(),
   event: vi.fn(),
   splitRows: vi.fn(),
 }));
@@ -41,6 +42,7 @@ vi.mock("./store.server", () => ({
 vi.mock(import("./vox-cloud-api.server"), async (original) => ({
   ...(await original()),
   generateVoxCloudAudio: mock.generate,
+  uploadVoxReference: mock.referenceUpload,
 }));
 beforeEach(() => {
   vi.resetAllMocks();
@@ -157,4 +159,18 @@ it("splits a provider-rejected part, remembers that split, and reuses saved chil
   await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "pending" });
   expect(mock.generate).toHaveBeenCalledTimes(1);
   expect(mock.generate.mock.calls[0][0]).toContain("Verb plus I N G");
+});
+
+it("guides the next script part with speech from the first part", async () => {
+  const reference = { path: "/tmp/gradio/synthetic.wav", meta: { _type: "gradio.FileData" } };
+  mock.referenceUpload.mockResolvedValue(reference);
+  mock.generate
+    .mockRejectedValueOnce(new VoxCloudLengthError("too long"))
+    .mockResolvedValueOnce(syntheticWav(3))
+    .mockResolvedValueOnce(syntheticWav(3));
+  await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "pending" });
+  expect(mock.referenceUpload).toHaveBeenCalledTimes(1);
+  expect(mock.referenceUpload.mock.calls[0][1]).toBe("wav");
+  expect(mock.generate.mock.calls[1][2]).toBeNull();
+  expect(mock.generate.mock.calls[2][2]).toEqual(reference);
 });
