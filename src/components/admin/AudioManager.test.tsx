@@ -414,3 +414,43 @@ it("combines multiple MP3s in the reviewed order and submits one pending version
     vi.unstubAllGlobals();
   }
 });
+
+it("selects VoxCPM2 Cloud, saves voice settings and processes only the cloud lesson queue", async () => {
+  const clip = data.clips[0];
+  const fixture = {
+    ...data,
+    localEnabled: true,
+    voxCloudEnabled: true,
+    clips: [{ ...clip, jobs: [{ version_id: "cloud", state: "queued", engine: "voxcpm2_cloud" }] }],
+  };
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (_url, init) =>
+      Response.json(init?.method === "POST" ? { state: "pending" } : fixture),
+    );
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  render(<AudioManager />);
+  const provider = await screen.findByLabelText("Voice provider");
+  expect(screen.getByRole("option", { name: "VoxCPM2 Local" })).toBeTruthy();
+  fireEvent.change(provider, { target: { value: "voxcpm2_cloud" } });
+  fireEvent.click(screen.getByText("VoxCPM2 Cloud voice settings"));
+  fireEvent.change(screen.getByLabelText("Voice instructions"), {
+    target: { value: "Conversational teacher" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save voice settings" }));
+  await screen.findByText("Settings saved for new VoxCPM2 Cloud jobs.");
+  fireEvent.click(screen.getByRole("button", { name: "Process VoxCPM2 Cloud Queue (1)" }));
+  await screen.findByText("Processed 1 of 1 queued clips");
+  const actions = fetcher.mock.calls.flatMap(([, init]) =>
+    init?.method === "POST" ? [JSON.parse(String(init.body))] : [],
+  );
+  expect(actions[0]).toMatchObject({
+    action: "save-vox-cloud-profile",
+    voxCloudProfile: { instruction: "Conversational teacher", speed: 1, pauseMs: 500 },
+  });
+  expect(actions[1]).toMatchObject({
+    action: "process-selection",
+    engine: "voxcpm2_cloud",
+    ids: ["pilot"],
+  });
+});

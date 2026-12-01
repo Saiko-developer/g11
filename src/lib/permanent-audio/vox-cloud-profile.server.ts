@@ -1,0 +1,52 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { audioDb, stored, upload } from "./store.server";
+import { inspectMp3, pcm16Wav } from "./codec.server";
+import { readAudioBytes } from "./vox-cloud-api.server";
+import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_LIMIT_BYTES, VOX_REFERENCE_ID } from "./vox-cloud-settings";
+
+export const voxCloudEnabled = () => process.env.AUDIO_VOXCPM2_CLOUD_ENABLED === "true";
+export const voxCloudProfileSchema = z.object({
+  instruction: z.string().trim().min(1).max(400),
+  speed: z.number().min(0.8).max(1.2),
+  pauseMs: z.number().int().min(400).max(600),
+  referenceEnabled: z.boolean(),
+  reference: z.string().regex(VOX_REFERENCE_ID).nullable(),
+});
+
+const referencePath = (id: string) => "voice-references/voxcpm2/" + id;
+
+export function voxCloudProfile(saved: unknown) {
+  return voxCloudProfileSchema.parse({ ...VOX_CLOUD_DEFAULTS, ...(saved as object) });
+}
+
+export async function readVoxReference(id: string) {
+  if (!VOX_REFERENCE_ID.test(id)) throw Error("Invalid reference audio selection.");
+  const bytes = await stored(referencePath(id));
+  if (!bytes) throw Error("The selected VoxCPM2 reference audio is missing.");
+  const format = bytes[0] === 82 && bytes[1] === 73 ? "wav" : "mp3";
+  return { bytes: new Uint8Array(bytes), format } as const;
+}
+
+export async function saveVoxCloudProfile(profile: ReturnType<typeof voxCloudProfile>) {
+  if (profile.reference) await readVoxReference(profile.reference);
+  const { error } = await audioDb()
+    .from("lesson_mp3_control")
+    .update({ vox_cloud_settings: profile })
+    .eq("id", 1);
+  if (error) throw Error("Could not save VoxCPM2 settings. Check migration 0031.");
+}
+
+export async function uploadCloudReference(request: Request) {
+  if (Number(request.headers.get("content-length")) > VOX_CLOUD_LIMIT_BYTES)
+    throw Error("Reference audio must be at most 5 MB.");
+  const bytes = await readAudioBytes(request, VOX_CLOUD_LIMIT_BYTES);
+  const mp3 = request.headers.get("content-type") === "audio/mpeg";
+  if (!mp3 && request.headers.get("content-type") !== "audio/wav")
+    throw Error("Select a WAV or MP3 reference.");
+  const duration = mp3 ? inspectMp3(bytes).duration : pcm16Wav(bytes).duration;
+  if (duration < 1 || duration > 50) throw Error("Reference audio must be 1–50 seconds long.");
+  const id = createHash("sha256").update(bytes).digest("hex");
+  await upload(referencePath(id), bytes, mp3 ? "audio/mpeg" : "audio/wav");
+  return id;
+}

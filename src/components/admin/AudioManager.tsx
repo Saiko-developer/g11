@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { VoxCloudSettings } from "./VoxCloudSettings";
+import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_PROVIDER } from "@/lib/permanent-audio/vox-cloud-settings";
 import { AudioMp3Upload } from "./AudioMp3Upload";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +31,8 @@ type Clip = AudioCatalogRow & {
 type Data = {
   clips: Clip[];
   localEnabled?: boolean;
+  voxCloudEnabled?: boolean;
+  voxCloudProfile?: typeof VOX_CLOUD_DEFAULTS;
   macQueueScope?: MacQueueScope | null;
   audioDeletionAvailable?: boolean;
   requiredInRepository: number;
@@ -72,8 +76,9 @@ export function AudioManager() {
     [review, setReview] = useState<string[]>([]),
     [editing, setEditing] = useState<string | null>(null),
     [script, setScript] = useState("");
-  const [engine, setEngine] = useState<"gemini" | "voxcpm2">("gemini");
+  const [engine, setEngine] = useState<"gemini" | "voxcpm2" | typeof VOX_CLOUD_PROVIDER>("gemini");
   const local = engine === "voxcpm2" && data?.localEnabled === true;
+  const cloud = engine === VOX_CLOUD_PROVIDER && data?.voxCloudEnabled === true;
   const [uploadClip, setUploadClip] = useState<string | null>(null);
   const [backup, setBackup] = useState<File | null>(null);
   const [backupReport, setBackupReport] = useState<{ file: string; status: string }[]>([]);
@@ -102,7 +107,12 @@ export function AudioManager() {
       setBusy(false);
     }
   };
-  const post = (action: string, ids: string[], script?: string, useLocal = false) =>
+  const post = (
+    action: string,
+    ids: string[],
+    script?: string,
+    provider: typeof engine = "gemini",
+  ) =>
     requestJson("/api/audio-manager", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -111,7 +121,7 @@ export function AudioManager() {
         ids,
         script,
         confirmed: true,
-        ...(useLocal ? { engine: "voxcpm2" } : {}),
+        ...(provider !== "gemini" ? { engine: provider } : {}),
       }),
     });
   const refresh = async () => {
@@ -180,9 +190,16 @@ export function AudioManager() {
       ? j.engine === "voxcpm2"
       : c.versions.find((v) => v.id === j.version_id)?.provider === "voxcpm2_local";
   const geminiQueue = filtered.filter((c) =>
-    c.jobs.some((j) => j.state === "queued" && !routeToMac(c, j)),
+    c.jobs.some(
+      (j) => j.state === "queued" && !routeToMac(c, j) && j.engine !== VOX_CLOUD_PROVIDER,
+    ),
   );
-  const queue = geminiQueue.filter((c) => c.pilot).map((c) => c.id);
+  const cloudQueue = filtered.filter((c) =>
+    c.jobs.some((job) => job.engine === VOX_CLOUD_PROVIDER && job.state === "queued"),
+  );
+  const queue = (cloud ? cloudQueue : geminiQueue.filter((c) => c.pilot))
+    .map((c) => c.id)
+    .slice(0, 200);
   const moveable = geminiQueue
     .filter(
       (c) =>
@@ -211,7 +228,7 @@ export function AudioManager() {
     macQueueScope?.grade === selectedMacUnit?.grade &&
     macQueueScope?.unit === selectedMacUnit?.unit;
 
-  const eligible = (clip: Clip) => local || clip.pilot;
+  const eligible = (clip: Clip) => local || cloud || clip.pilot;
   const canGenerate = (clip: Clip) =>
     eligible(clip) &&
     !clip.removed_from_lesson &&
@@ -222,7 +239,9 @@ export function AudioManager() {
   const processQueue = async () => {
     if (
       !window.confirm(
-        "Process the selected lesson queue? Missing WAV files may require TTS credits.",
+        cloud
+          ? "Send the queued scripts and selected reference audio to the VoxCPM2 Space? Its public API has usage limits."
+          : "Process the selected lesson queue? Missing WAV files may require TTS credits.",
       )
     )
       return;
@@ -230,11 +249,21 @@ export function AudioManager() {
     setError("");
     try {
       for (let i = 0; i < queue.length; i++) {
-        let result = await post("process-selection", queue);
+        let result = await post(
+          "process-selection",
+          queue,
+          undefined,
+          cloud ? VOX_CLOUD_PROVIDER : "gemini",
+        );
         if (result.state === "idle" && result.retryInMs) {
           setMessage("Waiting for the next provider slot…");
           await new Promise((resolve) => setTimeout(resolve, result.retryInMs));
-          result = await post("process-selection", queue);
+          result = await post(
+            "process-selection",
+            queue,
+            undefined,
+            cloud ? VOX_CLOUD_PROVIDER : "gemini",
+          );
         }
         await refresh();
         if (result.state !== "pending") {
@@ -264,7 +293,7 @@ export function AudioManager() {
     setBusy(true);
     setError("");
     try {
-      await post(action, [id], script, local && action === "queue-script");
+      await post(action, [id], script, action === "queue-script" ? engine : "gemini");
       await refresh();
       if (action === "queue-script") setEditing(null);
       setMessage(action === "save-script" ? "Draft saved" : "Revised narration queued");
@@ -315,8 +344,8 @@ export function AudioManager() {
           ids,
           confirmed: true,
           macQueueScope,
-          ...(local && ["enqueue", "regenerate", "move-to-local"].includes(action)
-            ? { engine: "voxcpm2" }
+          ...((local || cloud) && ["enqueue", "regenerate", "move-to-local"].includes(action)
+            ? { engine }
             : {}),
         }),
       });
@@ -567,7 +596,7 @@ export function AudioManager() {
           Choose a unit to prepare or process its queue.
         </p>
       )}
-      {data?.localEnabled && (
+      {(data?.localEnabled || data?.voxCloudEnabled) && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
           <label className="flex items-center gap-2">
             Voice provider
@@ -575,16 +604,23 @@ export function AudioManager() {
               className="rounded-md border bg-background p-2"
               value={engine}
               onChange={(event) => {
-                setEngine(event.target.value === "voxcpm2" ? "voxcpm2" : "gemini");
+                const provider = event.target.value;
+                setEngine(
+                  provider === "voxcpm2" || provider === VOX_CLOUD_PROVIDER ? provider : "gemini",
+                );
                 setSelected([]);
               }}
             >
               <option value="gemini">Gemini</option>
-              <option value="voxcpm2">VoxCPM2 Local</option>
+              {data?.localEnabled && <option value="voxcpm2">VoxCPM2 Local</option>}
+              {data?.voxCloudEnabled && (
+                <option value={VOX_CLOUD_PROVIDER}>VoxCPM2 Cloud API</option>
+              )}
             </select>
           </label>
           <span role="status">
             {localQueued} VoxCPM2 queued · {geminiQueue.length} Gemini queued
+            {data?.voxCloudEnabled && ` · ${cloudQueue.length} VoxCPM2 Cloud queued`}
             {macRunningClip &&
               localRunning &&
               " · Mac working on Grade " +
@@ -595,6 +631,13 @@ export function AudioManager() {
                 (localRunning.progress ?? 0) +
                 "% of job stages)"}
           </span>
+          {cloud && (
+            <VoxCloudSettings
+              saved={data?.voxCloudProfile ?? VOX_CLOUD_DEFAULTS}
+              requestJson={requestJson}
+              onSaved={refresh}
+            />
+          )}
           {local &&
             (macQueueScope === undefined ? (
               <p className="w-full text-muted-foreground">{MAC_QUEUE_MIGRATION_MESSAGE}</p>
@@ -655,7 +698,7 @@ export function AudioManager() {
           disabled={busy || local || !unit || !queue.length}
           onClick={() => void processQueue()}
         >
-          Process Gemini Queue ({queue.length})
+          Process {cloud ? "VoxCPM2 Cloud" : "Gemini"} Queue ({queue.length})
         </Button>
         <Button
           disabled={busy || !selectedReview.length}
@@ -737,7 +780,9 @@ export function AudioManager() {
       <p className="text-xs text-muted-foreground">
         {local
           ? "The Mac companion processes queued jobs in lesson order. Resume checks stored WAVs. Retry allows the Mac to render again."
-          : "Jobs are stored in the database. A scheduled server worker is required for unattended batches. Resume checks stored files only. Gemini retries can spend credits."}{" "}
+          : cloud
+            ? "The Cloud queue processes one job at a time. Resume checks saved audio. Retry can send new requests."
+            : "Jobs are stored in the database. A scheduled server worker is required for unattended batches. Resume checks stored files only. Gemini retries can spend credits."}{" "}
         Preview, approval, download and replay use stored files.
       </p>
       <div className="flex flex-wrap gap-2" aria-label="Clip status">
@@ -779,13 +824,15 @@ export function AudioManager() {
             asset = clip.versions.find(hasMP3);
           const job = clip.jobs.find((item) => item.version_id === latest?.id);
           const providerLabel =
-            latest?.provider === "manual_upload"
-              ? "Uploaded MP3"
-              : job
-                ? routeToMac(clip, job)
-                  ? "VoxCPM2 Local"
-                  : "Gemini"
-                : undefined;
+            latest?.provider === VOX_CLOUD_PROVIDER
+              ? "VoxCPM2 Cloud API"
+              : latest?.provider === "manual_upload"
+                ? "Uploaded MP3"
+                : job
+                  ? routeToMac(clip, job)
+                    ? "VoxCPM2 Local"
+                    : "Gemini"
+                  : undefined;
           const lastScript = clip.versions.find((v) => v.script_text)?.script_text;
           const deleteTarget = asset ?? clip.versions.find(canDelete);
           const active = ["queued", "generating", "pending"].includes(state(clip));
@@ -1046,7 +1093,9 @@ export function AudioManager() {
                           [latest.id],
                           latest.provider === "voxcpm2_local"
                             ? "Retry failed audio using your Mac? Start the companion to process it."
-                            : "Retry failed audio? Check provider quota first. This authorizes a new paid request if no stored file can be recovered.",
+                            : latest.provider === VOX_CLOUD_PROVIDER
+                              ? "Retry this VoxCPM2 Cloud job? Any missing parts may require new Hugging Face requests."
+                              : "Retry failed audio? Check provider quota first. This authorizes a new paid request if no stored file can be recovered.",
                         )
                       }
                     >

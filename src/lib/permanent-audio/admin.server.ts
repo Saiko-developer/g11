@@ -4,6 +4,15 @@ import { publishedLesson } from "../classroom/manifest.server";
 import { resolveClassroomLesson } from "../classroom/unit-course";
 import { AUDIO_GRADES, audioCatalog, canEditAudioScript, type AudioClip } from "./catalog.server";
 import { audioDb, deleteAudioVersion, rows, rpc, version, stored } from "./store.server";
+import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_MODEL, VOX_CLOUD_PROVIDER } from "./vox-cloud-settings";
+import {
+  saveVoxCloudProfile,
+  uploadCloudReference,
+  voxCloudEnabled,
+  voxCloudProfile,
+  voxCloudProfileSchema,
+} from "./vox-cloud-profile.server";
+import { workOneVoxCloudJob } from "./vox-cloud-worker.server";
 import { importLessonMp3 } from "./import.server";
 import { inspectMp3 } from "./codec.server";
 import { zipStream } from "./zip.server";
@@ -227,6 +236,9 @@ export async function audioManagerGet(request: Request) {
         voice: v.voice,
         ...(v.provider === "voxcpm2_local" ? { provider: v.provider, model: v.model } : {}),
         ...(v.provider === "manual_upload" ? { provider: v.provider } : {}),
+        ...(v.provider === VOX_CLOUD_PROVIDER
+          ? { provider: v.provider, model: VOX_CLOUD_MODEL }
+          : {}),
         duration: v.duration,
         bytes: v.bytes,
         versionId: v.id,
@@ -289,7 +301,7 @@ export async function audioManagerGet(request: Request) {
       allow_generation?: boolean;
     }>(
       "lesson_mp3_jobs",
-      localEnabled
+      localEnabled || voxCloudEnabled()
         ? "version_id,state,engine,progress,attempts,allow_generation"
         : "version_id,state",
     );
@@ -325,6 +337,13 @@ export async function audioManagerGet(request: Request) {
             : [];
         }),
         localEnabled,
+        voxCloudEnabled:
+          voxCloudEnabled() &&
+          !!controls.data &&
+          Object.hasOwn(controls.data, "vox_cloud_settings"),
+        voxCloudProfile: voxCloudEnabled()
+          ? voxCloudProfile(controls.data?.vox_cloud_settings ?? VOX_CLOUD_DEFAULTS)
+          : undefined,
         audioDeletionAvailable:
           versions.length === 0 || Object.hasOwn(versions[0], "audio_deleted_at"),
         requiredInRepository: manifest.length,
@@ -384,6 +403,7 @@ const actionSchema = z.object({
     "save-script",
     "queue-script",
     "process-selection",
+    "save-vox-cloud-profile",
     "move-to-local",
     "set-mac-queue-scope",
     "remove-script",
@@ -400,7 +420,8 @@ const actionSchema = z.object({
   ids: z.array(z.string().min(1).max(150)).max(200).default([]),
   script: z.string().trim().min(1).max(3500).optional(),
   confirmed: z.boolean().default(false),
-  engine: z.enum(["gemini", "voxcpm2"]).default("gemini"),
+  engine: z.enum(["gemini", "voxcpm2", VOX_CLOUD_PROVIDER]).default("gemini"),
+  voxCloudProfile: voxCloudProfileSchema.optional(),
 });
 async function requireClassroomPublication(clip: AudioClip) {
   if (clip.source !== "classroom") return;
@@ -414,6 +435,18 @@ export async function audioManagerPost(request: Request) {
   const query = new URL(request.url).searchParams;
   if (query.get("mp3") === "import")
     return importLessonMp3(request, query.get("clip"), access.userId);
+  if (query.get("vox-reference") === "1") {
+    if (!voxCloudEnabled())
+      return Response.json({ error: "VoxCPM2 Cloud API is disabled." }, { status: 503 });
+    try {
+      return Response.json({ id: await uploadCloudReference(request) }, { status: 201 });
+    } catch (error) {
+      return Response.json(
+        { error: error instanceof Error ? error.message : "Reference upload failed." },
+        { status: 400 },
+      );
+    }
+  }
   const mode = query.get("backup");
   if (mode === "check" || mode === "restore") {
     try {
@@ -449,12 +482,22 @@ export async function audioManagerPost(request: Request) {
   if (!parsed.success) return Response.json({ error: "Invalid audio action" }, { status: 400 });
   const { action, ids, confirmed, engine } = parsed.data;
   const local = engine === "voxcpm2";
+  const cloud = engine === VOX_CLOUD_PROVIDER;
+  if ((cloud || action === "save-vox-cloud-profile") && !voxCloudEnabled())
+    return Response.json({ error: "VoxCPM2 Cloud API is disabled." }, { status: 503 });
   if (local && !localAudioEnabled())
     return Response.json({ error: "Local companion is not configured" }, { status: 503 });
   if (!confirmed && action !== "work")
     return Response.json({ error: "Please confirm this audio management action" }, { status: 400 });
   try {
-    if (action === "work") return Response.json(await workOneAudioJob());
+    if (action === "work")
+      return Response.json(cloud ? await workOneVoxCloudJob() : await workOneAudioJob());
+    if (action === "save-vox-cloud-profile") {
+      if (!parsed.data.voxCloudProfile || ids.length)
+        throw Error("Enter valid VoxCPM2 Cloud settings.");
+      await saveVoxCloudProfile(parsed.data.voxCloudProfile);
+      return Response.json({ ok: true, message: "VoxCPM2 Cloud settings saved for new jobs." });
+    }
     if (action === "set-mac-queue-scope") {
       const scope = parsed.data.macQueueScope;
       if (scope === undefined || ids.length)
@@ -549,6 +592,11 @@ export async function audioManagerPost(request: Request) {
       });
     }
     if (action === "process-selection") {
+      if (cloud) {
+        if (ids.some((id) => !catalog.some((clip) => clip.id === id)))
+          throw Error("Select current audio clips.");
+        return Response.json(await workOneVoxCloudJob(ids));
+      }
       if (ids.some((id) => !catalog.find((c) => c.id === id)?.pilot))
         throw Error("Select clips eligible for cloud generation");
       const result = await workOneAudioJob(ids);
@@ -598,6 +646,12 @@ export async function audioManagerPost(request: Request) {
           .select("id")
           .single();
         if (error) throw Error("Draft could not be saved. Check migration 0016.");
+      } else if (cloud) {
+        await rpc("lesson_mp3_vox_cloud_enqueue", {
+          p_clip: id,
+          p_user: access.userId,
+          p_regenerate: true,
+        });
       } else {
         if (!local) await requireClassroomPublication(clip);
         await rpc(local ? "lesson_mp3_local_enqueue" : "lesson_mp3_enqueue_draft", {
@@ -629,7 +683,7 @@ export async function audioManagerPost(request: Request) {
       return Response.json({ ok: true, action, message: `Approved ${versions.length} clips` });
     }
     const withDrafts = new Set<string>();
-    if (action === "enqueue") {
+    if (action === "enqueue" && !cloud) {
       // Keep the query URL within PostgREST proxy limits for large selections.
       for (let offset = 0; offset < ids.length; offset += 40) {
         const { data, error } = await audioDb()
@@ -644,8 +698,16 @@ export async function audioManagerPost(request: Request) {
     for (const id of ids) {
       if (action === "enqueue" || action === "regenerate") {
         const clip = catalog.find((c) => c.id === id);
-        if (!clip || (!local && !clip.pilot))
+        if (!clip || (!local && !cloud && !clip.pilot))
           throw Error("This clip is unavailable for the selected provider");
+        if (cloud) {
+          await rpc("lesson_mp3_vox_cloud_enqueue", {
+            p_clip: id,
+            p_user: access.userId,
+            p_regenerate: action === "regenerate",
+          });
+          continue;
+        }
         if (!local) await requireClassroomPublication(clip);
         if (action === "regenerate" || withDrafts.has(id)) {
           await rpc("lesson_mp3_regenerate", {
@@ -679,6 +741,19 @@ export async function audioManagerPost(request: Request) {
           });
         } else {
           const clip = catalog.find((c) => c.id === row.clip_id);
+          if (row.provider === VOX_CLOUD_PROVIDER) {
+            if (!voxCloudEnabled()) throw Error("VoxCPM2 Cloud API is disabled.");
+            if (
+              !(await rpc<boolean>("lesson_mp3_vox_cloud_requeue", {
+                p_version: id,
+                p_generate: action === "retry",
+              }))
+            )
+              throw Error(
+                "Only failed or interrupted VoxCPM2 Cloud jobs without another active version can be resumed.",
+              );
+            continue;
+          }
           let localVersion = row.provider === "voxcpm2_local";
           if (!row.provider && localAudioEnabled()) {
             const { data: job, error } = await audioDb()

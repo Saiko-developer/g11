@@ -1,0 +1,151 @@
+import { createHash } from "node:crypto";
+import { audioCatalog } from "./catalog.server";
+import { inspectMp3 } from "./codec.server";
+import { audioDb, event, rpc, stored, upload, version } from "./store.server";
+import { AUDIO_BUCKET, MAX_MP3_UPLOAD_BYTES, type AudioJob } from "./types";
+import { generateVoxCloudAudio, uploadVoxReference, VoxCloudError } from "./vox-cloud-api.server";
+import { decodeVoxAudio, encodeVoxAudio, pitchPreservingSpeed } from "./vox-cloud-audio.server";
+import { readVoxReference, voxCloudProfile } from "./vox-cloud-profile.server";
+import { voxCloudScriptParts } from "./vox-cloud-script";
+
+type CloudJob = AudioJob & { vox_cloud_settings: unknown; allow_generation: boolean };
+
+export async function workOneVoxCloudJob(clips?: string[]) {
+  const [job] = await rpc<CloudJob[]>("lesson_mp3_vox_cloud_claim", { p_clips: clips ?? null });
+  if (!job)
+    return { state: "idle", message: "The VoxCPM2 Cloud queue is empty, busy, or cooling down." };
+  const args = { p_job: job.id, p_token: job.token };
+  const step = async (patch: Record<string, unknown>) => {
+    if (!(await rpc<boolean>("lesson_mp3_vox_cloud_step", { ...args, p_patch: patch })))
+      throw Error("VoxCPM2 Cloud worker lease expired.");
+  };
+  const deadline = AbortSignal.timeout(7 * 60 * 1000);
+  try {
+    const clip = (await audioCatalog()).find((item) => item.id === job.clip_id);
+    const row = await version(job.version_id);
+    if (!clip || !row || clip.script_hash !== row.script_hash)
+      throw Error("The teaching script identity changed.");
+    const profile = voxCloudProfile(job.vox_cloud_settings);
+    const parts = voxCloudScriptParts(row.script_text ?? clip.text);
+    const key = createHash("sha256")
+      .update(JSON.stringify([1, parts, profile]))
+      .digest("hex")
+      .slice(0, 32);
+    const path = `grade-${clip.grade}/unit-${String(clip.unit).padStart(2, "0")}/${clip.section}/${row.id}/${key}`;
+    const mp3Path = path + "/audio.mp3";
+    const cached = await stored(mp3Path);
+    let mp3 = cached;
+    const intermediate: string[] = [];
+    if (!mp3) {
+      let rate = 0;
+      let outputSamples = 0;
+      const rendered: { samples: Int16Array; sentenceEnd: boolean }[] = [];
+      let reference: Awaited<ReturnType<typeof uploadVoxReference>> | null = null;
+      const configuredLimit = Number(process.env.AUDIO_VOXCPM2_CLOUD_DAILY_REQUESTS ?? 12);
+      const daily =
+        Number.isInteger(configuredLimit) && configuredLimit > 0
+          ? Math.min(100, configuredLimit)
+          : 12;
+
+      for (const [index, part] of parts.entries()) {
+        deadline.throwIfAborted();
+        const storedPath = path + `/part-${index}.wav`;
+        const cachedMp3Path = path + `/part-${index}.mp3`;
+        let bytes = (await stored(cachedMp3Path)) ?? (await stored(storedPath));
+        let decoded: ReturnType<typeof decodeVoxAudio> | undefined;
+        if (!bytes) {
+          if (!job.allow_generation)
+            throw Error("Stored audio is incomplete. Explicit Retry is required for new requests.");
+          if (!reference && profile.referenceEnabled && profile.reference) {
+            const sample = await readVoxReference(profile.reference);
+            reference = await uploadVoxReference(
+              sample.bytes,
+              sample.format,
+              AbortSignal.any([deadline, AbortSignal.timeout(30000)]),
+            );
+          }
+          for (let attempt = 0; ; attempt++) {
+            if (!(await rpc<boolean>("lesson_mp3_vox_cloud_reserve", { ...args, p_daily: daily })))
+              throw Error(
+                "VoxCPM2 Cloud reached its configured daily request limit or the worker lease expired.",
+              );
+            try {
+              bytes = await generateVoxCloudAudio(
+                part.text,
+                profile.instruction,
+                reference,
+                AbortSignal.any([deadline, AbortSignal.timeout(110000)]),
+              );
+              break;
+            } catch (error) {
+              if (
+                !(error instanceof VoxCloudError) ||
+                !error.retryable ||
+                attempt >= 2 ||
+                error.backoff > 30
+              )
+                throw error;
+              await new Promise((resolve) =>
+                setTimeout(
+                  resolve,
+                  Math.max(2 ** (attempt + 1), error.backoff * 2 ** attempt) * 1000,
+                ),
+              );
+              deadline.throwIfAborted();
+            }
+          }
+          decoded = decodeVoxAudio(bytes);
+          if (bytes[0] === 82 && bytes[1] === 73) await upload(storedPath, bytes, "audio/wav");
+          else await upload(cachedMp3Path, bytes, "audio/mpeg");
+        }
+        intermediate.push(cachedMp3Path, storedPath);
+        const audio = decoded ?? decodeVoxAudio(bytes);
+        if (rate && rate !== audio.rate)
+          throw Error("VoxCPM2 returned parts with inconsistent sample rates.");
+        rate = audio.rate;
+        const samples = pitchPreservingSpeed(audio.pcm, rate, profile.speed);
+        outputSamples += samples.length;
+        if ((outputSamples / rate) * 12000 >= MAX_MP3_UPLOAD_BYTES)
+          throw Error("Split this long teaching script into shorter Audio Manager clips.");
+        rendered.push({
+          samples,
+          sentenceEnd: part.sentenceEnd,
+        });
+        await step({ progress: Math.round(((index + 1) / parts.length) * 90) });
+      }
+      mp3 = encodeVoxAudio(rendered, rate, profile.pauseMs);
+      await upload(mp3Path, mp3, "audio/mpeg");
+    }
+    const info = inspectMp3(mp3);
+    await step({
+      status: "pending",
+      storage_path: mp3Path,
+      bytes: info.bytes,
+      duration: info.duration,
+      progress: 100,
+    });
+    if (intermediate.length)
+      await audioDb()
+        .storage.from(AUDIO_BUCKET)
+        .remove(intermediate)
+        .catch(() => undefined);
+    await event(row.id, cached ? "recovered_mp3" : "vox_cloud_ready").catch(() => undefined);
+    return { state: "pending", version: row.id, reused: Boolean(cached) };
+  } catch (error) {
+    const message =
+      error instanceof VoxCloudError
+        ? error.message
+        : error instanceof Error &&
+            /^(The teaching script|Stored audio|VoxCPM2|Split|An audio script|The selected)/.test(
+              error.message,
+            )
+          ? error.message
+          : "VoxCPM2 Cloud processing stopped. Resume checks stored audio before submitting new generation.";
+    await step({
+      status: "failed",
+      error: message,
+      ...(error instanceof VoxCloudError && error.backoff ? { backoff: error.backoff } : {}),
+    }).catch(() => undefined);
+    return { state: "failed", message };
+  }
+}

@@ -180,3 +180,46 @@ it("restores uploaded MP3s with their reviewed script and provenance", async () 
     expect.anything(),
   );
 });
+
+it("restores VoxCPM2 Cloud MP3s with the reviewed teaching script", async () => {
+  const scriptText = "ဒီနေ့မှာ Verb Form One ကို လေ့လာပါမယ်။";
+  const { entry, request } = await backup(false, {
+    voice: "VoxCPM2 Cloud API",
+    provider: "voxcpm2_cloud",
+    model: "OpenBMB VoxCPM2",
+    scriptVersion: "edited-cloud",
+    scriptText,
+  });
+  catalog.list.mockResolvedValue([
+    {
+      id: "g10-clip",
+      grade: 10,
+      unit: 1,
+      lesson_id: "g10-writing",
+      section: "writing",
+      segment_order: 1,
+      script_hash: hash,
+      script_version: "v1",
+      source: "classroom",
+      pilot: false,
+    },
+  ]);
+  mocks.version.mockResolvedValueOnce(null).mockResolvedValueOnce({
+    clip_id: "g10-clip",
+    script_hash: hash,
+    script_version: entry.scriptVersion,
+    status: "approved",
+    storage_path: `grade-10/unit-01/writing/${id}/audio.mp3`,
+    bytes: entry.bytes,
+    script_text: scriptText,
+  });
+  expect(await restoreAudio(request, id, true)).toEqual([{ file: "clip.mp3", status: "Imported" }]);
+  expect(mocks.upsert).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      provider: "voxcpm2_cloud",
+      model: "OpenBMB VoxCPM2",
+      script_text: scriptText,
+    }),
+    expect.anything(),
+  );
+});

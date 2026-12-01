@@ -1,3 +1,4 @@
+import { VOX_CLOUD_MODEL, VOX_CLOUD_PROVIDER } from "./vox-cloud-settings";
 import { z } from "zod";
 import { audioCatalog, canEditAudioScript } from "./catalog.server";
 import { inspectMp3 } from "./codec.server";
@@ -19,9 +20,9 @@ const manifestSchema = z.object({
         scriptVersion: z.string().max(150),
         scriptText: z.string().min(1).max(3500).nullable().optional(),
         versionId: z.string().uuid(),
-        voice: z.enum(["Puck", "VoxCPM2 Burmese Teacher", "Uploaded MP3"]),
-        provider: z.enum(["voxcpm2_local", "manual_upload"]).optional(),
-        model: z.literal("VoxCPM2-Q8_0").optional(),
+        voice: z.enum(["Puck", "VoxCPM2 Burmese Teacher", "Uploaded MP3", "VoxCPM2 Cloud API"]),
+        provider: z.enum(["voxcpm2_local", "manual_upload", VOX_CLOUD_PROVIDER]).optional(),
+        model: z.enum(["VoxCPM2-Q8_0", VOX_CLOUD_MODEL]).optional(),
         bytes: z.number().int().positive(),
       }),
     )
@@ -80,6 +81,7 @@ export async function restoreAudio(request: Request, userId: string, apply: bool
       (c) =>
         (c.pilot ||
           entry.provider === "manual_upload" ||
+          entry.provider === VOX_CLOUD_PROVIDER ||
           (entry.voice === "VoxCPM2 Burmese Teacher" && entry.provider === "voxcpm2_local")) &&
         c.grade === entry.grade &&
         c.unit === entry.unit &&
@@ -102,7 +104,9 @@ export async function restoreAudio(request: Request, userId: string, apply: bool
     report.push(result);
     if (
       (entry.voice === "VoxCPM2 Burmese Teacher") !== (entry.provider === "voxcpm2_local") ||
-      (entry.provider === "voxcpm2_local") !== Boolean(entry.model) ||
+      (entry.provider === "voxcpm2_local") !== (entry.model === "VoxCPM2-Q8_0") ||
+      (entry.voice === "VoxCPM2 Cloud API") !== (entry.provider === VOX_CLOUD_PROVIDER) ||
+      (entry.provider === VOX_CLOUD_PROVIDER) !== (entry.model === VOX_CLOUD_MODEL) ||
       (entry.voice === "Uploaded MP3") !== (entry.provider === "manual_upload")
     ) {
       result.status = "Backup voice and provider do not match";

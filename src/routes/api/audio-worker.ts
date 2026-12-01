@@ -17,6 +17,17 @@ export const Route = createFileRoute("/api/audio-worker")({
           right = new TextEncoder().encode(`Bearer ${secret}`);
         if (left.length !== right.length || !timingSafeEqual(left, right))
           return Response.json({ error: "Unauthorized" }, { status: 401 });
+        if (new URL(request.url).searchParams.get("engine") === "voxcpm2_cloud") {
+          const { voxCloudEnabled } =
+            await import("@/lib/permanent-audio/vox-cloud-profile.server");
+          if (!voxCloudEnabled())
+            return Response.json({ error: "VoxCPM2 Cloud API is disabled" }, { status: 503 });
+          return Response.json(
+            await (
+              await import("@/lib/permanent-audio/vox-cloud-worker.server")
+            ).workOneVoxCloudJob(),
+          );
+        }
         return Response.json(
           await (await import("@/lib/permanent-audio/worker.server")).workOneAudioJob(),
         );
