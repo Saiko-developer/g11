@@ -356,3 +356,61 @@ it("compares a selected MP3 with the saved clip script and requires confirmation
     objectUrl.unstubAllGlobals();
   }
 });
+
+it("combines multiple MP3s in the reviewed order and submits one pending version", async () => {
+  const join = vi.fn(async () => new Blob(["joined"], { type: "audio/mpeg" }));
+  vi.doMock("@/lib/permanent-audio/join-mp3.client", () => ({ joinMp3Parts: join }));
+  class PreviewURL extends URL {
+    static createObjectURL = vi.fn(() => "blob:preview");
+    static revokeObjectURL = vi.fn();
+  }
+  vi.stubGlobal("URL", PreviewURL);
+  let transcriptions = 0;
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/api/transcribe")
+      return Response.json({ text: ++transcriptions === 1 ? "Part two" : "Part one" });
+    if (String(url).includes("mp3=import")) {
+      return Response.json(
+        init?.method === "POST"
+          ? { versionId: "uploaded" }
+          : { script: "Part one, part two", fingerprint: "expected" },
+      );
+    }
+    return Response.json(data);
+  });
+  try {
+    render(<AudioManager />);
+    fireEvent.click(await screen.findByRole("button", { name: "All (1)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Upload MP3" }));
+    const input = await screen.findByLabelText<HTMLInputElement>(/MP3 files/);
+    expect(input.multiple).toBe(true);
+    const first = new File(["one"], "clip-2.mp3", { type: "audio/mpeg" });
+    const second = new File(["two"], "clip-10.mp3", { type: "audio/mpeg" });
+    fireEvent.change(input, { target: { files: [second, first] } });
+    const list = screen.getByRole("list", { name: "MP3 playback order" });
+    expect(within(list).getAllByRole("listitem")[0].textContent).toContain("clip-2.mp3");
+    const confirm = screen.getByRole("checkbox", { name: /I listened and confirmed/ });
+    fireEvent.click(confirm);
+    fireEvent.click(screen.getByRole("button", { name: "Move part 2 up" }));
+    expect(confirm).not.toBeChecked();
+    expect(within(list).getAllByRole("listitem")[0].textContent).toContain("clip-10.mp3");
+    fireEvent.click(screen.getByRole("button", { name: /Compare transcript/ }));
+    await screen.findByText("Part two Part one", { exact: false });
+    expect(transcriptions).toBe(2);
+    fireEvent.click(confirm);
+    fireEvent.click(screen.getByRole("button", { name: "Upload for review" }));
+    await screen.findByText("MP3 uploaded and ready for review");
+    expect(join).toHaveBeenCalledWith([second, first]);
+    const uploads = fetcher.mock.calls.filter(
+      ([url, request]) => String(url).includes("mp3=import") && request?.method === "POST",
+    );
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0][1]).toMatchObject({
+      body: await join.mock.results[0].value,
+      headers: { "Content-Type": "audio/mpeg", "X-Audio-Script-Reviewed": "expected" },
+    });
+  } finally {
+    vi.doUnmock("@/lib/permanent-audio/join-mp3.client");
+    vi.unstubAllGlobals();
+  }
+});

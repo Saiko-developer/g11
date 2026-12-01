@@ -1,8 +1,33 @@
+import { createClientOnlyFn } from "@tanstack/react-start";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MAX_MP3_UPLOAD_BYTES } from "@/lib/permanent-audio/types";
 
 type ScriptSnapshot = { script: string; fingerprint: string };
+type AudioPart = { id: number; file: File };
+
+const combineParts = createClientOnlyFn(async (files: File[]) => {
+  const { joinMp3Parts } = await import("@/lib/permanent-audio/join-mp3.client");
+  return joinMp3Parts(files);
+});
+
+function PartPreview({ file, number }: { file: File; number: number }) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url ? (
+    <audio
+      className="w-full"
+      controls
+      preload="none"
+      src={url}
+      aria-label={`Preview part ${number}`}
+    />
+  ) : null;
+}
 
 function comparisonText(text: string) {
   return text
@@ -27,8 +52,7 @@ export function AudioMp3Upload({
   const inputId = useId();
   const path = `/api/audio-manager?mp3=import&clip=${encodeURIComponent(clipId)}`;
   const [expected, setExpected] = useState<ScriptSnapshot>();
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState("");
+  const [parts, setParts] = useState<AudioPart[]>([]);
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -46,33 +70,45 @@ export function AudioMp3Upload({
     return () => controller.abort();
   }, [path, requestJson]);
 
-  useEffect(() => {
-    if (!file) {
-      setPreview("");
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  const updateParts = (next: AudioPart[]) => {
+    setParts(next);
+    setTranscript("");
+    setConfirmed(false);
+    setError("");
+  };
+
+  const movePart = (from: number, to: number) => {
+    const reordered = [...parts];
+    [reordered[from], reordered[to]] = [reordered[to], reordered[from]];
+    updateParts(reordered);
+  };
 
   const compare = async () => {
-    if (!file) return;
+    if (!parts.length) return;
     setBusy("compare");
     setError("");
     setTranscript("");
     setConfirmed(false);
     try {
-      const form = new FormData();
-      form.set("file", new File([file], "recording.mp3", { type: "audio/mpeg" }));
-      form.set("grade", String(grade));
-      form.set("language", "my");
-      const response = await fetch("/api/transcribe", { method: "POST", body: form });
-      if (!response.ok) throw Error("Transcript unavailable. Listen and compare with the script.");
-      const { text } = (await response.json()) as { text?: string };
-      if (!text?.trim())
-        throw Error("No speech was recognized. Listen and compare with the script.");
-      setTranscript(text);
+      const transcripts: string[] = [];
+      for (const [index, { file }] of parts.entries()) {
+        const form = new FormData();
+        form.set("file", new File([file], "recording.mp3", { type: "audio/mpeg" }));
+        form.set("grade", String(grade));
+        form.set("language", "my");
+        const response = await fetch("/api/transcribe", { method: "POST", body: form });
+        if (!response.ok)
+          throw Error(
+            `Transcript unavailable for part ${index + 1}. Listen and compare with the script.`,
+          );
+        const { text } = (await response.json()) as { text?: string };
+        if (!text?.trim())
+          throw Error(
+            `No speech was recognized in part ${index + 1}. Listen and compare with the script.`,
+          );
+        transcripts.push(text);
+      }
+      setTranscript(transcripts.join("\n\n"));
     } catch (error) {
       setError(error instanceof Error ? error.message : "Transcript unavailable");
     } finally {
@@ -81,14 +117,18 @@ export function AudioMp3Upload({
   };
 
   const upload = async () => {
-    if (!file || !expected || !confirmed) return;
+    if (!parts.length || !expected || !confirmed) return;
     setBusy("upload");
     setError("");
     try {
+      let body: Blob = parts[0].file;
+      if (parts.length > 1) {
+        body = await combineParts(parts.map(({ file }) => file));
+      }
       await requestJson(path, {
         method: "POST",
         headers: { "Content-Type": "audio/mpeg", "X-Audio-Script-Reviewed": expected.fingerprint },
-        body: file,
+        body,
       });
       await onUploaded();
     } catch (error) {
@@ -128,36 +168,95 @@ export function AudioMp3Upload({
             </p>
           )}
           <label htmlFor={inputId} className="mt-3 block font-medium">
-            MP3 file (up to 8 MB)
+            MP3 files (up to 8 MB total)
           </label>
           <input
             id={inputId}
             className="mt-1 block max-w-full"
             type="file"
             accept=".mp3,audio/mpeg"
+            multiple
             disabled={busy !== null}
             onChange={(event) => {
-              const chosen = event.currentTarget.files?.[0] ?? null;
-              const valid =
-                chosen &&
-                (chosen.type === "audio/mpeg" || /\.mp3$/i.test(chosen.name)) &&
-                chosen.size > 0 &&
-                chosen.size <= MAX_MP3_UPLOAD_BYTES;
-              setFile(valid ? chosen : null);
-              setError(chosen && !valid ? "Choose an MP3 file up to 8 MB" : "");
-              setTranscript("");
+              const chosen = Array.from(event.currentTarget.files ?? []);
+              event.currentTarget.value = "";
+              if (!chosen.length) return;
               setConfirmed(false);
+              if (
+                chosen.some(
+                  (file) =>
+                    (!/\.mp3$/i.test(file.name) && file.type !== "audio/mpeg") || !file.size,
+                )
+              ) {
+                setError("Choose complete MP3 files.");
+                return;
+              }
+
+              const nextId = Math.max(0, ...parts.map(({ id }) => id)) + 1;
+              const ordered = chosen
+                .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+                .map((file, index) => ({ id: nextId + index, file }));
+              const next = [...parts, ...ordered];
+              if (next.reduce((total, { file }) => total + file.size, 0) > MAX_MP3_UPLOAD_BYTES) {
+                setError("MP3 files can be up to 8 MB in total.");
+                return;
+              }
+              updateParts(next);
             }}
           />
-          {preview && file && (
-            <audio
-              className="mt-3 w-full"
-              controls
-              src={preview}
-              aria-label="Preview selected MP3"
-            />
+          {parts.length > 1 && (
+            <p className="mt-2 text-muted-foreground">
+              Parts play from top to bottom and are combined into one MP3 for review.
+            </p>
           )}
-          {file && (
+          {!!parts.length && (
+            <ol className="mt-3 space-y-2" aria-label="MP3 playback order">
+              {parts.map(({ id, file }, index) => (
+                <li key={id} className="space-y-2 rounded-md border p-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="min-w-0 break-all">
+                      {index + 1}. {file.name}
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {parts.length > 1 && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy !== null || index === 0}
+                            aria-label={`Move part ${index + 1} up`}
+                            onClick={() => movePart(index, index - 1)}
+                          >
+                            Up
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy !== null || index === parts.length - 1}
+                            aria-label={`Move part ${index + 1} down`}
+                            onClick={() => movePart(index, index + 1)}
+                          >
+                            Down
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy !== null}
+                        aria-label={`Remove part ${index + 1}`}
+                        onClick={() => updateParts(parts.filter((part) => part.id !== id))}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
+                  <PartPreview file={file} number={index + 1} />
+                </li>
+              ))}
+            </ol>
+          )}
+          {!!parts.length && (
             <>
               <Button
                 className="mt-3"
@@ -166,7 +265,9 @@ export function AudioMp3Upload({
                 disabled={busy !== null}
                 onClick={() => void compare()}
               >
-                {busy === "compare" ? "Comparing…" : "Compare transcript (may use AI credits)"}
+                {busy === "compare"
+                  ? "Comparing…"
+                  : "Compare transcript (may use AI credits per part)"}
               </Button>
               <label className="mt-3 flex items-start gap-2">
                 <input
@@ -176,7 +277,7 @@ export function AudioMp3Upload({
                   disabled={busy !== null}
                   onChange={(event) => setConfirmed(event.currentTarget.checked)}
                 />
-                I listened and confirmed this recording matches the saved script.
+                I listened and confirmed the audio matches the saved script in this order.
               </label>
             </>
           )}
@@ -192,10 +293,10 @@ export function AudioMp3Upload({
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           size="sm"
-          disabled={!file || !confirmed || busy !== null}
+          disabled={!parts.length || !confirmed || busy !== null}
           onClick={() => void upload()}
         >
-          {busy === "upload" ? "Uploading…" : "Upload for review"}
+          {busy === "upload" ? "Preparing and uploading…" : "Upload for review"}
         </Button>
         <Button size="sm" variant="outline" disabled={busy !== null} onClick={onCancel}>
           Close upload
