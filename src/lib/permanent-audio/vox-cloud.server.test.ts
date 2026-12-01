@@ -1,7 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { generateVoxCloudAudio, uploadVoxReference } from "./vox-cloud-api.server";
+import {
+  generateVoxCloudAudio,
+  uploadVoxReference,
+  VoxCloudLengthError,
+} from "./vox-cloud-api.server";
 import { decodeVoxAudio, encodeVoxAudio, pitchPreservingSpeed } from "./vox-cloud-audio.server";
-import { prepareVoxCloudScript, voxCloudScriptParts } from "./vox-cloud-script";
+import {
+  prepareVoxCloudScript,
+  splitVoxCloudPart,
+  voxCloudNeedsShorterPart,
+  voxCloudScriptParts,
+} from "./vox-cloud-script";
 import { inspectMp3 } from "./inspect-mp3";
 import { syntheticWav } from "./test-wav";
 
@@ -48,7 +57,7 @@ it("uses all eight Gradio arguments, secure server auth and same-Space audio dow
   expect(
     fetcher.mock.calls.every(
       ([, options]) =>
-        options?.redirect === "error" &&
+        options?.redirect === "manual" &&
         new Headers(options.headers).get("Authorization") === "Bearer test-token",
     ),
   ).toBe(true);
@@ -83,7 +92,7 @@ it("rejects an unexpected audio origin and distinguishes explicit busy from ambi
     .mockResolvedValueOnce(Response.json({ event_id: "ticket" }))
     .mockRejectedValueOnce(new Error("network failure"));
   await expect(generateVoxCloudAudio(sample, "Voice", null, signal())).rejects.toThrow(
-    "network failure",
+    "connection failed during queue lookup",
   );
   expect(mocked.mock.calls.length).toBe(7);
 });
@@ -123,4 +132,28 @@ it("preserves tone frequency when changing speed and inserts the selected gap in
   );
   expect(inspectMp3(out).duration).toBeGreaterThan(2.49);
   expect(inspectMp3(out).duration).toBeLessThan(2.65);
+});
+
+it("recognizes a definite Gradio token rejection while keeping other errors distinct", async () => {
+  vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(Response.json({ event_id: "ticket" }))
+    .mockResolvedValueOnce(
+      new Response(
+        'event: error\ndata: {"error":"This input is too long for the model to process: about 2300 tokens, but the limit is 2096."}\n\n',
+      ),
+    );
+  await expect(generateVoxCloudAudio(sample, "Voice", null, signal())).rejects.toBeInstanceOf(
+    VoxCloudLengthError,
+  );
+});
+
+it("uses a smaller token budget for Burmese and keeps all characters across a split", () => {
+  const text = "ဒီနေ့အင်္ဂလိပ်စာကိုအတူတူလေ့လာကြမယ်နော်။".repeat(16);
+  const part = { text, sentenceEnd: true };
+  expect(voxCloudNeedsShorterPart(part)).toBe(true);
+  const children = splitVoxCloudPart(part)!;
+  expect(children.map((child) => child.text).join("")).toBe(text);
+  expect(children.every((child) => !voxCloudNeedsShorterPart(child) && child.sentenceEnd)).toBe(
+    true,
+  );
 });

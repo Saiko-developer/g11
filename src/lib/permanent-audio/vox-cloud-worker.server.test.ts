@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { workOneVoxCloudJob } from "./vox-cloud-worker.server";
-import { VoxCloudError } from "./vox-cloud-api.server";
+import { VoxCloudError, VoxCloudLengthError } from "./vox-cloud-api.server";
 import { syntheticWav } from "./test-wav";
 
 const mock = vi.hoisted(() => ({
@@ -8,6 +8,8 @@ const mock = vi.hoisted(() => ({
   stored: vi.fn(),
   upload: vi.fn(),
   generate: vi.fn(),
+  event: vi.fn(),
+  splitRows: vi.fn(),
 }));
 vi.mock("./catalog.server", () => ({
   audioCatalog: async () => [
@@ -23,8 +25,11 @@ vi.mock("./store.server", () => ({
     script_hash: "hash",
     script_text: "သိမ်းထားသော စာသား။ [V-ing] ကို ဖတ်ပါ။",
   }),
-  event: async () => undefined,
-  audioDb: () => ({ storage: { from: () => ({ remove: async () => ({ error: null }) }) } }),
+  event: mock.event,
+  audioDb: () => ({
+    from: () => ({ select: () => ({ eq: () => ({ eq: mock.splitRows }) }) }),
+    storage: { from: () => ({ remove: async () => ({ error: null }) }) },
+  }),
 }));
 vi.mock(import("./vox-cloud-api.server"), async (original) => ({
   ...(await original()),
@@ -32,6 +37,8 @@ vi.mock(import("./vox-cloud-api.server"), async (original) => ({
 }));
 beforeEach(() => {
   vi.resetAllMocks();
+  mock.event.mockResolvedValue(undefined);
+  mock.splitRows.mockResolvedValue({ data: [] });
   mock.rpc.mockImplementation(async (name) =>
     name === "lesson_mp3_vox_cloud_claim"
       ? [
@@ -100,4 +107,42 @@ it("reuses stored audio on Resume without opening a cloud request", async () => 
   );
   await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "pending" });
   expect(mock.generate).not.toHaveBeenCalled();
+});
+
+it("splits a provider-rejected part, remembers that split, and reuses saved children", async () => {
+  let attempts = 1;
+  mock.rpc.mockImplementation(async (name) =>
+    name === "lesson_mp3_vox_cloud_claim"
+      ? [
+          {
+            id: "job",
+            clip_id: "clip",
+            version_id: "version",
+            token: "fence",
+            attempts,
+            allow_generation: true,
+          },
+        ]
+      : true,
+  );
+  const cached = new Map<string, Uint8Array>();
+  mock.stored.mockImplementation(async (path) => cached.get(path));
+  mock.upload.mockImplementation(async (path, bytes) => {
+    cached.set(path, bytes);
+  });
+  mock.generate
+    .mockRejectedValueOnce(new VoxCloudLengthError("too long"))
+    .mockResolvedValueOnce(syntheticWav())
+    .mockRejectedValueOnce(new Error("network failure"));
+  await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "failed" });
+  const detail = mock.event.mock.calls.find(([, kind]) => kind === "vox_cloud_split")?.[2];
+  expect(detail).toMatch(/\/0$/);
+  expect([...cached.keys()][0]).toMatch(/part-0-0.wav$/);
+
+  attempts++;
+  mock.splitRows.mockResolvedValue({ data: [{ detail }] });
+  mock.generate.mockClear().mockResolvedValueOnce(syntheticWav());
+  await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "pending" });
+  expect(mock.generate).toHaveBeenCalledTimes(1);
+  expect(mock.generate.mock.calls[0][0]).toContain("Verb plus I N G");
 });

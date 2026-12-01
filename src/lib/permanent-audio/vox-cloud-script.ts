@@ -62,10 +62,12 @@ export function prepareVoxCloudScript(script: string) {
     .trim();
 }
 
+export type VoxCloudPart = { text: string; sentenceEnd: boolean };
+
 export function voxCloudScriptParts(script: string) {
   const text = prepareVoxCloudScript(script);
   const limit = 680; // Leaves room under the Space's source-documented 1,200-character limit.
-  const parts: { text: string; sentenceEnd: boolean }[] = [];
+  const parts: VoxCloudPart[] = [];
   let remaining = text;
   while (remaining.length > limit) {
     const window = remaining.slice(0, limit);
@@ -83,7 +85,49 @@ export function voxCloudScriptParts(script: string) {
     remaining = remaining.slice(cut).trim();
   }
   if (remaining) parts.push({ text: remaining, sentenceEnd: true });
-  if (!parts.length || parts.length > 12)
-    throw Error("Split this long teaching script into shorter Audio Manager clips.");
+  if (!parts.length) throw Error("The teaching script has no text to synthesize.");
   return parts;
+}
+
+// The public Space also enforces a token budget. Myanmar characters are
+// heavier than Latin text and a reference clip uses up to 315 audio tokens.
+export function voxCloudNeedsShorterPart(part: VoxCloudPart) {
+  let estimate = 0;
+  for (const character of part.text) {
+    const code = character.codePointAt(0)!;
+    estimate +=
+      code < 128
+        ? 0.35
+        : (code >= 0x1000 && code <= 0x109f) ||
+            (code >= 0xa9e0 && code <= 0xa9ff) ||
+            (code >= 0xaa60 && code <= 0xaa7f)
+          ? 3.25
+          : 1.4;
+  }
+  return estimate > 1200;
+}
+
+export function splitVoxCloudPart(part: VoxCloudPart): [VoxCloudPart, VoxCloudPart] | null {
+  const { text } = part;
+  const middle = Math.floor(text.length / 2);
+  const low = Math.max(1, Math.floor(text.length * 0.3));
+  const high = Math.ceil(text.length * 0.7);
+  const closest = (boundaries: number[]) =>
+    boundaries
+      .filter((index) => index >= low && index <= high && index < text.length)
+      .sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle))[0];
+  const atSentence = closest(
+    [...text.matchAll(sentence)].map((match) => match.index + match[0].length),
+  );
+  const words = new Intl.Segmenter("my", { granularity: "word" }).segment(text);
+  const graphemes = new Intl.Segmenter("my", { granularity: "grapheme" }).segment(text);
+  const at =
+    atSentence ??
+    closest([...words].map((word) => word.index)) ??
+    graphemes.containing(middle)?.index;
+  if (!at || !text.slice(0, at).trim() || !text.slice(at).trim()) return null;
+  return [
+    { text: text.slice(0, at).trim(), sentenceEnd: at === atSentence },
+    { text: text.slice(at).trim(), sentenceEnd: part.sentenceEnd },
+  ];
 }

@@ -11,37 +11,69 @@ export class VoxCloudError extends Error {
   }
 }
 
+export class VoxCloudLengthError extends VoxCloudError {}
+
 export async function readAudioBytes(source: Request | Response, limit: number) {
   if (!source.body) throw Error("Audio response is empty");
+  const reader = source.body.getReader();
   let size = 0;
-  const stream = source.body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        size += chunk.byteLength;
-        if (size > limit) throw Error("Audio exceeds the allowed size");
-        controller.enqueue(chunk);
-      },
-    }),
-  );
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const chunks: Uint8Array[] = [];
+  try {
+    while (true) {
+      const next = await reader.read();
+      if (next.done) break;
+      size += next.value.byteLength;
+      if (size > limit) throw Error("Audio exceeds the allowed size");
+      chunks.push(next.value);
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
 }
 
-function spaceFetch(path: string, signal: AbortSignal, init: RequestInit = {}) {
+async function spaceFetch(
+  path: string,
+  phase: string,
+  signal: AbortSignal,
+  init: RequestInit = {},
+) {
   const headers = new Headers(init.headers);
   const token = process.env.HF_TOKEN?.trim();
   if (token) headers.set("Authorization", "Bearer " + token);
-  return fetch(API + path, { ...init, headers, signal, redirect: "error" });
+  try {
+    return await fetch(API + path, { ...init, headers, signal, redirect: "manual" });
+  } catch {
+    throw new VoxCloudError(
+      signal.aborted
+        ? `VoxCPM2 timed out during ${phase}. Resume checks stored audio.`
+        : `VoxCPM2 connection failed during ${phase}. Resume checks stored audio.`,
+    );
+  }
+}
+
+function lengthRejection(message: string) {
+  return /target text is too long|input is too long for the model|exceed(?:s|ed)? (?:the )?(?:character|token) limit|目标文本过长|输入超出模型处理上限/i.test(
+    message,
+  );
 }
 
 async function readEvents(response: Response) {
   if (!response.body) throw new VoxCloudError("VoxCPM2 returned no queue events.");
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
   let buffer = "";
   try {
     while (true) {
       const next = await reader.read();
       if (next.done) throw new VoxCloudError("VoxCPM2 ended the queue without returning audio.");
-      buffer += next.value;
+      buffer += decoder.decode(next.value, { stream: true });
       if (buffer.length > 65536)
         throw new VoxCloudError("VoxCPM2 returned an invalid queue response.");
       let boundary: RegExpExecArray | null;
@@ -56,6 +88,8 @@ async function readEvents(response: Response) {
           .map((line) => line.slice(5).trimStart())
           .join("\n");
         if (kind === "error") {
+          if (lengthRejection(data))
+            throw new VoxCloudLengthError("VoxCPM2 rejected the input length.");
           if (
             /backend is busy|queue is full|too many requests|already have a generation/i.test(data)
           )
@@ -79,6 +113,11 @@ async function readEvents(response: Response) {
         return url.slice(API.length);
       }
     }
+  } catch (error) {
+    if (error instanceof VoxCloudError) throw error;
+    throw new VoxCloudError(
+      "VoxCPM2 lost the queue response after accepting a request. Resume checks stored audio.",
+    );
   } finally {
     await reader.cancel().catch(() => undefined);
   }
@@ -92,7 +131,10 @@ export async function uploadVoxReference(
   const form = new FormData();
   const contentType = format === "wav" ? "audio/wav" : "audio/mpeg";
   form.set("files", new Blob([bytes], { type: contentType }), "reference." + format);
-  const response = await spaceFetch("/upload", signal, { method: "POST", body: form });
+  const response = await spaceFetch("/upload", "reference upload", signal, {
+    method: "POST",
+    body: form,
+  });
   if (!response.ok)
     throw new VoxCloudError("VoxCPM2 could not accept the selected reference audio.");
   const paths: unknown = await response.json();
@@ -108,7 +150,7 @@ export async function generateVoxCloudAudio(
   reference: Awaited<ReturnType<typeof uploadVoxReference>> | null,
   signal: AbortSignal,
 ) {
-  const request = await spaceFetch("/call/v2/generate", signal, {
+  const request = await spaceFetch("/call/v2/generate", "submission", signal, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -123,6 +165,12 @@ export async function generateVoxCloudAudio(
     }),
   });
   if (!request.ok) {
+    if (request.status === 413) throw new VoxCloudLengthError("VoxCPM2 rejected the input length.");
+    if (request.status === 400 || request.status === 422) {
+      const message = await readAudioBytes(request, 65536).catch(() => null);
+      if (message && lengthRejection(new TextDecoder().decode(message)))
+        throw new VoxCloudLengthError("VoxCPM2 rejected the input length.");
+    }
     if (request.status === 429) {
       const value = request.headers.get("Retry-After");
       const seconds =
@@ -143,14 +191,20 @@ export async function generateVoxCloudAudio(
       request.status >= 500 ? 30 : 0,
     );
   }
-  const { event_id: id } = (await request.json()) as { event_id?: string };
-  if (!id || !/^[a-zA-Z0-9_-]{1,128}$/.test(id))
+  const ticket: unknown = await request.json().catch(() => null);
+  const id =
+    typeof ticket === "object" && ticket ? (ticket as { event_id?: string }).event_id : undefined;
+  if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(id))
     throw new VoxCloudError("VoxCPM2 returned an invalid queue ticket.");
 
   // Once accepted, never repeat the POST after a transport error or timeout.
-  const events = await spaceFetch("/call/generate/" + id, signal);
+  const events = await spaceFetch("/call/generate/" + id, "queue lookup", signal);
   if (!events.ok) throw new VoxCloudError(`VoxCPM2 queue failed (HTTP ${events.status}).`);
-  const audio = await spaceFetch(await readEvents(events), signal);
+  const audio = await spaceFetch(await readEvents(events), "audio download", signal);
   if (!audio.ok) throw new VoxCloudError(`VoxCPM2 audio download failed (HTTP ${audio.status}).`);
-  return readAudioBytes(audio, 4 * 1024 * 1024);
+  try {
+    return await readAudioBytes(audio, 4 * 1024 * 1024);
+  } catch {
+    throw new VoxCloudError("VoxCPM2 audio download was interrupted or exceeded the size limit.");
+  }
 }
