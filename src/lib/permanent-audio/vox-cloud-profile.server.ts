@@ -20,6 +20,25 @@ export async function voxCloudEnabled() {
     .maybeSingle();
   return !error && voxCloudConfigured(data?.vox_cloud_settings);
 }
+export async function voxCloudDailyRequestLimit(): Promise<number | null> {
+  const { data, error } = await audioDb()
+    .from("lesson_mp3_control")
+    .select("vox_cloud_settings")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error || !data) throw Error("VoxCPM2 Cloud could not load its request limit.");
+
+  const projectLimit: unknown = data.vox_cloud_settings?.dailyRequestLimit;
+  const fallback = Number(process.env.AUDIO_VOXCPM2_CLOUD_DAILY_REQUESTS?.trim() || 12);
+  const configured =
+    typeof projectLimit === "number" && Number.isInteger(projectLimit) && projectLimit >= 0
+      ? projectLimit
+      : fallback;
+  if (!Number.isInteger(configured) || configured < 0) return 12;
+  // A SQL null skips the cap in the existing RPC and still records the request.
+  return configured === 0 ? null : Math.min(100, configured);
+}
+
 export const voxCloudProfileSchema = z.object({
   instruction: z.string().trim().min(1).max(400),
   speed: z.number().min(0.8).max(1.2),

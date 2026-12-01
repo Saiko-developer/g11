@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   saveVoxCloudProfile,
   voxCloudConfigured,
+  voxCloudDailyRequestLimit,
   voxCloudEnabled,
   voxCloudProfile,
 } from "./vox-cloud-profile.server";
@@ -49,4 +50,16 @@ it("preserves the stored switch when an admin saves voice settings", async () =>
   await saveVoxCloudProfile(next);
   expect(mocks.update).toHaveBeenCalledWith({ vox_cloud_settings: { ...next, enabled: true } });
   expect(mocks.matchEnabled).toHaveBeenCalledWith("vox_cloud_settings->>enabled", "true");
+});
+
+it("lets the project suspend or restore the daily cap without bypassing request tracking", async () => {
+  vi.stubEnv("AUDIO_VOXCPM2_CLOUD_DAILY_REQUESTS", "12");
+  mocks.from.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle: mocks.read }) }) });
+  mocks.read
+    .mockResolvedValueOnce({ data: { vox_cloud_settings: { dailyRequestLimit: 0 } } })
+    .mockResolvedValueOnce({ data: { vox_cloud_settings: { dailyRequestLimit: 18 } } })
+    .mockResolvedValueOnce({ data: { vox_cloud_settings: {} } });
+  await expect(voxCloudDailyRequestLimit()).resolves.toBeNull();
+  await expect(voxCloudDailyRequestLimit()).resolves.toBe(18);
+  await expect(voxCloudDailyRequestLimit()).resolves.toBe(12);
 });

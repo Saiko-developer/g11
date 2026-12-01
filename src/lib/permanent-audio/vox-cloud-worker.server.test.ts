@@ -27,7 +27,14 @@ vi.mock("./store.server", () => ({
   }),
   event: mock.event,
   audioDb: () => ({
-    from: () => ({ select: () => ({ eq: () => ({ eq: mock.splitRows }) }) }),
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          eq: mock.splitRows,
+          maybeSingle: async () => ({ data: { vox_cloud_settings: { dailyRequestLimit: 0 } } }),
+        }),
+      }),
+    }),
     storage: { from: () => ({ remove: async () => ({ error: null }) }) },
   }),
 }));
@@ -64,6 +71,11 @@ it("retries a definite busy response, uses the latest script and writes one pend
   await vi.runAllTimersAsync();
   await expect(result).resolves.toMatchObject({ state: "pending", version: "version" });
   expect(mock.generate).toHaveBeenCalledTimes(2);
+  expect(mock.rpc).toHaveBeenCalledWith("lesson_mp3_vox_cloud_reserve", {
+    p_job: "job",
+    p_token: "fence",
+    p_daily: null,
+  });
   expect(mock.generate.mock.calls[0][0]).toContain("သိမ်းထားသော စာသား။ Verb plus I N G");
   expect(mock.upload.mock.calls.filter(([, , type]) => type === "audio/mpeg")).toHaveLength(1);
   expect(mock.rpc).toHaveBeenLastCalledWith(

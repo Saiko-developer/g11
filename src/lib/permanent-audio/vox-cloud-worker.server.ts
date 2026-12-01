@@ -10,7 +10,11 @@ import {
   VoxCloudLengthError,
 } from "./vox-cloud-api.server";
 import { decodeVoxAudio, encodeVoxAudio, pitchPreservingSpeed } from "./vox-cloud-audio.server";
-import { readVoxReference, voxCloudProfile } from "./vox-cloud-profile.server";
+import {
+  readVoxReference,
+  voxCloudDailyRequestLimit,
+  voxCloudProfile,
+} from "./vox-cloud-profile.server";
 import {
   splitVoxCloudPart,
   voxCloudNeedsShorterPart,
@@ -52,11 +56,7 @@ export async function workOneVoxCloudJob(clips?: string[]) {
       let outputSamples = 0;
       const rendered: { samples: Int16Array; sentenceEnd: boolean }[] = [];
       let reference: Awaited<ReturnType<typeof uploadVoxReference>> | null = null;
-      const configuredLimit = Number(process.env.AUDIO_VOXCPM2_CLOUD_DAILY_REQUESTS ?? 12);
-      const daily =
-        Number.isInteger(configuredLimit) && configuredLimit > 0
-          ? Math.min(100, configuredLimit)
-          : 12;
+      let dailyLimit: number | null | undefined;
 
       const splits = new Set<string>();
       if (job.attempts > 1) {
@@ -121,11 +121,19 @@ export async function workOneVoxCloudJob(clips?: string[]) {
             );
           }
           stage = "submitting a script part to Hugging Face";
+          if (dailyLimit === undefined) dailyLimit = await voxCloudDailyRequestLimit();
           let rejectedForLength = false;
           for (let attempt = 0; ; attempt++) {
-            if (!(await rpc<boolean>("lesson_mp3_vox_cloud_reserve", { ...args, p_daily: daily })))
+            if (
+              !(await rpc<boolean>("lesson_mp3_vox_cloud_reserve", {
+                ...args,
+                p_daily: dailyLimit,
+              }))
+            )
               throw Error(
-                "VoxCPM2 Cloud reached its configured daily request limit or the worker lease expired.",
+                dailyLimit === null
+                  ? "VoxCPM2 Cloud worker lease expired."
+                  : "VoxCPM2 Cloud reached its configured daily request limit or the worker lease expired.",
               );
             try {
               bytes = await generateVoxCloudAudio(
