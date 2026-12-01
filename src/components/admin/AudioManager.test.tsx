@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { AudioManager } from "./AudioManager";
 const data = {
@@ -453,4 +453,57 @@ it("selects VoxCPM2 Cloud, saves voice settings and processes only the cloud les
     engine: "voxcpm2_cloud",
     ids: ["pilot"],
   });
+});
+
+it("updates the cloud progress ring from real job progress independently of the clip status tab", async () => {
+  vi.useFakeTimers();
+  const response = (runningProgress: number, finished = false) => ({
+    ...data,
+    voxCloudEnabled: true,
+    clips: [
+      { id: "done", status: "pending", state: "complete", progress: 100, engine: "voxcpm2_cloud" },
+      {
+        id: "current",
+        status: finished ? "pending" : "generating",
+        state: finished ? "complete" : "running",
+        progress: runningProgress,
+        engine: "voxcpm2_cloud",
+      },
+      { id: "waiting", status: "queued", state: "queued", progress: 0, engine: "voxcpm2_cloud" },
+      { id: "other-provider", status: "queued", state: "queued", progress: 0, engine: "gemini" },
+    ].map((job, index) => ({
+      ...data.clips[0],
+      id: job.id,
+      segment_order: index + 1,
+      versions: [{ id: job.id, status: job.status }],
+      jobs: [{ version_id: job.id, state: job.state, progress: job.progress, engine: job.engine }],
+    })),
+  });
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => Response.json(response(50)));
+  try {
+    render(<AudioManager />);
+    await act(async () => {});
+    fireEvent.change(screen.getByLabelText("Voice provider"), {
+      target: { value: "voxcpm2_cloud" },
+    });
+    const panel = screen.getByRole("region", { name: "VoxCPM2 Cloud generation queue" });
+    const ring = within(panel).getByRole("progressbar");
+    expect(ring).toHaveAttribute("aria-valuenow", "50");
+    expect(panel).toHaveTextContent("1 complete · 2 left");
+    expect(panel).toHaveTextContent("Grade 11 · Unit 1 · Clip 2 · 50%");
+    expect(panel.querySelector('[class*="motion-safe:animate-spin"]')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Failed (0)" }));
+    fetcher.mockImplementation(async () => Response.json(response(100, true)));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
+    expect(ring).toHaveAttribute("aria-valuenow", "66");
+    expect(panel).toHaveTextContent("2 complete · 1 left");
+    expect(panel.querySelector('[class*="motion-safe:animate-spin"]')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

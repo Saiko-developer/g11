@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { VoxCloudSettings } from "./VoxCloudSettings";
 import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_PROVIDER } from "@/lib/permanent-audio/vox-cloud-settings";
+import { AudioQueueProgress } from "./AudioQueueProgress";
 import { AudioMp3Upload } from "./AudioMp3Upload";
 import { Button } from "@/components/ui/button";
 import {
@@ -77,6 +78,7 @@ export function AudioManager() {
     [editing, setEditing] = useState<string | null>(null),
     [script, setScript] = useState("");
   const [engine, setEngine] = useState<"gemini" | "voxcpm2" | typeof VOX_CLOUD_PROVIDER>("gemini");
+  const [processingProvider, setProcessingProvider] = useState<typeof engine | null>(null);
   const local = engine === "voxcpm2" && data?.localEnabled === true;
   const cloud = engine === VOX_CLOUD_PROVIDER && data?.voxCloudEnabled === true;
   const [uploadClip, setUploadClip] = useState<string | null>(null);
@@ -124,19 +126,21 @@ export function AudioManager() {
         ...(provider !== "gemini" ? { engine: provider } : {}),
       }),
     });
-  const refresh = async () => {
+  const refreshSequence = useRef(0);
+  const refresh = useCallback(async () => {
+    const requestId = ++refreshSequence.current;
     try {
-      setData(await requestJson("/api/audio-manager"));
+      const snapshot = await requestJson("/api/audio-manager");
+      if (requestId !== refreshSequence.current) return;
+      setData(snapshot);
       setError("");
     } catch (e) {
-      setError((e as Error).message);
+      if (requestId === refreshSequence.current) setError((e as Error).message);
     }
-  };
+  }, []);
   useEffect(() => {
     void refresh();
-    const timer = setInterval(() => void refresh(), 15000);
-    return () => clearInterval(timer);
-  }, []);
+  }, [refresh]);
   useEffect(
     () => () => {
       if (preview) URL.revokeObjectURL(preview);
@@ -228,6 +232,64 @@ export function AudioManager() {
     macQueueScope?.grade === selectedMacUnit?.grade &&
     macQueueScope?.unit === selectedMacUnit?.unit;
 
+  const progress = { completed: 0, queued: 0, running: 0, failed: 0, workDone: 0 };
+  let currentClip: string | undefined;
+  for (const clip of filtered) {
+    if (clip.removed_from_lesson) continue;
+    const latest = clip.versions[0];
+    const job = latest && clip.jobs.find((item) => item.version_id === latest.id);
+    if (!job || latest.audio_deleted_at) continue;
+    const provider =
+      job.engine ??
+      (latest.provider === VOX_CLOUD_PROVIDER
+        ? VOX_CLOUD_PROVIDER
+        : routeToMac(clip, job)
+          ? "voxcpm2"
+          : "gemini");
+    if (provider !== engine) continue;
+
+    const reported = Math.max(0, Math.min(99, Number(job.progress) || 0));
+    switch (job.state) {
+      case "complete":
+        if (latest.status === "pending" || latest.status === "approved") {
+          progress.completed++;
+          progress.workDone++;
+        } else {
+          progress.failed++;
+        }
+        break;
+      case "queued":
+        progress.queued++;
+        progress.workDone += reported / 100;
+        break;
+      case "running":
+        progress.running++;
+        progress.workDone += reported / 100;
+        currentClip ??= `Grade ${clip.grade} · Unit ${clip.unit} · Clip ${clip.segment_order}${reported ? ` · ${reported}%` : ""}`;
+        break;
+      case "failed":
+      case "interrupted":
+        progress.failed++;
+        progress.workDone += reported / 100;
+        break;
+    }
+  }
+  const processingQueue = processingProvider === engine;
+  const pollInterval = processingProvider || progress.running > 0 ? 4000 : 15000;
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      await refresh();
+      if (!stopped) timer = setTimeout(poll, pollInterval);
+    };
+    timer = setTimeout(poll, pollInterval);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [pollInterval, refresh]);
+
   const eligible = (clip: Clip) => local || cloud || clip.pilot;
   const canGenerate = (clip: Clip) =>
     eligible(clip) &&
@@ -245,6 +307,7 @@ export function AudioManager() {
       )
     )
       return;
+    setProcessingProvider(cloud ? VOX_CLOUD_PROVIDER : "gemini");
     setBusy(true);
     setError("");
     try {
@@ -277,6 +340,7 @@ export function AudioManager() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      setProcessingProvider(null);
       setBusy(false);
     }
   };
@@ -460,7 +524,7 @@ export function AudioManager() {
           {message}
         </p>
       )}
-      {busy && (
+      {busy && !processingQueue && (
         <div role="status" className="flex items-center gap-3 text-sm">
           <span className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           Processing audio action…
@@ -771,6 +835,12 @@ export function AudioManager() {
           Regenerate selected
         </Button>
       </div>
+      <AudioQueueProgress
+        provider={cloud ? "VoxCPM2 Cloud" : local ? "VoxCPM2 Local" : "Gemini"}
+        {...progress}
+        processing={processingQueue}
+        currentClip={currentClip}
+      />
       {data?.control?.blocked_until && Date.parse(data.control.blocked_until) > Date.now() && (
         <p className="rounded-lg border p-3 text-sm">
           Gemini generation paused until {new Date(data.control.blocked_until).toLocaleString()}.
