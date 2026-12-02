@@ -1,5 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { GrammarScriptView } from "@/components/lesson/GrammarScriptView";
+import { unit1Grammar } from "@/data/grade12/unit1-grammar";
 import core from "@/data/grade12/unit1-core.json";
 import {
   readingPhraseTranslations,
@@ -208,7 +210,7 @@ it("offers the shared oral and video sections for Grade 12 grammar", () => {
   expect(video.queryByRole("button")).not.toBeInTheDocument();
 });
 
-it("requests the authored Burmese narration when Oral Explanation opens", async () => {
+it("requests the Audio Manager clip when Oral Explanation opens", async () => {
   const fetchAudio = vi.fn().mockResolvedValue(new Response("Unavailable", { status: 503 }));
   vi.stubGlobal("fetch", fetchAudio);
   try {
@@ -220,11 +222,66 @@ it("requests the authored Burmese narration when Oral Explanation opens", async 
       "/api/tts",
       expect.objectContaining({
         method: "POST",
-        body: expect.stringContaining("လေးလံတဲ့ သေတ္တာ"),
+        body: JSON.stringify({ grade12Grammar: { lessonId: "grade12-unit1-can", index: 0 } }),
       }),
     );
   } finally {
     vi.unstubAllGlobals();
+  }
+});
+
+it("highlights only the approved clip whose audio has started playing", async () => {
+  const players: TestAudio[] = [];
+  class TestAudio {
+    paused = true;
+    onended: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor() { players.push(this); }
+    async play() { this.paused = false; }
+    pause() { this.paused = true; }
+    end() {
+      this.paused = true;
+      this.onended?.();
+    }
+  }
+  vi.stubGlobal("Audio", TestAudio);
+  const oldCreate = URL.createObjectURL;
+  const oldRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = vi.fn(() => "blob:voice");
+  URL.revokeObjectURL = vi.fn();
+  const fetchAudio = vi.fn(async (_url: string, init: RequestInit) => {
+    const index = JSON.parse(String(init.body)).grade12Grammar.index;
+    return new Response("audio", {
+      headers: {
+        "X-Lesson-Audio": "approved-mp3",
+        "X-Lesson-Note": encodeURIComponent(index === 0 ? "ပထမအတည်ပြုမှတ်စု။" : "ဒုတိယအတည်ပြုမှတ်စု။"),
+      },
+    });
+  });
+  vi.stubGlobal("fetch", fetchAudio);
+  try {
+    const original = unit1Grammar.sections[0];
+    const sentence = "ဒီဝါကျကို ဖတ်ကြည့်ရအောင်။ ".repeat(25);
+    const grammar = { ...unit1Grammar, sections: [{
+      ...original,
+      oral: { ...original.oral, scriptMy: sentence.repeat(2) },
+    }] };
+    render(<GrammarScriptView grammar={grammar} />);
+    fireEvent.click(screen.getByRole("button", { name: "Oral Explanation" }));
+    const first = await screen.findByText("ပထမအတည်ပြုမှတ်စု။");
+    expect(first).toHaveAttribute("aria-current", "true");
+    expect(fetchAudio.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("ဒုတိယအတည်ပြုမှတ်စု။")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Pause explanation" }));
+    expect(first).not.toHaveAttribute("aria-current");
+    fireEvent.click(screen.getByRole("button", { name: "Play explanation" }));
+    await act(async () => players[0].end());
+    expect(await screen.findByText("ဒုတိယအတည်ပြုမှတ်စု။")).toHaveAttribute("aria-current", "true");
+  } finally {
+    cleanup();
+    vi.unstubAllGlobals();
+    URL.createObjectURL = oldCreate;
+    URL.revokeObjectURL = oldRevoke;
   }
 });
 

@@ -1,0 +1,156 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { grade12GrammarPlayback } from "./grade12-grammar-playback.server";
+import { wavToMp3 } from "./codec.server";
+import { syntheticWav } from "./test-wav";
+
+const mocks = vi.hoisted(() => ({
+  read: vi.fn(),
+  version: vi.fn(),
+  stored: vi.fn(),
+  rpc: vi.fn(),
+  upload: vi.fn(),
+  vox: vi.fn(),
+  gemini: vi.fn(),
+  credit: vi.fn(),
+}));
+const lessonId = "grade12-unit12-relatives";
+const approvedScript = "အတည်ပြုထားတဲ့ ရှင်းလင်းချက်ပါ။ Edit ထားတဲ့ ဥပမာပါ။";
+vi.mock("./catalog.server", () => ({
+  audioCatalog: async () => [
+    {
+      source: "grade12-grammar",
+      lesson_id: lessonId,
+      segment_order: 1,
+      id: "canonical-id",
+      script_hash: "canonical-hash",
+      text: "မူရင်း ရှင်းလင်းချက်ပါ။",
+    },
+  ],
+}));
+vi.mock("./store.server", () => ({
+  audioDb: () => ({
+    from: (table: string) => {
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        maybeSingle: () => mocks.read(table),
+        update: () => chain,
+      };
+      return chain;
+    },
+  }),
+  version: mocks.version,
+  stored: mocks.stored,
+  rpc: mocks.rpc,
+  upload: mocks.upload,
+}));
+vi.mock("./vox-cloud-api.server", async (original) => ({
+  ...(await original<typeof import("./vox-cloud-api.server")>()),
+  generateVoxCloudAudio: mocks.vox,
+}));
+vi.mock("@/lib/ttsGenerate.server", () => ({ generateSpeech: mocks.gemini }));
+vi.mock("@/lib/ai-credit.server", () => ({ withAiCredit: mocks.credit }));
+
+const request = () =>
+  grade12GrammarPlayback(
+    new Request("https://test.example/api/tts", { method: "POST" }),
+    "student",
+    { lessonId, index: 0 },
+  );
+const version = {
+  status: "approved",
+  clip_id: "canonical-id",
+  script_hash: "canonical-hash",
+  storage_path: "approved.mp3",
+  script_text: approvedScript,
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv("AUDIO_VOXCPM2_CLOUD_ENABLED", "");
+  mocks.read.mockImplementation(async (table) => ({
+    data:
+      table === "lesson_mp3_catalog"
+        ? { approved_version: "version-id", script_draft: "private draft" }
+        : { vox_cloud_settings: { enabled: true, unlimitedTesting: true } },
+  }));
+  mocks.version.mockResolvedValue(version);
+  mocks.stored.mockResolvedValue(null);
+  mocks.rpc.mockImplementation(async (method) =>
+    method === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
+  );
+  mocks.upload.mockResolvedValue(undefined);
+  mocks.credit.mockImplementation((_request, _type, run) => run());
+  mocks.gemini.mockResolvedValue(
+    new Response("voice", { headers: { "Content-Type": "audio/wav" } }),
+  );
+});
+afterEach(() => vi.unstubAllEnvs());
+
+it("serves the exact approved MP3 and the edited version's note before contacting either provider", async () => {
+  const bytes = wavToMp3(syntheticWav()).bytes;
+  mocks.stored.mockResolvedValueOnce(bytes);
+  const audio = await request();
+  expect(audio.status).toBe(200);
+  expect(audio.headers.get("X-Lesson-Audio")).toBe("approved-mp3");
+  expect(decodeURIComponent(audio.headers.get("X-Lesson-Note")!)).toBe(approvedScript);
+  expect(new Uint8Array(await audio.arrayBuffer())).toEqual(bytes);
+  expect(mocks.version).toHaveBeenCalledWith("version-id");
+  expect(mocks.stored).toHaveBeenCalledWith("approved.mp3");
+  expect(mocks.vox).not.toHaveBeenCalled();
+  expect(mocks.credit).not.toHaveBeenCalled();
+});
+
+it("uses VoxCPM2 with the approved script when its recording is missing", async () => {
+  mocks.vox.mockResolvedValue(syntheticWav());
+  const audio = await request();
+  expect(audio.headers.get("X-Lesson-Audio")).toBe("voxcpm2-cloud");
+  expect(decodeURIComponent(audio.headers.get("X-Lesson-Note")!)).toBe(approvedScript);
+  expect(mocks.vox).toHaveBeenCalledWith(
+    approvedScript,
+    expect.any(String),
+    null,
+    expect.any(AbortSignal),
+  );
+  expect(mocks.credit).not.toHaveBeenCalled();
+});
+
+it("uses Gemini through existing credits only after VoxCPM2 fails", async () => {
+  mocks.vox.mockRejectedValue(Error("provider unavailable"));
+  const audio = await request();
+  expect(audio.headers.get("X-Lesson-Audio")).toBe("gemini");
+  expect(mocks.vox.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.gemini.mock.invocationCallOrder[0],
+  );
+  expect(mocks.gemini).toHaveBeenCalledWith(
+    expect.objectContaining({ text: approvedScript, provider: "gemini" }),
+  );
+  expect(mocks.credit).toHaveBeenCalledOnce();
+});
+
+it("never reads a nonapproved version or exposes an unpublished script", async () => {
+  mocks.version.mockResolvedValue({ ...version, status: "pending" });
+  mocks.vox.mockRejectedValue(Error("provider unavailable"));
+  const audio = await request();
+  expect(decodeURIComponent(audio.headers.get("X-Lesson-Note")!)).toBe("မူရင်း ရှင်းလင်းချက်ပါ။");
+  expect(mocks.stored).not.toHaveBeenCalledWith("approved.mp3");
+  expect(mocks.gemini).toHaveBeenCalledWith(
+    expect.objectContaining({ text: "မူရင်း ရှင်းလင်းချက်ပါ။" }),
+  );
+});
+
+it("honors removal without generating replacement audio", async () => {
+  mocks.read.mockResolvedValue({
+    data: { approved_version: "version-id", removed_from_lesson: true },
+  });
+  expect((await request()).status).toBe(204);
+  expect(mocks.stored).not.toHaveBeenCalled();
+  expect(mocks.vox).not.toHaveBeenCalled();
+  expect(mocks.gemini).not.toHaveBeenCalled();
+});
+
+it("does not spend TTS credits when approval lookup fails", async () => {
+  mocks.read.mockResolvedValue({ error: { code: "unavailable" } });
+  expect((await request()).status).toBe(503);
+  expect(mocks.gemini).not.toHaveBeenCalled();
+});

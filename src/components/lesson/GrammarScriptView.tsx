@@ -3,9 +3,7 @@
  * authored — no AI-generated prose. Each section offers two views:
  * "Text Explanation" (default) and "Oral Explanation".
  *
- * Oral mode speaks the authored `oral.scriptMy` string through the app's own
- * `/api/tts` pipeline (Gemini `google/gemini-2.5-flash-tts` voice "Kore",
- * falling back to `openai/gpt-4o-mini-tts` voice "shimmer" on any failure).
+ * Grade 12 also uses the Audio Manager catalog for oral playback.
  */
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { BookOpen, Loader2, Mic, Pause, Play, Volume2 } from "lucide-react";
@@ -27,23 +25,39 @@ export function GrammarScriptView({ grammar, OralNotes }: {
   grammar: UnitGrammar;
   OralNotes?: OralNotesView;
 }) {
+  const [activeGrade12, setActiveGrade12] = useState<string | null>(null);
   return (
     <div className="space-y-6">
       {grammar.sections.map((section) => (
-        <GrammarSectionCard key={section.id} unit={grammar.unit} section={section} OralNotes={OralNotes} />
+        <GrammarSectionCard
+          key={section.id}
+          section={section}
+          OralNotes={OralNotes}
+          activeGrade12={activeGrade12}
+          openGrade12={setActiveGrade12}
+        />
       ))}
     </div>
   );
 }
 
-function GrammarSectionCard({ unit, section, OralNotes }: {
-  unit: number;
+function GrammarSectionCard({ section, OralNotes, activeGrade12, openGrade12 }: {
+  activeGrade12: string | null;
+  openGrade12: (id: string) => void;
   section: GrammarSection;
   OralNotes?: OralNotesView;
 }) {
   const [mode, setMode] = useState<Mode | null>(null);
-  const speech = useCloudSpeech(section.id.startsWith("grade11-unit1-"));
+  const grade12 = section.id.startsWith("grade12-unit");
+  const speech = useCloudSpeech(section.id.startsWith("grade11-unit1-"), grade12 ? section.id : undefined);
   const { stop } = speech;
+
+  useEffect(() => {
+    if (grade12 && activeGrade12 !== section.id && mode === "oral") {
+      stop();
+      setMode(null);
+    }
+  }, [activeGrade12, grade12, mode, section.id, stop]);
 
   // Stop audio instantly when leaving oral mode or unmounting the card.
   useEffect(() => {
@@ -77,7 +91,10 @@ function GrammarSectionCard({ unit, section, OralNotes }: {
           size="sm"
           variant={mode === "oral" ? "default" : "ghost"}
           className="gap-1.5 rounded-lg"
-          onClick={() => setMode((m) => (m === "oral" ? null : "oral"))}
+          onClick={() => {
+            if (grade12 && mode !== "oral") openGrade12(section.id);
+            setMode(mode === "oral" ? null : "oral");
+          }}
           aria-pressed={mode === "oral"}
           aria-busy={mode === "oral" && busy}
         >
@@ -101,7 +118,7 @@ function GrammarSectionCard({ unit, section, OralNotes }: {
       {mode === "text" ? (
         <TextMode section={section} />
       ) : mode === "oral" ? (
-        <OralMode section={section} speech={speech} OralNotes={OralNotes} />
+        <OralMode section={section} speech={speech} OralNotes={OralNotes} grade12={grade12} />
       ) : (
         <p className="mt-4 text-sm text-muted-foreground">
           ရှင်းလင်းချက်ကို ဘယ်လိုကြည့်ချင်လဲ ရွေးပါ — စာဖြင့် (Text) သို့မဟုတ် အသံဖြင့် (Oral)။
@@ -275,15 +292,15 @@ function TextMode({ section }: { section: GrammarSection }) {
 }
 
 /**
- * Oral mode — the authored `oral.scriptMy` is spoken through `/api/tts`
- * (Gemini "Kore", OpenAI "shimmer" fallback) and NOT shown on screen.
- * Students see a short, scannable bullet summary plus a play/pause control.
+ * Oral mode shows notes alongside the existing play/pause control.
  */
 function OralMode({
   section,
   speech,
   OralNotes,
+  grade12,
 }: {
+  grade12: boolean;
   OralNotes?: OralNotesView;
   section: GrammarSection;
   speech: CloudSpeech;
@@ -292,14 +309,15 @@ function OralMode({
   // `scriptMy` is authored as concatenated string literals — joining happens at
   // build time, so this is already one clean Unicode string. Only strip markup.
   const spoken = sanitizeForSpeech(String(o.scriptMy));
-  const { status, error, toggle, activeSegment } = speech;
+  const { status, error, toggle, activeSegment, activeNote } = speech;
+  const segments = grade12 ? undefined : o.segments?.map((segment) => segment.scriptMy);
   const startedRef = useRef(false);
 
   // Auto-read as soon as the Oral Explanation view opens.
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    void toggle(spoken, o.segments?.map((segment) => segment.scriptMy));
+    void toggle(spoken, segments);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -322,7 +340,7 @@ function OralMode({
             variant="outline"
             className="h-8 w-8 shrink-0 rounded-full"
             disabled={loading}
-            onClick={() => void toggle(spoken, o.segments?.map((segment) => segment.scriptMy))}
+            onClick={() => void toggle(spoken, segments)}
             aria-label={playing ? "Pause explanation" : "Play explanation"}
             aria-busy={loading}
             title={
@@ -339,7 +357,26 @@ function OralMode({
           </Button>
         </div>
 
-        {OralNotes ? (
+        {grade12 ? (
+          <section aria-label="Current grammar clip note" aria-live="polite" className="mt-3">
+            {activeNote ? (
+              <>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  {activeNote.source === "approved-mp3" ? "Approved recording" :
+                    activeNote.source === "voxcpm2-cloud" ? "VoxCPM2" : "Gemini TTS"}
+                </p>
+                <p lang="my" aria-current={playing ? "true" : undefined} className={
+                  playing ? "rounded-lg border-l-4 border-primary bg-primary/10 p-3 text-sm font-medium leading-relaxed" :
+                    "rounded-lg border-l-4 border-border bg-background/60 p-3 text-sm leading-relaxed"
+                }>
+                  {activeNote.text}
+                </p>
+              </>
+            ) : loading ? (
+              <p lang="my" className="text-sm text-muted-foreground">အသံနှင့် မှတ်စု ပြင်ဆင်နေပါတယ်…</p>
+            ) : null}
+          </section>
+        ) : OralNotes ? (
           <OralNotes section={section} activeSegment={activeSegment} />
         ) : (
           <>
@@ -387,31 +424,33 @@ function summarise(section: GrammarSection): string[] {
 
 type SpeechStatus = "idle" | "loading" | "playing" | "paused" | "error";
 
+type ClipNote = { text: string; source: string };
+type SpeechClip = { blob: Blob; note: ClipNote | null };
+
 type CloudSpeech = {
   status: SpeechStatus;
   error: string | null;
   activeSegment: number | null;
+  activeNote: ClipNote | null;
   toggle: (text: string, segments?: string[]) => Promise<void>;
   stop: () => void;
 };
 
-/**
- * Cloud TTS playback for the grammar oral scripts.
- *
- * Every chunk is POSTed to `/api/tts`, which uses
- * `google/gemini-2.5-flash-tts` (voice "Kore") and instantly falls back to
- * `openai/gpt-4o-mini-tts` (voice "shimmer") if Gemini errors out. The body is
- * JSON-encoded, so Burmese Unicode is transmitted intact.
- */
-function useCloudSpeech(cacheUnit1 = false): CloudSpeech {
+function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech {
   const [status, setStatus] = useState<SpeechStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [activeSegment, setActiveSegment] = useState<number | null>(null);
+  const [activeNote, setActiveNote] = useState<ClipNote | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const finishRef = useRef<(() => void) | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const urlsRef = useRef<string[]>([]);
   const runIdRef = useRef(0);
 
   const cleanup = useCallback(() => {
+    requestRef.current?.abort();
+    requestRef.current = null;
+    finishRef.current?.();
     const audio = audioRef.current;
     if (audio) {
       try {
@@ -433,41 +472,59 @@ function useCloudSpeech(cacheUnit1 = false): CloudSpeech {
     cleanup();
     setStatus("idle");
     setError(null);
+    setActiveNote(null);
   }, [cleanup]);
 
   useEffect(() => () => stop(), [stop]);
 
-  const fetchChunk = useCallback(async (text: string): Promise<Blob> => {
+  const fetchChunk = useCallback(async (text: string, index: number, signal: AbortSignal): Promise<SpeechClip | null> => {
     const res = await fetch("/api/tts", {
       method: "POST",
+      signal,
       headers: { "Content-Type": "application/json; charset=utf-8" },
-      // "sarah" maps to Gemini "Kore" server-side and to OpenAI "shimmer"
-      // in the fallback path.
-      body: JSON.stringify({ text, voice: "sarah", speed: 1.0, ...(cacheUnit1 ? { lessonCache: "grade11-unit1" } : {}) }),
+      body: JSON.stringify(managedLesson ? { grade12Grammar: { lessonId: managedLesson, index } } :
+        { text, voice: "sarah", speed: 1.0, ...(cacheUnit1 ? { lessonCache: "grade11-unit1" } : {}) }),
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => "");
       throw new Error(`TTS ${res.status}${detail ? `: ${detail.slice(0, 120)}` : ""}`);
     }
-    return res.blob();
-  }, [cacheUnit1]);
+    if (res.status === 204) return null;
+    const note = res.headers.get("X-Lesson-Note");
+    return {
+      blob: await res.blob(),
+      note: note ? { text: decodeURIComponent(note), source: res.headers.get("X-Lesson-Audio") ?? "" } : null,
+    };
+  }, [cacheUnit1, managedLesson]);
 
-  const playBlob = useCallback((blob: Blob, myId: number, segment?: number) => {
+  const playBlob = useCallback(({ blob, note }: SpeechClip, myId: number, segment?: number) => {
     return new Promise<void>((resolve, reject) => {
       const url = URL.createObjectURL(blob);
       urlsRef.current.push(url);
       const audio = new Audio(url);
       audioRef.current = audio;
-      audio.onended = () => resolve();
-      audio.onerror = () => reject(new Error("audio playback failed"));
+      let settled = false;
+      const done = (failure?: Error) => {
+        if (settled) return;
+        settled = true;
+        finishRef.current = null;
+        audio.onended = null;
+        audio.onerror = null;
+        if (failure) reject(failure);
+        else resolve();
+      };
+      finishRef.current = () => done();
+      audio.onended = () => done();
+      audio.onerror = () => done(new Error("audio playback failed"));
       audio.play().then(
         () => {
           if (myId === runIdRef.current) {
             setStatus("playing");
+            setActiveNote(note);
             if (segment !== undefined) setActiveSegment(segment);
           }
         },
-        (err) => reject(err instanceof Error ? err : new Error("autoplay blocked")),
+        (err) => done(err instanceof Error ? err : new Error("autoplay blocked")),
       );
     });
   }, []);
@@ -483,11 +540,12 @@ function useCloudSpeech(cacheUnit1 = false): CloudSpeech {
         return;
       }
       if (audio && audio.paused && status === "paused") {
+        const myId = runIdRef.current;
         try {
           await audio.play();
-          setStatus("playing");
+          if (myId === runIdRef.current) setStatus("playing");
         } catch {
-          setStatus("error");
+          if (myId === runIdRef.current) setStatus("error");
         }
         return;
       }
@@ -498,6 +556,9 @@ function useCloudSpeech(cacheUnit1 = false): CloudSpeech {
       runIdRef.current += 1;
       const myId = runIdRef.current;
       cleanup();
+      const controller = new AbortController();
+      requestRef.current = controller;
+      setActiveNote(null);
       setError(null);
       setStatus("loading");
 
@@ -506,15 +567,15 @@ function useCloudSpeech(cacheUnit1 = false): CloudSpeech {
           ? segments.flatMap((segment, index) => chunkScript(sanitizeForSpeech(segment)).map((text) => ({ text, segment: index })))
           : chunkScript(clean).map((text) => ({ text, segment: undefined }));
         // Fetch the first chunk, then prefetch the next while the current plays.
-        let pending: Promise<Blob> | null = fetchChunk(chunks[0].text);
+        let pending: Promise<SpeechClip | null> | null = fetchChunk(chunks[0].text, 0, controller.signal);
         for (let i = 0; i < chunks.length; i++) {
-          if (segments?.length) setStatus("loading");
-          const blob = await pending!;
+          if (segments?.length || managedLesson) setStatus("loading");
+          const clip = await pending!;
           if (myId !== runIdRef.current) return;
-          pending = i + 1 < chunks.length ? fetchChunk(chunks[i + 1].text) : null;
+          pending = i + 1 < chunks.length ? fetchChunk(chunks[i + 1].text, i + 1, controller.signal) : null;
           // Observe a prefetch rejection immediately; the normal await below still reports it.
-          if (segments?.length) void pending?.catch(() => {});
-          await playBlob(blob, myId, chunks[i].segment);
+          void pending?.catch(() => {});
+          if (clip) await playBlob(clip, myId, chunks[i].segment);
           if (myId !== runIdRef.current) return;
         }
         if (myId !== runIdRef.current) return;
@@ -528,10 +589,10 @@ function useCloudSpeech(cacheUnit1 = false): CloudSpeech {
         setStatus("error");
       }
     },
-    [cleanup, fetchChunk, playBlob, status],
+    [cleanup, fetchChunk, managedLesson, playBlob, status],
   );
 
-  return { status, error, activeSegment, toggle, stop };
+  return { status, error, activeSegment, activeNote, toggle, stop };
 }
 
 

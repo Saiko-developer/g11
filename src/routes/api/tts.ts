@@ -1,3 +1,4 @@
+import { grade12GrammarPlayback } from "@/lib/permanent-audio/grade12-grammar-playback.server";
 import { withAiCredit } from "@/lib/ai-credit.server";
 import { validateGrade11Speaking } from "@/lib/grade11SpeakingSessions.server";
 import { grade11GrammarAudio } from "@/lib/grade11GrammarAudioCache.server";
@@ -6,6 +7,7 @@ import { requireUser, untrusted, cleanLine } from "@/lib/api-guard.server";
 import { createFileRoute } from "@tanstack/react-router";
 
 type TtsBody = {
+  grade12Grammar?: { lessonId: string; index: number };
   grade11SpeakingSession?: string;
   grade11SpeakingUnit?: number;
   lessonCache?: string;
@@ -37,8 +39,20 @@ export const Route = createFileRoute("/api/tts")({
           provider,
           lessonCache,
           grade11SpeakingSession,
+          grade12Grammar,
           grade11SpeakingUnit,
         } = (await request.json()) as TtsBody;
+        if (grade12Grammar !== undefined) {
+          if (
+            !grade12Grammar ||
+            typeof grade12Grammar.lessonId !== "string" ||
+            !/^grade12-unit(?:[1-9]|1[0-2])-[a-z0-9-]{1,80}$/.test(grade12Grammar.lessonId) ||
+            !Number.isInteger(grade12Grammar.index) ||
+            grade12Grammar.index < 0
+          )
+            return new Response("Invalid grammar clip", { status: 400 });
+          return grade12GrammarPlayback(request, authed.userId, grade12Grammar);
+        }
         if (!text || typeof text !== "string") {
           return new Response("text is required", { status: 400 });
         }
