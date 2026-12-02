@@ -43,7 +43,7 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
       <header>
         <h1 className="text-2xl font-bold">သင်ခန်းစာ စီမံရန်</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Grade 10 / 11 · Units 1–12 · Skills ၆ မျိုးအတွက် ပြင်ဆင်ရေးနေရာ
+          Grade 10 / 11 · Units 1–12 · Grade 12 · Unit 1
         </p>
       </header>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -52,11 +52,16 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
           <select
             aria-label="Grade"
             value={grade}
-            onChange={(e) => setGrade(Number(e.target.value) as TeachingGrade)}
+            onChange={(e) => {
+              const next = Number(e.target.value) as TeachingGrade;
+              if (next === 12) setUnit(1);
+              setGrade(next);
+            }}
             className="block w-full rounded-xl border bg-background p-3"
           >
             <option value={10}>Grade 10</option>
             <option value={11}>Grade 11</option>
+            <option value={12}>Grade 12</option>
           </select>
         </label>
         <label className="space-y-2 text-sm font-semibold">
@@ -123,7 +128,9 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
       </section>
       {pilot ? (
         children
-      ) : skill === "grammar" || skill === "writing" || (grade === 10 && unit === 1) ? (
+      ) : skill === "grammar" ||
+        skill === "writing" ||
+        ((grade === 10 || grade === 12) && unit === 1) ? (
         <UnitScriptReview
           key={`${grade}:${unit}:${skill}`}
           grade={grade}

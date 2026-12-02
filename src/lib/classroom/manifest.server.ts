@@ -7,6 +7,10 @@ export async function lessonHash(lesson: ReadingLesson) {
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 export async function publishedLesson(lesson: ReadingLesson) {
+  if (lesson.grade === 12) {
+    const { grade12Publication } = await import("./grade12-review.server");
+    return Boolean(await grade12Publication(lesson));
+  }
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const hash = await lessonHash(lesson);
   const { data, error } = await supabaseAdmin

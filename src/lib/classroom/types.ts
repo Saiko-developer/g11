@@ -1,3 +1,4 @@
+import { grade12SpokenText } from "./grade12-narration";
 export const CLASSROOM_STEPS = ["english", "translation", "explanation", "reasoning"] as const;
 export type ClassroomStep = (typeof CLASSROOM_STEPS)[number];
 export type ReadingSegment = {
@@ -15,7 +16,7 @@ export type ReadingSegment = {
 };
 export type ReadingLesson = {
   id: string;
-  grade: 10 | 11;
+  grade: 10 | 11 | 12;
   unit: number;
   section?: "vocabulary" | "grammar" | "listening" | "speaking" | "writing";
   version: string;
@@ -25,6 +26,7 @@ export type ReadingLesson = {
   teachingMethod?: "rule-first" | "point-first";
   segments: ReadingSegment[];
   splitAudio?: { originalVersion: string; parts: Record<number, string[]> };
+  existingAudio?: { segmentIndex: number; lessonId: string; index: number; text: string }[];
   questions: { id: string; question: string; answer: string }[];
 };
 export type ClassroomProgress = {
@@ -40,6 +42,7 @@ export const emptyProgress = (): ClassroomProgress => ({
   revision: 0,
 });
 export function lessonClipCount(lesson: ReadingLesson) {
+  if (lesson.existingAudio) return lesson.existingAudio.length;
   return (
     lesson.segments.length * CLASSROOM_STEPS.length +
     Object.values(lesson.splitAudio?.parts ?? {}).reduce(
@@ -50,6 +53,20 @@ export function lessonClipCount(lesson: ReadingLesson) {
 }
 
 export function stepAt(lesson: ReadingLesson, cursor: number) {
+  if (lesson.existingAudio) {
+    const originalCursor = Math.max(0, Math.min(lesson.existingAudio.length - 1, cursor));
+    const audio = lesson.existingAudio[originalCursor];
+    return {
+      segment: lesson.segments[audio.segmentIndex],
+      segmentIndex: audio.segmentIndex,
+      step: "explanation" as ClassroomStep,
+      stage: 2,
+      text: audio.text,
+      originalCursor,
+      partIndex: audio.index,
+      parts: undefined,
+    };
+  }
   let originalCursor = Math.max(0, Math.min(lessonClipCount(lesson) - 1, cursor));
   let partIndex = 0;
   for (const [original, parts] of Object.entries(lesson.splitAudio?.parts ?? {})) {
@@ -98,5 +115,12 @@ export function spokenStepAt(lesson: ReadingLesson, cursor: number) {
   const result = stepAt(lesson, cursor);
   const narration =
     result.parts?.[result.partIndex] ?? segmentNarration(result.segment, result.step);
-  return { ...result, narration };
+  return {
+    ...result,
+    narration: lesson.existingAudio
+      ? result.text
+      : lesson.grade === 12
+        ? grade12SpokenText(narration)
+        : narration,
+  };
 }

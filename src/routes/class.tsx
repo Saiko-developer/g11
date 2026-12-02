@@ -7,7 +7,8 @@ import { UnitClassroom } from "@/components/classroom/UnitClassroom";
 import { isUnitSkill } from "@/lib/classroom/unit-course";
 export const Route = createFileRoute("/class")({
   validateSearch: (search: Record<string, unknown>) => ({
-    grade: (Number(search.grade) === 11 ? 11 : 10) as 10 | 11,
+    grade: (Number(search.grade) === 12 ? 12 : Number(search.grade) === 11 ? 11 : 10) as
+      10 | 11 | 12,
     unit:
       Number.isInteger(Number(search.unit)) && Number(search.unit) >= 1 && Number(search.unit) <= 12
         ? Number(search.unit)
@@ -26,7 +27,9 @@ function ClassPage() {
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4">
-        <ClassroomLessonChooser key={`${grade}:${unit}`} grade={grade} unit={unit} />
+        {grade !== 12 && (
+          <ClassroomLessonChooser key={`${grade}:${unit}`} grade={grade} unit={unit} />
+        )}
         {method && !(grade === 10 && unit === 1) ? (
           <MethodClassroom
             key={`${method.id}:${session?.user.id ?? "guest"}`}

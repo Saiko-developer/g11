@@ -1,3 +1,4 @@
+import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
 import { grade11AuthoredClips, grade11AudioHash } from "../grade11GrammarAudioCache.server";
 import { methodLessons } from "../classroom/method-lessons";
 import { readingLessons } from "../classroom/lessons";
@@ -64,7 +65,13 @@ export function audioCatalog(): Promise<AudioClip[]> {
         pilot: true,
       });
     }
-    for (const lesson of [...methodLessons, ...readingLessons])
+    for (const lesson of [
+      ...methodLessons,
+      ...readingLessons,
+      ...Object.values(grade12Unit1Lessons).filter(
+        (lesson) => lesson.section && lesson.section !== "grammar",
+      ),
+    ])
       for (let cursor = 0; cursor < lessonClipCount(lesson); cursor++) {
         const item = await classroomAudioIdentity(lesson, cursor);
         const { parts, originalCursor, partIndex } = stepAt(lesson, cursor);
@@ -83,9 +90,11 @@ export function audioCatalog(): Promise<AudioClip[]> {
           ...(parts
             ? { part: { clip: originalCursor + 1, number: partIndex + 1, total: parts.length } }
             : {}),
-          legacy_bucket: "classroom-narration",
-          legacy_path: item.path,
-          pilot: lesson.grade === 10 || lesson.section === "grammar",
+          ...(lesson.grade !== 12 && {
+            legacy_bucket: "classroom-narration",
+            legacy_path: item.path,
+          }),
+          pilot: lesson.grade === 12 || lesson.grade === 10 || lesson.section === "grammar",
         });
       }
     for (const { unit, sections } of [

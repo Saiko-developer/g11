@@ -23,9 +23,11 @@ export function TeachingScriptEditor({
   lesson,
   editable,
   titleForSegment,
+  onSaved,
 }: {
   lesson: ReadingLesson;
   editable: boolean;
+  onSaved?: () => void;
   titleForSegment?: (index: number) => string;
 }) {
   const scriptLengthId = useId();
@@ -110,6 +112,7 @@ export function TeachingScriptEditor({
       );
       setEditing(null);
       setSavedId(clip.id);
+      onSaved?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save script");
     } finally {

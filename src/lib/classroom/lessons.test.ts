@@ -4,7 +4,7 @@ import grade11 from "@/data/grade11/textbook/unit1.json";
 import { getReadingLesson, readingLessons } from "./lessons";
 import { CLASSROOM_STEPS, readingFinished, stepAt } from "./types";
 
-describe("both-grade reading contract", () => {
+describe("reading lesson contract", () => {
   it("preserves every original passage sentence, including decimals and embedded questions", () => {
     const g10 = getReadingLesson(10)!;
     const originals10 = grade10.sections[0].reading_passage!.paragraphs.map((p) => p.english_text);
@@ -55,7 +55,7 @@ describe("both-grade reading contract", () => {
     },
   );
   it("rejects unsupported grade values", () => {
-    expect(getReadingLesson(12)).toBeNull();
+    expect(getReadingLesson(13)).toBeNull();
     expect(getReadingLesson("10x")).toBeNull();
   });
 });

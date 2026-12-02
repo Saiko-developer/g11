@@ -8,6 +8,8 @@ const m = vi.hoisted(() => ({
   audio: vi.fn(),
   demand: vi.fn(),
   progress: vi.fn(),
+  grade12Publication: vi.fn(),
+  grade12Audio: vi.fn(),
 }));
 vi.mock("@/lib/api-guard.server", () => ({
   requireUser: m.auth,
@@ -30,6 +32,10 @@ vi.mock("./manifest.server", () => ({
   publishedLesson: m.published,
   lessonHash: async () => "a".repeat(64),
 }));
+vi.mock("./grade12-review.server", () => ({
+  grade12Publication: m.grade12Publication,
+  grade12ClassroomAudio: m.grade12Audio,
+}));
 vi.mock("./audio.server", () => ({
   readClassroomAudio: m.audio,
   prepareClassroomAudio: m.audio,
@@ -43,6 +49,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.auth.mockResolvedValue({ userId: "alice" });
   m.published.mockResolvedValue(false);
+  m.grade12Publication.mockResolvedValue(null);
   m.admin.mockResolvedValue(false);
   m.demand.mockImplementation(async () => new Response("wave"));
   m.audio.mockImplementation(async () => new Response("wave"));
@@ -241,4 +248,31 @@ it("never lets a student approve a new section script", async () => {
       )
     ).status,
   ).toBe(403);
+});
+
+it("holds new Grade 12 narration for review and never automatically generates it", async () => {
+  const body = { grade: 12, lessonId: "g12-u1-grammar", cursor: 0 };
+  expect((await postClassroom(request({ ...body, action: "warm_audio" }))).status).toBe(409);
+  expect(m.grade12Audio).not.toHaveBeenCalled();
+  m.grade12Publication.mockResolvedValue({ narration: ["Reviewed recording"], hash: "hash" });
+  m.grade12Audio.mockResolvedValue(new Response("approved audio"));
+  expect((await postClassroom(request({ ...body, action: "warm_audio" }))).status).toBe(200);
+  expect(m.grade12Audio).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: "g12-u1-grammar" }),
+    0,
+    "Reviewed recording",
+    true,
+  );
+  expect((await postClassroom(request({ ...body, action: "audio" }))).status).toBe(200);
+  expect(m.grade12Audio).toHaveBeenLastCalledWith(
+    expect.objectContaining({ id: "g12-u1-grammar" }),
+    0,
+    "Reviewed recording",
+    false,
+  );
+  expect(
+    (await postClassroom(request({ ...body, action: "prepare", acknowledge: true }))).status,
+  ).toBe(403);
+  expect(m.audio).not.toHaveBeenCalled();
+  expect(m.demand).not.toHaveBeenCalled();
 });

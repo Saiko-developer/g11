@@ -1,3 +1,5 @@
+import { sampleReply } from "@/data/grade12/unit1-support";
+import { lazy, Suspense } from "react";
 import { AudioPreparation } from "./AudioPreparation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthGate";
@@ -8,8 +10,8 @@ import {
   UNIT_SKILLS,
   getUnitLesson,
   skillLabels,
-  unitActivities,
-  unitHomework,
+  activitiesForGrade,
+  homeworkForGrade,
   validUnitActivity,
   type UnitSkill,
 } from "@/lib/classroom/unit-course";
@@ -19,7 +21,17 @@ import { ReadingWhiteboard } from "./ReadingWhiteboard";
 import { classroomRequest, useClassroom } from "./useClassroom";
 
 import { courseRequest, type CourseState } from "@/lib/classroom/unit-course-request";
-type UnitClassroomProps = { grade: 10 | 11; unit: number; skill?: UnitSkill; autoStart: boolean };
+const SpeakingPractice = lazy(() =>
+  import("@/components/grade12/Unit1ListeningSpeaking").then((module) => ({
+    default: module.Unit1ListeningSpeaking,
+  })),
+);
+type UnitClassroomProps = {
+  grade: 10 | 11 | 12;
+  unit: number;
+  skill?: UnitSkill;
+  autoStart: boolean;
+};
 export function UnitClassroom(props: UnitClassroomProps) {
   const { session } = useAuth();
   return (
@@ -42,7 +54,7 @@ function UnitCourse({
   const [loading, setLoading] = useState(!!userId);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const supported = grade === 10 && unit === 1;
+  const supported = (grade === 10 || grade === 12) && unit === 1;
   useEffect(() => {
     setCourse(null);
     setError("");
@@ -52,7 +64,7 @@ function UnitCourse({
     }
     const abort = new AbortController();
     setLoading(true);
-    void courseRequest(undefined, abort.signal)
+    void courseRequest(undefined, abort.signal, grade === 12 ? 12 : 10)
       .then((data) => {
         if (abort.signal.aborted) return;
         setCourse(data);
@@ -70,7 +82,7 @@ function UnitCourse({
         if (!abort.signal.aborted) setLoading(false);
       });
     return () => abort.abort();
-  }, [userId, supported, skill, retry]);
+  }, [userId, supported, grade, skill, retry]);
   if (!supported)
     return (
       <section className="space-y-4 py-8">
@@ -82,7 +94,13 @@ function UnitCourse({
         </p>
         <a
           className="text-primary underline"
-          href={grade === 11 ? `/grade-11/unit-${unit}` : "/#lessons"}
+          href={
+            grade === 12
+              ? `/grade-12?unit=${unit}`
+              : grade === 11
+                ? `/grade-11/unit-${unit}`
+                : "/#lessons"
+          }
         >
           Self-study ဖွင့်မယ်
         </a>
@@ -93,9 +111,12 @@ function UnitCourse({
       <header className="flex items-center gap-4">
         <SayaOwlAvatar state="ready" size={64} />
         <div>
-          <p className="text-sm text-primary">Grade 10 · Unit 1 · Saya Owl Teaching</p>
-          <h1 className="text-2xl font-bold">Language: Skill, Tool, Form, and Function</h1>
-          <a href="/#lessons" className="text-sm text-primary underline">
+          <p className="text-sm text-primary">Grade {grade} · Unit 1 · Saya Owl Teaching</p>
+          <h1 className="text-2xl font-bold">{getUnitLesson(grade, unit, "reading")!.title}</h1>
+          <a
+            href={grade === 12 ? "/grade-12?unit=1" : "/#lessons"}
+            className="text-sm text-primary underline"
+          >
             Self-study ပြန်သွားမယ်
           </a>
         </div>
@@ -137,11 +158,16 @@ function UnitCourse({
           <Button onClick={() => setRetry((r) => r + 1)}>ပြန်စမ်းမယ်</Button>
         </div>
       ) : selected === "homework" ? (
-        <UnitHomework key={`${userId}:homework`} course={course} onSaved={setCourse} />
+        <UnitHomework
+          key={`${userId}:homework`}
+          course={course}
+          onSaved={setCourse}
+          grade={grade === 12 ? 12 : 10}
+        />
       ) : (
         <UnitSection
           key={`${userId}:${selected}`}
-          lesson={getUnitLesson(10, 1, selected)!}
+          lesson={getUnitLesson(grade, 1, selected)!}
           skill={selected}
           userId={userId}
           saved={course?.sections.find((s) => s.skill === selected)}
@@ -171,10 +197,13 @@ function UnitSection({
   onCompleted: (course: CourseState) => void;
 }) {
   const total = lessonClipCount(lesson);
+  const grade = lesson.grade === 12 ? 12 : 10;
+  const listening12 = grade === 12 && skill === "listening";
+  const blockSize = listening12 ? 4 : 16;
   const firstMissing = Array.from({ length: total }, (_, i) => i).find(
     (i) => !saved?.steps.includes(i),
   );
-  const [block, setBlock] = useState(Math.floor((firstMissing ?? saved?.cursor ?? 0) / 16));
+  const [block, setBlock] = useState(Math.floor((firstMissing ?? saved?.cursor ?? 0) / blockSize));
   const [answers, setAnswers] = useState<Record<string, string>>(saved?.answers ?? {});
   const [practised, setPractised] = useState(saved?.practised ?? false);
   const [busy, setBusy] = useState(false);
@@ -187,12 +216,16 @@ function UnitSection({
     setError("");
     setNotice("");
     try {
-      const next = await courseRequest({
-        action: finish ? "finish_section" : "save_activity",
-        skill,
-        answers,
-        practised,
-      });
+      const next = await courseRequest(
+        {
+          action: finish ? "finish_section" : "save_activity",
+          skill,
+          answers,
+          practised,
+        },
+        undefined,
+        grade,
+      );
       if (finish) onCompleted(next);
       else setNotice("လေ့ကျင့်မှုမူကြမ်း Account ထဲ သိမ်းပြီးပါပြီ။");
     } catch (err) {
@@ -207,21 +240,39 @@ function UnitSection({
         <h2 className="text-xl font-bold">
           {skillLabels[skill]} · {lesson.title}
         </h2>
-        <a className="text-sm text-primary underline" href={`/practice/1/${skill}`}>
+        <a
+          className="text-sm text-primary underline"
+          href={grade === 12 ? `/grade-12?unit=1&skill=${skill}` : `/practice/1/${skill}`}
+        >
           စာအုပ် section အပြည့် ကိုယ်တိုင်လေ့လာမယ်
         </a>
       </div>
-      {!activity && (
+      {!activity && listening12 && block > 0 && !practised && (
+        <section className="space-y-3 rounded-xl border p-4">
+          <p>မူရင်းရေဒီယိုအစီအစဉ်ကို နားထောင်ပြီး အဖြေတွေ မှတ်ထားပါ။ ပြီးမှ ဆရာနဲ့ ပြန်စစ်မယ်။</p>
+          <audio
+            controls
+            preload="none"
+            src="/audio/grade12/unit1.mp3"
+            aria-label="Original Grade 12 Unit 1 listening recording"
+            onEnded={() => setPractised(true)}
+          />
+          <Button variant="outline" onClick={() => setPractised(true)}>
+            နားထောင်ပြီးပါပြီ၊ အဖြေစစ်မယ်
+          </Button>
+        </section>
+      )}
+      {!activity && (!listening12 || block === 0 || practised) && (
         <UnitTeachingBlock
           key={`${block}:${replay}`}
           lesson={lesson}
           userId={userId}
-          start={block * 16}
-          end={Math.min(total, block * 16 + 16)}
+          start={block * blockSize}
+          end={Math.min(total, (block + 1) * blockSize)}
           autoStart={autoStart || block > 0 || replay}
           review={replay}
           onDone={() => {
-            if ((block + 1) * 16 < total) setBlock((b) => b + 1);
+            if ((block + 1) * blockSize < total) setBlock((b) => b + 1);
             else setActivity(true);
           }}
         />
@@ -233,7 +284,7 @@ function UnitSection({
               ? "ဖတ်စာအပြည့်ပြီးပါပြီ — အခု comprehension ဖြေကြည့်မယ်။"
               : "ဆရာရှင်းပြချက်ပြီးပါပြီ — အခု ကိုယ်တိုင် လေ့ကျင့်ကြမယ်။"}
           </p>
-          {skill === "listening" && (
+          {skill === "listening" && grade === 10 && (
             <div className="space-y-3 rounded-xl border p-4">
               <p>မူရင်း Unit 1 recording — နားထောင်ပြီး စာအုပ် Activities A–C ကို လုပ်ပါ။</p>
               <audio
@@ -248,7 +299,20 @@ function UnitSection({
               </p>
             </div>
           )}
-          {unitActivities[skill].map((a) => (
+          {grade === 12 && skill === "writing" && (
+            <details className="rounded-xl border p-4">
+              <summary>ကိုယ့်အဖြေနဲ့ စာအုပ်အထောက်အကူ နမူနာစာကို နှိုင်းကြည့်မယ်</summary>
+              <p lang="en" className="mt-3 whitespace-pre-wrap">
+                {sampleReply}
+              </p>
+            </details>
+          )}
+          {grade === 12 && skill === "speaking" && (
+            <Suspense fallback={<p role="status">Speaking practice ကို ဖွင့်နေပါတယ်။</p>}>
+              <SpeakingPractice skill="speaking" />
+            </Suspense>
+          )}
+          {activitiesForGrade(grade)[skill].map((a) => (
             <div key={a.id}>
               <label
                 htmlFor={`activity-${a.id}`}
@@ -296,7 +360,7 @@ function UnitSection({
               မူကြမ်းသိမ်းမယ်
             </Button>
             <Button
-              disabled={!userId || busy || !validUnitActivity(skill, answers, practised)}
+              disabled={!userId || busy || !validUnitActivity(skill, answers, practised, grade)}
               onClick={() => void saveActivity(true)}
             >
               {busy ? "သိမ်းနေသည်…" : "Section လေ့ကျင့်မှုပြီးပြီ — ဆက်သင်မယ်"}
@@ -347,6 +411,7 @@ export function UnitTeachingBlock({
 }) {
   const engine = useClassroom(lesson, userId, { start, end }, false, true);
   const { narration } = spokenStepAt(lesson, engine.progress.cursor);
+  const approvedNarration = engine.approvedNarration[engine.progress.cursor];
   const started = useRef(false);
   const done = useRef(false);
   const [question, setQuestion] = useState("");
@@ -430,13 +495,15 @@ export function UnitTeachingBlock({
           ဆရာစစ်ဆေးအတည်ပြုပြီးမှ အသံအတန်း စနိုင်ပါမယ်။ Self-study ကို ဆက်လေ့လာနိုင်ပါတယ်။
         </p>
       )}
-      <ReadingWhiteboard
-        lesson={lesson}
-        cursor={engine.progress.cursor}
-        completed={engine.progress.completed.length}
-        total={lessonClipCount(lesson)}
-        transcript={narration}
-      />
+      {(lesson.grade !== 12 || engine.published) && (
+        <ReadingWhiteboard
+          lesson={lesson}
+          cursor={engine.progress.cursor}
+          completed={engine.progress.completed.length}
+          total={lessonClipCount(lesson)}
+          transcript={approvedNarration ?? narration}
+        />
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
@@ -538,7 +605,9 @@ export function UnitTeachingBlock({
 function UnitHomework({
   course,
   onSaved,
+  grade,
 }: {
+  grade: 10 | 12;
   course: CourseState | null;
   onSaved: (course: CourseState) => void;
 }) {
@@ -562,7 +631,11 @@ function UnitHomework({
     setNotice("");
     try {
       onSaved(
-        await courseRequest({ action: submit ? "submit_homework" : "save_homework", answers }),
+        await courseRequest(
+          { action: submit ? "submit_homework" : "save_homework", answers },
+          undefined,
+          grade,
+        ),
       );
       setNotice(submit ? "Homework တင်ပြီးပါပြီ။" : "Homework မူကြမ်း သိမ်းပြီးပါပြီ။");
     } catch (err) {
@@ -575,7 +648,7 @@ function UnitHomework({
     <section className="space-y-5 rounded-xl border p-5">
       <h2 className="text-xl font-bold">Unit 1 · Exam Practice Homework</h2>
       <p className="text-sm">Account ထဲ အပ်ထားသော လေ့ကျင့်ရေးအိမ်စာ — final exam မဟုတ်ပါ။</p>
-      {unitHomework.map((q, i) => (
+      {homeworkForGrade(grade).map((q, i) => (
         <div key={q.id}>
           <label htmlFor={q.id}>
             {i + 1}. {q.question}
@@ -612,7 +685,7 @@ function UnitHomework({
               setBusy(true);
               setError("");
               try {
-                onSaved(await courseRequest({ action: "review_homework" }));
+                onSaved(await courseRequest({ action: "review_homework" }, undefined, grade));
               } catch (err) {
                 setError(err instanceof Error ? err.message : "AI review failed");
               } finally {

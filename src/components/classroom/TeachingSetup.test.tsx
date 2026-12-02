@@ -165,3 +165,39 @@ it("edits the correct split clip inside its existing teacher checking topic", as
     confirmed: true,
   });
 });
+
+it("offers exactly six Grade 12 Unit 1 review sections and keeps Grammar read-only", async () => {
+  const fetcher = vi.mocked(fetch);
+  const original = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (url, init) =>
+    String(url).includes("lessonId=g12-u1-grammar")
+      ? Response.json({
+          published: false,
+          contentHash: "a".repeat(64),
+          canApprove: true,
+          reviewNarration: [
+            "Existing can recording",
+            "Existing should recording",
+            "Existing must recording",
+          ],
+        })
+      : original(url, init),
+  );
+  render(<TeachingSetup />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "12" } });
+  expect(
+    within(screen.getByRole("combobox", { name: "Unit" })).getAllByRole("option"),
+  ).toHaveLength(1);
+  for (const skill of ["Vocabulary", "Listening", "Speaking", "Writing", "Reading", "Grammar"]) {
+    fireEvent.click(screen.getByRole("button", { name: skill }));
+    expect(
+      screen.getByRole("heading", {
+        name: new RegExp("Grade 12.*" + skill.toLowerCase() + ".*စစ်ဆေးရန်"),
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "ကျောင်းသားသင်ကြားမှု ဖွင့်မယ်" })).toBeDisabled();
+  }
+  expect(await screen.findByText("Existing Grammar Clip 1")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit script" })).toBeNull();
+  expect(fetcher.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+});

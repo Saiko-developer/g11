@@ -7,7 +7,7 @@ import { readingLessons } from "./lessons";
 import { lessonClipCount, stepAt } from "./types";
 it("preserves Unit 1 and unrelated canonical lessons while versioning only the new Grade 10 Grammar", () => {
   for (const lesson of [...methodLessons, ...readingLessons].filter(
-    (l) => l.section !== "writing",
+    (l) => l.grade !== 12 && l.section !== "writing",
   )) {
     const hash = createHash("sha256").update(JSON.stringify(lesson)).digest("hex");
     const original = canonicalHashes[lesson.id as keyof typeof canonicalHashes];

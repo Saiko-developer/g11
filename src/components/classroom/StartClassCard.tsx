@@ -8,11 +8,11 @@ export function StartClassCard({
   unit = 1,
   compact = false,
 }: {
-  grade?: 10 | 11;
+  grade?: 10 | 11 | 12;
   unit?: number;
   compact?: boolean;
 }) {
-  const ready = grade === 10 && unit === 1;
+  const ready = (grade === 10 || grade === 12) && unit === 1;
   return (
     <section
       aria-label={`Grade ${grade} Unit ${unit} learning modes`}

@@ -91,6 +91,7 @@ export function useClassroom(
   const [notice, setNotice] = useState("");
   const [saveStatus, setSaveStatus] = useState("Account ထဲ သိမ်းရန် Login ဝင်ပါ။");
   const [published, setPublished] = useState(false);
+  const [approvedNarration, setApprovedNarration] = useState<string[]>([]);
   const [admin, setAdmin] = useState(false);
   const [contentHash, setContentHash] = useState("");
   const [ready, setReady] = useState(!userId);
@@ -252,6 +253,7 @@ export function useClassroom(
           revision.current = safe.revision;
           update(safe);
           setPublished(data.published);
+          setApprovedNarration(data.narration ?? []);
           setAdmin(data.admin);
           setContentHash(data.contentHash);
           setSaveStatus("Account မှတ်တမ်း ပြန်ယူပြီးပါပြီ။");
@@ -509,6 +511,7 @@ export function useClassroom(
     published,
     admin,
     contentHash,
+    approvedNarration,
     pause: bookmark,
     resume,
     move,

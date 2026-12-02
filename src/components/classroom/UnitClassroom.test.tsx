@@ -180,3 +180,22 @@ it("clears the previous account's learning activities on sign out", async () => 
   rerender(<UnitClassroom grade={10} unit={1} autoStart />);
   expect(screen.queryByDisplayValue("private answer")).not.toBeInTheDocument();
 });
+
+it("opens Grade 12 Good Manners in the shared player while keeping a draft whiteboard hidden", async () => {
+  const fetcher = vi.mocked(fetch);
+  const original = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (url, init) =>
+    String(url).startsWith("/api/classroom?grade=12")
+      ? Response.json({ progress: emptyProgress(), published: false, admin: false })
+      : original(url, init),
+  );
+  render(<UnitClassroom grade={12} unit={1} skill="grammar" autoStart />);
+  expect(screen.getByRole("heading", { level: 1, name: "Good Manners" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "သင်ကြားမှု ဆက်မယ်" })).toBeDisabled();
+  expect(screen.queryByText(/Modal auxiliaries/)).toBeNull();
+  expect(fetcher).toHaveBeenCalledWith(
+    "/api/classroom?grade=12&lessonId=g12-u1-grammar",
+    expect.any(Object),
+  );
+  expect(fetcher.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+});

@@ -144,8 +144,60 @@ try {
       ),
     /Invalid progress/,
   );
+  await db.exec("RESET ROLE");
+  for (const file of ["0024_restrict_classroom_publications", "0035_grade12_unit1_classroom"])
+    await db.exec(await readFile(`drizzle/migrations/${file}.sql`, "utf8"));
+  await db.exec("GRANT SELECT ON public.profiles TO service_role; SET ROLE service_role");
+  const counts12 = [136, 44, 3, 16, 16, 16];
+  const finish12 = async (skill, steps, practised = true) =>
+    (
+      await db.query(
+        "SELECT save_grade12_unit1_section($1,$2,'g12-u1-teaching-v1',repeat('c',64),'{}',$3,true,$4) AS r",
+        [alice, skill, practised, steps],
+      )
+    ).rows[0].r;
+  assert.equal((await finish12("reading", counts12[0])).reason, "teacher_review_required");
+  for (const [index, skill] of skills.entries()) {
+    const count = counts12[index];
+    await db.query(
+      "INSERT INTO classroom_publications(lesson_id,version,content_hash,reviewed_by,narration) VALUES($1,'g12-u1-teaching-v1',repeat('c',64),$2,$3::jsonb)",
+      [`g12-u1-${skill}`, alice, JSON.stringify(Array(count).fill("Approved recording"))],
+    );
+    assert.equal((await finish12(skill, count)).reason, "section_incomplete");
+    await db.query("SELECT save_classroom_progress($1,$2,'g12-u1-teaching-v1',0,0,$3,0,$4)", [
+      alice,
+      `g12-u1-${skill}`,
+      Array.from({ length: count }, (_, i) => i),
+      count,
+    ]);
+    if (skill === "listening" || skill === "speaking")
+      assert.equal((await finish12(skill, count, false)).reason, "practice_required");
+    assert.equal((await finish12(skill, count)).ok, true);
+    const homework12 = await db.query("SELECT * FROM unit_homework WHERE user_id=$1 AND grade=12", [
+      alice,
+    ]);
+    assert.equal(homework12.rows.length, index === 5 ? 1 : 0);
+  }
+  await assert.rejects(
+    () =>
+      db.query(
+        "SELECT save_classroom_progress($1,'g12-u2-reading','g12-u1-teaching-v1',0,0,'{}',0,1)",
+        [alice],
+      ),
+    /Invalid progress/,
+  );
+  assert.equal(
+    (await db.query("SELECT count(*)::int as n FROM unit_homework WHERE grade=10")).rows[0].n,
+    1,
+  );
+  await db.exec("RESET ROLE; SET ROLE authenticated");
+  await assert.rejects(() => finish12("reading", counts12[0]), /permission denied/);
+  await assert.rejects(
+    () => db.query("SELECT narration FROM classroom_publications"),
+    /permission denied/,
+  );
   console.log(
-    "Unit course SQL checks passed: all six sections same day, full-progress gate, publication gate, practice gate, idempotent homework, RLS and server-only writes.",
+    "Grade 10 and Grade 12 Unit 1 SQL checks passed: all six sections same day, full-progress gate, publication gate, practice gate, idempotent homework, RLS and server-only writes.",
   );
 } finally {
   await db.close();

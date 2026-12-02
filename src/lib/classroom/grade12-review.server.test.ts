@@ -1,0 +1,94 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { grade12Unit1Lessons as lessons } from "@/data/classroom/grade12-unit1";
+import { audioCatalog } from "@/lib/permanent-audio/catalog.server";
+import { syntheticWav } from "@/lib/permanent-audio/test-wav";
+import { wavToMp3 } from "@/lib/permanent-audio/codec.server";
+import { grade12ClassroomAudio, grade12Draft } from "./grade12-review.server";
+
+const mocks = vi.hoisted(() => ({ rows: vi.fn(), stored: vi.fn(), version: vi.fn() }));
+vi.mock("@/lib/permanent-audio/store.server", () => ({
+  audioDb: () => ({
+    from(table: string) {
+      const query = {
+        select: () => query,
+        eq: () => query,
+        in: () => query,
+        is: () => query,
+        not: () => query,
+        order: () => query,
+        limit: () => query,
+        then: (resolve: (value: unknown) => unknown) =>
+          Promise.resolve(mocks.rows(table)).then(resolve),
+        maybeSingle: () =>
+          table === "lesson_mp3_versions"
+            ? mocks.version()
+            : Promise.resolve({ data: { approved_version: "current-version" } }),
+      };
+      return query;
+    },
+  }),
+  stored: mocks.stored,
+}));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.rows.mockReturnValue({ data: [], error: null });
+});
+
+it("keeps clip identities stable when one Teaching Setup draft changes", async () => {
+  const initial = await grade12Draft(lessons.writing);
+  expect(initial.valid).toBe(true);
+  mocks.rows.mockReturnValue({
+    data: [{ id: initial.clips[0].id, script_draft: "အခု စာပြန်ရေးကြမယ်။" }],
+  });
+  const saved = await grade12Draft(lessons.writing);
+  expect(saved.clips.map((clip) => clip.id)).toEqual(initial.clips.map((clip) => clip.id));
+  expect(saved.hash).not.toBe(initial.hash);
+  expect(saved.narration[0]).toBe("အခု စာပြန်ရေးကြမယ်။");
+  expect(saved.narration.slice(1)).toEqual(initial.narration.slice(1));
+  mocks.rows.mockReturnValue({ data: [{ id: initial.clips[0].id, script_draft: "[text]" }] });
+  expect((await grade12Draft(lessons.writing)).valid).toBe(false);
+});
+
+it("plays only the recording whose approved script matches the reviewed snapshot", async () => {
+  const clip = (await audioCatalog()).find((item) => item.lesson_id === "g12-u1-writing")!;
+  const version = {
+    clip_id: clip.id,
+    script_hash: clip.script_hash,
+    status: "approved",
+    storage_path: "audio.mp3",
+    script_text: "အသစ် ပြင်ထားသော စာသား။",
+  };
+  mocks.version.mockResolvedValue({ data: version });
+  const blocked = await grade12ClassroomAudio(lessons.writing, 0, clip.text);
+  expect(blocked.status).toBe(409);
+  expect(mocks.stored).not.toHaveBeenCalled();
+  const bytes = wavToMp3(syntheticWav()).bytes;
+  mocks.stored.mockResolvedValue(bytes);
+  const audio = await grade12ClassroomAudio(lessons.writing, 0, version.script_text);
+  expect(audio.headers.get("Content-Type")).toBe("audio/mpeg");
+  expect(new Uint8Array(await audio.arrayBuffer())).toEqual(bytes);
+});
+
+it("reuses the current Grade 12 Grammar versions and ignores grammar drafts", async () => {
+  const refs = lessons.grammar.existingAudio!;
+  const clips = (await audioCatalog()).filter((clip) =>
+    refs.some((ref) => ref.lessonId === clip.lesson_id && ref.index + 1 === clip.segment_order),
+  );
+  mocks.rows.mockImplementation((table: string) => ({
+    data:
+      table === "lesson_mp3_versions"
+        ? clips.map((clip, index) => ({
+            id: "approved-" + index,
+            script_text: "Existing recording " + clip.lesson_id,
+          }))
+        : clips.map((clip, index) => ({
+            id: clip.id,
+            approved_version: "approved-" + index,
+            script_draft: "Do not use",
+          })),
+  }));
+  const draft = await grade12Draft(lessons.grammar);
+  expect(draft.valid).toBe(true);
+  expect(draft.narration).toEqual(refs.map(({ lessonId }) => "Existing recording " + lessonId));
+});

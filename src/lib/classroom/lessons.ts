@@ -1,9 +1,11 @@
+import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
 import grade10 from "@/data/classroom/grade10-unit1-reading.json";
 import teacherScript from "@/data/classroom/grade10-unit1-teacher-script.json";
 import grade11 from "@/data/classroom/grade11-unit1-reading.json";
 import type { ReadingLesson } from "./types";
 
 const lessons: Record<string, ReadingLesson> = {
+  "12": grade12Unit1Lessons.reading,
   "10": {
     id: "g10-u1-reading",
     grade: 10,

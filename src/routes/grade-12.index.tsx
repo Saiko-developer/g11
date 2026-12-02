@@ -1,3 +1,4 @@
+import { StartClassCard } from "@/components/classroom/StartClassCard";
 import {
   SectionIcon,
   LessonSection,
@@ -226,6 +227,7 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
                         Textbook page {page} · <span lang="my">သင်ခန်းစာ မထည့်ရသေးပါ။</span>
                       </p>
                     )}
+                    {number === 1 && <StartClassCard grade={12} unit={1} compact />}
                     <UnitSkillCards unit={number} />
                   </>
                 )}
@@ -341,6 +343,7 @@ function Grade12Home() {
                 </p>
               </div>
             </header>
+            {unit === 1 && <StartClassCard grade={12} unit={1} compact />}
             <SkillLinks current={skill} unit={unit} />
             <div data-saya-home-section>
               <LessonSection

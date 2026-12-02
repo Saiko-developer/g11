@@ -1,3 +1,4 @@
+import { forbiddenGrade12Speech } from "@/lib/classroom/grade12-narration";
 import { requireUser } from "../api-guard.server";
 import { classroomAdmin } from "../classroom/db.server";
 import { publishedLesson } from "../classroom/manifest.server";
@@ -79,9 +80,9 @@ function filename(clip: AudioCatalogRow, versionId: string) {
   );
 }
 const scriptSelection = z.object({
-  grade: z.coerce.number().refine((grade) => grade === 10 || grade === 11),
+  grade: z.coerce.number().refine((grade) => grade === 10 || grade === 11 || grade === 12),
   unit: z.coerce.number().int().min(1).max(12),
-  section: z.enum(["reading", "grammar", "writing"]),
+  section: z.enum(["reading", "grammar", "writing", "vocabulary", "listening", "speaking"]),
 });
 
 function catalogEntry(clip: AudioClip) {
@@ -113,6 +114,11 @@ async function teachingScriptList(url: URL) {
   const parsed = scriptSelection.safeParse(Object.fromEntries(url.searchParams));
   if (!parsed.success) return Response.json({ error: "Invalid lesson selection" }, { status: 400 });
   const { grade, unit, section } = parsed.data;
+  if (
+    (grade === 12 && unit !== 1) ||
+    (grade !== 12 && !["reading", "grammar", "writing"].includes(section))
+  )
+    return Response.json({ error: "Invalid lesson selection" }, { status: 400 });
   const clips = (await audioCatalog())
     .filter((clip) => clip.grade === grade && clip.unit === unit && clip.section === section)
     .sort((a, b) => a.lesson_id.localeCompare(b.lesson_id) || a.segment_order - b.segment_order);
@@ -737,6 +743,10 @@ export async function audioManagerPost(request: Request) {
       const clip = catalog.find((c) => c.id === id);
       if (ids.length !== 1 || !clip || !canEditAudioScript(clip) || !script)
         throw Error("Select one editable clip and enter a script");
+      if (clip.grade === 12 && clip.source === "classroom" && forbiddenGrade12Speech.test(script))
+        throw Error(
+          "Use plain spoken text without colons, quotation marks, brackets, slashes or hyphens.",
+        );
       if (action === "queue-script" && !cloud && script.length > MAX_LEGACY_NARRATION_CHARS)
         throw Error("Select VoxCPM2 Cloud to generate scripts over 3,500 characters.");
       if (action === "save-script") {

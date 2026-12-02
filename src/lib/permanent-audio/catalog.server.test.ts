@@ -10,7 +10,7 @@ it("inventories canonical authored clips without changing scripts or generating 
     expect(enabled.some((c) => c.source === "walkthrough")).toBe(true);
     expect(enabled.some((c) => c.source === "classroom")).toBe(true);
   }
-  expect(clips.filter((c) => c.pilot && c.grade !== 10).every((c) => c.section === "grammar")).toBe(
+  expect(clips.filter((c) => c.pilot && c.grade === 11).every((c) => c.section === "grammar")).toBe(
     true,
   );
   expect(clips.filter((c) => c.pilot && c.source === "walkthrough")).toHaveLength(249);
@@ -33,7 +33,7 @@ it("inventories canonical authored clips without changing scripts or generating 
 
 it("registers every authored Grade 12 grammar unit and exposes the right editable clips", async () => {
   const clips = await audioCatalog();
-  const grade12 = clips.filter((clip) => clip.grade === 12);
+  const grade12 = clips.filter((clip) => clip.source === "grade12-grammar");
   expect([...new Set(grade12.map((clip) => clip.unit))]).toEqual(
     Array.from({ length: 12 }, (_, index) => index + 1),
   );

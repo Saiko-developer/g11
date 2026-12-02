@@ -1,3 +1,6 @@
+import core from "@/data/grade12/unit1-core.json";
+import media from "@/data/grade12/unit1-listening-speaking.json";
+import { grade12Units } from "@/data/grade12/syllabus";
 import { grammarFlow, writingFlow } from "./teaching-method";
 import inventory from "@/data/classroom/curriculum-inventory.json";
 import { SYLLABUS } from "@/data/syllabus";
@@ -12,19 +15,70 @@ export const TEACHING_SKILLS = [
   "writing",
 ] as const;
 export type TeachingSkill = (typeof TEACHING_SKILLS)[number];
-export type TeachingGrade = 10 | 11;
+export type TeachingGrade = 10 | 11 | 12;
 export const skillLabel = (skill: TeachingSkill) => skill[0].toUpperCase() + skill.slice(1);
 export const curriculumInventory = inventory;
 
 export function teachingUnits(grade: TeachingGrade) {
+  if (grade === 12) return [{ number: 1, title: grade12Units[0].title }];
   return (grade === 10 ? SYLLABUS : G11_SYLLABUS).filter((unit) => unit.type === "unit");
 }
 export function curriculumSection(grade: TeachingGrade, unit: number, skill: TeachingSkill) {
+  if (grade === 12)
+    return unit === 1
+      ? {
+          grade,
+          unit,
+          skill,
+          unitTitle: grade12Units[0].title,
+          topic: skillLabel(skill),
+          sourceFormat: "text" as const,
+          classroomDelivery: "draft",
+          exerciseCount:
+            skill === "listening"
+              ? media.listening.questions.length + 1
+              : skill === "speaking"
+                ? media.speaking.length
+                : skill === "writing"
+                  ? 2
+                  : core[skill].reduce((sum, item) => sum + item.questions.length, 0),
+          providedAnswers: 0,
+          suggestedAnswers: {
+            reading: 24,
+            vocabulary: 20,
+            grammar: 10,
+            listening: 6,
+            speaking: 0,
+            writing: 1,
+          }[skill],
+          audio: skill === "listening",
+          sourceFiles: [
+            {
+              path:
+                skill === "listening" || skill === "speaking"
+                  ? "src/data/grade12/unit1-listening-speaking.json"
+                  : skill === "writing"
+                    ? "src/data/grade12/unit1.ts"
+                    : "src/data/grade12/unit1-core.json",
+            },
+          ],
+          supportFiles: ["src/data/grade12/unit1-support.ts"],
+          teacherScript:
+            skill === "grammar"
+              ? "src/data/grade12/unit1-grammar.ts"
+              : "src/data/classroom/grade12-unit1.ts",
+          lessonTextBlocks: skill === "reading" ? core.paragraphs.length : 1,
+          scanPages: [],
+          lessonUrl: `/grade-12?unit=1&skill=${skill}`,
+        }
+      : null;
   const record = inventory.find(
     (item) => item.grade === grade && item.unit === unit && item.skill === skill,
   );
-  const syllabus = teachingUnits(grade).find((item) => item.number === unit);
-  if (!record || !syllabus) return null;
+  const syllabus = (grade === 10 ? SYLLABUS : G11_SYLLABUS).find(
+    (item) => item.type === "unit" && item.number === unit,
+  );
+  if (!record || !syllabus || syllabus.type !== "unit") return null;
   return {
     ...record,
     unitTitle: syllabus.title,
