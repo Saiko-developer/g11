@@ -1,3 +1,4 @@
+import { AccountExamPapers } from "@/components/SavedExamPapers";
 import { SectionIcon, UnitCompletionRing } from "@/components/lesson/LessonCompletion";
 import { grade11RevisionContext } from "@/lib/grade11Revision";
 import { Grade11GrammarVideos } from "./Grade11GrammarVideos";
@@ -138,6 +139,7 @@ export function Grade11CurriculumExplorer() {
           Open
         </span>
       </Link>
+      <AccountExamPapers grade={11} />
       {G11_SYLLABUS.map((node) => {
         if (node.type === "banner") {
           return (

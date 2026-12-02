@@ -1,3 +1,4 @@
+import { AccountExamPapers } from "@/components/SavedExamPapers";
 import { StartClassCard } from "@/components/classroom/StartClassCard";
 import {
   SectionIcon,
@@ -402,6 +403,7 @@ function Grade12Home() {
                 Open
               </span>
             </Link>
+            <AccountExamPapers grade={12} />
             <div data-saya-home-section>
               <Curriculum key={unit} unit={unit} />
             </div>

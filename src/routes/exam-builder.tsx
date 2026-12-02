@@ -111,7 +111,7 @@ function ExamBuilderPage() {
           </p>
         )}
 
-        {session && <SavedExamPapers key={session.user.id} userId={session.user.id} />}
+        {session && <SavedExamPapers key={session.user.id} userId={session.user.id} grade={grade} />}
         <div className="mt-6 inline-flex gap-2" role="group" aria-label="Grade">
           {([10, 11, 12] as const).map((g) => (
             <button key={g} type="button" aria-pressed={grade === g} onClick={() => setGrade(g)} className={`min-h-11 ${chip(grade === g)}`}>
