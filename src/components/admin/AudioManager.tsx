@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TutorVoxMonitoring } from "./TutorVoxMonitoring";
 import { VoxCloudSettings } from "./VoxCloudSettings";
 import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_PROVIDER } from "@/lib/permanent-audio/vox-cloud-settings";
 import { AudioQueueProgress } from "./AudioQueueProgress";
@@ -320,7 +321,14 @@ export function AudioManager() {
           undefined,
           cloud ? VOX_CLOUD_PROVIDER : "gemini",
         );
-        if (result.state === "idle" && result.retryInMs) {
+        const retryUntil = Date.now() + (cloud ? 8 * 60 * 1000 : 0);
+        for (
+          let retries = 0;
+          result.state === "idle" &&
+          result.retryInMs &&
+          (retries === 0 || (cloud && Date.now() < retryUntil));
+          retries++
+        ) {
           setMessage("Waiting for the next provider slot…");
           await new Promise((resolve) => setTimeout(resolve, result.retryInMs));
           result = await post(
@@ -704,6 +712,7 @@ export function AudioManager() {
               onSaved={refresh}
             />
           )}
+          {data?.voxCloudEnabled && <TutorVoxMonitoring requestJson={requestJson} />}
           {local &&
             (macQueueScope === undefined ? (
               <p className="w-full text-muted-foreground">{MAC_QUEUE_MIGRATION_MESSAGE}</p>

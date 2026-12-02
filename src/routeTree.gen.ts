@@ -40,6 +40,8 @@ import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
 import { Route as ApiTeachingSetupRouteImport } from './routes/api/teaching-setup'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
+import { Route as ApiTutorVoiceRouteImport } from './routes/api/tutor-voice'
+import { Route as ApiTutorVoiceAdminRouteImport } from './routes/api/tutor-voice-admin'
 import { Route as ApiUnitClassroomRouteImport } from './routes/api/unit-classroom'
 import { Route as ClassExamIdRouteImport } from './routes/class-exam.$id'
 import { Route as ClassExamNewRouteImport } from './routes/class-exam.new'
@@ -210,6 +212,16 @@ const ApiTtsRoute = ApiTtsRouteImport.update({
   path: '/api/tts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTutorVoiceRoute = ApiTutorVoiceRouteImport.update({
+  id: '/api/tutor-voice',
+  path: '/api/tutor-voice',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTutorVoiceAdminRoute = ApiTutorVoiceAdminRouteImport.update({
+  id: '/api/tutor-voice-admin',
+  path: '/api/tutor-voice-admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUnitClassroomRoute = ApiUnitClassroomRouteImport.update({
   id: '/api/unit-classroom',
   path: '/api/unit-classroom',
@@ -313,6 +325,8 @@ export interface FileRoutesByFullPath {
   '/api/teaching-setup': typeof ApiTeachingSetupRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/tutor-voice': typeof ApiTutorVoiceRoute
+  '/api/tutor-voice-admin': typeof ApiTutorVoiceAdminRoute
   '/api/unit-classroom': typeof ApiUnitClassroomRoute
   '/class-exam/$id': typeof ClassExamIdRoute
   '/class-exam/new': typeof ClassExamNewRoute
@@ -360,6 +374,8 @@ export interface FileRoutesByTo {
   '/api/teaching-setup': typeof ApiTeachingSetupRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/tutor-voice': typeof ApiTutorVoiceRoute
+  '/api/tutor-voice-admin': typeof ApiTutorVoiceAdminRoute
   '/api/unit-classroom': typeof ApiUnitClassroomRoute
   '/class-exam/$id': typeof ClassExamIdRoute
   '/class-exam/new': typeof ClassExamNewRoute
@@ -407,6 +423,8 @@ export interface FileRoutesById {
   '/api/teaching-setup': typeof ApiTeachingSetupRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/tutor-voice': typeof ApiTutorVoiceRoute
+  '/api/tutor-voice-admin': typeof ApiTutorVoiceAdminRoute
   '/api/unit-classroom': typeof ApiUnitClassroomRoute
   '/class-exam/$id': typeof ClassExamIdRoute
   '/class-exam/new': typeof ClassExamNewRoute
@@ -456,6 +474,8 @@ export interface FileRouteTypes {
     | '/api/teaching-setup'
     | '/api/transcribe'
     | '/api/tts'
+    | '/api/tutor-voice'
+    | '/api/tutor-voice-admin'
     | '/api/unit-classroom'
     | '/class-exam/$id'
     | '/class-exam/new'
@@ -503,6 +523,8 @@ export interface FileRouteTypes {
     | '/api/teaching-setup'
     | '/api/transcribe'
     | '/api/tts'
+    | '/api/tutor-voice'
+    | '/api/tutor-voice-admin'
     | '/api/unit-classroom'
     | '/class-exam/$id'
     | '/class-exam/new'
@@ -549,6 +571,8 @@ export interface FileRouteTypes {
     | '/api/teaching-setup'
     | '/api/transcribe'
     | '/api/tts'
+    | '/api/tutor-voice'
+    | '/api/tutor-voice-admin'
     | '/api/unit-classroom'
     | '/class-exam/$id'
     | '/class-exam/new'
@@ -597,6 +621,8 @@ export interface RootRouteChildren {
   ApiTeachingSetupRoute: typeof ApiTeachingSetupRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiTtsRoute: typeof ApiTtsRoute
+  ApiTutorVoiceRoute: typeof ApiTutorVoiceRoute
+  ApiTutorVoiceAdminRoute: typeof ApiTutorVoiceAdminRoute
   ApiUnitClassroomRoute: typeof ApiUnitClassroomRoute
   ClassExamIdRoute: typeof ClassExamIdRoute
   ClassExamNewRoute: typeof ClassExamNewRoute
@@ -830,6 +856,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTtsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/tutor-voice': {
+      id: '/api/tutor-voice'
+      path: '/api/tutor-voice'
+      fullPath: '/api/tutor-voice'
+      preLoaderRoute: typeof ApiTutorVoiceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tutor-voice-admin': {
+      id: '/api/tutor-voice-admin'
+      path: '/api/tutor-voice-admin'
+      fullPath: '/api/tutor-voice-admin'
+      preLoaderRoute: typeof ApiTutorVoiceAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/unit-classroom': {
       id: '/api/unit-classroom'
       path: '/api/unit-classroom'
@@ -977,6 +1017,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTeachingSetupRoute: ApiTeachingSetupRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiTtsRoute: ApiTtsRoute,
+  ApiTutorVoiceRoute: ApiTutorVoiceRoute,
+  ApiTutorVoiceAdminRoute: ApiTutorVoiceAdminRoute,
   ApiUnitClassroomRoute: ApiUnitClassroomRoute,
   ClassExamIdRoute: ClassExamIdRoute,
   ClassExamNewRoute: ClassExamNewRoute,

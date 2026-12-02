@@ -232,6 +232,13 @@
       "when": 1796176207663,
       "tag": "0032_expand_teaching_script_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796176207664,
+      "tag": "0033_adaptive_tutor_voice",
+      "breakpoints": true
     }
   ]
 }

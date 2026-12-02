@@ -147,6 +147,7 @@ export function encodeVoxAudio(
   parts: { samples: Int16Array; sentenceEnd: boolean }[],
   rate: number,
   pauseMs: number,
+  padFinalSentence = false,
 ) {
   const encoder = new Mp3Encoder(1, rate, 96);
   const blocks: Uint8Array[] = [];
@@ -174,7 +175,7 @@ export function encodeVoxAudio(
       }
     }
     append(samples.subarray(last));
-    if (index + 1 < parts.length && sentenceEnd) {
+    if ((index + 1 < parts.length || padFinalSentence) && sentenceEnd) {
       const trailingMs = quietStart < 0 ? 0 : ((samples.length - quietStart) / rate) * 1000;
       silence(Math.max(0, pauseMs - trailingMs));
     }

@@ -1,0 +1,103 @@
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV3 } from "ai/test";
+import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
+import { beforeEach, expect, it, vi } from "vitest";
+import { Route } from "./chat";
+
+const mocks = vi.hoisted(() => ({ model: vi.fn(), ticket: vi.fn() }));
+vi.mock("@/lib/ai-gateway.server", () => ({
+  getLovableChatModel: mocks.model,
+  DEFAULT_GEMINI_FALLBACK_MODEL: "gemini-2.5-flash",
+}));
+vi.mock("@/lib/ai-provider.server", () => ({ hasAiProvider: () => true }));
+vi.mock("@/lib/ai-credit.server", () => ({
+  creditGuardEnabled: () => true,
+  withAiCredit: (_request: Request, _kind: string, action: () => unknown) => action(),
+}));
+vi.mock("@/lib/account-access.server", () => ({ requireActiveAccount: async () => null }));
+vi.mock("@/lib/api-guard.server", () => ({
+  requireUser: async () => ({ userId: "student" }),
+  untrusted: (_label: string, text: string) => text,
+}));
+vi.mock("@/lib/tutor/voice.server", () => ({ issueTutorVoiceTicket: mocks.ticket }));
+
+const dialogue = "<voice_only>Here is the rule.</voice_only><board>Subject + be + V3</board>";
+const testTicket = { id: "reply", chunks: [{ scene: 0, token: "signed" }] };
+const createModel = (text: string) =>
+  new MockLanguageModelV3({
+    doStream: {
+      stream: simulateReadableStream<LanguageModelV3StreamPart>({
+        chunks: [
+          { type: "text-start", id: "block" },
+          { type: "text-delta", id: "block", delta: text },
+          { type: "text-end", id: "block" },
+          {
+            type: "finish",
+            finishReason: { unified: "stop", raw: undefined },
+            usage: {
+              inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
+              outputTokens: { total: 1, text: 1, reasoning: undefined },
+            },
+          },
+        ],
+      }),
+    },
+  });
+
+const invoke = (body: object) => {
+  const server = Route.options.server as unknown as {
+    handlers: { POST(input: { request: Request }): Promise<Response> };
+  };
+  return server.handlers.POST({
+    request: new Request("https://test.example/api/chat", {
+      method: "POST",
+      headers: { Authorization: "Bearer session" },
+      body: JSON.stringify({
+        messages: [
+          {
+            id: "question",
+            role: "user",
+            parts: [{ type: "text", text: "Explain passive voice." }],
+          },
+        ],
+        ...body,
+      }),
+    }),
+  });
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.ticket.mockResolvedValue(testTicket);
+});
+
+it("streams the board and the signed voice data from one model response", async () => {
+  const model = createModel(dialogue);
+  mocks.model.mockReturnValue(model);
+  const response = await invoke({ mode: "voice", adaptiveTutor: true });
+  const stream = await response.text();
+  expect(stream).toContain("Subject + be + V3");
+  expect(stream).toContain('"type":"data-tutor-voice"');
+  expect(stream).toContain('"token":"signed"');
+  expect(mocks.ticket).toHaveBeenCalledWith("student", dialogue);
+  expect(model.doStreamCalls).toHaveLength(1);
+  expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
+    "Never use the board as a transcript",
+  );
+});
+
+it("keeps standard text and shared pop-up calls on their existing response paths", async () => {
+  const model = createModel("Plain English reply.");
+  mocks.model.mockReturnValue(model);
+  const text = await invoke({ mode: "text", adaptiveTutor: true });
+  expect(await text.text()).not.toContain("data-tutor-voice");
+  expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("without XML tags");
+  const popupModel = createModel("Legacy response.");
+  mocks.model.mockReturnValue(popupModel);
+  const popup = await invoke({ mode: "voice" });
+  expect(await popup.text()).not.toContain("data-tutor-voice");
+  expect(JSON.stringify(popupModel.doStreamCalls[0].prompt)).not.toContain(
+    "Never use the board as a transcript",
+  );
+  expect(mocks.ticket).not.toHaveBeenCalled();
+});

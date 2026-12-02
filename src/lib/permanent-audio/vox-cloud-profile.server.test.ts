@@ -49,7 +49,10 @@ it("preserves the stored switch when an admin saves voice settings", async () =>
   const next = voxCloudProfile({ instruction: "Teacher", speed: 1.1 });
   await saveVoxCloudProfile(next);
   expect(mocks.update).toHaveBeenCalledWith({ vox_cloud_settings: { ...next, enabled: true } });
-  expect(mocks.matchEnabled).toHaveBeenCalledWith("vox_cloud_settings->>enabled", "true");
+  expect(mocks.matchEnabled).toHaveBeenCalledWith(
+    "vox_cloud_settings",
+    JSON.stringify({ enabled: true }),
+  );
 });
 
 it("lets the project suspend or restore the daily cap without bypassing request tracking", async () => {
@@ -58,8 +61,12 @@ it("lets the project suspend or restore the daily cap without bypassing request 
   mocks.read
     .mockResolvedValueOnce({ data: { vox_cloud_settings: { dailyRequestLimit: 0 } } })
     .mockResolvedValueOnce({ data: { vox_cloud_settings: { dailyRequestLimit: 18 } } })
-    .mockResolvedValueOnce({ data: { vox_cloud_settings: {} } });
+    .mockResolvedValueOnce({ data: { vox_cloud_settings: {} } })
+    .mockResolvedValueOnce({
+      data: { vox_cloud_settings: { dailyRequestLimit: 50, unlimitedTesting: true } },
+    });
   await expect(voxCloudDailyRequestLimit()).resolves.toBeNull();
   await expect(voxCloudDailyRequestLimit()).resolves.toBe(18);
   await expect(voxCloudDailyRequestLimit()).resolves.toBe(12);
+  await expect(voxCloudDailyRequestLimit()).resolves.toBeNull();
 });

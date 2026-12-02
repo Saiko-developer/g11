@@ -29,12 +29,18 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
-import { useSpeechSynthesis } from "@/hooks/use-voice";
+import { useTutorVoice } from "@/hooks/use-tutor-voice";
+import { parseTutorReply, type TutorVoiceTicket } from "@/lib/tutor/adaptive";
 import { useWhisperRecognition } from "@/hooks/use-whisper";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { TutorHistory } from "@/components/TutorHistory";
+
+type TutorMessage = UIMessage<unknown, { "tutor-voice": TutorVoiceTicket }>;
+const voiceTicket = (message: UIMessage) =>
+  (message as TutorMessage).parts.find((part) => part.type === "data-tutor-voice")?.data;
+const tutorBody = (mode: "voice" | "text") => ({ body: { mode, adaptiveTutor: true } });
 
 type TutorSearch = { lesson?: string; category?: string; chat?: string };
 
@@ -233,7 +239,6 @@ function Index({
   // Revealed state for restored messages: show immediately.
   useEffect(() => {
     if (initialMessages.length) {
-      setRevealedIds(new Set(initialMessages.map((m) => m.id)));
       spokenIdRef.current = initialMessages[initialMessages.length - 1]?.id ?? null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -241,13 +246,18 @@ function Index({
 
   const [voiceMode, setVoiceMode] = useState(false);
   const replyModeRef = useRef<"voice" | "text">("voice");
-  const lessonExplanationRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
     if (status === "ready") textareaRef.current?.focus();
   }, [status]);
 
-  const { speak, stop: stopSpeaking, speaking, supported: ttsSupported } = useSpeechSynthesis();
+  const { state: playback, start: playVoice, stop: stopSpeaking, pauseOrResume } = useTutorVoice();
+  const questionAt = useRef<number | undefined>(undefined);
+  const speaking = playback && ["playing", "buffering", "preparing", "paused", "tap"].includes(playback.phase);
+  const interruptVoice = useCallback(() => {
+    stopSpeaking();
+    questionAt.current = performance.now();
+  }, [stopSpeaking]);
 
   const finalBufferRef = useRef("");
   const micUsedRef = useRef(false);
@@ -258,14 +268,14 @@ function Index({
     const text = (textareaRef.current?.value ?? finalBufferRef.current).trim();
     if (!text) return;
     if (status === "submitted" || status === "streaming") return;
-    lessonExplanationRef.current = false;
     micUsedRef.current = false;
     finalBufferRef.current = "";
     if (textareaRef.current) textareaRef.current.value = "";
     replyModeRef.current = "voice";
     setVoiceMode(true);
-    void sendMessage({ text }, { body: { mode: "voice" } });
-  }, [sendMessage, status]);
+    interruptVoice();
+    void sendMessage({ text }, tutorBody("voice"));
+  }, [sendMessage, status, interruptVoice]);
 
   const recognition = useWhisperRecognition({
     silenceMs: 2500,
@@ -320,79 +330,17 @@ function Index({
   };
 
 
-  // Parse <voice_only>...</voice_only> and <ui_display>...</ui_display> blocks.
-  // If neither tag exists, treat the whole text as ui_display (and, in voice mode, as spoken).
-  const parseVoiceReply = (raw: string) => {
-    // Tolerate unclosed tags while the reply is still streaming.
-    const voiceMatch = raw.match(/<voice_only\s*>?([\s\S]*?)(?:<\/voice_only\s*>?|<ui_display|$)/i);
-    const uiMatch = raw.match(/<ui_display\s*>?([\s\S]*?)(?:<\/ui_display\s*>?|$)/i);
-    if (!voiceMatch && !uiMatch) return { voice: raw.trim(), ui: raw.trim() };
-    if (voiceMatch && !uiMatch) return { voice: voiceMatch[1].trim(), ui: "" };
-    return {
-      voice: (voiceMatch?.[1] ?? uiMatch?.[1] ?? "").trim(),
-      ui: (uiMatch?.[1] ?? voiceMatch?.[1] ?? "").trim(),
-    };
-  };
-
-  // Voice-first: when voice mode is on, hide the assistant's Short Note
-  // until the spoken audio actually starts playing.
-  const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
-  const revealId = useCallback((id: string) => {
-    setRevealedIds((prev) => {
-      if (prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.add(id);
-      return next;
-    });
-  }, []);
-
-  // Voice status for the bubble: preparing → speaking → done (with Replay).
-  const [voicePhase, setVoicePhase] = useState<{ id: string; phase: "preparing" | "speaking" | "done" } | null>(null);
-  const voicedIdsRef = useRef<Set<string>>(new Set());
-  const playVoice = useCallback(
-    async (id: string, voice: string) => {
-      voicedIdsRef.current.add(id);
-      setVoicePhase({ id, phase: "preparing" });
-      await speak(voice, {
-        speed: 1.1,
-        onStart: () => {
-          revealId(id);
-          setVoicePhase({ id, phase: "speaking" });
-        },
-      });
-      // If audio never started (error / stopped), fall back to done.
-      setVoicePhase((p) => (p && p.id === id && p.phase === "preparing" ? { id, phase: "done" } : p));
-    },
-    [speak, revealId],
-  );
-  useEffect(() => {
-    if (!speaking) setVoicePhase((p) => (p && p.phase === "speaking" ? { ...p, phase: "done" } : p));
-  }, [speaking]);
-
-  // Auto-speak the assistant's reply when voice mode is on and streaming finishes
   const spokenIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (status !== "ready") return;
-    const last = messages[messages.length - 1];
-    if (!last || last.role !== "assistant") return;
-    if (spokenIdRef.current === last.id) return;
-    const raw = last.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
-    if (!raw) return;
+    const last = messages.at(-1);
+    if (!last || last.role !== "assistant" || spokenIdRef.current === last.id) return;
     spokenIdRef.current = last.id;
-
-    if (!voiceMode || !ttsSupported || replyModeRef.current === "text") {
-      revealId(last.id); // no audio → show text immediately
-      return;
+    const ticket = voiceTicket(last);
+    if (voiceMode && replyModeRef.current === "voice" && ticket) {
+      void playVoice(last.id, ticket, questionAt.current);
     }
-    const { voice } = parseVoiceReply(raw);
-    if (!voice) {
-      revealId(last.id);
-      return;
-    }
-    // Speak Burmese + English terms together (no language filtering).
-    void playVoice(last.id, voice);
-  }, [voiceMode, ttsSupported, status, messages, playVoice, revealId]);
-
+  }, [voiceMode, status, messages, playVoice]);
 
   // Auto-send an explanation request when a lesson is selected from /lessons
   const autoSentRef = useRef<string | null>(null);
@@ -402,13 +350,13 @@ function Index({
     if (messages.length > 0) return;
     autoSentRef.current = lesson;
     setVoiceMode(true); // auto-enable voice when arriving from a lesson
-    lessonExplanationRef.current = true; // mark as lesson explanation so only Burmese is spoken
     const prompt = `Please explain the lesson "${lesson}"${category ? ` (${category})` : ""} for a Grade 10 student in Myanmar.
 
 Please teach this as a spoken lesson — natural conversational voice, short sentences, warm Burmese explanation mixed with the key English terms. Do not use tables, diagrams, bullet points, brackets, or grammar tags. End with a short spoken practice question.`;
     replyModeRef.current = "voice";
-    void sendMessage({ text: prompt }, { body: { mode: "voice" } });
-  }, [lesson, category, messages.length, sendMessage]);
+    interruptVoice();
+    void sendMessage({ text: prompt }, tutorBody("voice"));
+  }, [lesson, category, messages.length, sendMessage, interruptVoice]);
 
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -442,25 +390,23 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
     if ((!text && !photo) || status === "submitted" || status === "streaming") return;
     if (!text) text = "ဒီပုံထဲက မေးခွန်းကို ရှင်းပြပေးပါဆရာ";
     clearError();
-    lessonExplanationRef.current = false;
-    // Voice on (or mic used) → short note on screen + detailed spoken answer.
-    // Voice off → full detailed answer as text on screen.
-    const isVoiceInput = (voiceMode && ttsSupported) || micUsedRef.current;
+    const isVoiceInput = voiceMode || micUsedRef.current;
     replyModeRef.current = isVoiceInput ? "voice" : "text";
     micUsedRef.current = false;
     finalBufferRef.current = "";
     const files = photo ? [{ type: "file" as const, mediaType: "image/jpeg", url: photo }] : undefined;
     setPhoto(null);
-    void sendMessage({ text, files }, { body: { mode: isVoiceInput ? "voice" : "text" } });
+    interruptVoice();
+    void sendMessage({ text, files }, tutorBody(isVoiceInput ? "voice" : "text"));
   };
 
   const handleStarter = (prompt: string) => {
     if (status === "submitted" || status === "streaming") return;
     clearError();
-    lessonExplanationRef.current = false;
     micUsedRef.current = false;
     replyModeRef.current = voiceMode ? "voice" : "text";
-    void sendMessage({ text: prompt }, { body: { mode: voiceMode ? "voice" : "text" } });
+    interruptVoice();
+    void sendMessage({ text: prompt }, tutorBody(voiceMode ? "voice" : "text"));
   };
 
 
@@ -468,13 +414,10 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
   const lastMessage = messages[messages.length - 1];
   const showThinking = status === "submitted" || (status === "streaming" && lastMessage?.role !== "assistant");
   const toggleVoiceMode = () => {
-    setVoiceMode((v) => {
-      if (v) {
-        stopSpeaking();
-        lessonExplanationRef.current = false;
-      }
-      return !v;
-    });
+    if (voiceMode) {
+      stopSpeaking();
+    }
+    setVoiceMode(!voiceMode);
   };
 
   return (
@@ -541,12 +484,16 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                   const raw = m.parts
                     .map((p) => (p.type === "text" ? p.text : ""))
                     .join("");
-                  const text = m.role === "assistant" ? parseVoiceReply(raw).ui : raw;
-                  const isAssistant = m.role === "assistant";
-                  // Voice-first: for assistant messages in voice mode, hide the
-                  // Short Note until the audio actually starts playing.
-                  // Short note shows immediately; only hide while the reply is still streaming raw tags.
-                  const hideForVoice = isAssistant && !text && !revealedIds.has(m.id);
+                  const reply = parseTutorReply(raw);
+                  const ticket = voiceTicket(m);
+                  const current = playback?.id === m.id ? playback : null;
+                  const streamingVoice = m.id === lastMessage?.id && isLoading &&
+                    voiceMode && replyModeRef.current === "voice";
+                  const fallback = m.id === lastMessage?.id && voiceMode && replyModeRef.current === "voice" &&
+                    reply.tagged && !streamingVoice && !ticket;
+                  const showBoards = reply.tagged && (streamingVoice || !!ticket) &&
+                    current?.phase !== "unavailable" && current?.phase !== "stopped";
+                  const lastBoard = current?.scene ?? (ticket && m.id !== lastMessage?.id ? reply.scenes.length - 1 : 0);
 
                   return (
                     <Message from={m.role} key={m.id}>
@@ -557,65 +504,55 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                               <img key={i} src={p.url} alt="Uploaded question" className="mb-2 max-h-64 w-auto rounded-lg object-contain" />
                             ) : null,
                           )}
-                          {text}
+                          {raw}
                         </MessageContent>
                       ) : (
                         <MessageContent className="bg-transparent px-0 py-0">
-                          {hideForVoice ? (
-                            <Shimmer>{speaking ? "🔊 Listen..." : t("tutor.thinking")}</Shimmer>
-                          ) : (
-                            <MessageResponse>{text}</MessageResponse>
+                          {showBoards ? reply.scenes.slice(0, lastBoard + 1).map((scene, index) =>
+                            scene.board ? (
+                              <section
+                                key={index}
+                                className="mb-2 rounded-xl border bg-card px-4 py-3 transition-colors aria-[current=step]:border-primary/60 aria-[current=step]:bg-primary/5"
+                                aria-current={index === lastBoard && current?.phase === "playing" ? "step" : undefined}
+                              >
+                                <MessageResponse>{scene.board}</MessageResponse>
+                              </section>
+                            ) : null,
+                          ) : <MessageResponse>{reply.text}</MessageResponse>}
+
+                          {showBoards && !streamingVoice && (
+                            <details className="mt-2 text-sm">
+                              <summary className="cursor-pointer text-muted-foreground">စာဖြင့် ပြန်ကြည့်မည်</summary>
+                              <MessageResponse>{reply.text}</MessageResponse>
+                            </details>
                           )}
-                          {(() => {
-                            const isLast = m.id === lastMessage?.id;
-                            const streamingVoice =
-                              isLast && status === "streaming" && replyModeRef.current === "voice" && voiceMode;
-                            const phase =
-                              voicePhase?.id === m.id ? voicePhase.phase : streamingVoice ? "preparing" : null;
-                            const voiceText = parseVoiceReply(raw).voice;
-                            const canReplay = !!voiceText && voicedIdsRef.current.has(m.id) && ttsSupported;
-                            if (!phase && !canReplay) return null;
-                            return (
-                              <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2 text-xs">
-                                {phase === "preparing" && (
-                                  <span className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1 text-muted-foreground">
-                                    <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
-                                    ⏳ ဆရာအသံဖြင့် ရှင်းပြရန် ပြင်ဆင်နေပါသည်...
-                                  </span>
-                                )}
-                                {phase === "speaking" && (
-                                  <>
-                                    <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 font-medium text-primary">
-                                      <span className="flex h-3 items-end gap-0.5" aria-hidden>
-                                        {[0, 1, 2, 3, 4].map((i) => (
-                                          <span
-                                            key={i}
-                                            className="w-0.5 animate-pulse rounded-full bg-primary"
-                                            style={{ height: `${40 + ((i * 37) % 60)}%`, animationDelay: `${i * 120}ms` }}
-                                          />
-                                        ))}
-                                      </span>
-                                      🔊 ဆရာရှင်းပြနေပါသည်...
-                                    </span>
-                                    <Button type="button" variant="outline" size="sm" onClick={stopSpeaking}>
-                                      ⏹️ အသံရပ်မည်
-                                    </Button>
-                                  </>
-                                )}
-                                {phase !== "preparing" && phase !== "speaking" && canReplay && (
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={!!voicePhase && voicePhase.phase !== "done"}
-                                    onClick={() => void playVoice(m.id, voiceText)}
-                                  >
-                                    🔄 ပြန်နားထောင်မည်
-                                  </Button>
-                                )}
-                              </div>
-                            );
-                          })()}
+                          {(current || streamingVoice || ticket || fallback) && (
+                            <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2 text-xs">
+                              <span role="status" className="text-muted-foreground">
+                                {streamingVoice || current?.phase === "preparing" ? "ဆရာ့အသံ ပြင်ဆင်နေပါတယ်…" :
+                                  current?.phase === "buffering" ? "နောက်အပိုင်း ပြင်ဆင်နေပါတယ်…" :
+                                  current?.phase === "playing" ? "ဆရာ ရှင်းပြနေပါတယ်…" :
+                                  current?.phase === "paused" ? "ခဏရပ်ထားပါတယ်" :
+                                  current?.phase === "complete" ? "ရှင်းပြပြီးပါပြီ" :
+                                  current?.phase === "unavailable" || (!streamingVoice && !ticket) ? "အသံမရသေးပါ။ ရှင်းလင်းချက်ကို ဖတ်နိုင်ပါတယ်။" : ""}
+                              </span>
+                              {current && ["playing", "buffering", "paused", "tap"].includes(current.phase) && (
+                                <Button type="button" variant="outline" size="sm" onClick={pauseOrResume}>
+                                  {current.phase === "tap" ? "နားထောင်မည်" : current.phase === "paused" ? "ဆက်နားထောင်မည်" : "ခဏရပ်မည်"}
+                                </Button>
+                              )}
+                              {current && speaking && (
+                                <Button type="button" variant="outline" size="sm" onClick={() => stopSpeaking()}>
+                                  အသံရပ်မည်
+                                </Button>
+                              )}
+                              {ticket && (!current || !speaking) && (
+                                <Button type="button" variant="outline" size="sm" onClick={() => void playVoice(m.id, ticket)}>
+                                  ပြန်နားထောင်မည်
+                                </Button>
+                              )}
+                            </div>
+                          )}
                         </MessageContent>
                       )}
                     </Message>
@@ -641,7 +578,8 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                       className="mt-3"
                       onClick={() => {
                         clearError();
-                        void regenerate();
+                        interruptVoice();
+                        void regenerate(tutorBody(replyModeRef.current));
                       }}
                     >
                       {t("tutor.error.retry")}
@@ -723,20 +661,13 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                   size="sm"
                   onClick={toggleVoiceMode}
                   aria-pressed={voiceMode}
-                  disabled={!ttsSupported}
-                  title={
-                    !ttsSupported
-                      ? "Voice not supported in this browser"
-                      : voiceMode
-                        ? "Voice on — replies read aloud"
-                        : "Turn on voice replies"
-                  }
+                  title={voiceMode ? "Voice on" : "Turn on voice replies"}
                 >
                   {voiceMode ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                   <span className="ml-1 hidden sm:inline">{voiceMode ? t("tutor.voiceOn") : t("tutor.voice")}</span>
                 </Button>
                 {speaking && (
-                  <Button type="button" variant="ghost" size="icon-sm" onClick={stopSpeaking} title="Stop speaking" aria-label="Stop speaking">
+                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => stopSpeaking()} title="Stop speaking" aria-label="Stop speaking">
                     <X className="h-4 w-4" />
                   </Button>
                 )}

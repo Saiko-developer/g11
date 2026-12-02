@@ -6,12 +6,25 @@ import {
 import { hasAiProvider } from "@/lib/ai-provider.server";
 import { withAiCredit, creditGuardEnabled } from "@/lib/ai-credit.server";
 import { requireActiveAccount } from "@/lib/account-access.server";
-import { untrusted, cleanLine } from "@/lib/api-guard.server";
+import { untrusted, requireUser } from "@/lib/api-guard.server";
 import { withTone } from "@/lib/tone-rules";
 import { consumeTutorQuota } from "@/lib/tutor-quota.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, streamText, type UIMessage } from "ai";
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  streamText,
+  type UIMessage,
+} from "ai";
 import { getLovableChatModel } from "@/lib/ai-gateway.server";
+
+import {
+  ADAPTIVE_FORMAT,
+  ADAPTIVE_VOICE_FORMAT,
+  type TutorVoiceTicket,
+} from "@/lib/tutor/adaptive";
+import { issueTutorVoiceTicket } from "@/lib/tutor/voice.server";
 
 const BASE_PROMPT = `သင်သည် "ဆရာဇီးကွက်" (Sayar Owl) ဖြစ်သည်။ မြန်မာနိုင်ငံ အထက်တန်း (Grade 10) ကျောင်းသားများအား အင်္ဂလိပ်စာ သင်ကြားပေးနေသော စိတ်ရှည်၍ ကြင်နာတတ်သော ဆရာတစ်ဦး၏ အသွင်ဖြင့် ဖြေကြားရမည်။
 
@@ -88,6 +101,7 @@ type ChatRequestBody = {
   lessonContext?: string;
   currentQuestion?: string | null;
   mode?: "voice" | "text";
+  adaptiveTutor?: boolean;
   grade?: 10 | 11;
   sectionContent?: string;
 };
@@ -130,6 +144,14 @@ export const Route = createFileRoute("/api/chat")({
 
           system += `\n\n${POPUP_TEACHING_POLICY}`;
 
+          const adaptive = body.adaptiveTutor === true;
+          if (adaptive)
+            system +=
+              "\n\n" +
+              ADAPTIVE_FORMAT +
+              (mode === "voice"
+                ? ADAPTIVE_VOICE_FORMAT
+                : "\nRespond directly in Markdown without XML tags or a mandatory summary.");
           const result = streamText({
             model,
             maxOutputTokens: 2400,
@@ -142,6 +164,32 @@ export const Route = createFileRoute("/api/chat")({
             system: withTone(system),
             messages: await convertToModelMessages(messages as UIMessage[]),
           });
+
+          if (adaptive && mode === "voice") {
+            type TutorMessage = UIMessage<unknown, { "tutor-voice": TutorVoiceTicket }>;
+            return createUIMessageStreamResponse({
+              stream: createUIMessageStream<TutorMessage>({
+                originalMessages: messages as TutorMessage[],
+                async execute({ writer }) {
+                  writer.merge(
+                    result.toUIMessageStream<TutorMessage>({
+                      onError: popupStreamError,
+                    }),
+                  );
+                  try {
+                    const raw = await result.text;
+                    const user = await requireUser(request, { reportServiceErrors: true });
+                    if (user instanceof Response) return;
+                    const ticket = await issueTutorVoiceTicket(user.userId, raw);
+                    if (ticket) writer.write({ type: "data-tutor-voice", data: ticket });
+                  } catch {
+                    // Brain text remains available when voice setup is unavailable.
+                  }
+                },
+                onError: popupStreamError,
+              }),
+            });
+          }
 
           return result.toUIMessageStreamResponse({
             originalMessages: messages as UIMessage[],

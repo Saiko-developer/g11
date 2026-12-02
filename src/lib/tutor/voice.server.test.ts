@@ -1,0 +1,122 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { VoxCloudError } from "@/lib/permanent-audio/vox-cloud-api.server";
+import { issueTutorVoiceTicket, tutorVoiceRequest } from "./voice.server";
+
+const mocks = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  stored: vi.fn(),
+  upload: vi.fn(),
+  load: vi.fn(),
+  insert: vi.fn(),
+  generate: vi.fn(),
+  reference: vi.fn(),
+}));
+vi.mock("@/lib/permanent-audio/store.server", () => ({
+  rpc: mocks.rpc,
+  upload: mocks.upload,
+  stored: mocks.stored,
+  audioDb: () => ({
+    from: () => ({
+      select: () => ({ eq: () => ({ single: mocks.load }) }),
+      insert: mocks.insert,
+    }),
+  }),
+}));
+vi.mock("@/lib/permanent-audio/vox-cloud-api.server", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  generateVoxCloudAudio: mocks.generate,
+  uploadVoxReference: mocks.reference,
+}));
+vi.mock("@/lib/permanent-audio/vox-cloud-audio.server", () => ({
+  decodeVoxAudio: () => ({ rate: 24000, pcm: new Int16Array([1, 2, 3]) }),
+  pitchPreservingSpeed: (pcm: Int16Array) => pcm,
+  encodeVoxAudio: () => new Uint8Array([1, 2, 3]),
+}));
+
+const owner = "10000000-0000-4000-8000-000000000001";
+const other = "10000000-0000-4000-8000-000000000002";
+const speak = "<voice_only>ဒီနေ့ V3 ကို လေ့လာကြမယ်။</voice_only><board>Formula</board>";
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv("TUTOR_VOX_SIGNING_KEY", "test signing key at least 32 characters");
+  mocks.load.mockResolvedValue({
+    data: { vox_cloud_settings: { enabled: true, tutorEnabled: true, unlimitedTesting: true } },
+  });
+  mocks.stored.mockResolvedValue(null);
+});
+
+it("issues voice tickets only for enabled Tutor, rejects edits or another account", async () => {
+  const ticket = await issueTutorVoiceTicket(owner, speak);
+  const token = ticket!.chunks[0].token;
+  expect((await tutorVoiceRequest(other, token)).status).toBe(403);
+  expect((await tutorVoiceRequest(owner, "x" + token)).status).toBe(403);
+  expect(mocks.generate).not.toHaveBeenCalled();
+  mocks.load.mockResolvedValue({
+    data: { vox_cloud_settings: { enabled: true, tutorEnabled: false } },
+  });
+  await expect(issueTutorVoiceTicket(owner, speak)).resolves.toBeNull();
+});
+
+it("records each submission while unlimited, caches an MP3 privately and never resubmits replay", async () => {
+  const ticket = await issueTutorVoiceTicket(owner, speak);
+  mocks.rpc.mockImplementation(async (name) =>
+    name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
+  );
+  mocks.generate.mockResolvedValue(new Uint8Array([1]));
+  const token = ticket!.chunks[0].token;
+  expect((await tutorVoiceRequest(owner, token)).headers.get("content-type")).toBe("audio/mpeg");
+  expect(mocks.rpc).toHaveBeenCalledWith(
+    "tutor_vox_reserve",
+    expect.objectContaining({ p_daily: null, p_user_daily: null, p_retry: false }),
+  );
+  expect(mocks.generate).toHaveBeenCalledWith(
+    "ဒီနေ့ Verb Form Three ကို လေ့လာကြမယ်။",
+    expect.any(String),
+    null,
+    expect.any(AbortSignal),
+  );
+  expect(mocks.upload.mock.calls[0][0]).toMatch(new RegExp(`^tutor/${owner}/`));
+  mocks.stored.mockResolvedValue(new Uint8Array([1, 2, 3]));
+  expect((await tutorVoiceRequest(owner, token)).status).toBe(200);
+  expect(mocks.generate).toHaveBeenCalledOnce();
+});
+
+it("does not retry an ambiguous provider failure and shows 202 for an active duplicate", async () => {
+  const ticket = await issueTutorVoiceTicket(owner, speak);
+  mocks.rpc.mockImplementation(async (name) =>
+    name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
+  );
+  mocks.generate.mockRejectedValue(new Error("Ambiguous timeout"));
+  const token = ticket!.chunks[0].token;
+  expect((await tutorVoiceRequest(owner, token)).status).toBe(503);
+  expect(mocks.generate).toHaveBeenCalledOnce();
+  expect(mocks.rpc).toHaveBeenCalledWith(
+    "tutor_vox_finish",
+    expect.objectContaining({ p_success: false }),
+  );
+  mocks.rpc.mockResolvedValue({ state: "running" });
+  expect((await tutorVoiceRequest(owner, token)).status).toBe(202);
+  expect(mocks.generate).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["VoxCPM2 rate limit reached.", "rate_limit"],
+  ["VoxCPM2 backend is busy.", "backend_busy"],
+])("records known provider rejection and allows a later safe replay: %s", async (message, kind) => {
+  const ticket = await issueTutorVoiceTicket(owner, speak);
+  mocks.rpc.mockImplementation(async (name) =>
+    name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
+  );
+  mocks.generate.mockRejectedValue(new VoxCloudError(message, true, 45));
+  expect((await tutorVoiceRequest(owner, ticket!.chunks[0].token)).status).toBe(503);
+  expect(mocks.generate).toHaveBeenCalledOnce();
+  expect(mocks.rpc).toHaveBeenCalledWith(
+    "tutor_vox_finish",
+    expect.objectContaining({
+      p_success: false,
+      p_backoff: 45,
+      p_safe_retry: true,
+    }),
+  );
+  expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ kind }));
+});

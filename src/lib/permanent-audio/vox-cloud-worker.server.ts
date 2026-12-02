@@ -32,14 +32,33 @@ type CloudJob = AudioJob & { vox_cloud_settings: unknown; allow_generation: bool
 
 export async function workOneVoxCloudJob(clips?: string[]) {
   const [job] = await rpc<CloudJob[]>("lesson_mp3_vox_cloud_claim", { p_clips: clips ?? null });
-  if (!job)
-    return { state: "idle", message: "The VoxCPM2 Cloud queue is empty, busy, or cooling down." };
+  if (!job) {
+    let retryInMs: number | undefined;
+    if (clips?.length) {
+      const { data } = await audioDb()
+        .from("lesson_mp3_jobs")
+        .select("id")
+        .eq("engine", "voxcpm2_cloud")
+        .eq("state", "queued")
+        .in("clip_id", clips)
+        .limit(1);
+      if (data?.length) retryInMs = 4000;
+    }
+    return {
+      state: "idle",
+      retryInMs,
+      message: "The VoxCPM2 Cloud queue is empty, busy, or cooling down.",
+    };
+  }
   const args = { p_job: job.id, p_token: job.token };
   const step = async (patch: Record<string, unknown>) => {
     if (!(await rpc<boolean>("lesson_mp3_vox_cloud_step", { ...args, p_patch: patch })))
       throw Error("VoxCPM2 Cloud worker lease expired.");
   };
   const deadline = AbortSignal.timeout(7 * 60 * 1000);
+  const began = Date.now();
+  const monitor = (kind: string, detail?: string) =>
+    event(job.version_id, kind, detail).catch(() => undefined);
   let stage = "loading the script and saved audio";
   try {
     const clip = (await audioCatalog()).find((item) => item.id === job.clip_id);
@@ -155,6 +174,7 @@ export async function workOneVoxCloudJob(clips?: string[]) {
                   ? "VoxCPM2 Cloud worker lease expired."
                   : "VoxCPM2 Cloud reached its configured daily request limit or the worker lease expired.",
               );
+            if (attempt) await monitor("vox_cloud_retry");
             try {
               bytes = await generateVoxCloudAudio(
                 part.text,
@@ -164,6 +184,10 @@ export async function workOneVoxCloudJob(clips?: string[]) {
               );
               break;
             } catch (error) {
+              if (error instanceof VoxCloudError && /rate limit/i.test(error.message))
+                await monitor("vox_cloud_rate_limit");
+              if (error instanceof VoxCloudError && /busy/i.test(error.message))
+                await monitor("vox_cloud_busy");
               if (error instanceof VoxCloudLengthError) {
                 rejectedForLength = true;
                 break;
@@ -239,7 +263,11 @@ export async function workOneVoxCloudJob(clips?: string[]) {
         .storage.from(AUDIO_BUCKET)
         .remove(intermediate)
         .catch(() => undefined);
-    await event(row.id, cached ? "recovered_mp3" : "vox_cloud_ready").catch(() => undefined);
+    await monitor(cached ? "recovered_mp3" : "vox_cloud_ready");
+    await monitor(
+      cached ? "vox_cloud_cache_hit" : "vox_cloud_render_ms",
+      cached ? undefined : String(Date.now() - began),
+    );
     return { state: "pending", version: row.id, reused: Boolean(cached) };
   } catch (error) {
     const message =
@@ -258,6 +286,7 @@ export async function workOneVoxCloudJob(clips?: string[]) {
       error: message,
       ...(error instanceof VoxCloudError && error.backoff ? { backoff: error.backoff } : {}),
     }).catch(() => undefined);
+    await monitor("vox_cloud_failed");
     return { state: "failed", message };
   }
 }

@@ -28,7 +28,15 @@ export async function voxCloudDailyRequestLimit(): Promise<number | null> {
     .maybeSingle();
   if (error || !data) throw Error("VoxCPM2 Cloud could not load its request limit.");
 
-  const projectLimit: unknown = data.vox_cloud_settings?.dailyRequestLimit;
+  return resolveVoxCloudLimit(data.vox_cloud_settings);
+}
+
+export function resolveVoxCloudLimit(settings: {
+  dailyRequestLimit?: unknown;
+  unlimitedTesting?: unknown;
+}): number | null {
+  if (settings.unlimitedTesting === true) return null;
+  const projectLimit = settings.dailyRequestLimit;
   const fallback = Number(process.env.AUDIO_VOXCPM2_CLOUD_DAILY_REQUESTS?.trim() || 12);
   const configured =
     typeof projectLimit === "number" && Number.isInteger(projectLimit) && projectLimit >= 0
@@ -36,7 +44,7 @@ export async function voxCloudDailyRequestLimit(): Promise<number | null> {
       : fallback;
   if (!Number.isInteger(configured) || configured < 0) return 12;
   // A SQL null skips the cap in the existing RPC and still records the request.
-  return configured === 0 ? null : Math.min(100, configured);
+  return configured === 0 ? null : Math.min(10000, configured);
 }
 
 export const voxCloudProfileSchema = z.object({
@@ -71,13 +79,10 @@ export async function saveVoxCloudProfile(profile: ReturnType<typeof voxCloudPro
   if (readError || !data || !voxCloudConfigured(data.vox_cloud_settings))
     throw Error("VoxCPM2 Cloud API is disabled or its settings are unavailable.");
   const previous = data.vox_cloud_settings;
-  const write = control.update({ vox_cloud_settings: { ...previous, ...profile } }).eq("id", 1);
-  // A simultaneous switch change takes precedence over a voice edit.
-  const { data: saved, error } = await (
-    typeof previous.enabled === "boolean"
-      ? write.eq("vox_cloud_settings->>enabled", String(previous.enabled))
-      : write.is("vox_cloud_settings->>enabled", null)
-  )
+  const { data: saved, error } = await control
+    .update({ vox_cloud_settings: { ...previous, ...profile } })
+    .eq("id", 1)
+    .eq("vox_cloud_settings", JSON.stringify(previous))
     .select("id")
     .maybeSingle();
   if (error || !saved) throw Error("Could not save VoxCPM2 settings. Refresh and try again.");
