@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { withAiCredit } from "@/lib/ai-credit.server";
 import { generateSpeech } from "@/lib/ttsGenerate.server";
-import { grammarSpeechNote } from "@/lib/grammarSpeechNote";
+import { grammarSupportCues } from "@/lib/grammarSpeechNote";
 import { correctedGrammarRecording } from "./grade12-grammar-approved-routing";
 import { chunkScript } from "@/lib/grammarSpeechChunks";
 import { audioCatalog } from "./catalog.server";
@@ -29,9 +29,8 @@ import {
 } from "./vox-cloud-script";
 
 function withNote(response: Response, script: string, source: string) {
-  // A short verbatim excerpt from the version being played. Limit its encoded header size.
   const headers = new Headers(response.headers);
-  headers.set("X-Lesson-Note", encodeURIComponent(grammarSpeechNote(script)));
+  headers.set("X-Lesson-Support", encodeURIComponent(JSON.stringify(grammarSupportCues(script))));
   headers.set("X-Lesson-Audio", source);
   headers.set("Cache-Control", "private, no-store");
   return new Response(response.body, { status: response.status, headers });

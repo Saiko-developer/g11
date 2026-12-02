@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { expect, it, vi } from "vitest";
 import { GrammarScriptView } from "./GrammarScriptView";
 import { UNIT1_GRAMMAR } from "@/data/grammar/unit1";
-import { grammarSpeechNote } from "@/lib/grammarSpeechNote";
 
 it("highlights the Grade 10 note only as its existing audio chunk starts", async () => {
   const players: TestAudio[] = [];
@@ -54,11 +53,12 @@ it("highlights the Grade 10 note only as its existing audio chunk starts", async
     expect(screen.queryByRole("region", { name: "Current grammar clip note" })).toBeNull();
     await act(async () => players[0].start?.());
     const card = screen.getByRole("region", { name: "Current grammar clip note" });
-    const requestText = (i: number) => JSON.parse(String(fetchAudio.mock.calls[i][1].body)).text;
-    expect(within(card).getByText(grammarSpeechNote(requestText(0)))).toHaveAttribute(
+    expect(within(card).getByText(original.oral.note.ideaMy)).toHaveAttribute(
       "aria-current",
       "true",
     );
+    expect(within(card).getByText("Lesson example")).toBeVisible();
+    expect(card.textContent).not.toContain("ပထမပိုင်းမှာ");
     fireEvent.click(screen.getByRole("button", { name: "Pause explanation" }));
     expect(card.querySelector("[aria-current]")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Play explanation" }));
@@ -66,7 +66,7 @@ it("highlights the Grade 10 note only as its existing audio chunk starts", async
     await act(async () => players[0].end());
     expect(card.querySelector("[aria-current]")).toBeNull();
     await act(async () => players[1].start?.());
-    expect(within(card).getByText(grammarSpeechNote(requestText(1)))).toHaveAttribute(
+    expect(within(card).getByText(original.oral.note.ideaMy)).toHaveAttribute(
       "aria-current",
       "true",
     );

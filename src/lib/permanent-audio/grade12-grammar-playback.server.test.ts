@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { grade12GrammarApprovedRouting as routing } from "./grade12-grammar-approved-routing";
+import { readGrammarSupport } from "@/lib/grammarSpeechNote";
 import { grade12GrammarPlayback } from "./grade12-grammar-playback.server";
 import { wavToMp3 } from "./codec.server";
 import { syntheticWav } from "./test-wav";
@@ -15,7 +16,8 @@ const mocks = vi.hoisted(() => ({
   credit: vi.fn(),
 }));
 const lessonId = "grade12-unit12-relatives";
-const approvedScript = "အတည်ပြုထားတဲ့ ရှင်းလင်းချက်ပါ။ Edit ထားတဲ့ ဥပမာပါ။";
+const approvedScript =
+  "အတည်ပြုထားတဲ့ ရှင်းလင်းချက်ပါ။ Edit ထားတဲ့ ဥပမာပါ။ You must call your mother tonight.";
 vi.mock("./catalog.server", () => ({
   audioCatalog: async () => [
     {
@@ -102,7 +104,10 @@ it("serves the exact approved MP3 and the edited version's note before contactin
   const audio = await request();
   expect(audio.status).toBe(200);
   expect(audio.headers.get("X-Lesson-Audio")).toBe("approved-mp3");
-  expect(decodeURIComponent(audio.headers.get("X-Lesson-Note")!)).toBe(approvedScript);
+  expect(readGrammarSupport(audio.headers.get("X-Lesson-Support"))).toEqual([
+    expect.objectContaining({ sentence: "You must call your mother tonight." }),
+  ]);
+  expect(audio.headers.get("X-Lesson-Note")).toBeNull();
   expect(new Uint8Array(await audio.arrayBuffer())).toEqual(bytes);
   expect(mocks.version).toHaveBeenCalledWith("version-id");
   expect(mocks.stored).toHaveBeenCalledWith("approved.mp3");
@@ -114,7 +119,10 @@ it("uses VoxCPM2 with the approved script when its recording is missing", async 
   mocks.vox.mockResolvedValue(syntheticWav());
   const audio = await request();
   expect(audio.headers.get("X-Lesson-Audio")).toBe("voxcpm2-cloud");
-  expect(decodeURIComponent(audio.headers.get("X-Lesson-Note")!)).toBe(approvedScript);
+  expect(readGrammarSupport(audio.headers.get("X-Lesson-Support"))).toEqual([
+    expect.objectContaining({ sentence: "You must call your mother tonight." }),
+  ]);
+  expect(audio.headers.get("X-Lesson-Note")).toBeNull();
   expect(mocks.vox).toHaveBeenCalledWith(
     approvedScript,
     expect.any(String),
@@ -141,7 +149,7 @@ it("never reads a nonapproved version or exposes an unpublished script", async (
   mocks.version.mockResolvedValue({ ...version, status: "pending" });
   mocks.vox.mockRejectedValue(Error("provider unavailable"));
   const audio = await request();
-  expect(decodeURIComponent(audio.headers.get("X-Lesson-Note")!)).toBe("မူရင်း ရှင်းလင်းချက်ပါ။");
+  expect(readGrammarSupport(audio.headers.get("X-Lesson-Support"))).toEqual([]);
   expect(mocks.stored).not.toHaveBeenCalledWith("approved.mp3");
   expect(mocks.gemini).toHaveBeenCalledWith(
     expect.objectContaining({ text: "မူရင်း ရှင်းလင်းချက်ပါ။" }),
@@ -176,7 +184,7 @@ it.each([
     ...version,
     clip_id: source + "-clip",
     script_hash: source + "-hash",
-    script_text: topic,
+    script_text: `${topic}။ You should review this example.`,
   });
   mocks.stored.mockResolvedValue(wavToMp3(syntheticWav()).bytes);
   const response = await grade12GrammarPlayback(
@@ -186,7 +194,9 @@ it.each([
   );
   expect(response.status).toBe(200);
   expect(mocks.version).toHaveBeenCalledWith(routing[source].misplaced);
-  expect(decodeURIComponent(response.headers.get("X-Lesson-Note")!)).toBe(topic);
+  expect(readGrammarSupport(response.headers.get("X-Lesson-Support"))[0]?.sentence).toBe(
+    "You should review this example.",
+  );
   expect(mocks.vox).not.toHaveBeenCalled();
   expect(mocks.gemini).not.toHaveBeenCalled();
 });
@@ -215,7 +225,7 @@ it("lets a subsequent approval on the correct lesson take priority", async () =>
     ...version,
     clip_id: lessonId + "-clip",
     script_hash: lessonId + "-hash",
-    script_text: "New approval for cause verbs.",
+    script_text: "The severe storm caused great damage. It was a serious event.",
   });
   mocks.stored.mockResolvedValue(wavToMp3(syntheticWav()).bytes);
   const response = await grade12GrammarPlayback(
@@ -225,7 +235,7 @@ it("lets a subsequent approval on the correct lesson take priority", async () =>
   );
   expect(response.status).toBe(200);
   expect(mocks.version).toHaveBeenCalledExactlyOnceWith("new-approval");
-  expect(decodeURIComponent(response.headers.get("X-Lesson-Note")!)).toBe(
-    "New approval for cause verbs.",
+  expect(readGrammarSupport(response.headers.get("X-Lesson-Support"))[0]?.sentence).toBe(
+    "It was a serious event.",
   );
 });

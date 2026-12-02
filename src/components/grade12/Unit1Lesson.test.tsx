@@ -243,6 +243,9 @@ it.each([
     paused = true;
     defaultPlaybackRate = 1;
     playbackRate = 1;
+    duration = 100;
+    currentTime = 0;
+    ontimeupdate: (() => void) | null = null;
     startedAt: number[] = [];
     onended: (() => void) | null = null;
     onerror: (() => void) | null = null;
@@ -267,7 +270,8 @@ it.each([
     return new Response("audio", {
       headers: {
         "X-Lesson-Audio": "approved-mp3",
-        "X-Lesson-Note": encodeURIComponent(index === 0 ? "ပထမအတည်ပြုမှတ်စု။" : "ဒုတိယအတည်ပြုမှတ်စု။"),
+        "X-Lesson-Support": encodeURIComponent(JSON.stringify([{ sentence: index === 0 ? "You can lift that box." : "She can play the piano.", start: 0 }, ...(index === 0 ? [{ sentence: "You can ask for permission.", start: 0.5 }] : [])])),
+        "X-Lesson-Note": "hidden transcript",
       },
     });
   });
@@ -282,15 +286,21 @@ it.each([
     }] };
     render(<GrammarScriptView grammar={grammar} />);
     fireEvent.click(screen.getByRole("button", { name: "Oral Explanation" }));
-    const first = await screen.findByText("ပထမအတည်ပြုမှတ်စု။");
+    const current = await screen.findByRole("region", { name: "Current grammar clip note" });
+    const first = within(current).getByText(original.oral.note.ideaMy);
     expect(first).toHaveAttribute("aria-current", "true");
     expect(fetchAudio.mock.calls.length).toBeGreaterThanOrEqual(2);
-    expect(screen.queryByText("ဒုတိယအတည်ပြုမှတ်စု။")).toBeNull();
+    expect(within(current).queryByText(/play the piano/)).toBeNull();
+    expect(screen.queryByText("hidden transcript")).toBeNull();
+    expect(screen.getByText("can", { selector: "mark" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pause explanation" }));
     expect(first).not.toHaveAttribute("aria-current");
     fireEvent.click(screen.getByRole("button", { name: "Play explanation" }));
+    await act(async () => { players[0].currentTime = 60; players[0].ontimeupdate?.(); });
+    expect(within(current).getByText(/ask for permission/)).toBeVisible();
     await act(async () => players[0].end());
-    expect(await screen.findByText("ဒုတိယအတည်ပြုမှတ်စု။")).toHaveAttribute("aria-current", "true");
+    expect(await within(current).findByText(/play the piano/)).toBeVisible();
+    expect(first).toHaveAttribute("aria-current", "true");
     expect(players.slice(0, 2).map((player) => player.defaultPlaybackRate)).toEqual([playbackRate, playbackRate]);
     expect(players.slice(0, 2).map((player) => player.startedAt)).toEqual([[playbackRate, playbackRate], [playbackRate]]);
   } finally {

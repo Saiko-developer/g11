@@ -10,7 +10,7 @@ import { BookOpen, Loader2, Mic, Pause, Play, Volume2 } from "lucide-react";
 
 import { OwlBadge } from "@/components/lesson/ExerciseKit";
 import { Button } from "@/components/ui/button";
-import { grammarSpeechNote } from "@/lib/grammarSpeechNote";
+import { cueAtPlayback, grammarSupportCues, grammarSupportExample, readGrammarSupport, type GrammarSupportCue } from "@/lib/grammarSpeechNote";
 import { chunkScript } from "@/lib/grammarSpeechChunks";
 import { sanitizeForSpeech } from "@/lib/sanitizeSpeech";
 import type { GrammarSection, UnitGrammar } from "@/data/grammar/types";
@@ -331,6 +331,8 @@ function OralMode({
 
   const loading = status === "loading";
   const playing = status === "playing";
+  const spokenExample = activeClip?.cues[activeClip.cueIndex]?.sentence;
+  const support = activeClip ? grammarSupportExample(section, spokenExample) : null;
 
   return (
     <div className="mt-4 space-y-3">
@@ -384,11 +386,11 @@ function OralMode({
                   </span>
                 </div>
                 <h4 className="font-semibold text-primary">{section.titleEn}</h4>
-                {activeClip.note.source && (
+                {activeClip.source && (
                   <p className="text-xs text-muted-foreground">
-                    {activeClip.note.source === "approved-mp3"
+                    {activeClip.source === "approved-mp3"
                       ? "Approved recording"
-                      : activeClip.note.source === "voxcpm2-cloud"
+                      : activeClip.source === "voxcpm2-cloud"
                         ? "VoxCPM2"
                         : "Gemini TTS"}
                   </p>
@@ -398,8 +400,23 @@ function OralMode({
                   aria-current={playing ? "true" : undefined}
                   className={`rounded-lg border-l-4 p-3 text-sm leading-relaxed ${playing ? "border-primary bg-primary/5" : "border-border bg-muted/30"}`}
                 >
-                  {activeClip.note.text}
+                  {support?.rule ?? o.note.ideaMy}
+
                 </p>
+                {(support?.formula ?? o.note.formula) && (
+                  <p className="break-words rounded-lg bg-muted/40 px-3 py-2 font-mono text-sm text-primary">
+                    {support?.formula ?? o.note.formula}
+                  </p>
+                )}
+                {support && (
+                  <div className="space-y-1 rounded-lg border border-border bg-background/70 px-3 py-2">
+                    {!support.fromScript && <p className="text-xs text-muted-foreground">Lesson example</p>}
+                    <p lang="en" className="text-base leading-relaxed">
+                      <SupportHighlight sentence={support.sentence} focus={support.focus} />
+                    </p>
+                    {support.translation && <p lang="my" className="text-sm text-muted-foreground">{support.translation}</p>}
+                  </div>
+                )}
               </section>
             ) : loading ? (
               <p lang="my" role="status" className="text-sm text-muted-foreground">
@@ -443,6 +460,16 @@ function OralMode({
   );
 }
 
+function SupportHighlight({ sentence, focus }: { sentence: string; focus: string[] }) {
+  if (!focus.length) return sentence;
+  const expressions = [...focus].sort((a, b) => b.length - a.length)
+    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const pattern = new RegExp(`((?<![\\w])(?:${expressions.join("|")})(?![\\w]))`, "gi");
+  return sentence.split(pattern).map((part, i) =>
+    i % 2 ? <mark key={i} className="rounded bg-primary/15 px-0.5 font-semibold text-primary">{part}</mark> : part,
+  );
+}
+
 /** Turn the cheat-sheet idea + golden rules into short scannable bullets. */
 function summarise(section: GrammarSection): string[] {
   const fromIdea = section.oral.note.ideaMy
@@ -455,9 +482,8 @@ function summarise(section: GrammarSection): string[] {
 
 type SpeechStatus = "idle" | "loading" | "playing" | "paused" | "error";
 
-type ClipNote = { text: string; source: string };
-type ActiveClip = { note: ClipNote; index: number; total: number };
-type SpeechClip = { blob: Blob; note: ClipNote | null };
+type ActiveClip = { cues: GrammarSupportCue[]; cueIndex: number; source: string; index: number; total: number };
+type SpeechClip = { blob: Blob; cues: GrammarSupportCue[]; source: string };
 
 type CloudSpeech = {
   status: SpeechStatus;
@@ -493,6 +519,7 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
       }
       audio.onended = null;
       audio.onerror = null;
+      audio.ontimeupdate = null;
       audio.src = "";
       audioRef.current = null;
     }
@@ -532,12 +559,11 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
         throw new Error(`TTS ${res.status}${detail ? `: ${detail.slice(0, 120)}` : ""}`);
       }
       if (res.status === 204) return null;
-      const note = res.headers.get("X-Lesson-Note");
       return {
         blob: await res.blob(),
-        note: note
-          ? { text: decodeURIComponent(note), source: res.headers.get("X-Lesson-Audio") ?? "" }
-          : null,
+        cues: managedLesson ? readGrammarSupport(res.headers.get("X-Lesson-Support"))
+          : cacheUnit1 ? [] : grammarSupportCues(text),
+        source: res.headers.get("X-Lesson-Audio") ?? "",
       };
     },
     [cacheUnit1, managedLesson],
@@ -561,12 +587,22 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
           finishRef.current = null;
           audio.onended = null;
           audio.onerror = null;
+          audio.ontimeupdate = null;
           if (failure) reject(failure);
           else resolve();
         };
         finishRef.current = () => done();
         audio.onended = () => done();
         audio.onerror = () => done(new Error("audio playback failed"));
+        // The text positions give approximate cue timing within an existing recording.
+        if (clip.cues.length > 1) {
+          audio.ontimeupdate = () => {
+            if (myId !== runIdRef.current || audio.paused || settled) return;
+            const cueIndex = cueAtPlayback(clip.cues, audio.currentTime, audio.duration);
+            setActiveClip((current) => current?.index === clip.index && current.cueIndex !== cueIndex
+              ? { ...current, cueIndex } : current);
+          };
+        }
         audio.play().then(
           () => {
             if (myId === runIdRef.current) {
@@ -636,11 +672,10 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
           // Observe a prefetch rejection immediately; the normal await below still reports it.
           void pending?.catch(() => {});
           if (clip) {
-            const note = clip.note ?? { text: grammarSpeechNote(chunks[i].text), source: "" };
             await playBlob(
               clip.blob,
               myId,
-              { note, index: i, total: chunks.length },
+              { cues: clip.cues, source: clip.source, cueIndex: 0, index: i, total: chunks.length },
               chunks[i].segment,
             );
           }
