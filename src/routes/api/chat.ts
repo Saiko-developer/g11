@@ -14,6 +14,7 @@ import {
   convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse,
+  generateText,
   streamText,
   type UIMessage,
 } from "ai";
@@ -22,6 +23,8 @@ import { getLovableChatModel } from "@/lib/ai-gateway.server";
 import {
   ADAPTIVE_FORMAT,
   ADAPTIVE_VOICE_FORMAT,
+  parseTutorReply,
+  TUTOR_ORAL_RECOVERY_FORMAT,
   type TutorVoiceData,
   type TutorVoiceUnavailableReason,
 } from "@/lib/tutor/adaptive";
@@ -189,7 +192,36 @@ export const Route = createFileRoute("/api/chat")({
                     if (user instanceof Response) {
                       if (user.status === 401) reason = "signIn";
                     } else {
-                      const voice = await issueTutorVoiceTicket(user.userId, raw);
+                      let voice = await issueTutorVoiceTicket(user.userId, raw);
+                      if ("reason" in voice && voice.reason === "textOnly" && raw.trim()) {
+                        const parsed = parseTutorReply(raw);
+                        const sections = parsed.scenes.length || 1;
+                        const lastUser = [...(messages as TutorMessage[])]
+                          .reverse()
+                          .find((message) => message.role === "user");
+                        const question =
+                          lastUser?.parts
+                            .filter((part) => part.type === "text")
+                            .map((part) => part.text)
+                            .join("\n") ?? "";
+                        const recovery = await generateText({
+                          model,
+                          maxOutputTokens: 2000,
+                          maxRetries: 0,
+                          providerOptions: popupThinkingOptions(),
+                          abortSignal: AbortSignal.any([
+                            request.signal,
+                            AbortSignal.timeout(35000),
+                          ]),
+                          system: withTone(system) + TUTOR_ORAL_RECOVERY_FORMAT,
+                          prompt: [
+                            `Write exactly ${sections} spoken block(s), one per section in order.`,
+                            untrusted("student_question", question, 3000),
+                            untrusted("previous_tutor_answer", raw, 15000),
+                          ].join("\n\n"),
+                        });
+                        voice = await issueTutorVoiceTicket(user.userId, raw, recovery.text);
+                      }
                       if ("ticket" in voice) {
                         writer.write({ type: "data-tutor-voice", data: voice.ticket });
                         return;

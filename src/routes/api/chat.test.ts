@@ -23,8 +23,21 @@ vi.mock("@/lib/tutor/voice.server", () => ({ issueTutorVoiceTicket: mocks.ticket
 
 const dialogue = "<voice_only>Here is the rule.</voice_only><board>Subject + be + V3</board>";
 const testTicket = { id: "reply", chunks: [{ scene: 0, token: "signed" }] };
-const createModel = (text: string) =>
+const usage = {
+  inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 1, text: 1, reasoning: undefined },
+};
+const createModel = (text: string, recovered?: string) =>
   new MockLanguageModelV3({
+    doGenerate:
+      recovered === undefined
+        ? undefined
+        : {
+            content: [{ type: "text", text: recovered }],
+            finishReason: { unified: "stop", raw: undefined },
+            usage,
+            warnings: [],
+          },
     doStream: {
       stream: simulateReadableStream<LanguageModelV3StreamPart>({
         chunks: [
@@ -34,10 +47,7 @@ const createModel = (text: string) =>
           {
             type: "finish",
             finishReason: { unified: "stop", raw: undefined },
-            usage: {
-              inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
-              outputTokens: { total: 1, text: 1, reasoning: undefined },
-            },
+            usage,
           },
         ],
       }),
@@ -81,6 +91,7 @@ it("streams the board and the signed voice data from one model response", async 
   expect(stream).toContain('"token":"signed"');
   expect(mocks.ticket).toHaveBeenCalledWith("student", dialogue);
   expect(model.doStreamCalls).toHaveLength(1);
+  expect(model.doGenerateCalls).toHaveLength(0);
   expect(JSON.stringify(model.doStreamCalls[0].prompt)).not.toContain(
     "Tags must be written exactly",
   );
@@ -91,6 +102,25 @@ it("streams the board and the signed voice data from one model response", async 
   expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
     "Never use the board as a transcript",
   );
+});
+
+it("recovers narration once for a screen-only answer and keeps the streamed board intact", async () => {
+  const outline = "<board>Essay outline: working abroad</board>";
+  const explanation = "<voice_only>အစမှာ စာဖတ်သူ စိတ်ဝင်စားအောင် မိတ်ဆက်ကြည့်ပါ။</voice_only>";
+  const model = createModel(outline, explanation);
+  mocks.model.mockReturnValue(model);
+  mocks.ticket.mockResolvedValueOnce({ reason: "textOnly" });
+
+  const stream = await (await invoke({ mode: "voice", adaptiveTutor: true })).text();
+  expect(stream).toContain(outline);
+  expect(stream).not.toContain(explanation);
+  expect(stream).toContain('"type":"data-tutor-voice"');
+  expect(model.doStreamCalls).toHaveLength(1);
+  expect(model.doGenerateCalls).toHaveLength(1);
+  expect(mocks.ticket.mock.calls).toEqual([
+    ["student", outline],
+    ["student", outline, explanation],
+  ]);
 });
 
 it("keeps standard text and shared pop-up calls on their existing response paths", async () => {

@@ -41,8 +41,8 @@ vi.mock("@/lib/permanent-audio/vox-cloud-audio.server", () => ({
 const owner = "10000000-0000-4000-8000-000000000001";
 const other = "10000000-0000-4000-8000-000000000002";
 const speak = "<voice_only>ဒီနေ့ V3 ကို လေ့လာကြမယ်။</voice_only><board>Formula</board>";
-async function testTicket(owner: string, raw: string) {
-  const result = await issueTutorVoiceTicket(owner, raw);
+async function testTicket(owner: string, raw: string, recovered?: string) {
+  const result = await issueTutorVoiceTicket(owner, raw, recovered);
   if (!("ticket" in result)) throw Error(`Expected a voice ticket: ${result.reason}`);
   return result.ticket;
 }
@@ -182,9 +182,20 @@ it.each([
   "<board>**Present Simple**\n\n- I get up early every morning.</board>",
   "<voice_only>[...]</voice_only><board>**Present Simple**\n- I get up early every morning.</board>",
 ])(
-  "converts an existing educational reply into VoxCPM2 audio when spoken markup is missing: %s",
+  "sends only a separate spoken explanation to VoxCPM2 when the reply is screen-only: %s",
   async (answer) => {
-    const ticket = await testTicket(owner, answer);
+    const oral = "ဒါက နေ့တိုင်း လုပ်လေ့ရှိတာကို ပြောတဲ့အတွက် Present Simple သုံးတာပါ။";
+    await expect(issueTutorVoiceTicket(owner, answer)).resolves.toEqual({ reason: "textOnly" });
+    await expect(
+      issueTutorVoiceTicket(
+        owner,
+        answer,
+        "<voice_only>I get up early every morning.</voice_only>",
+      ),
+    ).resolves.toEqual({ reason: "textOnly" });
+    expect(mocks.generate).not.toHaveBeenCalled();
+    const ticket = await testTicket(owner, answer, `<voice_only>${oral}</voice_only>`);
+    expect(ticket.teacherNarration).toBe(true);
     expect(ticket.chunks).toHaveLength(1);
     mocks.rpc.mockImplementation(async (name) =>
       name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
@@ -193,7 +204,7 @@ it.each([
     const response = await tutorVoiceRequest(owner, ticket.chunks[0].token);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("audio/mpeg");
-    expect(mocks.generate.mock.calls[0][0]).toBe("Present Simple။ I get up early every morning.");
+    expect(mocks.generate.mock.calls[0][0]).toBe(oral);
     expect(mocks.generate).toHaveBeenCalledOnce();
   },
 );

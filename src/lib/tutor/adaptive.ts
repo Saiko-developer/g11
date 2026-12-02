@@ -26,6 +26,9 @@ Use a single voice block for short replies. Divide detailed explanations at chan
 Use boards only when helpful: examples, rules, formulas, corrections, translations, or writing.
 Never use the board as a transcript or a separate summary. Put all student-requested material
 that is best read on screen in the relevant board. Give the full explanation in the voice blocks.
+Explain why each point matters and how to apply it in natural spoken Burmese. Walk through the
+examples as a teacher. Never recite the board's headings, bullet points or example sentences
+without teaching around them. For an essay, explain how to develop each paragraph and connect ideas.
 For this voice reply, use generic examples and exclude personal names, contacts, identifiers,
 addresses and private student details throughout the response, including outside any tags.
 The spoken answer is sent to a third-party voice provider.
@@ -65,6 +68,7 @@ export function parseTutorReply(raw: string) {
 export type TutorSpeechChunk = { text: string; scene: number; sentenceEnd: boolean };
 export type TutorVoiceTicket = {
   id: string;
+  teacherNarration?: true;
   chunks: { token: string; scene: number; examples?: string[] }[];
 };
 
@@ -105,31 +109,42 @@ export function tutorSpeechChunks(scenes: TeachingScene[]): TutorSpeechChunk[] {
   return chunks;
 }
 
-/** Recover an educational answer that arrived without usable voice markup. */
-export function tutorNarrationFallback(text: string, scenes: TeachingScene[]) {
-  const written = scenes.length ? scenes.map(({ board }) => board) : [text];
-  return written.map((board) => {
-    // Only speak prose. Keep content with recognizable private details or raw HTML text-only.
-    if (
-      /(?:https?:\/\/|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\p{Nd}[ ()-]*){7,}|<\/?[a-z]|\b(?:(?:my|your) name is|(?:my|your|postal|home) address|contact me at|phone number|student id|passport number|password|verification code)\b|ကိုယ်ရေးအချက်အလက်|ဖုန်းနံပါတ်|နေရပ်လိပ်စာ|မှတ်ပုံတင်နံပါတ်)/iu.test(
-        board,
-      )
-    ) {
-      return { oral: "", board };
-    }
-    const oral = board
-      .replace(/^ *(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ *\1 *$|(?![\s\S]))/gm, "")
-      .split(/\r?\n/)
-      .filter((line) => !/^\s*(?:\||[-_*=]{3,}\s*$)/.test(line))
-      .map((line) =>
-        line
-          .replace(/^\s*(?:#{1,6}|>|[-+*]|\d+[.)])\s+/, "")
-          .replace(/[*_`~]/g, "")
-          .trim(),
-      )
-      .filter(Boolean)
-      .map((line) => (/[.!?။]$/u.test(line) ? line : line + "။"))
-      .join(" ");
-    return { oral, board };
+export const TUTOR_ORAL_RECOVERY_FORMAT = `
+The earlier Tutor answer has screen material but lacks a usable spoken explanation.
+Keep the screen material as reference and produce distinct teacher narration in natural spoken Burmese.
+Teach how and why, walking the student through the rule, example, or writing choices.
+English example sentences are welcome inside a Burmese explanation. For writing, show how to
+develop the main idea into sentences and connect paragraphs. Never read the outline or notes verbatim.
+Return only the requested number of blocks, each exactly <voice_only>spoken explanation</voice_only>.
+Do not return board tags, Markdown, lists, headings or a transcript of the support material.
+Use generic examples and omit names, contacts, addresses, identifiers and private details.
+The narration is for a third-party voice service.
+`;
+
+function speechIdentity(text: string) {
+  return text
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+}
+
+/** Spoken blocks must be separate from the screen material, including after recovery. */
+export function tutorSpokenScenes(
+  reply: ReturnType<typeof parseTutorReply>,
+  recovered?: string,
+): TeachingScene[] {
+  const screen = reply.scenes.length ? reply.scenes : [{ oral: "", board: reply.text }];
+  const supplied = recovered === undefined ? screen : parseTutorReply(recovered).scenes;
+  if (supplied.length !== screen.length) return [];
+  const screenText = screen.map(({ board }) => speechIdentity(board)).filter(Boolean);
+  const spoken = screen.map(({ board }, index) => {
+    const oral = supplied[index].oral;
+    const identity = speechIdentity(oral);
+    const tooClose = screenText.some(
+      (card) => card === identity || (identity.length >= 10 && card.includes(identity)),
+    );
+    const listLines = oral.match(/^\s*(?:#{1,6}\s+|[-*+]\s+|\d+[.)]\s+)/gm) ?? [];
+    return { board, oral: tooClose || listLines.length >= 2 ? "" : oral };
   });
+  return spoken;
 }

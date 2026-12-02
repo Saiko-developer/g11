@@ -24,7 +24,7 @@ import { splitVoxCloudPart } from "@/lib/permanent-audio/vox-cloud-script";
 import {
   parseTutorReply,
   tutorChunkExamples,
-  tutorNarrationFallback,
+  tutorSpokenScenes,
   tutorSpeechChunks,
   type TutorVoiceTicket,
   type TutorVoiceUnavailableReason,
@@ -94,6 +94,7 @@ function steadyFile(key: string, part: { text: string; sentenceEnd: boolean }, a
 export async function issueTutorVoiceTicket(
   owner: string,
   raw: string,
+  recovered?: string,
 ): Promise<{ ticket: TutorVoiceTicket } | { reason: TutorVoiceUnavailableReason }> {
   if ((secret()?.length ?? 0) < 32) return { reason: "unconfigured" };
   if (!allowedForPilot(owner)) return { reason: "restricted" };
@@ -102,10 +103,17 @@ export async function issueTutorVoiceTicket(
   const id = randomUUID();
   const exp = Date.now() + 24 * 60 * 60 * 1000;
   const key = profileKey(settings);
-  const { scenes, text } = parseTutorReply(raw);
+  const reply = parseTutorReply(raw);
+  const scenes = tutorSpokenScenes(reply, recovered);
   const legacyNote = /<ui_display\s*>/i.test(raw);
-  let chunks = tutorSpeechChunks(scenes);
-  if (!chunks.length) chunks = tutorSpeechChunks(tutorNarrationFallback(text, scenes));
+  const chunks = tutorSpeechChunks(scenes);
+  if (
+    scenes.some(
+      (scene, index) =>
+        (scene.board || recovered !== undefined) && !chunks.some((chunk) => chunk.scene === index),
+    )
+  )
+    return { reason: "textOnly" };
   const first = chunks[0];
   const anchor =
     first && chunks.length > 1
@@ -115,6 +123,7 @@ export async function issueTutorVoiceTicket(
     ? {
         ticket: {
           id,
+          teacherNarration: true,
           chunks: chunks.map(({ scene, ...part }, index) => {
             const data = Buffer.from(
               JSON.stringify({

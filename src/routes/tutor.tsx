@@ -30,7 +30,12 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { useTutorVoice } from "@/hooks/use-tutor-voice";
-import { parseTutorReply, tutorChunkExamples, type TutorVoiceData } from "@/lib/tutor/adaptive";
+import {
+  parseTutorReply,
+  tutorChunkExamples,
+  tutorSpokenScenes,
+  type TutorVoiceData,
+} from "@/lib/tutor/adaptive";
 import { useWhisperRecognition } from "@/hooks/use-whisper";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,8 +44,19 @@ import { TutorHistory } from "@/components/TutorHistory";
 import { TutorTeachingBoard } from "@/components/tutor/TutorTeachingBoard";
 
 type TutorMessage = UIMessage<unknown, TutorVoiceData>;
-const voiceTicket = (message: UIMessage) =>
+const storedVoiceTicket = (message: UIMessage) =>
   (message as TutorMessage).parts.find((part) => part.type === "data-tutor-voice")?.data;
+function voiceTicket(message: UIMessage, parsed?: ReturnType<typeof parseTutorReply>) {
+  const ticket = storedVoiceTicket(message);
+  if (!ticket || ticket.teacherNarration) return ticket;
+  const reply =
+    parsed ??
+    parseTutorReply(message.parts.map((part) => (part.type === "text" ? part.text : "")).join(""));
+  const scenes = tutorSpokenScenes(reply);
+  if (ticket.chunks.every(({ scene }) => /[\p{L}\p{N}]/u.test(scenes[scene]?.oral ?? ""))) {
+    return ticket;
+  }
+}
 const unavailableVoice = (message: UIMessage) =>
   (message as TutorMessage).parts.find((part) => part.type === "data-tutor-voice-status")?.data;
 const tutorBody = (mode: "voice" | "text") => ({ body: { mode, adaptiveTutor: true } });
@@ -500,7 +516,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                     .map((p) => (p.type === "text" ? p.text : ""))
                     .join("");
                   const reply = parseTutorReply(raw);
-                  const ticket = voiceTicket(m);
+                  const ticket = voiceTicket(m, reply);
                   const current = playback?.id === m.id ? playback : null;
                   const streamingVoice = m.id === lastMessage?.id && isLoading &&
                     voiceMode && replyModeRef.current === "voice";
@@ -513,7 +529,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                       reply.tagged &&
                       !streamingVoice &&
                       !ticket);
-                  const showBoards = reply.tagged && (streamingVoice || !!ticket) &&
+                  const showBoards = reply.tagged && (streamingVoice || !!storedVoiceTicket(m)) &&
                     current?.phase !== "unavailable" && current?.phase !== "stopped";
                   const lastBoard =
                     current?.scene ??

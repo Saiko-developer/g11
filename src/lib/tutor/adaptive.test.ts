@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parseTutorReply,
   tutorChunkExamples,
-  tutorNarrationFallback,
+  tutorSpokenScenes,
   tutorSpeechChunks,
 } from "./adaptive";
 import { prepareVoxCloudScript } from "@/lib/permanent-audio/vox-cloud-script";
@@ -80,20 +80,40 @@ it("accepts a legacy spoken block and skips an empty spoken placeholder before i
   ]);
 });
 
-it("keeps teaching prose available for speech while skipping fenced code and tables", () => {
-  const text =
-    "## Present Simple\nThe rule describes habits.\n```js\nconst hidden = 1;\n```\n| Column | Value |\n- He plays football.";
-  expect(tutorNarrationFallback(text, [])[0]).toEqual({
-    oral: "Present Simple။ The rule describes habits. He plays football.",
-    board: text,
-  });
+it("accepts a distinct spoken explanation and keeps the original writing outline", () => {
+  const outline = "**Working Abroad**\n\n1. Introduction\n2. Advantages";
+  const explanation =
+    "အစမှာ နိုင်ငံခြားမှာ အလုပ်လုပ်ဖို့ ဘာကြောင့် စဉ်းစားကြလဲဆိုတာ စာကြောင်းတစ်ကြောင်းနဲ့ မိတ်ဆက်ကြည့်ပါ။";
+  for (const answer of [outline, `<board>${outline}</board>`]) {
+    const reply = parseTutorReply(answer);
+    expect(tutorSpeechChunks(tutorSpokenScenes(reply))).toEqual([]);
+    expect(tutorSpokenScenes(reply, `<voice_only>${explanation}</voice_only>`)).toEqual([
+      { board: outline, oral: explanation },
+    ]);
+    expect(
+      tutorSpeechChunks(tutorSpokenScenes(reply, `<voice_only>${outline}</voice_only>`)),
+    ).toEqual([]);
+  }
 });
 
-it.each([
-  "Email name@example.com.",
-  "My address is a private place.",
-  "Call 09123456789.",
-  "Student ID: A234.",
-])("does not narrate untagged text with recognizable private details: %s", (text) => {
-  expect(tutorNarrationFallback(text, [])[0].oral).toBe("");
+it("rejects an example read in isolation and preserves scene order during recovery", () => {
+  const reply = parseTutorReply(
+    "<voice_only>He gets up early.</voice_only><board>Example: He gets up early.</board>" +
+      "<voice_only>...</voice_only><board>Rule: Add s.</board>",
+  );
+  expect(tutorSpeechChunks(tutorSpokenScenes(reply))).toEqual([]);
+  expect(tutorSpokenScenes(reply, "<voice_only>First point only.</voice_only>")).toEqual([]);
+  expect(
+    tutorSpokenScenes(
+      reply,
+      "<voice_only>နေ့တိုင်းလုပ်တာကို ပြောလို့ ဒီ tense ကို သုံးတယ်နော်။</voice_only>" +
+        "<voice_only>He နဲ့ဆို verb ကို s ထည့်ရတယ်။</voice_only>",
+    ),
+  ).toEqual([
+    {
+      oral: "နေ့တိုင်းလုပ်တာကို ပြောလို့ ဒီ tense ကို သုံးတယ်နော်။",
+      board: "Example: He gets up early.",
+    },
+    { oral: "He နဲ့ဆို verb ကို s ထည့်ရတယ်။", board: "Rule: Add s." },
+  ]);
 });
