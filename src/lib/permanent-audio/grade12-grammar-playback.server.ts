@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { withAiCredit } from "@/lib/ai-credit.server";
 import { generateSpeech } from "@/lib/ttsGenerate.server";
+import { grammarSpeechNote } from "@/lib/grammarSpeechNote";
+import { correctedGrammarRecording } from "./grade12-grammar-approved-routing";
 import { chunkScript } from "@/lib/grammarSpeechChunks";
 import { audioCatalog } from "./catalog.server";
 import { inspectMp3 } from "./codec.server";
@@ -28,16 +30,8 @@ import {
 
 function withNote(response: Response, script: string, source: string) {
   // A short verbatim excerpt from the version being played. Limit its encoded header size.
-  const text = script.trim().replace(/\s+/gu, " ");
-  const sentences = text.match(/^[^။!?]+[။!?]+(?:\s*[^။!?]+[။!?]+)?/u)?.[0] ?? text;
-  const cut =
-    sentences.length > 260
-      ? new Intl.Segmenter("my", { granularity: "grapheme" }).segment(sentences).containing(260)
-          ?.index
-      : undefined;
-  const excerpt = cut ? sentences.slice(0, cut).trimEnd() + "…" : sentences;
   const headers = new Headers(response.headers);
-  headers.set("X-Lesson-Note", encodeURIComponent(excerpt));
+  headers.set("X-Lesson-Note", encodeURIComponent(grammarSpeechNote(script)));
   headers.set("X-Lesson-Audio", source);
   headers.set("Cache-Control", "private, no-store");
   return new Response(response.body, { status: response.status, headers });
@@ -62,7 +56,8 @@ export async function grade12GrammarPlayback(
   selection: { lessonId: string; index: number },
 ): Promise<Response> {
   const { lessonId, index } = selection;
-  const clip = (await audioCatalog()).find(
+  const catalog = await audioCatalog();
+  const clip = catalog.find(
     (item) =>
       item.source === "grade12-grammar" &&
       item.lesson_id === lessonId &&
@@ -80,19 +75,34 @@ export async function grade12GrammarPlayback(
     if (row?.removed_from_lesson)
       return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
     if (row?.approved_version) {
-      const approved = await version(row.approved_version);
+      const corrected = correctedGrammarRecording(lessonId, index, row.approved_version);
+      const source = corrected
+        ? catalog.find(
+            (item) =>
+              item.source === "grade12-grammar" &&
+              item.lesson_id === corrected.lessonId &&
+              item.segment_order === 1,
+          )
+        : clip;
+      const approved = await version(corrected?.recording ?? row.approved_version);
       if (
         approved?.status === "approved" &&
-        approved.clip_id === clip.id &&
-        approved.script_hash === clip.script_hash &&
+        source &&
+        approved.clip_id === source.id &&
+        approved.script_hash === source.script_hash &&
         !approved.audio_deleted_at
       ) {
-        script = approved.script_text?.trim() || script;
+        const recordedScript = approved.script_text?.trim();
+        if (corrected && !recordedScript)
+          return Response.json({ error: "approved_recording_unavailable" }, { status: 503 });
+        script = recordedScript || script;
         if (approved.storage_path) {
           const bytes = await cachedMp3(approved.storage_path);
           if (bytes) return withNote(mp3(bytes), script, "approved-mp3");
         }
       }
+      if (corrected)
+        return Response.json({ error: "approved_recording_unavailable" }, { status: 503 });
     }
   } catch {
     // A catalog error does not establish that an approved recording is missing.

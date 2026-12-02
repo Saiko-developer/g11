@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { grade12GrammarApprovedRouting as routing } from "./grade12-grammar-approved-routing";
 import { grade12GrammarPlayback } from "./grade12-grammar-playback.server";
 import { wavToMp3 } from "./codec.server";
 import { syntheticWav } from "./test-wav";
@@ -25,6 +26,14 @@ vi.mock("./catalog.server", () => ({
       script_hash: "canonical-hash",
       text: "မူရင်း ရှင်းလင်းချက်ပါ။",
     },
+    ...Object.keys(routing).map((lesson_id) => ({
+      source: "grade12-grammar",
+      lesson_id,
+      segment_order: 1,
+      id: lesson_id + "-clip",
+      script_hash: lesson_id + "-hash",
+      text: "Original script.",
+    })),
   ],
 }));
 vi.mock("./store.server", () => ({
@@ -153,4 +162,70 @@ it("does not spend TTS credits when approval lookup fails", async () => {
   mocks.read.mockResolvedValue({ error: { code: "unavailable" } });
   expect((await request()).status).toBe(503);
   expect(mocks.gemini).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["grade12-unit3-participle", "grade12-unit3-emphasis", "Participle Phrases"],
+  ["grade12-unit3-emphasis", "grade12-unit3-parallel", "It is or It was"],
+  ["grade12-unit3-parallel", "grade12-unit3-participle", "Not only but also"],
+  ["grade12-unit7-cause-verbs", "grade12-unit7-cause-links", "Verbs of Cause and Effect"],
+  ["grade12-unit7-cause-links", "grade12-unit7-cause-verbs", "Linking Words for Cause and Effect"],
+] as const)("reuses the matched recording for %s", async (lessonId, source, topic) => {
+  mocks.read.mockResolvedValue({ data: { approved_version: routing[lessonId].misplaced } });
+  mocks.version.mockResolvedValue({
+    ...version,
+    clip_id: source + "-clip",
+    script_hash: source + "-hash",
+    script_text: topic,
+  });
+  mocks.stored.mockResolvedValue(wavToMp3(syntheticWav()).bytes);
+  const response = await grade12GrammarPlayback(
+    new Request("https://test.example/api/tts"),
+    "student",
+    { lessonId, index: 0 },
+  );
+  expect(response.status).toBe(200);
+  expect(mocks.version).toHaveBeenCalledWith(routing[source].misplaced);
+  expect(decodeURIComponent(response.headers.get("X-Lesson-Note")!)).toBe(topic);
+  expect(mocks.vox).not.toHaveBeenCalled();
+  expect(mocks.gemini).not.toHaveBeenCalled();
+});
+
+it("does not regenerate or play the misplaced clip when a corrected recording is unavailable", async () => {
+  const lessonId = "grade12-unit3-participle";
+  mocks.read.mockResolvedValue({ data: { approved_version: routing[lessonId].misplaced } });
+  mocks.version.mockResolvedValue(null);
+  expect(
+    (
+      await grade12GrammarPlayback(new Request("https://test.example/api/tts"), "student", {
+        lessonId,
+        index: 0,
+      })
+    ).status,
+  ).toBe(503);
+  expect(mocks.stored).not.toHaveBeenCalled();
+  expect(mocks.vox).not.toHaveBeenCalled();
+  expect(mocks.gemini).not.toHaveBeenCalled();
+});
+
+it("lets a subsequent approval on the correct lesson take priority", async () => {
+  const lessonId = "grade12-unit7-cause-verbs";
+  mocks.read.mockResolvedValue({ data: { approved_version: "new-approval" } });
+  mocks.version.mockResolvedValue({
+    ...version,
+    clip_id: lessonId + "-clip",
+    script_hash: lessonId + "-hash",
+    script_text: "New approval for cause verbs.",
+  });
+  mocks.stored.mockResolvedValue(wavToMp3(syntheticWav()).bytes);
+  const response = await grade12GrammarPlayback(
+    new Request("https://test.example/api/tts"),
+    "student",
+    { lessonId, index: 0 },
+  );
+  expect(response.status).toBe(200);
+  expect(mocks.version).toHaveBeenCalledExactlyOnceWith("new-approval");
+  expect(decodeURIComponent(response.headers.get("X-Lesson-Note")!)).toBe(
+    "New approval for cause verbs.",
+  );
 });

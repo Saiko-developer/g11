@@ -10,22 +10,23 @@ import { BookOpen, Loader2, Mic, Pause, Play, Volume2 } from "lucide-react";
 
 import { OwlBadge } from "@/components/lesson/ExerciseKit";
 import { Button } from "@/components/ui/button";
+import { grammarSpeechNote } from "@/lib/grammarSpeechNote";
 import { chunkScript } from "@/lib/grammarSpeechChunks";
 import { sanitizeForSpeech } from "@/lib/sanitizeSpeech";
 import type { GrammarSection, UnitGrammar } from "@/data/grammar/types";
 
 type Mode = "text" | "oral";
 
-
-
-
 type OralNotesView = ComponentType<{ section: GrammarSection; activeSegment?: number | null }>;
 
-export function GrammarScriptView({ grammar, OralNotes }: {
+export function GrammarScriptView({
+  grammar,
+  OralNotes,
+}: {
   grammar: UnitGrammar;
   OralNotes?: OralNotesView;
 }) {
-  const [activeGrade12, setActiveGrade12] = useState<string | null>(null);
+  const [activeOralSection, setActiveOralSection] = useState<string | null>(null);
   return (
     <div className="space-y-6">
       {grammar.sections.map((section) => (
@@ -33,31 +34,39 @@ export function GrammarScriptView({ grammar, OralNotes }: {
           key={section.id}
           section={section}
           OralNotes={OralNotes}
-          activeGrade12={activeGrade12}
-          openGrade12={setActiveGrade12}
+          activeOralSection={activeOralSection}
+          openOralSection={setActiveOralSection}
         />
       ))}
     </div>
   );
 }
 
-function GrammarSectionCard({ section, OralNotes, activeGrade12, openGrade12 }: {
-  activeGrade12: string | null;
-  openGrade12: (id: string) => void;
+function GrammarSectionCard({
+  section,
+  OralNotes,
+  activeOralSection,
+  openOralSection,
+}: {
+  activeOralSection: string | null;
+  openOralSection: (id: string) => void;
   section: GrammarSection;
   OralNotes?: OralNotesView;
 }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const grade12 = section.id.startsWith("grade12-unit");
-  const speech = useCloudSpeech(section.id.startsWith("grade11-unit1-"), grade12 ? section.id : undefined);
+  const speech = useCloudSpeech(
+    section.id.startsWith("grade11-unit1-"),
+    grade12 ? section.id : undefined,
+  );
   const { stop } = speech;
 
   useEffect(() => {
-    if (grade12 && activeGrade12 !== section.id && mode === "oral") {
+    if (activeOralSection !== section.id && mode === "oral") {
       stop();
       setMode(null);
     }
-  }, [activeGrade12, grade12, mode, section.id, stop]);
+  }, [activeOralSection, mode, section.id, stop]);
 
   // Stop audio instantly when leaving oral mode or unmounting the card.
   useEffect(() => {
@@ -92,7 +101,7 @@ function GrammarSectionCard({ section, OralNotes, activeGrade12, openGrade12 }: 
           variant={mode === "oral" ? "default" : "ghost"}
           className="gap-1.5 rounded-lg"
           onClick={() => {
-            if (grade12 && mode !== "oral") openGrade12(section.id);
+            if (mode !== "oral") openOralSection(section.id);
             setMode(mode === "oral" ? null : "oral");
           }}
           aria-pressed={mode === "oral"}
@@ -107,11 +116,11 @@ function GrammarSectionCard({ section, OralNotes, activeGrade12, openGrade12 }: 
           )}
           {mode === "oral" && busy
             ? "Loading audio…"
-            : mode === "oral" && OralNotes && speech.status === "paused"
+            : mode === "oral" && speech.status === "paused"
               ? "Oral Explanation • Paused"
-            : mode === "oral" && active
-              ? "Oral Explanation • Playing"
-              : "Oral Explanation"}
+              : mode === "oral" && active
+                ? "Oral Explanation • Playing"
+                : "Oral Explanation"}
         </Button>
       </div>
 
@@ -127,7 +136,6 @@ function GrammarSectionCard({ section, OralNotes, activeGrade12, openGrade12 }: 
     </section>
   );
 }
-
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -309,7 +317,7 @@ function OralMode({
   // `scriptMy` is authored as concatenated string literals — joining happens at
   // build time, so this is already one clean Unicode string. Only strip markup.
   const spoken = sanitizeForSpeech(String(o.scriptMy));
-  const { status, error, toggle, activeSegment, activeNote } = speech;
+  const { status, error, toggle, activeSegment, activeClip } = speech;
   const segments = grade12 ? undefined : o.segments?.map((segment) => segment.scriptMy);
   const startedRef = useRef(false);
 
@@ -321,7 +329,6 @@ function OralMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const bullets = summarise(section);
   const loading = status === "loading";
   const playing = status === "playing";
 
@@ -333,7 +340,9 @@ function OralMode({
 
       <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-xs font-semibold text-primary">{OralNotes ? "📝 အသံနဲ့အတူ လိုက်ကြည့်ရန်" : "📝 မှတ်စု အကျဉ်းချုပ် (Short notes)"}</p>
+          <p className="text-xs font-semibold text-primary">
+            {OralNotes ? "📝 အသံနဲ့အတူ လိုက်ကြည့်ရန်" : "📝 မှတ်စု အကျဉ်းချုပ် (Short notes)"}
+          </p>
           <Button
             type="button"
             size="icon"
@@ -343,9 +352,7 @@ function OralMode({
             onClick={() => void toggle(spoken, segments)}
             aria-label={playing ? "Pause explanation" : "Play explanation"}
             aria-busy={loading}
-            title={
-              loading ? "အသံ ပြင်ဆင်နေသည်..." : playing ? "ခေတ္တရပ်ရန်" : "အသံဖွင့်ရန်"
-            }
+            title={loading ? "အသံ ပြင်ဆင်နေသည်..." : playing ? "ခေတ္တရပ်ရန်" : "အသံဖွင့်ရန်"}
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -357,49 +364,73 @@ function OralMode({
           </Button>
         </div>
 
-        {grade12 ? (
-          <section aria-label="Current grammar clip note" aria-live="polite" className="mt-3">
-            {activeNote ? (
-              <>
-                <p className="mb-2 text-xs text-muted-foreground">
-                  {activeNote.source === "approved-mp3" ? "Approved recording" :
-                    activeNote.source === "voxcpm2-cloud" ? "VoxCPM2" : "Gemini TTS"}
-                </p>
-                <p lang="my" aria-current={playing ? "true" : undefined} className={
-                  playing ? "rounded-lg border-l-4 border-primary bg-primary/10 p-3 text-sm font-medium leading-relaxed" :
-                    "rounded-lg border-l-4 border-border bg-background/60 p-3 text-sm leading-relaxed"
-                }>
-                  {activeNote.text}
-                </p>
-              </>
-            ) : loading ? (
-              <p lang="my" className="text-sm text-muted-foreground">အသံနှင့် မှတ်စု ပြင်ဆင်နေပါတယ်…</p>
-            ) : null}
-          </section>
-        ) : OralNotes ? (
+        {OralNotes ? (
           <OralNotes section={section} activeSegment={activeSegment} />
         ) : (
-          <>
-            <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
-              {bullets.map((b, i) => (
-                <li key={i} className="flex gap-2">
-                  <span className="text-primary">•</span>
-                  <span>{b}</span>
-                </li>
-              ))}
-            </ul>
-
-            <p className="mt-3 font-mono text-xs">{o.note.formula}</p>
-
-            <ul className="mt-2 space-y-1">
-              {o.note.examples.map((e, i) => (
-                <li key={i} className="text-sm">
-                  <span className="font-medium">{e.en}</span>
-                  <span className="text-muted-foreground"> — {e.my}</span>
-                </li>
-              ))}
-            </ul>
-          </>
+          <div className="mt-3 space-y-3">
+            {activeClip ? (
+              <section
+                aria-label="Current grammar clip note"
+                aria-live="polite"
+                aria-atomic="true"
+                className={`sticky top-4 z-10 space-y-2 rounded-xl border bg-card p-4 shadow-sm ${playing ? "border-primary/50 ring-1 ring-primary/10" : "border-border"}`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span lang="my">
+                    {playing ? "လက်ရှိရှင်းပြနေသည့်အပိုင်း" : "နောက်ဆုံးဖွင့်ထားသည့်အပိုင်း"}
+                  </span>
+                  <span>
+                    {activeClip.index + 1} / {activeClip.total}
+                  </span>
+                </div>
+                <h4 className="font-semibold text-primary">{section.titleEn}</h4>
+                {activeClip.note.source && (
+                  <p className="text-xs text-muted-foreground">
+                    {activeClip.note.source === "approved-mp3"
+                      ? "Approved recording"
+                      : activeClip.note.source === "voxcpm2-cloud"
+                        ? "VoxCPM2"
+                        : "Gemini TTS"}
+                  </p>
+                )}
+                <p
+                  lang="my"
+                  aria-current={playing ? "true" : undefined}
+                  className={`rounded-lg border-l-4 p-3 text-sm leading-relaxed ${playing ? "border-primary bg-primary/5" : "border-border bg-muted/30"}`}
+                >
+                  {activeClip.note.text}
+                </p>
+              </section>
+            ) : loading ? (
+              <p lang="my" role="status" className="text-sm text-muted-foreground">
+                အသံနှင့် မှတ်စု ပြင်ဆင်နေပါတယ်…
+              </p>
+            ) : null}
+            <details className="rounded-xl border border-border bg-background p-3">
+              <summary className="cursor-pointer text-sm font-medium">
+                မှတ်စုအပြည့်ကို ဖွင့်ကြည့်မယ်
+              </summary>
+              <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed">
+                {summarise(section).map((bullet, i) => (
+                  <li key={i}>{bullet}</li>
+                ))}
+              </ul>
+              <p className="mt-3 font-mono text-xs">{o.note.formula}</p>
+              <ul className="mt-2 space-y-1">
+                {o.note.examples.map((example, i) => (
+                  <li key={i} className="text-sm">
+                    <span lang="en" className="font-medium">
+                      {example.en}
+                    </span>
+                    <span lang="my" className="text-muted-foreground">
+                      {" "}
+                      — {example.my}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </div>
         )}
 
         {status === "error" ? (
@@ -425,13 +456,14 @@ function summarise(section: GrammarSection): string[] {
 type SpeechStatus = "idle" | "loading" | "playing" | "paused" | "error";
 
 type ClipNote = { text: string; source: string };
+type ActiveClip = { note: ClipNote; index: number; total: number };
 type SpeechClip = { blob: Blob; note: ClipNote | null };
 
 type CloudSpeech = {
   status: SpeechStatus;
   error: string | null;
   activeSegment: number | null;
-  activeNote: ClipNote | null;
+  activeClip: ActiveClip | null;
   toggle: (text: string, segments?: string[]) => Promise<void>;
   stop: () => void;
 };
@@ -441,7 +473,7 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
   const [status, setStatus] = useState<SpeechStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [activeSegment, setActiveSegment] = useState<number | null>(null);
-  const [activeNote, setActiveNote] = useState<ClipNote | null>(null);
+  const [activeClip, setActiveClip] = useState<ActiveClip | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const finishRef = useRef<(() => void) | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -473,66 +505,82 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
     cleanup();
     setStatus("idle");
     setError(null);
-    setActiveNote(null);
+    setActiveClip(null);
   }, [cleanup]);
 
   useEffect(() => () => stop(), [stop]);
 
-  const fetchChunk = useCallback(async (text: string, index: number, signal: AbortSignal): Promise<SpeechClip | null> => {
-    const res = await fetch("/api/tts", {
-      method: "POST",
-      signal,
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-      body: JSON.stringify(managedLesson ? { grade12Grammar: { lessonId: managedLesson, index } } :
-        { text, voice: "sarah", speed: 1.0, ...(cacheUnit1 ? { lessonCache: "grade11-unit1" } : {}) }),
-    });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      throw new Error(`TTS ${res.status}${detail ? `: ${detail.slice(0, 120)}` : ""}`);
-    }
-    if (res.status === 204) return null;
-    const note = res.headers.get("X-Lesson-Note");
-    return {
-      blob: await res.blob(),
-      note: note ? { text: decodeURIComponent(note), source: res.headers.get("X-Lesson-Audio") ?? "" } : null,
-    };
-  }, [cacheUnit1, managedLesson]);
-
-  const playBlob = useCallback(({ blob, note }: SpeechClip, myId: number, segment?: number) => {
-    return new Promise<void>((resolve, reject) => {
-      const url = URL.createObjectURL(blob);
-      urlsRef.current.push(url);
-      const audio = new Audio(url);
-      if (playbackRate !== 1) {
-        audio.defaultPlaybackRate = playbackRate;
-        audio.playbackRate = playbackRate;
+  const fetchChunk = useCallback(
+    async (text: string, index: number, signal: AbortSignal): Promise<SpeechClip | null> => {
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        signal,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify(
+          managedLesson
+            ? { grade12Grammar: { lessonId: managedLesson, index } }
+            : {
+                text,
+                voice: "sarah",
+                speed: 1.0,
+                ...(cacheUnit1 ? { lessonCache: "grade11-unit1" } : {}),
+              },
+        ),
+      });
+      if (!res.ok) {
+        const detail = await res.text().catch(() => "");
+        throw new Error(`TTS ${res.status}${detail ? `: ${detail.slice(0, 120)}` : ""}`);
       }
-      audioRef.current = audio;
-      let settled = false;
-      const done = (failure?: Error) => {
-        if (settled) return;
-        settled = true;
-        finishRef.current = null;
-        audio.onended = null;
-        audio.onerror = null;
-        if (failure) reject(failure);
-        else resolve();
+      if (res.status === 204) return null;
+      const note = res.headers.get("X-Lesson-Note");
+      return {
+        blob: await res.blob(),
+        note: note
+          ? { text: decodeURIComponent(note), source: res.headers.get("X-Lesson-Audio") ?? "" }
+          : null,
       };
-      finishRef.current = () => done();
-      audio.onended = () => done();
-      audio.onerror = () => done(new Error("audio playback failed"));
-      audio.play().then(
-        () => {
-          if (myId === runIdRef.current) {
-            setStatus("playing");
-            setActiveNote(note);
-            if (segment !== undefined) setActiveSegment(segment);
-          }
-        },
-        (err) => done(err instanceof Error ? err : new Error("autoplay blocked")),
-      );
-    });
-  }, [playbackRate]);
+    },
+    [cacheUnit1, managedLesson],
+  );
+
+  const playBlob = useCallback(
+    (blob: Blob, myId: number, clip: ActiveClip, segment?: number) => {
+      return new Promise<void>((resolve, reject) => {
+        const url = URL.createObjectURL(blob);
+        urlsRef.current.push(url);
+        const audio = new Audio(url);
+        if (playbackRate !== 1) {
+          audio.defaultPlaybackRate = playbackRate;
+          audio.playbackRate = playbackRate;
+        }
+        audioRef.current = audio;
+        let settled = false;
+        const done = (failure?: Error) => {
+          if (settled) return;
+          settled = true;
+          finishRef.current = null;
+          audio.onended = null;
+          audio.onerror = null;
+          if (failure) reject(failure);
+          else resolve();
+        };
+        finishRef.current = () => done();
+        audio.onended = () => done();
+        audio.onerror = () => done(new Error("audio playback failed"));
+        audio.play().then(
+          () => {
+            if (myId === runIdRef.current) {
+              setStatus("playing");
+              setActiveClip(clip);
+              if (segment !== undefined) setActiveSegment(segment);
+            }
+          },
+          (err) => done(err instanceof Error ? err : new Error("autoplay blocked")),
+        );
+      });
+    },
+    [playbackRate],
+  );
 
   const toggle = useCallback(
     async (text: string, segments?: string[]) => {
@@ -563,24 +611,39 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
       cleanup();
       const controller = new AbortController();
       requestRef.current = controller;
-      setActiveNote(null);
+      setActiveClip(null);
       setError(null);
       setStatus("loading");
 
       try {
         const chunks = segments?.length
-          ? segments.flatMap((segment, index) => chunkScript(sanitizeForSpeech(segment)).map((text) => ({ text, segment: index })))
+          ? segments.flatMap((segment, index) =>
+              chunkScript(sanitizeForSpeech(segment)).map((text) => ({ text, segment: index })),
+            )
           : chunkScript(clean).map((text) => ({ text, segment: undefined }));
         // Fetch the first chunk, then prefetch the next while the current plays.
-        let pending: Promise<SpeechClip | null> | null = fetchChunk(chunks[0].text, 0, controller.signal);
+        let pending: Promise<SpeechClip | null> | null = fetchChunk(
+          chunks[0].text,
+          0,
+          controller.signal,
+        );
         for (let i = 0; i < chunks.length; i++) {
-          if (segments?.length || managedLesson) setStatus("loading");
+          setStatus("loading");
           const clip = await pending!;
           if (myId !== runIdRef.current) return;
-          pending = i + 1 < chunks.length ? fetchChunk(chunks[i + 1].text, i + 1, controller.signal) : null;
+          pending =
+            i + 1 < chunks.length ? fetchChunk(chunks[i + 1].text, i + 1, controller.signal) : null;
           // Observe a prefetch rejection immediately; the normal await below still reports it.
           void pending?.catch(() => {});
-          if (clip) await playBlob(clip, myId, chunks[i].segment);
+          if (clip) {
+            const note = clip.note ?? { text: grammarSpeechNote(chunks[i].text), source: "" };
+            await playBlob(
+              clip.blob,
+              myId,
+              { note, index: i, total: chunks.length },
+              chunks[i].segment,
+            );
+          }
           if (myId !== runIdRef.current) return;
         }
         if (myId !== runIdRef.current) return;
@@ -594,10 +657,8 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
         setStatus("error");
       }
     },
-    [cleanup, fetchChunk, managedLesson, playBlob, status],
+    [cleanup, fetchChunk, playBlob, status],
   );
 
-  return { status, error, activeSegment, activeNote, toggle, stop };
+  return { status, error, activeSegment, activeClip, toggle, stop };
 }
-
-
