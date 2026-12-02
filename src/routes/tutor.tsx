@@ -215,14 +215,14 @@ function Index({
       if (savedIdRef.current) {
         const { error: e } = await supabase
           .from("tutor_chats")
-          .update({ messages: snapshot as unknown as Json, updated_at: new Date().toISOString() })
+          .update({ messages: snapshot as unknown as NonNullable<Json>, updated_at: new Date().toISOString() })
           .eq("id", savedIdRef.current);
         if (e) throw e;
         onSaved();
       } else {
         const { data, error: e } = await supabase
           .from("tutor_chats")
-          .insert({ title: makeTitle(snapshot), messages: snapshot as unknown as Json })
+          .insert({ title: makeTitle(snapshot), messages: snapshot as unknown as NonNullable<Json> })
           .select("id")
           .single();
         if (e) throw e;

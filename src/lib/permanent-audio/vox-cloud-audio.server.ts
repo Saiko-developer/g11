@@ -1,5 +1,7 @@
 import { Mp3Encoder } from "@breezystack/lamejs";
-import { newDecoder } from "js-mp3";
+import jsMp3 from "js-mp3";
+
+const { newDecoder } = jsMp3 as unknown as typeof import("js-mp3");
 import { inspectMp3, pcm16Wav } from "./codec.server";
 
 export function decodeVoxAudio(bytes: Uint8Array) {
