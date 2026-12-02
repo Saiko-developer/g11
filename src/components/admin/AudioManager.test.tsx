@@ -507,3 +507,74 @@ it("updates the cloud progress ring from real job progress independently of the 
     vi.useRealTimers();
   }
 });
+
+it("reports an expired Cloud finalization as interrupted and queues recovery without new TTS", async () => {
+  const version = { id: "cloud-v1", status: "generating", provider: "voxcpm2_cloud" };
+  const clip = {
+    ...data.clips[0],
+    versions: [version],
+    jobs: [
+      {
+        version_id: version.id,
+        engine: "voxcpm2_cloud",
+        state: "running",
+        progress: 90,
+        lease_until: "2020-01-01T00:00:00Z",
+      },
+    ],
+  };
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (_url, init) =>
+      Response.json(
+        init?.method === "POST" ? { ok: true } : { ...data, voxCloudEnabled: true, clips: [clip] },
+      ),
+    );
+  render(<AudioManager />);
+  fireEvent.change(await screen.findByLabelText("Voice provider"), {
+    target: { value: "voxcpm2_cloud" },
+  });
+  const panel = screen.getByRole("region", { name: "VoxCPM2 Cloud generation queue" });
+  expect(within(panel).getByText(/Needs attention/)).toBeVisible();
+  expect(within(panel).queryByText(/1 running/)).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Failed (1)" })).toBeVisible();
+  fireEvent.click(within(panel).getByRole("button", { name: "Recover saved audio" }));
+  await waitFor(() =>
+    expect(
+      fetcher.mock.calls
+        .filter(([, init]) => init?.method === "POST")
+        .map(([, init]) => JSON.parse(String(init?.body))),
+    ).toEqual([{ action: "resume", ids: [version.id], confirmed: true }]),
+  );
+  expect(await screen.findByText(/Saved-audio recovery queued/)).toBeVisible();
+});
+
+it("stops launching Cloud clips after the current batch request finishes", async () => {
+  const clips = ["one", "two"].map((id, index) => ({
+    ...data.clips[0],
+    id,
+    segment_order: index + 1,
+    versions: [{ id, status: "queued", provider: "voxcpm2_cloud" }],
+    jobs: [{ version_id: id, engine: "voxcpm2_cloud", state: "queued", progress: 0 }],
+  }));
+  let finish!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (_url, init) =>
+      init?.method === "POST" ? pending : Response.json({ ...data, voxCloudEnabled: true, clips }),
+    );
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  render(<AudioManager />);
+  fireEvent.change(await screen.findByLabelText("Voice provider"), {
+    target: { value: "voxcpm2_cloud" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Process VoxCPM2 Cloud Queue (2)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Stop after current clip" }));
+  expect(screen.getByText(/Stopping after current clip/)).toBeVisible();
+  await act(async () => finish(Response.json({ state: "pending" })));
+  expect(await screen.findByText("Batch stopped. Remaining clips are still queued.")).toBeVisible();
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});

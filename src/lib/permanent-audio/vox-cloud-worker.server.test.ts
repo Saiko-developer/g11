@@ -80,6 +80,11 @@ it("retries a definite busy response, uses the latest script and writes one pend
   });
   expect(mock.generate.mock.calls[0][0]).toContain("သိမ်းထားသော စာသား။ Verb plus I N G");
   expect(mock.upload.mock.calls.filter(([, , type]) => type === "audio/mpeg")).toHaveLength(1);
+  expect(
+    mock.rpc.mock.calls
+      .filter(([name]) => name === "lesson_mp3_vox_cloud_step")
+      .map(([, args]) => args.p_patch.progress),
+  ).toEqual([90, 92, 97, 99, 100]);
   expect(mock.rpc).toHaveBeenLastCalledWith(
     "lesson_mp3_vox_cloud_step",
     expect.objectContaining({
@@ -173,4 +178,16 @@ it("guides the next script part with speech from the first part", async () => {
   expect(mock.referenceUpload.mock.calls[0][1]).toBe("wav");
   expect(mock.generate.mock.calls[1][2]).toBeNull();
   expect(mock.generate.mock.calls[2][2]).toEqual(reference);
+});
+
+it("keeps saved parts and skips final MP3 upload when the lease expires during encoding", async () => {
+  const original = mock.rpc.getMockImplementation()!;
+  mock.rpc.mockImplementation(async (name, args) =>
+    name === "lesson_mp3_vox_cloud_step" && args.p_patch.progress === 97
+      ? false
+      : original(name, args),
+  );
+  mock.generate.mockResolvedValueOnce(syntheticWav());
+  await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "failed" });
+  expect(mock.upload.mock.calls.map(([, , mime]) => mime)).toEqual(["audio/wav"]);
 });

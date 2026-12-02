@@ -30,6 +30,7 @@ type Clip = AudioCatalogRow & {
     progress?: number;
     attempts?: number;
     allow_generation?: boolean;
+    lease_until?: string | null;
   }[];
 };
 type Data = {
@@ -45,7 +46,20 @@ type Data = {
   archiveParts: Record<string, number>;
   unitArchiveParts: Record<string, number>;
 };
+function expiredCloudJob(c: Clip) {
+  return (
+    c.versions[0]?.status === "generating" &&
+    c.jobs.some(
+      (job) =>
+        job.version_id === c.versions[0].id &&
+        job.engine === VOX_CLOUD_PROVIDER &&
+        job.state === "running" &&
+        Date.parse(job.lease_until ?? "") <= Date.now(),
+    )
+  );
+}
 function state(c: Clip) {
+  if (expiredCloudJob(c)) return "failed";
   if (["queued", "generating", "pending", "failed"].includes(c.versions[0]?.status))
     return c.versions[0].status;
   if (c.approved_version) return "approved";
@@ -82,6 +96,14 @@ export function AudioManager() {
     [script, setScript] = useState("");
   const [engine, setEngine] = useState<"gemini" | "voxcpm2" | typeof VOX_CLOUD_PROVIDER>("gemini");
   const [processingProvider, setProcessingProvider] = useState<typeof engine | null>(null);
+  const [stoppingBatch, setStoppingBatch] = useState(false);
+  const stopBatch = useRef(false);
+  useEffect(
+    () => () => {
+      stopBatch.current = true;
+    },
+    [],
+  );
   const local = engine === "voxcpm2" && data?.localEnabled === true;
   const cloud = engine === VOX_CLOUD_PROVIDER && data?.voxCloudEnabled === true;
   const [uploadClip, setUploadClip] = useState<string | null>(null);
@@ -237,6 +259,16 @@ export function AudioManager() {
 
   const progress = { completed: 0, queued: 0, running: 0, failed: 0, workDone: 0 };
   let currentClip: string | undefined;
+  let finalizationStage: string | undefined;
+  const cloudRecovery = cloud
+    ? filtered.filter(
+        (clip) =>
+          !clip.removed_from_lesson &&
+          clip.versions[0]?.provider === VOX_CLOUD_PROVIDER &&
+          (expiredCloudJob(clip) || clip.versions[0].status === "failed"),
+      )
+    : [];
+  const recoveryClip = cloudRecovery.length === 1 ? cloudRecovery[0] : undefined;
   for (const clip of filtered) {
     if (clip.removed_from_lesson) continue;
     const latest = clip.versions[0];
@@ -252,7 +284,7 @@ export function AudioManager() {
     if (provider !== engine) continue;
 
     const reported = Math.max(0, Math.min(99, Number(job.progress) || 0));
-    switch (job.state) {
+    switch (expiredCloudJob(clip) ? "interrupted" : job.state) {
       case "complete":
         if (latest.status === "pending" || latest.status === "approved") {
           progress.completed++;
@@ -267,6 +299,14 @@ export function AudioManager() {
         break;
       case "running":
         progress.running++;
+        if (provider === VOX_CLOUD_PROVIDER && reported >= 90) {
+          finalizationStage =
+            reported >= 99
+              ? "Preparing MP3 for review"
+              : reported >= 97
+                ? "Saving MP3"
+                : "Combining saved audio parts";
+        }
         progress.workDone += reported / 100;
         currentClip ??= `Grade ${clip.grade} · Unit ${clip.unit} · Clip ${clip.segment_order}${reported ? ` · ${reported}%` : ""}`;
         break;
@@ -297,6 +337,7 @@ export function AudioManager() {
   const canGenerate = (clip: Clip) =>
     eligible(clip) &&
     !clip.removed_from_lesson &&
+    !expiredCloudJob(clip) &&
     !["queued", "generating", "pending"].includes(state(clip));
   const generationIds = filtered
     .filter((clip) => selected.includes(clip.id) && canGenerate(clip))
@@ -310,11 +351,13 @@ export function AudioManager() {
       )
     )
       return;
+    stopBatch.current = false;
+    setStoppingBatch(false);
     setProcessingProvider(cloud ? VOX_CLOUD_PROVIDER : "gemini");
     setBusy(true);
     setError("");
     try {
-      for (let i = 0; i < queue.length; i++) {
+      for (let i = 0; i < queue.length && !stopBatch.current; i++) {
         let result = await post(
           "process-selection",
           queue,
@@ -324,6 +367,7 @@ export function AudioManager() {
         const retryUntil = Date.now() + (cloud ? 8 * 60 * 1000 : 0);
         for (
           let retries = 0;
+          !stopBatch.current &&
           result.state === "idle" &&
           result.retryInMs &&
           (retries === 0 || (cloud && Date.now() < retryUntil));
@@ -331,6 +375,7 @@ export function AudioManager() {
         ) {
           setMessage("Waiting for the next provider slot…");
           await new Promise((resolve) => setTimeout(resolve, result.retryInMs));
+          if (stopBatch.current) break;
           result = await post(
             "process-selection",
             queue,
@@ -339,6 +384,7 @@ export function AudioManager() {
           );
         }
         await refresh();
+        if (stopBatch.current) break;
         if (result.state !== "pending") {
           setMessage(
             result.message ?? "Queue paused. Check pacing or an active worker before resuming.",
@@ -347,10 +393,13 @@ export function AudioManager() {
         }
         setMessage(`Processed ${i + 1} of ${queue.length} queued clips`);
       }
+      if (stopBatch.current) setMessage("Batch stopped. Remaining clips are still queued.");
     } catch (e) {
+      await refresh();
       setError((e as Error).message);
     } finally {
       setProcessingProvider(null);
+      setStoppingBatch(false);
       setBusy(false);
     }
   };
@@ -424,7 +473,10 @@ export function AudioManager() {
         }),
       });
       setMessage(
-        result.message ?? `Audio action: ${result.state ?? result.action ?? "catalog registered"}`,
+        result.message ??
+          (action === "resume" && cloud
+            ? "Saved-audio recovery queued. Click Process VoxCPM2 Cloud Queue to recover it."
+            : `Audio action: ${result.state ?? result.action ?? "catalog registered"}`),
       );
       await refresh();
       setSelected([]);
@@ -851,7 +903,45 @@ export function AudioManager() {
         {...progress}
         processing={processingQueue}
         currentClip={currentClip}
-      />
+        finalizationStage={finalizationStage}
+        stopping={stoppingBatch && processingQueue}
+      >
+        {processingQueue && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={stoppingBatch}
+            onClick={() => {
+              stopBatch.current = true;
+              setStoppingBatch(true);
+            }}
+          >
+            {stoppingBatch ? "Stopping batch…" : "Stop after current clip"}
+          </Button>
+        )}
+        {recoveryClip && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void run("resume", [recoveryClip.versions[0].id], null)}
+          >
+            Recover saved audio
+          </Button>
+        )}
+        {cloudRecovery.length > 1 && status !== "failed" && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setStatus("failed");
+              setPage(0);
+            }}
+          >
+            View interrupted clips
+          </Button>
+        )}
+      </AudioQueueProgress>
       {data?.control?.blocked_until && Date.parse(data.control.blocked_until) > Date.now() && (
         <p className="rounded-lg border p-3 text-sm">
           Gemini generation paused until {new Date(data.control.blocked_until).toLocaleString()}.
@@ -1095,6 +1185,11 @@ export function AudioManager() {
                   }}
                 />
               )}
+              {expiredCloudJob(clip) && (
+                <p className="mt-2 text-sm text-destructive">
+                  Generation was interrupted. Recover the saved parts before retrying.
+                </p>
+              )}
               {latest?.last_error && (
                 <p className="mt-2 text-sm text-destructive">{latest.last_error}</p>
               )}
@@ -1169,7 +1264,7 @@ export function AudioManager() {
                     Download MP3
                   </Button>
                 )}
-                {latest?.status === "failed" && (
+                {latest && state(clip) === "failed" && (
                   <>
                     <Button
                       size="sm"

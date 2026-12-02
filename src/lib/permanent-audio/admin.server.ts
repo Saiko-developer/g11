@@ -303,10 +303,11 @@ export async function audioManagerGet(request: Request) {
       progress?: number;
       attempts?: number;
       allow_generation?: boolean;
+      lease_until?: string | null;
     }>(
       "lesson_mp3_jobs",
       localEnabled || cloudEnabled
-        ? "version_id,state,engine,progress,attempts,allow_generation"
+        ? "version_id,state,engine,progress,attempts,allow_generation,lease_until"
         : "version_id,state",
     );
     const monitoring = await rpc<Record<string, unknown>>("lesson_mp3_stats");
@@ -758,6 +759,19 @@ export async function audioManagerPost(request: Request) {
           const clip = catalog.find((c) => c.id === row.clip_id);
           if (row.provider === VOX_CLOUD_PROVIDER) {
             if (!(await voxCloudEnabled())) throw Error("VoxCPM2 Cloud API is disabled.");
+            if (action === "resume") {
+              const { data, error } = await audioDb()
+                .from("lesson_mp3_catalog")
+                .select("script_draft")
+                .eq("id", row.clip_id)
+                .single();
+              if (error) throw Error("Could not check the current script draft.");
+              if (data.script_draft && data.script_draft !== row.script_text)
+                throw Error("The saved draft has changed. Use Retry to generate the latest draft.");
+            }
+            // An empty selection reaps expired leases without claiming any queued job.
+            if (row.status === "generating")
+              await rpc("lesson_mp3_vox_cloud_claim", { p_clips: [] });
             if (
               !(await rpc<boolean>("lesson_mp3_vox_cloud_requeue", {
                 p_version: id,

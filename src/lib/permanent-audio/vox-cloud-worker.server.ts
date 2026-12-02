@@ -238,18 +238,23 @@ export async function workOneVoxCloudJob(clips?: string[]) {
         });
         completed += part.share;
         stage = "saving audio progress";
-        await step({ progress: Math.round(completed * 90) });
+        await step({ progress: remaining.length ? Math.min(89, Math.round(completed * 90)) : 90 });
       }
       stage = "combining the audio parts";
+      deadline.throwIfAborted();
+      await step({ progress: 92 });
       const pace = voxPaceFactors(rendered, rate);
       for (const [index, part] of rendered.entries()) {
         part.samples = pitchPreservingSpeed(part.samples, rate, profile.speed * pace[index]);
       }
       mp3 = encodeVoxAudio(rendered, rate, profile.pauseMs);
       stage = "saving the combined MP3";
+      deadline.throwIfAborted();
+      await step({ progress: 97 });
       await upload(mp3Path, mp3, "audio/mpeg");
     }
     stage = "preparing the MP3 for review";
+    await step({ progress: 99 });
     const info = inspectMp3(mp3);
     await step({
       status: "pending",
