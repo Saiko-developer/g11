@@ -1,3 +1,4 @@
+import { EXAM_GRAMMAR_TOPICS, UNKNOWN_GRAMMAR_TOPIC, examSectionInstructions, sectionThreeItem } from "@/lib/examGrammarTopics";
 import { isExamPaperId } from "@/lib/saved-exams";
 import { untrusted, cleanLine, requireUser } from "@/lib/api-guard.server";
 import { withTone } from "@/lib/tone-rules";
@@ -179,7 +180,7 @@ export const Route = createFileRoute("/api/mock-exam")({
         const LINES: Record<SectionId, string> = {
           I: `I Vocabulary Completion (Initial Letters Provided) — ${n} marks, type "fill": ${n} contextual sentences using unit vocabulary; each sentence contains a blank written as "______"; "hint" is the first letter of the missing word.`,
           II: `II Multiple Choice Vocabulary & Expressions — ${n} marks, type "mcq": ${n} sentences testing phrasal collocations or word forms from the unit text, options labelled A, B, C; "answer" is the label letter.`,
-          III: `III Sentence Transformation & Grammar Rules — ${n} marks, type "transformation": ${n} rewriting items; "instruction" is the bracketed instruction text; about half must test the primary grammar focus of the chosen unit(s).`,
+          III: `III Sentence Transformation & Grammar Rules — ${n} marks, type "transformation": ${n} rewriting items; "instruction" is only the name of the grammar topic; about half must test the primary grammar focus of the chosen unit(s).`,
           IV: !matriculation
             ? `IV Verse Completion and Textbook Questions — 10 marks, type "poetry": partA = exactly 5 two-line verse excerpts, numbered 1–5, each with one "______" blank and the exact missing word(s) as answer. Use only the supplied textbook poems verbatim. partB = exactly 5 full-sentence questions numbered 6–10. Questions 6–9 are supplied Reading comprehension questions (the server inserts them). Question 10 MUST ask "What do these lines mean?" followed by an exact two-line quotation from the supplied poems, with a full-sentence interpretation answer. Do not invent or modernize verse. Textbook sources: ${untrusted("grade10_sources", JSON.stringify(g10Source))}`
             : `IV Poetry Text & Poetry Comprehension — 10 marks, type "poetry": partA = 5 fill-in-the-blank lines of verse (blank as "______"); partB = 5 comprehension questions on those exact lines with full-sentence answers.`,
@@ -192,7 +193,7 @@ export const Route = createFileRoute("/api/mock-exam")({
         if (matriculation) {
           LINES.II +=
             ' Include a balanced mix of idioms, phrasal verbs, vocabulary, conjunctions, relative pronouns, prepositions and verb tenses/conditionals, across selected units, as applicable to their grammar and vocabulary topics. Each item MUST have exactly three options with labels "A", "B", "C" and a nonempty text; answer MUST be exactly one of "A", "B", "C", not the option text.';
-          LINES.III = `III Sentence Transformation — ${n} marks, type transformation: ${n} sentence rewriting questions, each with sentence, bracketed instruction and answer. Spread grammar rules across the selected units; avoid repeating one transformation. ${gradeNo === 12 ? "Use only the Grade 12 grammar topics in the selected syllabus and vary the rewriting instructions." : "Include applicable no matter, not only/but also, clefts, introductory phrases, relatives, coordination, apposition, reported speech and passive voice only where taught."} For emphasis questions set underline to the exact target substring in sentence; never lose the emphasized words.`;
+          LINES.III = `III Sentence Transformation — ${n} marks, type transformation: ${n} sentence rewriting questions, each with sentence, a grammar topic name as instruction, and answer. Spread grammar rules across the selected units; avoid repeating one transformation. ${gradeNo === 12 ? "Use only the Grade 12 grammar topics in the selected syllabus and vary the grammar topics." : "Include applicable no matter, not only/but also, clefts, introductory phrases, relatives, coordination, apposition, reported speech and passive voice only where taught."} For emphasis questions set underline to the exact target substring in sentence; never lose the emphasized words.`;
           LINES.IV =
             "IV Verse Completion and Textbook Questions — 10 marks, type poetry. Part A is built directly from original textbook verse by the server. Return partA: [] and do NOT generate or copy any completion verse or answers. The server inserts exactly five two-line completion questions. Part B: questions 6–9 are four factual Reading questions across selected units, with full-sentence answers. Each must include sourceUnit and sourceEvidence (an exact supporting quotation from the supplied passage). Question 10 asks What do these lines mean? followed by two consecutive original textbook verse lines and an interpretation answer. Use only the supplied textbook source data.";
           if (interpretation) LINES.IV += ` Question 10 is selected by the server: ${untrusted("selected_poem_question", JSON.stringify(interpretation))}. Set partB[4].question to this exact question and provide a full-sentence interpretation of THESE TWO LINES only. Do not select other lines. The server restores the exact quotation without changing your answer.`;
@@ -207,6 +208,7 @@ export const Route = createFileRoute("/api/mock-exam")({
           LINES.IX =
             "IX Free Composition — 15 marks, type writing, maxWords 500. Exactly three distinct exam-style essay titles rooted in selected textbook themes; students choose ONE. sampleAnswers must contain exactly three complete essays in the same order, each with introduction, developed body and conclusion, around 350–450 words and never over 500.";
         }
+        LINES.III += ` Set "instruction" to exactly one of these topic names: ${EXAM_GRAMMAR_TOPICS.join("; ")}. Never give a target word, starter, formula, or example in the instruction. For instance, write "Modal verbs", never "Use must"; write "Relative clauses", never "Join using who". The sentence field contains only the question text, without its item number, a bracketed direction or an answer hint. Keep the full model answer only in the answer field. Write the question so its meaning guides the student to the intended construction without supplying the answer word. For voice changes, name the voice required in the answer.`;
         const sectionLines = config.sections.map((id) => LINES[id]).join("\n");
         const mix =
           config.units.length > 1
@@ -252,6 +254,15 @@ No conversational text.`;
           });
           if (!paper?.sections?.length) throw new Error("Empty exam paper");
           if (textbookSource) applyMatriculationFormat(paper, config, textbookSource, interpretation);
+          if (config.sections.includes("III")) {
+            const grammar = paper.sections.find((section) => section.id === "III");
+            if (grammar?.type !== "transformation" || grammar.items?.length !== n)
+              throw new Error("Could not generate all Section III questions. Try again.");
+            grammar.items = grammar.items.map((item, index) => sectionThreeItem({ ...item, number: index + 1 }));
+            if (grammar.items.some((item) => item.instruction === UNKNOWN_GRAMMAR_TOPIC))
+              throw new Error("Could not identify every Section III grammar topic. Try again.");
+            grammar.instructions = examSectionInstructions(grammar);
+          }
           if (seenPassage) {
             for (const s of paper.sections as unknown as { id?: string; passage?: string }[]) {
               if (s.id === "V") s.passage = seenPassage;

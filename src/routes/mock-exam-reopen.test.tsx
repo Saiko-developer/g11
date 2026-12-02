@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { Route } from "./mock-exam.$unit";
+import { Route, SectionCard } from "./mock-exam.$unit";
 
 const id = "aaaaaaaa-0000-4000-8000-000000000000";
 const route = vi.hoisted(() => ({ search: {} as Record<string, unknown>, navigate: vi.fn() }));
@@ -66,4 +66,29 @@ it("retries a disconnected saved-paper link, then reopens the exact paper again 
   expect(fetcher).toHaveBeenCalledTimes(3);
   for (const [url, options] of fetcher.mock.calls)
     expect([url, options.method]).toEqual([`/api/mock-exam?paperId=${id}`, "GET"]);
+});
+
+it("displays only the topic label on reopened Section III questions", () => {
+  render(
+    <SectionCard
+      showAnswers={false}
+      section={{
+        id: "III",
+        title: "Sentence Transformation",
+        marks: 1,
+        type: "transformation",
+        instructions: "Use the exact word in the hint.",
+        items: [
+          {
+            number: 1,
+            sentence: "1. I have a friend. Her father is a doctor. [whose]",
+            instruction: "Join using whose",
+            answer: "I have a friend whose father is a doctor.",
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByText("[Relative clauses]")).toBeInTheDocument();
+  expect(screen.queryByText(/whose|1\. 1\./)).toBeNull();
 });

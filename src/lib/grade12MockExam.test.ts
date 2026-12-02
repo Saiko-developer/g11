@@ -170,3 +170,42 @@ it("reopens an older account paper by its ID even when the exam-generation quota
   maybeSingle.mockResolvedValue({ data: null, error: null });
   expect((await get({ request })).status).toBe(404);
 });
+
+it("stores topic names only on newly generated Section III papers", async () => {
+  generateJson.mockResolvedValue({
+    title: "Grammar practice",
+    sections: [
+      {
+        id: "III",
+        title: "Sentence Transformation",
+        type: "transformation",
+        marks: 10,
+        instructions: "Use the answer word in brackets.",
+        items: Array.from({ length: 10 }, (_, i) => ({
+          number: i + 1,
+          sentence: `${i + 1}. You are allowed to go out. [Use 'can']`,
+          instruction: "Use 'can'",
+          answer: "You can go out.",
+        })),
+      },
+    ],
+  });
+  const response = await generate(["III"]);
+  expect(response.status).toBe(200);
+  const { paper } = await response.json();
+  expect(paper.sections[0].instructions).toBe("Rewrite each item using the grammar topic shown.");
+  expect(paper.sections[0].items[0]).toMatchObject({
+    sentence: "You are allowed to go out.",
+    instruction: "Modal verbs",
+    answer: "You can go out.",
+  });
+  expect(rpc).toHaveBeenCalledWith(
+    "record_exam_generation",
+    expect.objectContaining({ _paper: expect.objectContaining({ sections: paper.sections }) }),
+  );
+  expect(generateJson).toHaveBeenCalledWith(
+    expect.objectContaining({
+      system: expect.stringContaining('Set "instruction" to exactly one of these topic names'),
+    }),
+  );
+});

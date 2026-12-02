@@ -4,6 +4,7 @@
  * iframe so none of the app chrome (timer, buttons, header) is captured.
  * Used ONLY by src/routes/mock-exam.$unit.tsx.
  */
+import { examSectionInstructions, sectionThreeItem } from "@/lib/examGrammarTopics";
 import { parseExamGrade } from "@/lib/examBlueprint";
 import type { ExamSection, MockExamPaper } from "@/lib/mockExam";
 
@@ -75,7 +76,7 @@ export function questionBody(s: ExamSection): string {
         )
         .join("")}</ol>`;
     case "transformation":
-      return `<ol class="items">${s.items
+      return `<ol class="items">${s.items.map((item) => s.id === "III" ? sectionThreeItem(item) : item)
         .map(
           (i) =>
             `<li>${i.number}. ${i.underline && i.sentence.includes(i.underline) ? esc(i.sentence).replace(esc(i.underline), `<u>${esc(i.underline)}</u>`) : esc(i.sentence)} <strong>(${esc(i.instruction)})</strong></li>`,
@@ -253,7 +254,7 @@ export function downloadExamPaper(paper: MockExamPaper, format: DownloadFormat =
         `<section><h2><span>${esc(s.id)}. ${esc(s.title)}</span><span class="marks">${esc(
           s.marks,
         )} marks</span></h2><p class="instructions">${esc(
-          s.instructions,
+          examSectionInstructions(s),
         )}</p>${questionBody(s)}</section>`,
     )
     .join("");

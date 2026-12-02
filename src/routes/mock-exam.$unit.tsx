@@ -1,3 +1,4 @@
+import { examSectionInstructions, sectionThreeItem } from "@/lib/examGrammarTopics";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -484,7 +485,7 @@ export function SectionCard({
           {section.marks} marks
         </span>
       </header>
-      <p className="mb-4 text-sm italic text-muted-foreground">{section.instructions}</p>
+      <p className="mb-4 text-sm italic text-muted-foreground">{examSectionInstructions(section)}</p>
       <SectionBody section={section} showAnswers={showAnswers} />
     </section>
   );
@@ -554,7 +555,7 @@ function SectionBody({ section, showAnswers }: { section: ExamSection; showAnswe
     case "transformation":
       return (
         <ol className="space-y-2 text-sm">
-          {section.items.map((i) => (
+          {section.items.map((item) => section.id === "III" ? sectionThreeItem(item) : item).map((i) => (
             <li key={i.number}>
               {i.number}. <Sentence text={i.sentence} underline={i.underline} />{" "}
               <span className="font-medium text-primary">[{i.instruction}]</span>
