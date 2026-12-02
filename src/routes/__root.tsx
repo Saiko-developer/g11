@@ -150,7 +150,7 @@ function RootComponent() {
       <LanguageProvider>
         <AuthGate>
           <LessonCompletionProvider>
-            <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+            <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0 has-[>[data-tutor-shell]]:flex has-[>[data-tutor-shell]]:h-dvh has-[>[data-tutor-shell]]:flex-col has-[>[data-tutor-shell]]:overflow-hidden has-[>[data-tutor-shell]]:pb-0">
               <OfflineBanner />
               <AnnouncementBanner />
               <Outlet />

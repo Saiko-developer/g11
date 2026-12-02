@@ -36,6 +36,7 @@ import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { TutorHistory } from "@/components/TutorHistory";
+import { TutorTeachingBoard } from "@/components/tutor/TutorTeachingBoard";
 
 type TutorMessage = UIMessage<unknown, TutorVoiceData>;
 const voiceTicket = (message: UIMessage) =>
@@ -432,9 +433,9 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-[oklch(0.985_0.01_95)]">
-      <header className="border-b border-border/60 bg-background/80 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+    <div data-tutor-shell className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      <header className="shrink-0 border-b border-border bg-card">
+        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
           <img
             src={tutorLogo}
             alt="Sayar Owl mascot"
@@ -456,9 +457,12 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4">
-        <Conversation className="flex-1">
-          <ConversationContent className="px-0">
+      <main className="flex min-h-0 w-full flex-1 flex-col">
+        <Conversation aria-label={t("tutor.conversation")} className="min-h-0 overscroll-y-contain">
+          <ConversationContent
+            className="mx-auto w-full max-w-5xl gap-4 px-4 py-4 sm:px-6 sm:py-6"
+            scrollClassName="max-sm:[scrollbar-width:thin]"
+          >
             {messages.length === 0 ? (
               <ConversationEmptyState
                 icon={
@@ -490,7 +494,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                 </div>
               </ConversationEmptyState>
             ) : (
-              <div className="space-y-2 py-4">
+              <div className="min-w-0 space-y-5 pb-8 sm:space-y-6">
                 {messages.map((m: UIMessage) => {
                   const raw = m.parts
                     .map((p) => (p.type === "text" ? p.text : ""))
@@ -521,9 +525,13 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                     : undefined;
 
                   return (
-                    <Message from={m.role} key={m.id}>
+                    <Message
+                      from={m.role}
+                      key={m.id}
+                      className={m.role === "assistant" ? "max-w-full" : "max-w-[88%] sm:max-w-[78%]"}
+                    >
                       {m.role === "user" ? (
-                        <MessageContent>
+                        <MessageContent className="rounded-2xl break-words">
                           {m.parts.map((p, i) =>
                             p.type === "file" && p.mediaType?.startsWith("image/") ? (
                               <img key={i} src={p.url} alt="Uploaded question" className="mb-2 max-h-64 w-auto rounded-lg object-contain" />
@@ -532,36 +540,38 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                           {raw}
                         </MessageContent>
                       ) : (
-                        <MessageContent className="bg-transparent px-0 py-0">
-                          {showBoards ? reply.scenes.slice(0, lastBoard + 1).map((scene, index) =>
-                            scene.board ? (
-                              <section
-                                key={index}
-                                className="mb-2 rounded-xl border bg-card px-4 py-3 transition-colors aria-[current=step]:border-primary/60 aria-[current=step]:bg-primary/5"
-                                aria-current={index === lastBoard && current?.phase === "playing" ? "step" : undefined}
-                              >
-                                <MessageResponse>{scene.board}</MessageResponse>
-                              </section>
-                            ) : null,
-                          ) : <MessageResponse>{reply.text}</MessageResponse>}
-
-                          {showBoards && !!examples?.length && (
-                            <ul className="mb-2 list-disc space-y-1 rounded-xl border border-primary/40 bg-primary/5 py-3 pl-8 pr-4">
-                              {examples.map((example) => <li key={example} lang="en">{example}</li>)}
-                            </ul>
-                          )}
-                          {showBoards && !streamingVoice && (
-                            <details className="mt-2 text-sm">
-                              <summary className="cursor-pointer text-muted-foreground">စာဖြင့် ပြန်ကြည့်မည်</summary>
+                        <MessageContent className="w-full gap-3 bg-transparent p-0">
+                          {showBoards ? (
+                            <TutorTeachingBoard
+                              scenes={reply.scenes}
+                              visibleThrough={lastBoard}
+                              activeScene={
+                                current && ["playing", "paused", "buffering"].includes(current.phase)
+                                  ? current.scene
+                                  : undefined
+                              }
+                              playing={current?.phase === "playing"}
+                              examples={examples}
+                            />
+                          ) : (
+                            <div className="max-w-[78ch] leading-relaxed">
                               <MessageResponse>{reply.text}</MessageResponse>
+                            </div>
+                          )}
+
+                          {showBoards && !streamingVoice && (
+                            <details className="rounded-xl border bg-card/80 px-3 py-2 text-sm [&[open]>summary]:mb-3">
+                              <summary className="w-fit cursor-pointer font-medium text-primary">စာဖြင့် ပြန်ကြည့်မည်</summary>
+                              <div className="max-w-[78ch]"><MessageResponse>{reply.text}</MessageResponse></div>
                             </details>
                           )}
                           {(current || streamingVoice || ticket || fallback) && (
-                            <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2 text-xs">
-                              <span role="status" className="text-muted-foreground">
-                                {current?.phase === "preparing" && current.total > 1
-                                  ? `ဆရာ့အသံ ပြင်ဆင်နေပါတယ်… ${current.ready}/${current.total}`
-                                  : streamingVoice || current?.phase === "preparing" ? "ဆရာ့အသံ ပြင်ဆင်နေပါတယ်…" :
+                            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/80 bg-muted/35 px-3 py-2 text-xs">
+                              <span role="status" className="inline-flex items-center gap-2 text-muted-foreground empty:hidden">
+                                {(streamingVoice || current?.phase === "preparing" || current?.phase === "buffering") && (
+                                  <Loader2 aria-hidden="true" className="size-3.5 shrink-0 text-primary motion-safe:animate-spin" />
+                                )}
+                                {streamingVoice || current?.phase === "preparing" ? "ဆရာ့အသံ ပြင်ဆင်နေပါတယ်…" :
                                   current?.phase === "buffering" ? "နောက်အပိုင်း ပြင်ဆင်နေပါတယ်…" :
                                   current?.phase === "playing" ? "ဆရာ ရှင်းပြနေပါတယ်…" :
                                   current?.phase === "paused" ? "ခဏရပ်ထားပါတယ်" :
@@ -628,92 +638,96 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
               </div>
             )}
           </ConversationContent>
-          <ConversationScrollButton />
+          <ConversationScrollButton aria-label={t("tutor.jumpToLatest")} />
         </Conversation>
 
-        <div className="sticky bottom-0 bg-gradient-to-t from-[oklch(0.985_0.01_95)] via-[oklch(0.985_0.01_95)] to-transparent pb-4 pt-2">
-          <div className="mb-2"><TutorQuotaBar /></div>
-          {photo && (
-            <div className="mb-2 flex items-center gap-2">
-              <div className="relative">
-                <img src={photo} alt="Photo to send" className="h-20 w-auto rounded-lg border border-border object-contain" />
-                <button
-                  type="button"
-                  onClick={() => setPhoto(null)}
-                  aria-label="Remove photo"
-                  className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-foreground text-background"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+        <div data-tutor-composer className="shrink-0 border-t bg-card pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+          <div className="mx-auto w-full max-w-5xl px-4 sm:px-6">
+            <div className="mb-1.5"><TutorQuotaBar /></div>
+            {photo && (
+              <div className="mb-2 flex items-center gap-2">
+                <div className="relative">
+                  <img src={photo} alt="Photo to send" className="h-20 w-auto rounded-lg border border-border object-contain" />
+                  <button
+                    type="button"
+                    onClick={() => setPhoto(null)}
+                    aria-label="Remove photo"
+                    className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-foreground text-background"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <span className="text-xs text-muted-foreground">မေးခွန်း တွဲရေးပြီး ပို့နိုင်ပါတယ်</span>
               </div>
-              <span className="text-xs text-muted-foreground">မေးခွန်း တွဲရေးပြီး ပို့နိုင်ပါတယ်</span>
-            </div>
-          )}
-          <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={onPickPhoto} />
-          <PromptInput onSubmit={handleSubmit}>
-            <PromptInputTextarea
-              ref={textareaRef}
-              placeholder={t("tutor.placeholder")}
-              autoFocus
-            />
-            <PromptInputFooter className="justify-between">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  onClick={() => photoInputRef.current?.click()}
-                  disabled={photoBusy || isLoading}
-                  title="Add a photo of your question"
-                  aria-label="Add photo"
-                >
-                  {photoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-                </Button>
-                {recognition.supported && (
+            )}
+            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={onPickPhoto} />
+            <PromptInput onSubmit={handleSubmit}>
+              <PromptInputTextarea
+                ref={textareaRef}
+                placeholder={t("tutor.placeholder")}
+                autoFocus
+                className="min-h-12 max-h-[24dvh]"
+                aria-label={t("tutor.placeholder")}
+              />
+              <PromptInputFooter className="justify-between">
+                <div className="flex items-center gap-2">
                   <Button
                     type="button"
-                    variant={recognition.listening ? "default" : "outline"}
+                    variant="outline"
                     size="icon-sm"
-                    onClick={toggleMic}
-                    aria-pressed={recognition.listening}
-                    title={recognition.listening ? "Stop listening" : "Speak your question"}
-                    className={recognition.listening ? "animate-pulse" : ""}
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={photoBusy || isLoading}
+                    title="Add a photo of your question"
+                    aria-label="Add photo"
                   >
-                    {recognition.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                    {photoBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
                   </Button>
-                )}
-                {recognition.listening && (
-                  <span className="text-xs text-muted-foreground">
-                    {t("tutor.listening")}
-                  </span>
-                )}
-                <Button
-                  type="button"
-                  variant={voiceMode && !voiceUnavailable ? "default" : "outline"}
-                  size="sm"
-                  onClick={toggleVoiceMode}
-                  aria-pressed={voiceMode}
-                  title={voiceLabel}
-                >
-                  {voiceMode && !voiceUnavailable ? (
-                    <Volume2 className="h-4 w-4" />
-                  ) : (
-                    <VolumeX className="h-4 w-4" />
+                  {recognition.supported && (
+                    <Button
+                      type="button"
+                      variant={recognition.listening ? "default" : "outline"}
+                      size="icon-sm"
+                      onClick={toggleMic}
+                      aria-pressed={recognition.listening}
+                      title={recognition.listening ? "Stop listening" : "Speak your question"}
+                      className={recognition.listening ? "animate-pulse" : ""}
+                    >
+                      {recognition.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                    </Button>
                   )}
-                  <span className="ml-1 hidden sm:inline">{voiceLabel}</span>
-                </Button>
-                {speaking && (
-                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => stopSpeaking()} title="Stop speaking" aria-label="Stop speaking">
-                    <X className="h-4 w-4" />
+                  {recognition.listening && (
+                    <span className="text-xs text-muted-foreground">
+                      {t("tutor.listening")}
+                    </span>
+                  )}
+                  <Button
+                    type="button"
+                    variant={voiceMode && !voiceUnavailable ? "default" : "outline"}
+                    size="sm"
+                    onClick={toggleVoiceMode}
+                    aria-pressed={voiceMode}
+                    title={voiceLabel}
+                  >
+                    {voiceMode && !voiceUnavailable ? (
+                      <Volume2 className="h-4 w-4" />
+                    ) : (
+                      <VolumeX className="h-4 w-4" />
+                    )}
+                    <span className="ml-1 hidden sm:inline">{voiceLabel}</span>
                   </Button>
-                )}
-              </div>
-              <PromptInputSubmit status={status} disabled={isLoading} />
-            </PromptInputFooter>
-          </PromptInput>
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            {t("tutor.footer")}
-          </p>
+                  {speaking && (
+                    <Button type="button" variant="ghost" size="icon-sm" onClick={() => stopSpeaking()} title="Stop speaking" aria-label="Stop speaking">
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+                <PromptInputSubmit status={status} disabled={isLoading} />
+              </PromptInputFooter>
+            </PromptInput>
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              {t("tutor.footer")}
+            </p>
+          </div>
         </div>
       </main>
     </div>

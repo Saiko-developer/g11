@@ -73,6 +73,11 @@ const en: Dict = {
   "tutor.voiceOn": "Voice on",
   "tutor.voiceUnavailable": "Voice unavailable",
   "tutor.voice": "Voice",
+  "tutor.support": "Teaching support",
+  "tutor.exampleSentences": "Example sentences",
+  "tutor.explainingNow": "Explaining now",
+  "tutor.conversation": "Tutor conversation",
+  "tutor.jumpToLatest": "Jump to latest reply",
   "tutor.greet.title": "Mingalaba! I'm Sayar Owl 🦉",
   "tutor.greet.desc":
     "Ask me about any English sentence, grammar rule, or word. I'll explain the why — and add Myanmar translation when it helps.",
@@ -153,6 +158,11 @@ const my: Dict = {
   "tutor.voiceOn": "အသံဖွင့်ထား",
   "tutor.voiceUnavailable": "အသံ မရနိုင်သေးပါ",
   "tutor.voice": "အသံ",
+  "tutor.support": "သင်ခန်းစာ အထောက်အကူ",
+  "tutor.exampleSentences": "ဥပမာဝါကျများ",
+  "tutor.explainingNow": "ဆရာ ရှင်းပြနေပါတယ်",
+  "tutor.conversation": "ဆရာဇီးကွက်နှင့် စကားပြောခန်း",
+  "tutor.jumpToLatest": "နောက်ဆုံးအဖြေသို့ သွားရန်",
   "tutor.greet.title": "မင်္ဂလာပါ! ကျွန်တော် ဆရာဇီးကွက် 🦉",
   "tutor.greet.desc":
     "မည်သည့်အင်္ဂလိပ်ဝါကျ၊ သဒ္ဒါစည်းမျဉ်း သို့မဟုတ် စကားလုံးကိုမဆို မေးနိုင်ပါသည်။ အကြောင်းရင်းကို ရှင်းပြပြီး လိုအပ်လျှင် မြန်မာဘာသာပြန်ထည့်ပေးပါမည်။",
