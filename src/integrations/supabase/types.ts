@@ -968,6 +968,8 @@ export type Database = {
           provider_next: NonNullable<Json>
           vox_cloud_next: string | null
           vox_cloud_settings: NonNullable<Json>
+          vox_fixed_waiting_until: string | null
+          vox_tutor_streak: number
         }
         ComputedFields: never
         Insert: {
@@ -980,6 +982,8 @@ export type Database = {
           provider_next?: NonNullable<Json>
           vox_cloud_next?: string | null
           vox_cloud_settings?: NonNullable<Json>
+          vox_fixed_waiting_until?: string | null
+          vox_tutor_streak?: number
         }
         Update: {
           blocked_until?: string | null
@@ -991,6 +995,8 @@ export type Database = {
           provider_next?: NonNullable<Json>
           vox_cloud_next?: string | null
           vox_cloud_settings?: NonNullable<Json>
+          vox_fixed_waiting_until?: string | null
+          vox_tutor_streak?: number
         }
         Relationships: []
       }
@@ -1522,6 +1528,71 @@ export type Database = {
           day?: string
           used?: number
           user_id?: string
+        }
+        Relationships: []
+      }
+      tutor_vox_events: {
+        Row: {
+          created_at: string
+          elapsed_ms: number | null
+          id: number
+          kind: string
+          owner_id: string
+          reply_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          elapsed_ms?: number | null
+          id?: never
+          kind: string
+          owner_id: string
+          reply_id: string
+        }
+        Update: {
+          created_at?: string
+          elapsed_ms?: number | null
+          id?: never
+          kind?: string
+          owner_id?: string
+          reply_id?: string
+        }
+        Relationships: []
+      }
+      tutor_vox_jobs: {
+        Row: {
+          created_at: string
+          deadline: string
+          id: string
+          owner_id: string
+          reply_id: string
+          retry_after: string | null
+          state: string
+          token: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          deadline?: string
+          id: string
+          owner_id: string
+          reply_id: string
+          retry_after?: string | null
+          state?: string
+          token?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          deadline?: string
+          id?: string
+          owner_id?: string
+          reply_id?: string
+          retry_after?: string | null
+          state?: string
+          token?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -2234,6 +2305,40 @@ export type Database = {
       start_speaking_session: { Args: { p_unit: number }; Returns: Json }
       strip_answers: { Args: { j: Json }; Returns: Json }
       tutor_quota: { Args: Record<PropertyKey, never>; Returns: Json }
+      tutor_vox_admin: {
+        Args: { p_cancel?: boolean; p_settings?: Json }
+        Returns: Json
+      }
+      tutor_vox_claim: {
+        Args: {
+          p_id: string
+          p_owner: string
+          p_reply: string
+          p_resume: boolean
+        }
+        Returns: Json
+      }
+      tutor_vox_finish: {
+        Args: {
+          p_backoff: number
+          p_elapsed: number
+          p_id: string
+          p_safe_retry: boolean
+          p_success: boolean
+          p_token: string
+        }
+        Returns: boolean
+      }
+      tutor_vox_reserve: {
+        Args: {
+          p_daily: number
+          p_id: string
+          p_retry: boolean
+          p_token: string
+          p_user_daily: number
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       app_role: "admin" | "student" | "teacher"

@@ -239,6 +239,13 @@
       "when": 1796176207664,
       "tag": "0033_adaptive_tutor_voice",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796186848413,
+      "tag": "0034_activate_existing_tutor_vox_setup",
+      "breakpoints": true
     }
   ]
 }

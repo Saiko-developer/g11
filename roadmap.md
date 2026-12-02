@@ -1,3 +1,9 @@
+# VoxCPM2 Tutor voice activation
+- [x] Inspect the current provider interface and apply the existing missing Tutor voice migration through the runner.
+- [ ] Enable Tutor voice without changing the existing voice profile or other audio settings.
+- [ ] Verify real Tutor MP3 generation, cached replay, monitoring access and focused regression tests.
+- [ ] Confirm the signed-in preview flow; do not publish the app.
+
 # Grade 11 mock-exam repair
 - [x] Prevent poem quotation and MCQ label formatting errors without weakening textbook validation.
 - [x] Run 33 regression tests; preview build passes; no production deployment.
