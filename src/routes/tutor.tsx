@@ -41,8 +41,8 @@ import { TutorTeachingBoard } from "@/components/tutor/TutorTeachingBoard";
 type TutorMessage = UIMessage<unknown, TutorVoiceData>;
 const voiceTicket = (message: UIMessage) =>
   (message as TutorMessage).parts.find((part) => part.type === "data-tutor-voice")?.data;
-const hasUnavailableVoice = (message: UIMessage) =>
-  (message as TutorMessage).parts.some((part) => part.type === "data-tutor-voice-status");
+const unavailableVoice = (message: UIMessage) =>
+  (message as TutorMessage).parts.find((part) => part.type === "data-tutor-voice-status")?.data;
 const tutorBody = (mode: "voice" | "text") => ({ body: { mode, adaptiveTutor: true } });
 
 type TutorSearch = { lesson?: string; category?: string; chat?: string };
@@ -419,7 +419,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
     voiceMode &&
     !isLoading &&
     lastMessage?.role === "assistant" &&
-    (hasUnavailableVoice(lastMessage) ||
+    (unavailableVoice(lastMessage) ||
       (playback?.id === lastMessage.id && playback.phase === "unavailable"));
   const voiceLabel = t(
     voiceUnavailable ? "tutor.voiceUnavailable" : voiceMode ? "tutor.voiceOn" : "tutor.voice",
@@ -504,8 +504,9 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                   const current = playback?.id === m.id ? playback : null;
                   const streamingVoice = m.id === lastMessage?.id && isLoading &&
                     voiceMode && replyModeRef.current === "voice";
+                  const voiceStatus = unavailableVoice(m);
                   const fallback =
-                    hasUnavailableVoice(m) ||
+                    voiceStatus ||
                     (m.id === lastMessage?.id &&
                       voiceMode &&
                       replyModeRef.current === "voice" &&
@@ -576,6 +577,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                                   current?.phase === "playing" ? "ဆရာ ရှင်းပြနေပါတယ်…" :
                                   current?.phase === "paused" ? "ခဏရပ်ထားပါတယ်" :
                                   current?.phase === "complete" ? "ရှင်းပြပြီးပါပြီ" :
+                                  voiceStatus?.reason ? t(`tutor.voiceStatus.${voiceStatus.reason}`) :
                                   current?.phase === "unavailable" || (!streamingVoice && !ticket) ? "အသံမရသေးပါ။ ရှင်းလင်းချက်ကို ဖတ်နိုင်ပါတယ်။" : ""}
                               </span>
                               {current && ["playing", "buffering", "paused", "tap"].includes(current.phase) && (

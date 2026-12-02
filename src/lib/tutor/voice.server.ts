@@ -26,6 +26,7 @@ import {
   tutorChunkExamples,
   tutorSpeechChunks,
   type TutorVoiceTicket,
+  type TutorVoiceUnavailableReason,
 } from "./adaptive";
 
 const secret = () => process.env.TUTOR_VOX_SIGNING_KEY;
@@ -92,10 +93,11 @@ function steadyFile(key: string, part: { text: string; sentenceEnd: boolean }, a
 export async function issueTutorVoiceTicket(
   owner: string,
   raw: string,
-): Promise<TutorVoiceTicket | null> {
-  if ((secret()?.length ?? 0) < 32 || !allowedForPilot(owner)) return null;
+): Promise<{ ticket: TutorVoiceTicket } | { reason: TutorVoiceUnavailableReason }> {
+  if ((secret()?.length ?? 0) < 32) return { reason: "unconfigured" };
+  if (!allowedForPilot(owner)) return { reason: "restricted" };
   const settings = await voiceSettings();
-  if (!tutorEnabled(settings)) return null;
+  if (!tutorEnabled(settings)) return { reason: "unconfigured" };
   const id = randomUUID();
   const exp = Date.now() + 24 * 60 * 60 * 1000;
   const key = profileKey(settings);
@@ -109,28 +111,30 @@ export async function issueTutorVoiceTicket(
       : undefined;
   return chunks.length
     ? {
-        id,
-        chunks: chunks.map(({ scene, ...part }, index) => {
-          const data = Buffer.from(
-            JSON.stringify({
-              ...part,
-              owner,
-              reply: id,
-              index,
-              exp,
-              profileKey: key,
-              steady: true,
-              anchor: index ? anchor : undefined,
-            }),
-          ).toString("base64url");
-          const examples = tutorChunkExamples(part.text).filter(
-            (example) =>
-              legacyNote || !scenes[scene]?.board.includes(example.replace(/[.!?]$/, "")),
-          );
-          return { scene, token: data + "." + sign(data), ...(examples.length && { examples }) };
-        }),
+        ticket: {
+          id,
+          chunks: chunks.map(({ scene, ...part }, index) => {
+            const data = Buffer.from(
+              JSON.stringify({
+                ...part,
+                owner,
+                reply: id,
+                index,
+                exp,
+                profileKey: key,
+                steady: true,
+                anchor: index ? anchor : undefined,
+              }),
+            ).toString("base64url");
+            const examples = tutorChunkExamples(part.text).filter(
+              (example) =>
+                legacyNote || !scenes[scene]?.board.includes(example.replace(/[.!?]$/, "")),
+            );
+            return { scene, token: data + "." + sign(data), ...(examples.length && { examples }) };
+          }),
+        },
       }
-    : null;
+    : { reason: "textOnly" };
 }
 
 function readTicket(owner: string, token: string) {

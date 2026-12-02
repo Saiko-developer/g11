@@ -19,7 +19,12 @@ import {
 } from "ai";
 import { getLovableChatModel } from "@/lib/ai-gateway.server";
 
-import { ADAPTIVE_FORMAT, ADAPTIVE_VOICE_FORMAT, type TutorVoiceData } from "@/lib/tutor/adaptive";
+import {
+  ADAPTIVE_FORMAT,
+  ADAPTIVE_VOICE_FORMAT,
+  type TutorVoiceData,
+  type TutorVoiceUnavailableReason,
+} from "@/lib/tutor/adaptive";
 import { issueTutorVoiceTicket } from "@/lib/tutor/voice.server";
 
 const BASE_PROMPT = `သင်သည် "ဆရာဇီးကွက်" (Sayar Owl) ဖြစ်သည်။ မြန်မာနိုင်ငံ အထက်တန်း (Grade 10) ကျောင်းသားများအား အင်္ဂလိပ်စာ သင်ကြားပေးနေသော စိတ်ရှည်၍ ကြင်နာတတ်သော ဆရာတစ်ဦး၏ အသွင်ဖြင့် ဖြေကြားရမည်။
@@ -178,21 +183,27 @@ export const Route = createFileRoute("/api/chat")({
                       onError: popupStreamError,
                     }),
                   );
+                  let reason: TutorVoiceUnavailableReason = "temporary";
                   try {
                     const raw = await result.text;
                     const user = await requireUser(request, { reportServiceErrors: true });
-                    const ticket =
-                      user instanceof Response
-                        ? null
-                        : await issueTutorVoiceTicket(user.userId, raw);
-                    if (ticket) {
-                      writer.write({ type: "data-tutor-voice", data: ticket });
-                      return;
+                    if (user instanceof Response) {
+                      if (user.status === 401) reason = "signIn";
+                    } else {
+                      const voice = await issueTutorVoiceTicket(user.userId, raw);
+                      if ("ticket" in voice) {
+                        writer.write({ type: "data-tutor-voice", data: voice.ticket });
+                        return;
+                      }
+                      reason = voice.reason;
                     }
                   } catch {
-                    // Keep the text reply and report the same student-facing fallback.
+                    // The written reply remains available if voice setup is temporarily unavailable.
                   }
-                  writer.write({ type: "data-tutor-voice-status", data: { state: "unavailable" } });
+                  writer.write({
+                    type: "data-tutor-voice-status",
+                    data: { state: "unavailable", reason },
+                  });
                 },
                 onError: popupStreamError,
               }),

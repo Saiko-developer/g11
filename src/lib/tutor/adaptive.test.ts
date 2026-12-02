@@ -65,3 +65,12 @@ it("extracts complete English examples from the spoken explanation without inven
     ),
   ).toEqual(["I get up early", "He gets up early."]);
 });
+
+it("accepts a legacy spoken block and skips an empty spoken placeholder before it", () => {
+  const reply = parseTutorReply(
+    "<voice_only>[...]</voice_only><voice>Here is a usable explanation.</voice>",
+  );
+  expect(tutorSpeechChunks(reply.scenes)).toEqual([
+    { text: "Here is a usable explanation.", scene: 1, sentenceEnd: true },
+  ]);
+});

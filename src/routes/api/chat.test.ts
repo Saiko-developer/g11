@@ -68,7 +68,7 @@ const invoke = (body: object) => {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mocks.ticket.mockResolvedValue(testTicket);
+  mocks.ticket.mockResolvedValue({ ticket: testTicket });
 });
 
 it("streams the board and the signed voice data from one model response", async () => {
@@ -110,13 +110,16 @@ it.each(["disabled", "database unavailable"])(
   "keeps the full text and reports voice unavailable when the voice backend is %s",
   async (cause) => {
     mocks.model.mockReturnValue(createModel(dialogue));
-    if (cause === "disabled") mocks.ticket.mockResolvedValue(null);
+    if (cause === "disabled") mocks.ticket.mockResolvedValue({ reason: "unconfigured" });
     else mocks.ticket.mockRejectedValue(new Error("private database detail"));
 
     const response = await invoke({ mode: "voice", adaptiveTutor: true });
     const stream = await response.text();
     expect(stream).toContain("Here is the rule.");
-    expect(stream).toContain('"type":"data-tutor-voice-status","data":{"state":"unavailable"}');
+    const reason = cause === "disabled" ? "unconfigured" : "temporary";
+    expect(stream).toContain(
+      `"type":"data-tutor-voice-status","data":{"state":"unavailable","reason":"${reason}"}`,
+    );
     expect(stream).not.toContain('"type":"data-tutor-voice"');
     expect(stream).not.toContain("private database detail");
   },

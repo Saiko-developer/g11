@@ -41,6 +41,11 @@ vi.mock("@/lib/permanent-audio/vox-cloud-audio.server", () => ({
 const owner = "10000000-0000-4000-8000-000000000001";
 const other = "10000000-0000-4000-8000-000000000002";
 const speak = "<voice_only>ဒီနေ့ V3 ကို လေ့လာကြမယ်။</voice_only><board>Formula</board>";
+async function testTicket(owner: string, raw: string) {
+  const result = await issueTutorVoiceTicket(owner, raw);
+  if (!("ticket" in result)) throw Error(`Expected a voice ticket: ${result.reason}`);
+  return result.ticket;
+}
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("TUTOR_VOX_SIGNING_KEY", "test signing key at least 32 characters");
@@ -52,7 +57,7 @@ beforeEach(() => {
 });
 
 it("issues voice tickets only for enabled Tutor, rejects edits or another account", async () => {
-  const ticket = await issueTutorVoiceTicket(owner, speak);
+  const ticket = await testTicket(owner, speak);
   const token = ticket!.chunks[0].token;
   expect((await tutorVoiceRequest(other, token)).status).toBe(403);
   expect((await tutorVoiceRequest(owner, "x" + token)).status).toBe(403);
@@ -60,11 +65,11 @@ it("issues voice tickets only for enabled Tutor, rejects edits or another accoun
   mocks.load.mockResolvedValue({
     data: { vox_cloud_settings: { enabled: true, tutorEnabled: false } },
   });
-  await expect(issueTutorVoiceTicket(owner, speak)).resolves.toBeNull();
+  await expect(issueTutorVoiceTicket(owner, speak)).resolves.toEqual({ reason: "unconfigured" });
 });
 
 it("records each submission while unlimited, caches an MP3 privately and never resubmits replay", async () => {
-  const ticket = await issueTutorVoiceTicket(owner, speak);
+  const ticket = await testTicket(owner, speak);
   mocks.rpc.mockImplementation(async (name) =>
     name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
   );
@@ -88,7 +93,7 @@ it("records each submission while unlimited, caches an MP3 privately and never r
 });
 
 it("does not retry an ambiguous provider failure and shows 202 for an active duplicate", async () => {
-  const ticket = await issueTutorVoiceTicket(owner, speak);
+  const ticket = await testTicket(owner, speak);
   mocks.rpc.mockImplementation(async (name) =>
     name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
   );
@@ -109,7 +114,7 @@ it.each([
   ["VoxCPM2 rate limit reached.", "rate_limit"],
   ["VoxCPM2 backend is busy.", "backend_busy"],
 ])("records known provider rejection and allows a later safe replay: %s", async (message, kind) => {
-  const ticket = await issueTutorVoiceTicket(owner, speak);
+  const ticket = await testTicket(owner, speak);
   mocks.rpc.mockImplementation(async (name) =>
     name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
   );
@@ -133,7 +138,7 @@ it("anchors subsequent clips to the first clip's voice and pitch-preserving rate
     "<ui_display>Short note with I get up early every morning.</ui_display>",
     "<voice_only>He gets up early every morning. The train leaves at eight fifteen.</voice_only>",
   ].join("");
-  const ticket = await issueTutorVoiceTicket(owner, lesson);
+  const ticket = await testTicket(owner, lesson);
   expect(ticket?.chunks).toHaveLength(2);
   expect(ticket?.chunks[0].examples).toContain("I get up early every morning.");
   const cache = new Map<string, Uint8Array>();
@@ -158,4 +163,16 @@ it("anchors subsequent clips to the first clip's voice and pitch-preserving rate
   expect(mocks.speed.mock.calls.map((call) => call[2])).toEqual([1, 0.85]);
   expect((await tutorVoiceRequest(owner, ticket!.chunks[1].token)).status).toBe(200);
   expect(mocks.generate).toHaveBeenCalledTimes(2);
+});
+
+it("distinguishes missing setup, pilot restrictions, and text-only replies before making provider requests", async () => {
+  vi.stubEnv("TUTOR_VOX_ALLOWED_USER_IDS", other);
+  await expect(issueTutorVoiceTicket(owner, speak)).resolves.toEqual({ reason: "restricted" });
+  vi.stubEnv("TUTOR_VOX_ALLOWED_USER_IDS", "");
+  await expect(issueTutorVoiceTicket(owner, "This is a written reply.")).resolves.toEqual({
+    reason: "textOnly",
+  });
+  vi.stubEnv("TUTOR_VOX_SIGNING_KEY", "");
+  await expect(issueTutorVoiceTicket(owner, speak)).resolves.toEqual({ reason: "unconfigured" });
+  expect(mocks.generate).not.toHaveBeenCalled();
 });

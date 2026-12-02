@@ -30,7 +30,7 @@ and private student details. Use generic examples when necessary. Copy no privat
 `;
 
 export type TeachingScene = { oral: string; board: string };
-const marker = /<(\/)?(voice_only|board|ui_display)\s*>/gi;
+const marker = /<(\/)?(voice_only|voice|board|ui_display)\s*>/gi;
 
 export function parseTutorReply(raw: string) {
   const scenes: TeachingScene[] = [];
@@ -44,7 +44,7 @@ export function parseTutorReply(raw: string) {
       .slice(match.index + match[0].length, next?.index)
       .replace(/<\/?[a-z_]*$/i, "")
       .trim();
-    if (match[2].toLowerCase() === "voice_only") {
+    if (/^voice(?:_only)?$/i.test(match[2])) {
       if (body) scenes.push({ oral: body, board: "" });
     } else if (scenes.length && body) {
       const scene = scenes[scenes.length - 1];
@@ -72,9 +72,12 @@ export function tutorChunkExamples(text: string) {
   );
   return [...new Set(Array.from(sentences, ([sentence]) => sentence.trim()))].slice(0, 3);
 }
+export type TutorVoiceUnavailableReason =
+  "signIn" | "unconfigured" | "restricted" | "textOnly" | "temporary";
+
 export type TutorVoiceData = {
   "tutor-voice": TutorVoiceTicket;
-  "tutor-voice-status": { state: "unavailable" };
+  "tutor-voice-status": { state: "unavailable"; reason?: TutorVoiceUnavailableReason };
 };
 
 export function tutorSpeechChunks(scenes: TeachingScene[]): TutorSpeechChunk[] {
@@ -93,6 +96,7 @@ export function tutorSpeechChunks(scenes: TeachingScene[]): TutorSpeechChunk[] {
           /(?<![\p{L}\p{N}])(?:\+95[ -]?9|09|\+၉၅[ -]?၉|၀၉)(?:[ -]?\p{Nd}){7,10}(?!\p{Nd})/gu,
           "ကိုယ်ရေးအချက်အလက်",
         );
+      if (!/[\p{L}\p{N}]/u.test(safe)) continue;
       for (const part of voxCloudScriptParts(safe)) add(part, index);
     }
   }
