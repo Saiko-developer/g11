@@ -1,3 +1,5 @@
+import { SavedExamPapers } from "@/components/SavedExamPapers";
+import { useAuth } from "@/components/AuthGate";
 import { OfflineGuard } from "@/components/Offline";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -48,6 +50,7 @@ type Quota = { role: string; limit: number; used: number; extra?: number };
 function ExamBuilderPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
+  const { session } = useAuth();
   const [grade, setGradeState] = useState<Grade>(search.grade ?? 10);
   const UNITS = grade === 12 ? grade12Units : grade === 11 ? G11_UNITS : G10_UNITS;
   const SPECS = sectionSpecs(grade);
@@ -108,6 +111,7 @@ function ExamBuilderPage() {
           </p>
         )}
 
+        {session && <SavedExamPapers key={session.user.id} userId={session.user.id} />}
         <div className="mt-6 inline-flex gap-2" role="group" aria-label="Grade">
           {([10, 11, 12] as const).map((g) => (
             <button key={g} type="button" aria-pressed={grade === g} onClick={() => setGrade(g)} className={`min-h-11 ${chip(grade === g)}`}>

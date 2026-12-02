@@ -1,5 +1,5 @@
-import { requireActiveAccount } from "@/lib/account-access.server";
-import { untrusted, cleanLine } from "@/lib/api-guard.server";
+import { isExamPaperId } from "@/lib/saved-exams";
+import { untrusted, cleanLine, requireUser } from "@/lib/api-guard.server";
 import { withTone } from "@/lib/tone-rules";
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
@@ -61,13 +61,32 @@ function userClient(token: string) {
 export const Route = createFileRoute("/api/mock-exam")({
   server: {
     handlers: {
+      GET: async ({ request }) => {
+        const auth = await requireUser(request, { enforceAccountStatus: true });
+        if (auth instanceof Response) return auth;
+        const id = new URL(request.url).searchParams.get("paperId");
+        if (!isExamPaperId(id)) return Response.json({ error: "Invalid exam paper." }, { status: 400 });
+        const token = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+        const db = userClient(token);
+        const [saved, quota] = await Promise.all([
+          db.from("exam_generations").select("id,paper,created_at")
+            .eq("id", id).eq("user_id", auth.userId).maybeSingle(),
+          db.rpc("exam_quota"),
+        ]);
+        if (saved.error) return Response.json({ error: "Could not reopen your exam paper. Try again." }, { status: 503 });
+        if (!saved.data) return Response.json({ error: "This exam paper is unavailable in your account." }, { status: 404 });
+        return Response.json({
+          paper: saved.data.paper, paperId: saved.data.id, createdAt: saved.data.created_at,
+          quota: quota.data, cached: true,
+        }, { headers: { "Cache-Control": "private, no-store" } });
+      },
       POST: async ({ request }) => {
         const token = (request.headers.get("authorization") ?? "")
           .replace(/^Bearer\s*/i, "")
           .trim();
         if (!token) return Response.json({ error: "Please sign in first." }, { status: 401 });
-        const denied = await requireActiveAccount(request);
-        if (denied) return denied;
+        const auth = await requireUser(request, { enforceAccountStatus: true });
+        if (auth instanceof Response) return auth;
         const db = userClient(token);
         const { data: q0, error: qErr } = await db.rpc("exam_quota");
         if (qErr) return Response.json({ error: "Please sign in again." }, { status: 401 });
@@ -85,18 +104,21 @@ export const Route = createFileRoute("/api/mock-exam")({
         // Re-opening the page shows today's paper again without using the limit.
         if (!body.fresh) {
           const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-          const { data: last } = await db
+          const { data: hit, error: lookupError } = await db
             .from("exam_generations")
-            .select("paper,created_at")
+            .select("id,paper,created_at")
+            .eq("user_id", auth.userId)
             .eq("unit", unitNo)
+            .eq("paper->>configKey", key)
             .gte("created_at", since)
             .order("created_at", { ascending: false })
-            .limit(5);
-          const hit = (last ?? []).find((r) => {
-            const k = (r.paper as { configKey?: string } | null)?.configKey;
-            return k === key;
+            .limit(1)
+            .maybeSingle();
+          if (lookupError)
+            return Response.json({ error: "Could not check for an existing paper. Try again." }, { status: 503 });
+          if (hit) return Response.json({
+            paper: hit.paper, paperId: hit.id, createdAt: hit.created_at, quota, cached: true,
           });
-          if (hit) return Response.json({ paper: hit.paper, quota, cached: true });
         }
         if (quota.limit >= 0 && quota.used >= quota.limit && (quota.extra ?? 0) <= 0) {
           return Response.json(
@@ -294,16 +316,19 @@ No conversational text.`;
           paper.units = config.units;
           paper.configKey = key;
           paper.grade = gradeNo;
+          const historyKey = crypto.randomUUID();
           const { data: q1, error: recErr } = await db.rpc("record_exam_generation", {
             _unit: unit,
-            _paper: paper as never,
+            _paper: { ...paper, historyKey } as never,
           });
           if (recErr)
             return Response.json(
               { error: "ယနေ့အတွက် မေးခွန်းထုတ်ခွင့် ပြည့်သွားပါပြီ။", quota, limitReached: true },
               { status: 429 },
             );
-          return Response.json({ paper, quota: q1, cached: false });
+          const { data: saved } = await db.from("exam_generations")
+            .select("id,created_at").eq("user_id", auth.userId).eq("paper->>historyKey", historyKey).maybeSingle();
+          return Response.json({ paper, paperId: saved?.id, createdAt: saved?.created_at, quota: q1, cached: false });
         } catch (error) {
           console.error("[mock-exam]", error);
           const msg = error instanceof Error ? error.message : "unknown";

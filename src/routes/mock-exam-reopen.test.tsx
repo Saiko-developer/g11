@@ -1,0 +1,69 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { Route } from "./mock-exam.$unit";
+
+const id = "aaaaaaaa-0000-4000-8000-000000000000";
+const route = vi.hoisted(() => ({ search: {} as Record<string, unknown>, navigate: vi.fn() }));
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  createFileRoute: () => (config: object) => ({
+    ...config,
+    useParams: () => ({ unit: "2" }),
+    useSearch: () => route.search,
+  }),
+  useNavigate: () => route.navigate,
+}));
+vi.mock("@/components/SiteHeader", () => ({ SiteHeader: () => null }));
+vi.mock("@/components/AuthGate", () => ({
+  useAuth: () => ({
+    ready: true,
+    session: { user: { id: "student" } },
+  }),
+}));
+vi.mock("@/components/AnswerKeyDialog", () => ({ AnswerKeyDialog: () => null }));
+vi.mock("@/components/PaperSubmission", () => ({
+  PaperSubmission: ({ paperId }: { paperId: string }) => <p>Answer upload for {paperId}</p>,
+}));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: { getSession: async () => ({ data: { session: { access_token: "token" } } }) },
+  },
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it("retries a disconnected saved-paper link, then reopens the exact paper again after refresh", async () => {
+  route.search = { paperId: id, units: "2", grade: 12 };
+  const payload = () =>
+    Response.json({
+      paperId: id,
+      createdAt: "2025-03-10T09:00:00Z",
+      paper: {
+        title: "Original exam paper",
+        sections: [],
+        durationMinutes: 30,
+        units: [2],
+        grade: 12,
+      },
+    });
+  const fetcher = vi
+    .fn()
+    .mockRejectedValueOnce(Error("Offline"))
+    .mockImplementation(async () => payload());
+  vi.stubGlobal("fetch", fetcher);
+  const Page = (Route as unknown as { component: () => React.JSX.Element }).component;
+  const first = render(<Page />);
+  expect(await screen.findByText("Could not reopen the paper.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Original exam paper")).toBeInTheDocument();
+  expect(await screen.findByText(`Answer upload for ${id}`)).toBeInTheDocument();
+  first.unmount();
+  render(<Page />);
+  await screen.findByText(`Answer upload for ${id}`);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  for (const [url, options] of fetcher.mock.calls)
+    expect([url, options.method]).toEqual([`/api/mock-exam?paperId=${id}`, "GET"]);
+});

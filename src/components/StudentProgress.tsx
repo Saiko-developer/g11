@@ -1,3 +1,4 @@
+import { isExamPaperId, savedExamLink } from "@/lib/saved-exams";
 import { ClassroomProgressSummary } from "@/components/classroom/ClassroomProgressSummary";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -14,13 +15,13 @@ type Exam = {
   score: number | null;
   total_marks: number | null;
   paper_title: string | null;
-  result: GradeResult;
+  result: (GradeResult & { examPaperId?: string }) | null;
   image_paths: string[] | null;
 };
 type Attempt = { unit: number; skill: string; correct: boolean };
 
 /** Shows one student's paper exams (with photos) and practice summary. Works for the student or an admin (RLS allows both). */
-export function StudentProgress({ userId }: { userId: string }) {
+export function StudentProgress({ userId, showSavedPaperLinks = false }: { userId: string; showSavedPaperLinks?: boolean }) {
   const [exams, setExams] = useState<Exam[] | null>(null);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -112,7 +113,7 @@ export function StudentProgress({ userId }: { userId: string }) {
                 <div className="flex items-center">
                   <button onClick={() => toggle(x)} className="flex min-h-12 flex-1 items-center justify-between gap-3 px-3 py-2 text-left text-sm">
                     <span>
-                      <b>Unit {x.unit}</b> · {new Date(x.created_at).toLocaleString()}
+                      <b>{x.paper_title || `Unit ${x.unit}`}</b> · {new Date(x.created_at).toLocaleString()}
                       <span className="ml-2 text-muted-foreground">{x.image_paths?.length ?? 0} photo(s)</span>
                     </span>
                     <span className="flex items-center gap-2 font-bold text-primary">
@@ -127,6 +128,11 @@ export function StudentProgress({ userId }: { userId: string }) {
                 {open === x.id && (
                   <div className="border-t border-border p-3">
                     {photos.length > 0 && <div className="mb-3"><PhotoGallery photos={photos} /></div>}
+                    {showSavedPaperLinks && isExamPaperId(x.result?.examPaperId) && (
+                      <Link {...savedExamLink({ id: x.result.examPaperId, unit: x.unit })} className="text-sm font-medium text-primary underline">
+                        Open original paper
+                      </Link>
+                    )}
                     <ResultView r={x.result} score={x.score} total={x.total_marks} />
                   </div>
                 )}

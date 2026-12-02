@@ -1,3 +1,4 @@
+import { SavedExamPapers } from "@/components/SavedExamPapers";
 import { CompletionRing, LessonSkillLink } from "@/components/lesson/LessonCompletion";
 import { lessonSkills, useLessonCompletions } from "@/lib/lessonCompletion";
 import { UnitProgressSummary } from "@/components/classroom/UnitProgressSummary";
@@ -32,10 +33,11 @@ function ProgressPage() {
         <Link to="/classrooms" className="mb-6 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted">
           🏫 Classrooms — အတန်းဖွင့်ရန် / Class Code ဖြင့် ဝင်ရန်
         </Link>
+        {session && <SavedExamPapers key={session.user.id} userId={session.user.id} />}
         {session && <LessonProgressSummary />}
         {session && <UnitProgressSummary key={session.user.id} userId={session.user.id} />}
         {session && <TeacherRequestCard userId={session.user.id} />}
-        {session ? <StudentProgress userId={session.user.id} /> : <p>Sign in first.</p>}
+        {session ? <StudentProgress key={session.user.id} userId={session.user.id} showSavedPaperLinks /> : <p>Sign in first.</p>}
       </main>
     </div>
   );

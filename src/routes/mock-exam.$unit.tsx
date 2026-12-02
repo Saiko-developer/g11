@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Clock,
@@ -14,6 +14,8 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { useAuth } from "@/components/AuthGate";
+import { isExamPaperId, savedExamLink } from "@/lib/saved-exams";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PaperSubmission } from "@/components/PaperSubmission";
 import { Button } from "@/components/ui/button";
@@ -59,7 +61,8 @@ export const Route = createFileRoute("/mock-exam/$unit")({
   },
   validateSearch: (
     s: Record<string, unknown>,
-  ): { units?: string; sections?: string; count?: number; grade?: number } => ({
+  ): { units?: string; sections?: string; count?: number; grade?: number; paperId?: string } => ({
+    paperId: typeof s.paperId === "string" && s.paperId ? s.paperId : undefined,
     grade: parseExamGrade(s.grade),
     units:
       typeof s.units === "string"
@@ -107,6 +110,8 @@ function useUnitMeta(units: number[], grade = 10) {
 
 function MockExamPage() {
   const { unit } = Route.useParams();
+  const { session, ready } = useAuth();
+  const userId = session?.user.id;
   const navigate = useNavigate();
   const search = Route.useSearch();
   const unitNumber = Number(unit);
@@ -127,8 +132,14 @@ function MockExamPage() {
     config.units.length > 1 ? `Units ${config.units.join(", ")}` : `Unit ${config.units[0]}`;
   const meta = useUnitMeta(config.units, config.grade ?? 10);
 
-  const [paper, setPaper] = useState<MockExamPaper | null>(null);
+  const [loadedPaper, setPaper] = useState<MockExamPaper | null>(null);
+  const [saved, setSaved] = useState<{ id: string; createdAt?: string } | null>(null);
+  const [paperOwner, setPaperOwner] = useState<string | undefined>();
+  const paper = userId && paperOwner === userId ? loadedPaper : null;
+  const requestRef = useRef<AbortController | null>(null);
+  const loaded = useRef<{ id: string; owner: string | undefined } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [openingSaved, setOpeningSaved] = useState(Boolean(search.paperId));
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [running, setRunning] = useState(false);
@@ -137,56 +148,86 @@ function MockExamPage() {
   const [quota, setQuota] = useState<ExamQuota | null>(null);
   const [needsSignIn, setNeedsSignIn] = useState(false);
 
-  const generate = useMemo(
-    () =>
-      async (fresh = false) => {
-        setLoading(true);
-        setError(null);
-        setPaper(null);
-        setShowAnswers(false);
-        try {
-          const res = await fetch("/api/mock-exam", {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token ?? ""}`,
-            },
-            body: JSON.stringify({
-              unit: config.units[0],
-              unitTitle: meta.title,
-              topics: meta.topics,
-              fresh,
-              units: config.units,
-              sections: config.sections,
-              count: config.count,
-              grade: config.grade,
-            }),
-          });
-          setNeedsSignIn(res.status === 401);
-          const raw = (await res.json()) as {
-            paper?: MockExamPaper;
-            quota?: ExamQuota;
-            error?: string;
-          };
-          if (raw.quota) setQuota(raw.quota);
-          if (!res.ok || !raw.paper)
-            throw new Error(raw.error ?? "Could not generate the exam paper");
-          const data = raw.paper;
-          setPaper(data);
-          setSeconds((data.durationMinutes ?? 120) * 60);
-          setRunning(true);
-        } catch (err) {
-          setError(err instanceof Error ? err.message : "Something went wrong");
-        } finally {
-          setLoading(false);
+  const generate = useCallback(async (fresh = false) => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const fromHistory = Boolean(search.paperId && !fresh);
+    setLoading(true);
+    setOpeningSaved(fromHistory);
+    setNeedsSignIn(false);
+    setError(null);
+    setPaper(null);
+    setSaved(null);
+    setShowAnswers(false);
+    setKeyOpen(false);
+    setEditing(false);
+    setSubmitted(false);
+    setGenAt(null);
+    setRunning(false);
+    loaded.current = null;
+    try {
+      const headers = {
+        "content-type": "application/json",
+        authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token ?? ""}`,
+      };
+      const res = await fetch(fromHistory ? `/api/mock-exam?paperId=${encodeURIComponent(search.paperId ?? "")}` : "/api/mock-exam", {
+        method: fromHistory ? "GET" : "POST",
+        headers,
+        signal: controller.signal,
+        ...(fromHistory ? {} : { body: JSON.stringify({
+          unit: config.units[0], unitTitle: meta.title, topics: meta.topics, fresh,
+          units: config.units, sections: config.sections, count: config.count, grade: config.grade,
+        }) }),
+      });
+      if (controller.signal.aborted) return;
+      setNeedsSignIn(res.status === 401);
+      const raw = (await res.json()) as {
+        paper?: MockExamPaper;
+        paperId?: string;
+        createdAt?: string;
+        quota?: ExamQuota;
+        error?: string;
+      };
+      if (controller.signal.aborted) return;
+      if (raw.quota) setQuota(raw.quota);
+      if (!res.ok || !raw.paper) throw Error(raw.error ?? "Could not open the exam paper");
+      setPaper(raw.paper);
+      setPaperOwner(userId);
+      setSeconds((raw.paper.durationMinutes ?? 120) * 60);
+      setRunning(!fromHistory);
+      if (isExamPaperId(raw.paperId)) {
+        loaded.current = { id: raw.paperId, owner: userId };
+        setSaved({ id: raw.paperId, createdAt: raw.createdAt });
+        if (!fromHistory || !search.units) {
+          void navigate({ ...savedExamLink({
+            id: raw.paperId, unit: raw.paper.units?.[0] ?? config.units[0],
+            grade: raw.paper.grade, configKey: raw.paper.configKey,
+          }), replace: true });
         }
-      },
-    [config, meta.title, meta.topics],
-  );
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }, [search.paperId, search.units, config, meta.title, meta.topics, userId, navigate]);
 
   useEffect(() => {
-    void generate();
-  }, [generate]);
+    if (!ready) return;
+    if (loaded.current && loaded.current.id === search.paperId && loaded.current.owner === userId) return;
+    if (userId) void generate();
+    else {
+      setPaper(null);
+      setSaved(null);
+      setNeedsSignIn(true);
+      setError("Please sign in to open an exam paper.");
+      setLoading(false);
+    }
+    return () => requestRef.current?.abort();
+  }, [generate, ready, search.paperId, userId]);
+
+  useEffect(() => () => requestRef.current?.abort(), []);
 
   useEffect(() => {
     if (!running || seconds <= 0) return;
@@ -201,30 +242,32 @@ function MockExamPage() {
   // on-screen answers unlock only after they submit their paper for grading.
   const isStaff =
     !!quota && (quota.limit < 0 || quota.role === "teacher" || quota.role === "admin");
-  const storeKey = paper
-    ? `mockexam:${paper.grade === 12 ? "g12:" : ""}${unitNumber}:${paper.title}`
-    : null;
+  const storeKey = paper && saved && userId ? `mockexam:${userId}:${saved.id}` : null;
   const [genAt, setGenAt] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!storeKey) return;
-    let t = Number(localStorage.getItem(`${storeKey}:at`));
-    if (!t) {
-      t = Date.now();
-      localStorage.setItem(`${storeKey}:at`, String(t));
+    if (!paper) return;
+    const createdAt = Date.parse(saved?.createdAt ?? "");
+    setGenAt(Number.isFinite(createdAt) ? createdAt : Date.now());
+    try {
+      if (storeKey && localStorage.getItem(`${storeKey}:done`) === "1") setSubmitted(true);
+    } catch {
+      // The account's attempt history still unlocks answers when local storage is unavailable.
     }
-    setGenAt(t);
-    setSubmitted(localStorage.getItem(`${storeKey}:done`) === "1");
-  }, [storeKey]);
+  }, [paper, saved?.createdAt, storeKey]);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
-  const markSubmitted = () => {
+  const markSubmitted = useCallback(() => {
     setSubmitted(true);
-    if (storeKey) localStorage.setItem(`${storeKey}:done`, "1");
-  };
+    try {
+      if (storeKey) localStorage.setItem(`${storeKey}:done`, "1");
+    } catch {
+      // The current attempt still unlocks answers.
+    }
+  }, [storeKey]);
   // Students: key unlocks at half the exam duration (or once they submit); staff: immediately.
   const halfMs = ((paper?.durationMinutes ?? 60) * 60 * 1000) / 2;
   const remainingMs = genAt ? Math.max(0, genAt + halfMs - now) : halfMs;
@@ -345,8 +388,9 @@ function MockExamPage() {
         {loading && (
           <div className="mt-8 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            Sayar Owl is writing your {unitLabel} exam paper ({config.sections.length} section
-            {config.sections.length > 1 ? "s" : ""}). This can take up to a minute.
+            {openingSaved
+              ? "Opening your saved exam paper…"
+              : `Sayar Owl is writing your ${unitLabel} exam paper. This can take up to a minute.`}
           </div>
         )}
 
@@ -354,7 +398,7 @@ function MockExamPage() {
           <div className="mt-8 rounded-2xl border border-border bg-card p-6 text-center text-sm">
             <p className="font-semibold">စာမေးပွဲဖြေရန် အရင် Sign in ဝင်ပါ</p>
             <p className="mt-1 text-muted-foreground">
-              Please sign in to generate your mock exam paper.
+              Please sign in to open or generate your mock exam paper.
             </p>
             <Button
               className="mt-3"
@@ -368,22 +412,23 @@ function MockExamPage() {
 
         {error && !needsSignIn && (
           <div className="mt-8 rounded-2xl border border-destructive/40 bg-destructive/10 p-6 text-sm">
-            <p className="font-semibold">Could not generate the paper.</p>
+            <p className="font-semibold">{openingSaved ? "Could not reopen the paper." : "Could not generate the paper."}</p>
             <p className="mt-1 text-muted-foreground">{error}</p>
             <Button
               className="mt-3"
               size="sm"
               onClick={() => void generate()}
-              disabled={limitReached}
+              disabled={!search.paperId && limitReached}
             >
-              Try again
+              {search.paperId && !openingSaved ? "Reopen previous paper" : "Try again"}
             </Button>
           </div>
         )}
 
-        {paper && (
+        {paper && userId && (
           <>
-            <PaperSubmission paper={paper} unit={unitNumber} onGraded={markSubmitted} />
+            <PaperSubmission key={`${userId}:${saved?.id ?? "current"}`} paper={paper} paperId={saved?.id}
+              userId={userId} unit={paper.units?.[0] ?? unitNumber} onGraded={markSubmitted} />
             <div className="mt-6 flex justify-end">
               {canShowAnswers ? (
                 <Button variant="ghost" size="sm" onClick={() => setShowAnswers((v) => !v)}>

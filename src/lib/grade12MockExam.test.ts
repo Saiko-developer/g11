@@ -3,27 +3,51 @@ import { grade12ExamSource } from "./grade12ExamSource.server";
 import type { ExamSection, MockExamPaper } from "./mockExam";
 import { answerKeyHtml } from "./examPrint";
 
-const { rpc, generateJson, requireActiveAccount } = vi.hoisted(() => ({
+const { rpc, generateJson, requireUser, maybeSingle, eq } = vi.hoisted(() => ({
   rpc: vi.fn(),
   generateJson: vi.fn(),
-  requireActiveAccount: vi.fn(),
+  requireUser: vi.fn(),
+  maybeSingle: vi.fn(),
+  eq: vi.fn(),
 }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc }) }));
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({
+    rpc,
+    from: () => {
+      const query = {
+        select: () => query,
+        eq: (...args: unknown[]) => {
+          eq(...args);
+          return query;
+        },
+        order: () => query,
+        gte: () => query,
+        limit: () => query,
+        maybeSingle,
+      };
+      return query;
+    },
+  }),
+}));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (config: unknown) => config }));
 vi.mock("@/lib/ai-json.server", () => ({ generateJson }));
-vi.mock("@/lib/account-access.server", () => ({ requireActiveAccount }));
+vi.mock("@/lib/api-guard.server", async (original) => ({
+  ...(await original<typeof import("@/lib/api-guard.server")>()),
+  requireUser,
+}));
 
 import { Route } from "@/routes/api/mock-exam";
 
-const post = (
+const { GET: get, POST: post } = (
   Route as unknown as {
-    server: { handlers: { POST: (args: { request: Request }) => Promise<Response> } };
+    server: { handlers: Record<"GET" | "POST", (args: { request: Request }) => Promise<Response>> };
   }
-).server.handlers.POST;
+).server.handlers;
 
 beforeEach(() => {
   vi.resetAllMocks();
-  requireActiveAccount.mockResolvedValue(null);
+  requireUser.mockResolvedValue({ userId: "student" });
+  maybeSingle.mockResolvedValue({ data: null, error: null });
   rpc.mockResolvedValue({ data: { role: "teacher", limit: 4, used: 1 }, error: null });
 });
 
@@ -79,9 +103,18 @@ it("builds and records a Grade 12 mock paper using the selected textbook reading
     },
   ];
   generateJson.mockResolvedValue({ title: "Practice paper", sections });
+  const paperId = "12345678-0000-4000-8000-000000000000";
+  maybeSingle.mockResolvedValue({
+    data: { id: paperId, created_at: "2026-12-01T09:00:00Z" },
+    error: null,
+  });
   const response = await generate(["IV", "V", "IX"]);
   expect(response.status).toBe(200);
-  const { paper } = (await response.json()) as { paper: MockExamPaper };
+  const { paper, paperId: recordedId } = (await response.json()) as {
+    paper: MockExamPaper;
+    paperId: string;
+  };
+  expect(recordedId).toBe(paperId);
   expect(paper).toMatchObject({ grade: 12, units: [1], totalMarks: 35, durationMinutes: 40 });
   expect(paper.configKey).toBe("g12-v2|1|IV,V,IX|10");
   const [poetry, reading, essay] = paper.sections;
@@ -109,4 +142,31 @@ it("requires sign-in before generation or use of the shared quota", async () => 
   expect((await generate(["I"], "")).status).toBe(401);
   expect(rpc).not.toHaveBeenCalled();
   expect(generateJson).not.toHaveBeenCalled();
+});
+
+it("reopens an older account paper by its ID even when the exam-generation quota is exhausted", async () => {
+  const paperId = "aaaaaaaa-0000-4000-8000-000000000000";
+  const paper = { title: "Original paper", sections: [{ id: "I" }] };
+  rpc.mockResolvedValue({ data: { role: "student", limit: 1, used: 1 }, error: null });
+  maybeSingle.mockResolvedValue({
+    data: { id: paperId, paper, created_at: "2025-04-05T09:00:00Z" },
+    error: null,
+  });
+  const request = new Request(`https://school.example/api/mock-exam?paperId=${paperId}`, {
+    headers: { Authorization: "Bearer token" },
+  });
+  const response = await get({ request });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(await response.json()).toMatchObject({
+    paperId,
+    paper,
+    createdAt: "2025-04-05T09:00:00Z",
+  });
+  expect(eq).toHaveBeenCalledWith("id", paperId);
+  expect(eq).toHaveBeenCalledWith("user_id", "student");
+  expect(generateJson).not.toHaveBeenCalled();
+  expect(rpc.mock.calls.map(([name]) => name)).toEqual(["exam_quota"]);
+  maybeSingle.mockResolvedValue({ data: null, error: null });
+  expect((await get({ request })).status).toBe(404);
 });

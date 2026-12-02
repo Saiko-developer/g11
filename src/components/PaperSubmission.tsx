@@ -1,5 +1,5 @@
 import { RequireSignIn } from "@/components/RequireSignIn";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, History, Loader2, Trash2, Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -30,129 +30,227 @@ async function compressImage(file: File, maxSide = 1600, quality = 0.7): Promise
   }
 }
 
-type Row = { id: string; created_at: string; score: number | null; total_marks: number | null; paper_title: string | null; result: GradeResult; image_paths: string[] | null };
+type Row = {
+  id: string;
+  created_at: string;
+  score: number | null;
+  total_marks: number | null;
+  result: GradeResult | null;
+  image_paths: string[] | null;
+};
+type Props = { paper: MockExamPaper; paperId?: string; userId: string; unit: number; onGraded?: () => void };
+type GradedAttempt = { id: string; result: GradeResult; pages: string[] };
 
-function PaperSubmissionInner({ paper, unit, onGraded }: { paper: MockExamPaper; unit: number; onGraded?: () => void }) {
+async function saveAttempt(attempt: GradedAttempt, { userId, unit, paper, paperId }: Props) {
+  const paths: string[] = [];
+  for (const [index, image] of attempt.pages.entries()) {
+    const blob = await (await fetch(image)).blob();
+    const path = `${userId}/exam-attempt-${attempt.id}-p${index + 1}.jpg`;
+    const { error } = await supabase.storage.from("exam-photos").upload(path, blob, { contentType: "image/jpeg" });
+    // A retry may find this exact file already written by the previous request for this attempt.
+    const existing = error && (("statusCode" in error && String(error.statusCode) === "409") ||
+      ("code" in error && error.code === "ResourceAlreadyExists"));
+    if (error && !existing) throw error;
+    paths.push(path);
+  }
+  const { error } = await supabase.from("exam_submissions").upsert({
+    id: attempt.id,
+    user_id: userId,
+    unit,
+    paper_title: paper.title,
+    score: attempt.result.score,
+    total_marks: attempt.result.totalMarks,
+    result: { ...attempt.result, ...(paperId && { examPaperId: paperId }) } as never,
+    page_count: paths.length,
+    image_paths: paths,
+  }, { onConflict: "id", ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+function PaperSubmissionInner(props: Props) {
+  const { paper, paperId, userId, onGraded } = props;
   const [pages, setPages] = useState<string[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
-  const openHistory = async (h: Row) => {
-    setResult(h.result);
-    const paths = h.image_paths ?? [];
-    if (!paths.length) return setPhotos([]);
-    const { data } = await supabase.storage.from("exam-photos").createSignedUrls(paths, 3600);
-    setPhotos((data ?? []).map((d) => d.signedUrl).filter(Boolean) as string[]);
-  };
   const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<GradeResult | null>(null);
+  const [finished, setFinished] = useState(false);
+  const [pendingSave, setPendingSave] = useState<GradedAttempt | null>(null);
   const [history, setHistory] = useState<Row[]>([]);
+  const [historyError, setHistoryError] = useState(false);
+  const [historyLimit, setHistoryLimit] = useState(10);
+  const [hasMore, setHasMore] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const signedPhotos = useRef(0);
 
-  const loadHistory = async () => {
-    const { data } = await supabase
-      .from("exam_submissions")
-      .select("id, created_at, score, total_marks, paper_title, result, image_paths")
-      .eq("unit", unit)
-      .order("created_at", { ascending: false })
-      .limit(10);
-    setHistory((data as unknown as Row[]) ?? []);
-  };
+  const loadHistory = useCallback(async (signal?: AbortSignal) => {
+    if (!paperId) return;
+    try {
+      let query = supabase.from("exam_submissions")
+        .select("id,created_at,score,total_marks,result,image_paths")
+        .eq("user_id", userId)
+        .eq("result->>examPaperId", paperId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(0, historyLimit);
+      if (signal) query = query.abortSignal(signal);
+      const { data, error } = await query;
+      if (signal?.aborted) return;
+      if (error) throw error;
+      setHistory(data.slice(0, historyLimit) as unknown as Row[]);
+      setHasMore(data.length > historyLimit);
+      setHistoryError(false);
+      if (data.length) onGraded?.();
+    } catch {
+      if (!signal?.aborted) setHistoryError(true);
+    }
+  }, [paperId, userId, historyLimit, onGraded]);
+
   useEffect(() => {
-    void loadHistory();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unit]);
+    const controller = new AbortController();
+    void loadHistory(controller.signal);
+    return () => controller.abort();
+  }, [loadHistory]);
 
-  const addFiles = async (files: FileList | null) => {
-    if (!files) return;
+  useEffect(() => () => {
+    request.current?.abort();
+    signedPhotos.current += 1;
+  }, []);
+
+  async function openHistory(attempt: Row) {
+    const selection = ++signedPhotos.current;
+    setResult(attempt.result);
+    setPhotos([]);
+    const paths = attempt.image_paths ?? [];
+    if (!paths.length) return;
+    const { data, error } = await supabase.storage.from("exam-photos").createSignedUrls(paths, 3600);
+    if (selection !== signedPhotos.current) return;
+    if (error) {
+      setError("Could not open the saved photos. Try opening the attempt again.");
+      return;
+    }
+    setPhotos((data ?? []).flatMap(({ signedUrl }) => signedUrl ? [signedUrl] : []));
+  }
+
+  async function addFiles(files: FileList | null) {
+    if (!files || busy || adding || finished || request.current) return;
+    const remaining = 6 - pages.length;
+    const selected = Array.from(files).slice(0, remaining);
+    if (!selected.length) return;
+    setAdding(true);
     setError(null);
     try {
-      const next = await Promise.all(Array.from(files).map((f) => compressImage(f)));
-      setPages((p) => [...p, ...next].slice(0, 6));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not read photo");
+      const next = await Promise.all(selected.map((file) => compressImage(file)));
+      setPages((previous) => [...previous, ...next].slice(0, 6));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not read photo");
+    } finally {
+      setAdding(false);
     }
-  };
+  }
 
-  const submit = async () => {
+  async function submit() {
+    if (request.current || adding || (finished && !pendingSave) || (!pendingSave && !pages.length)) return;
+    const controller = new AbortController();
+    request.current = controller;
+    signedPhotos.current += 1;
     setBusy(true);
     setError(null);
-    setResult(null);
+    let attempt = pendingSave;
     try {
-      const { data: s } = await supabase.auth.getSession();
-      const res = await fetch("/api/grade-exam", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${s.session?.access_token ?? ""}` },
-        body: JSON.stringify({ paper, images: pages }),
-      });
-      const data = (await res.json()) as GradeResult & { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Marking failed");
-      setResult(data);
-      onGraded?.();
-      setPhotos(pages);
-      const uid = s.session?.user.id;
-      const stamp = Date.now();
-      const image_paths: string[] = [];
-      if (uid) {
-        for (let i = 0; i < pages.length; i++) {
-          const blob = await (await fetch(pages[i])).blob();
-          const path = `${uid}/unit${unit}-${stamp}-p${i + 1}.jpg`;
-          const { error: upErr } = await supabase.storage.from("exam-photos").upload(path, blob, { contentType: "image/jpeg" });
-          if (!upErr) image_paths.push(path);
-        }
+      if (!attempt) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session?.user.id !== userId) throw Error("Please sign in again.");
+        const res = await fetch("/api/grade-exam", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${data.session.access_token}` },
+          body: JSON.stringify({ paper, images: pages }),
+          signal: controller.signal,
+        });
+        const result = (await res.json()) as GradeResult & { error?: string };
+        if (controller.signal.aborted) return;
+        if (!res.ok) throw Error(result.error ?? "Marking failed");
+        attempt = { id: crypto.randomUUID(), result, pages };
+        setPendingSave(attempt);
+        setResult(result);
+        setPhotos(pages);
+        setFinished(true);
+        setPages([]);
+        onGraded?.();
       }
-      await supabase.from("exam_submissions").insert({
-        unit,
-        paper_title: paper.title,
-        score: data.score,
-        total_marks: data.totalMarks,
-        result: data as never,
-        page_count: pages.length,
-        image_paths,
-      });
-      setPages([]);
-      void loadHistory();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Marking failed");
+      await saveAttempt(attempt, props);
+      if (controller.signal.aborted) return;
+      setPendingSave(null);
+      void loadHistory(controller.signal);
+    } catch (err) {
+      if (!controller.signal.aborted) setError(attempt
+        ? "Your paper was graded, but the photos or result could not be saved. Retry saving to keep this result."
+        : err instanceof Error ? err.message : "Marking failed. Try again with the same photos.");
     } finally {
-      setBusy(false);
+      if (request.current === controller) request.current = null;
+      if (!controller.signal.aborted) setBusy(false);
     }
-  };
+  }
 
+  function startAnother() {
+    signedPhotos.current += 1;
+    setFinished(false);
+    setPages([]);
+    setResult(null);
+    setPhotos([]);
+    setError(null);
+  }
+
+  const fileControlsDisabled = busy || adding || pages.length >= 6;
   return (
     <section className="mt-8 rounded-2xl border-2 border-primary/30 bg-card p-5">
       <h2 className="text-lg font-bold">စာရွက်ပေါ် ရေးဖြေပြီး ဓာတ်ပုံတင်ရန်</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Download Paper ဖြင့် မေးခွန်းလွှာ ယူပါ → စာရွက်ပေါ် ရေးဖြေပါ → စာမျက်နှာတစ်ခုချင်း ဓာတ်ပုံရိုက်တင်ပါ (အများဆုံး ၆ ပုံ)။ ဆရာအိုင့်က အမှတ်ပေးပြီး အကြံပြုပေးပါမယ်။
-      </p>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <label className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm sm:flex-none font-medium text-primary-foreground">
-          <Camera className="h-4 w-4" /> ဓာတ်ပုံရိုက်ရန်
-          <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
-        </label>
-        <label className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-3 py-2 text-sm sm:flex-none font-medium">
-          <Upload className="h-4 w-4" /> Gallery မှ ရွေးရန်
-          <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
-        </label>
-      </div>
-
-      {pages.length > 0 && (
-        <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {pages.map((src, i) => (
-            <div key={i} className="relative">
-              <img src={src} alt={`Page ${i + 1}`} className="aspect-[3/4] w-full rounded-md border border-border object-cover" />
-              <span className="absolute left-1 top-1 rounded bg-background/90 px-1 text-xs">{i + 1}</span>
-              <button type="button" aria-label="Remove page" onClick={() => setPages((p) => p.filter((_, j) => j !== i))} className="absolute right-1 top-1 rounded bg-background/90 p-1.5">
-                <Trash2 className="h-3.5 w-3.5 text-destructive" />
-              </button>
+      {!finished && (
+        <>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Download Paper ဖြင့် မေးခွန်းလွှာ ယူပါ → စာရွက်ပေါ် ရေးဖြေပါ → စာမျက်နှာတစ်ခုချင်း ဓာတ်ပုံရိုက်တင်ပါ (အများဆုံး ၆ ပုံ)။
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <label className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus-within:ring-2 focus-within:ring-ring sm:flex-none">
+              <Camera className="h-4 w-4" /> ဓာတ်ပုံရိုက်ရန်
+              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={fileControlsDisabled}
+                onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+            </label>
+            <label className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-3 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-ring sm:flex-none">
+              <Upload className="h-4 w-4" /> Gallery မှ ရွေးရန်
+              <input type="file" accept="image/*" multiple className="sr-only" disabled={fileControlsDisabled}
+                onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+            </label>
+          </div>
+          {adding && <p role="status" className="mt-2 text-sm text-muted-foreground">Preparing photos…</p>}
+          {pages.length > 0 && (
+            <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {pages.map((src, index) => (
+                <div key={index} className="relative">
+                  <img src={src} alt={`Page ${index + 1}`} className="aspect-[3/4] w-full rounded-md border border-border object-cover" />
+                  <span className="absolute left-1 top-1 rounded bg-background/90 px-1 text-xs">{index + 1}</span>
+                  <button type="button" aria-label={`Remove page ${index + 1}`} disabled={busy || adding}
+                    onClick={() => setPages((previous) => previous.filter((_, i) => i !== index))}
+                    className="absolute right-1 top-1 rounded bg-background/90 p-1.5">
+                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                  </button>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
-
-      <Button className="mt-4" onClick={() => void submit()} disabled={busy || pages.length === 0}>
-        {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> ဆရာအိုင် စစ်ဆေးနေပါတယ်…</> : "ဆရာအိုင့်ကို စစ်ခိုင်းမယ်"}
-      </Button>
-      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+      {!finished || pendingSave ? (
+        <Button className="mt-4" onClick={() => void submit()} disabled={busy || adding || (!pendingSave && !pages.length)}>
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+          {pendingSave ? busy ? "Saving attempt…" : "Retry saving attempt"
+            : busy ? "ဆရာအိုင် စစ်ဆေးနေပါတယ်…" : "ဆရာအိုင့်ကို စစ်ခိုင်းမယ်"}
+        </Button>
+      ) : (
+        <Button className="mt-4" onClick={startAnother} disabled={busy}>Submit another attempt</Button>
+      )}
+      {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
 
       {result && photos.length > 0 && (
         <div className="mt-4">
@@ -162,18 +260,25 @@ function PaperSubmissionInner({ paper, unit, onGraded }: { paper: MockExamPaper;
       )}
       {result && <ResultView r={result} />}
 
-      {history.length > 0 && (
+      {(history.length > 0 || historyError) && (
         <div className="mt-6 border-t border-border pt-4">
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><History className="h-4 w-4" /> ယခင် ဖြေဆိုမှု မှတ်တမ်း</h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><History className="h-4 w-4" /> Attempts for this paper</h3>
+          {historyError && (
+            <Button variant="outline" size="sm" onClick={() => void loadHistory()}>Retry loading attempts</Button>
+          )}
           <ul className="mt-2 space-y-1 text-sm">
-            {history.map((h) => (
-              <li key={h.id}>
-                <button type="button" className="w-full rounded px-2 py-1 text-left hover:bg-muted" onClick={() => void openHistory(h)}>
-                  {new Date(h.created_at).toLocaleString()} — <b>{h.score ?? "?"} / {h.total_marks ?? "?"}</b>
+            {history.map((attempt) => (
+              <li key={attempt.id}>
+                <button type="button" className="w-full rounded px-2 py-1 text-left hover:bg-muted" disabled={busy || !!pendingSave}
+                  onClick={() => void openHistory(attempt)}>
+                  {new Date(attempt.created_at).toLocaleString()} — <b>{attempt.score ?? "?"} / {attempt.total_marks ?? "?"}</b>
                 </button>
               </li>
             ))}
           </ul>
+          {hasMore && (
+            <Button variant="ghost" size="sm" onClick={() => setHistoryLimit((value) => value + 10)}>Show more attempts</Button>
+          )}
         </div>
       )}
     </section>
@@ -221,7 +326,7 @@ export function ResultView({ r: raw, score, total }: { r: GradeResult | null | u
   );
 }
 
-export function PaperSubmission(props: { paper: MockExamPaper; unit: number; onGraded?: () => void }) {
+export function PaperSubmission(props: Props) {
   return <RequireSignIn><PaperSubmissionInner {...props} /></RequireSignIn>;
 }
 
