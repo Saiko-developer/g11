@@ -38,7 +38,7 @@ export async function workOneAudioJob(clipIds?: string[]) {
     if (!clip || !clip.pilot || !row || row.script_hash !== clip.script_hash)
       throw Error("Script changed or clip is outside the cloud audio library");
     const script = row.script_text ?? clip.text;
-    const base = `grade-${clip.grade}/unit-${String(clip.unit).padStart(2, "0")}/${clip.section}/${row.id}`;
+    const base = `grade-${clip.grade}/unit-${String(clip.unit).padStart(2, "0")}/${clip.section}/${row.id}${job.asset_token ? `/switch-${job.asset_token}` : ""}`;
     // Deterministic paths recover a completed upload even if the worker died before checkpointing.
     const mp3Path = `${base}/audio.mp3`,
       rawPath = `${base}/source.wav`;

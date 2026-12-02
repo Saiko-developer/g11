@@ -86,6 +86,22 @@ describe("durable MP3 worker", () => {
     expect((await workOneAudioJob()).state).toBe("failed");
     expect(mocks.generate).not.toHaveBeenCalled();
   });
+  it("isolates switched jobs from old version files and legacy WAVs", async () => {
+    const assetToken = "00000000-0000-4000-8000-000000000001";
+    mocks.rpc.mockImplementation(async (name: string) =>
+      name === "lesson_mp3_claim" ? [{ ...job, regenerate: true, asset_token: assetToken }] : true,
+    );
+    mocks.generate.mockResolvedValue(
+      new Response(syntheticWav().buffer, { headers: { "Content-Type": "audio/wav" } }),
+    );
+    expect((await workOneAudioJob()).state).toBe("pending");
+    const root = `grade-11/unit-01/grammar/version/switch-${assetToken}`;
+    expect(mocks.stored.mock.calls).toEqual([[root + "/audio.mp3"], [root + "/source.wav"]]);
+    expect(mocks.upload.mock.calls.map(([path]) => path)).toEqual([
+      root + "/source.wav",
+      root + "/audio.mp3",
+    ]);
+  });
   it("does not replace invalid legacy WAV with a new paid request", async () => {
     mocks.stored.mockImplementation(async (path: string) =>
       path === "old.wav" ? new Uint8Array(80) : null,

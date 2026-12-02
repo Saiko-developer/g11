@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   published: vi.fn(),
   move: vi.fn(),
   moveCatalog: vi.fn(),
+  moveRetries: vi.fn(),
+  queueVersions: vi.fn(),
 }));
 vi.mock("../api-guard.server", () => ({ requireUser: mocks.auth }));
 vi.mock("../classroom/db.server", () => ({ classroomAdmin: mocks.admin }));
@@ -26,6 +28,16 @@ vi.mock("./store.server", () => ({
     from: (table: string) => ({
       upsert: mocks.register,
       select: (columns: string) => {
+        if (table === "lesson_mp3_control" && columns === "vox_cloud_settings") {
+          const read = async () => ({
+            data: { vox_cloud_settings: { enabled: true } },
+            error: null,
+          });
+          return { eq: () => ({ single: read, maybeSingle: read }) };
+        }
+        if (columns === "version_id,lesson_mp3_versions!inner(status)") {
+          return { in: () => ({ neq: () => ({ eq: () => ({ eq: mocks.moveRetries }) }) }) };
+        }
         if (table === "lesson_mp3_versions" && columns.startsWith("clip_id,")) {
           const query = {
             not: () => query,
@@ -50,11 +62,13 @@ vi.mock("./store.server", () => ({
       update: (data: unknown) =>
         table === "lesson_mp3_jobs"
           ? mocks.move(data)
-          : {
-              eq: (_column: string, id: string) => ({
-                select: () => ({ single: () => mocks.save(id, data) }),
-              }),
-            },
+          : table === "lesson_mp3_versions"
+            ? { in: () => ({ eq: () => mocks.queueVersions(data) }) }
+            : {
+                eq: (_column: string, id: string) => ({
+                  select: () => ({ single: () => mocks.save(id, data) }),
+                }),
+              },
     }),
   }),
 }));
@@ -66,6 +80,8 @@ beforeEach(() => {
   mocks.register.mockResolvedValue({ error: null });
   mocks.drafts.mockResolvedValue({ data: [], error: null });
   mocks.deletedScripts.mockResolvedValue({ data: [], error: null });
+  mocks.moveRetries.mockResolvedValue({ data: [], error: null });
+  mocks.queueVersions.mockResolvedValue({ error: null });
 });
 describe("audio management access and limits", () => {
   it("rejects anonymous preview, downloads and job actions before privileged reads", async () => {
@@ -305,6 +321,49 @@ it("moves only never-claimed Gemini job rows for the confirmed catalog selection
     vi.unstubAllEnvs();
   }
 });
+
+it.each(["gemini", "voxcpm2_cloud"])(
+  "can move a queued retry to %s without reusing its old lease or audio",
+  async (engine) => {
+    mocks.auth.mockResolvedValue({ userId: "admin" });
+    mocks.admin.mockResolvedValue(true);
+    mocks.published.mockResolvedValue(true);
+    const clip = (await audioCatalog()).find((clip) => clip.grade === 10 && clip.unit === 2)!;
+    mocks.moveCatalog.mockResolvedValue({ data: [{ id: clip.id }] });
+    mocks.moveRetries.mockResolvedValue({ data: [{ version_id: "failed-version" }] });
+    const update = {
+      in: vi.fn().mockReturnThis(),
+      neq: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      select: vi.fn().mockResolvedValue({ data: [{ id: "moved" }] }),
+    };
+    mocks.move.mockReturnValue(update);
+    const result = await post({
+      action: "move-queue",
+      ids: [clip.id],
+      confirmed: true,
+      engine,
+    });
+    expect(result.status, await result.clone().text()).toBe(200);
+    expect(await result.json()).toMatchObject({ moved: 1, skipped: 0 });
+    expect(mocks.move).toHaveBeenCalledWith(
+      expect.objectContaining({
+        engine,
+        ...(engine === "voxcpm2_cloud" ? { vox_cloud_settings: { enabled: true } } : {}),
+        attempts: 0,
+        token: null,
+        lease_until: null,
+        asset_token: expect.any(String),
+        allow_generation: true,
+        regenerate: true,
+      }),
+    );
+    expect(update.neq).toHaveBeenCalledWith("engine", engine);
+    expect(mocks.queueVersions).toHaveBeenCalledWith({ status: "queued", last_error: null });
+    expect(update.eq.mock.calls).toEqual([["state", "queued"]]);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  },
+);
 
 it("allows only an admin to set a valid Mac queue scope or pause it", async () => {
   mocks.auth.mockResolvedValue({ userId: "admin" });

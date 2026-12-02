@@ -228,7 +228,7 @@ it("targets the previewable version, with deletion retries in version history", 
   await waitFor(() => expect(posts()[1]?.ids).toEqual([detached.id]));
 });
 
-it("separates both queues and moves only new Gemini jobs to the Mac after confirmation", async () => {
+it("moves queued clips, including queued retries, after confirmation", async () => {
   let moved = false;
   const clip = (n: number, engine: string, attempts: number) => ({
     ...data.clips[0],
@@ -245,7 +245,11 @@ it("separates both queues and moves only new Gemini jobs to the Mac after confir
     return Response.json({
       ...data,
       localEnabled: true,
-      clips: [clip(1, moved ? "voxcpm2" : "gemini", 0), clip(2, "gemini", 1)],
+      clips: [
+        clip(1, moved ? "voxcpm2" : "gemini", 0),
+        clip(2, moved ? "voxcpm2" : "gemini", 1),
+        { ...data.clips[0], id: "missing", segment_order: 3 },
+      ],
     });
   });
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
@@ -254,19 +258,20 @@ it("separates both queues and moves only new Gemini jobs to the Mac after confir
   fireEvent.change(screen.getByLabelText("Voice provider"), { target: { value: "voxcpm2" } });
   fireEvent.click(screen.getByRole("button", { name: "Queue (2)" }));
   const row = screen.getByText("g11-u1-grammar-walkthrough · 1").closest("article")!;
+  expect(screen.getByRole("button", { name: "Prepare missing audio" })).toBeEnabled();
   expect(within(row).getByRole("checkbox")).toBeDisabled();
   expect(within(row).getByText(/queued · Gemini/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Process Gemini Queue (2)" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("button", { name: "Move 1 queued to VoxCPM2" }));
+  fireEvent.click(screen.getByRole("button", { name: "Move 2 queued to VoxCPM2 Local" }));
   expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   confirm.mockReturnValue(true);
-  fireEvent.click(screen.getByRole("button", { name: "Move 1 queued to VoxCPM2" }));
-  await screen.findByText("1 VoxCPM2 queued · 1 Gemini queued");
+  fireEvent.click(screen.getByRole("button", { name: "Move 2 queued to VoxCPM2 Local" }));
+  await screen.findByText("2 VoxCPM2 queued · 0 Gemini queued");
   expect(within(row).getByText(/queued · VoxCPM2 Local/)).toBeInTheDocument();
   const call = fetcher.mock.calls.find(([, init]) => init?.method === "POST")!;
   expect(JSON.parse(String(call[1]?.body))).toEqual({
-    action: "move-to-local",
-    ids: ["clip-1"],
+    action: "move-queue",
+    ids: ["clip-1", "clip-2"],
     confirmed: true,
     engine: "voxcpm2",
   });

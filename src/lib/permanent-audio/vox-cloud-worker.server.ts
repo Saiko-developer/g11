@@ -65,10 +65,26 @@ export async function workOneVoxCloudJob(clips?: string[]) {
     const row = await version(job.version_id);
     if (!clip || !row || clip.script_hash !== row.script_hash)
       throw Error("The teaching script identity changed.");
+    if (job.asset_token && row.provider !== "voxcpm2_cloud") {
+      const { error } = await audioDb()
+        .from("lesson_mp3_versions")
+        .update({
+          provider: "voxcpm2_cloud",
+          voice: "VoxCPM2 Cloud API",
+          model: "OpenBMB VoxCPM2",
+        })
+        .eq("id", row.id)
+        .eq("status", "generating");
+      if (error) throw Error("Could not set the moved job's audio provider.");
+    }
     const profile = voxCloudProfile(job.vox_cloud_settings);
     const parts = voxCloudScriptParts(row.script_text ?? clip.text);
     const key = createHash("sha256")
-      .update(JSON.stringify([1, parts, profile]))
+      .update(
+        JSON.stringify(
+          job.asset_token ? [1, parts, profile, job.asset_token] : [1, parts, profile],
+        ),
+      )
       .digest("hex")
       .slice(0, 32);
     const path = `grade-${clip.grade}/unit-${String(clip.unit).padStart(2, "0")}/${clip.section}/${row.id}/${key}`;

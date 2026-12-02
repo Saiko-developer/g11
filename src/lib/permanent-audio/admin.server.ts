@@ -407,6 +407,7 @@ const actionSchema = z.object({
     "process-selection",
     "save-vox-cloud-profile",
     "move-to-local",
+    "move-queue",
     "set-mac-queue-scope",
     "remove-script",
     "restore-script",
@@ -546,7 +547,11 @@ export async function audioManagerPost(request: Request) {
       if (ids.length !== 1 || !z.string().uuid().safeParse(ids[0]).success)
         throw Error("Select one generated audio version");
       await deleteAudioVersion(ids[0], access.userId);
-      return Response.json({ ok: true, action, message: "Generated audio deleted" });
+      return Response.json({
+        ok: true,
+        action,
+        message: "Audio files permanently deleted. The saved script is available for regeneration.",
+      });
     }
     const catalog = await audioCatalog();
     if (action === "register") {
@@ -560,6 +565,90 @@ export async function audioManagerPost(request: Request) {
       return Response.json({ registered: catalog.length });
     }
     if (!ids.length) throw Error("Select at least one clip or version");
+    if (action === "move-queue") {
+      const requested = [...new Set(ids)];
+      const matching = requested.map((id) => catalog.find((clip) => clip.id === id));
+      if (matching.some((clip) => !clip || (!cloud && !local && !clip.pilot)))
+        throw Error("Select current clips eligible for the selected provider.");
+      if (!cloud && !local) for (const clip of matching) await requireClassroomPublication(clip!);
+      let cloudSettings: unknown = null;
+      if (cloud) {
+        const { data, error } = await audioDb()
+          .from("lesson_mp3_control")
+          .select("vox_cloud_settings")
+          .eq("id", 1)
+          .single();
+        if (error || !voxCloudConfigured(data?.vox_cloud_settings))
+          throw Error("VoxCPM2 Cloud settings are unavailable.");
+        cloudSettings = data!.vox_cloud_settings;
+      }
+
+      let moved = 0;
+      for (let offset = 0; offset < requested.length; offset += 40) {
+        const { data: clips, error: readError } = await audioDb()
+          .from("lesson_mp3_catalog")
+          .select("id")
+          .in("id", requested.slice(offset, offset + 40))
+          .eq("removed_from_lesson", false);
+        if (readError) throw Error("Could not check the lesson catalog.");
+        if (!clips?.length) continue;
+        const clipIds = clips.map(({ id }) => id);
+        // Some Gemini retries keep the version in Failed while their job is
+        // queued. The Mac and Cloud workers require both rows to be queued.
+        const { data: retries, error: retryError } = await audioDb()
+          .from("lesson_mp3_jobs")
+          .select("version_id,lesson_mp3_versions!inner(status)")
+          .in("clip_id", clipIds)
+          .neq("engine", engine)
+          .eq("state", "queued")
+          .eq("lesson_mp3_versions.status", "failed");
+        if (retryError) throw Error("Could not check queued retries.");
+        if (retries?.length) {
+          const { error } = await audioDb()
+            .from("lesson_mp3_versions")
+            .update({ status: "queued", last_error: null })
+            .in(
+              "id",
+              retries.map(({ version_id }) => version_id),
+            )
+            .eq("status", "failed");
+          if (error) throw Error("Could not prepare the queued retry for the new provider.");
+        }
+        // The worker and this update lock the same job row. A previous lease
+        // may remain on a queued retry; clear it and isolate the new assets.
+        const { data: changed, error } = await audioDb()
+          .from("lesson_mp3_jobs")
+          .update({
+            engine,
+            ...(cloud ? { vox_cloud_settings: cloudSettings } : {}),
+            state: "queued",
+            token: null,
+            lease_until: null,
+            asset_token: crypto.randomUUID(),
+            attempts: 0,
+            progress: 0,
+            allow_generation: true,
+            regenerate: true,
+            updated_at: new Date().toISOString(),
+          })
+          .in("clip_id", clipIds)
+          .neq("engine", engine)
+          .eq("state", "queued")
+          .select("id");
+        if (error) throw Error("Could not move queued clips. Refresh before retrying.");
+        moved += changed?.length ?? 0;
+      }
+      const skipped = requested.length - moved;
+      return Response.json({
+        ok: true,
+        action,
+        moved,
+        skipped,
+        message:
+          `Moved ${moved} queued clip(s) to the selected provider.` +
+          (skipped ? ` ${skipped} were already assigned or no longer queued.` : ""),
+      });
+    }
     if (action === "move-to-local") {
       if (!local) throw Error("Select VoxCPM2 Local to move queued clips");
       if (ids.some((id) => !catalog.some((clip) => clip.id === id)))
@@ -716,7 +805,6 @@ export async function audioManagerPost(request: Request) {
             )
             .in("clip_id", batch)
             .not("audio_deleted_at", "is", null)
-            .not("script_text", "is", null)
             .is("lesson_mp3_catalog.approved_version", null),
         ]);
         // Projects that predate the deletion migration have no deleted scripts to recover.
@@ -772,7 +860,21 @@ export async function audioManagerPost(request: Request) {
           });
         } else {
           const clip = catalog.find((c) => c.id === row.clip_id);
-          if (row.provider === VOX_CLOUD_PROVIDER) {
+          let assignedEngine: string | undefined;
+          if (
+            localAudioEnabled() ||
+            row.provider === VOX_CLOUD_PROVIDER ||
+            (await voxCloudEnabled())
+          ) {
+            const { data: job, error } = await audioDb()
+              .from("lesson_mp3_jobs")
+              .select("engine")
+              .eq("version_id", id)
+              .maybeSingle();
+            if (error) throw Error("Could not identify the audio job's provider");
+            assignedEngine = job?.engine;
+          }
+          if ((assignedEngine ?? row.provider) === VOX_CLOUD_PROVIDER) {
             if (!(await voxCloudEnabled())) throw Error("VoxCPM2 Cloud API is disabled.");
             if (action === "resume") {
               const { data, error } = await audioDb()
@@ -798,16 +900,9 @@ export async function audioManagerPost(request: Request) {
               );
             continue;
           }
-          let localVersion = row.provider === "voxcpm2_local";
-          if (!row.provider && localAudioEnabled()) {
-            const { data: job, error } = await audioDb()
-              .from("lesson_mp3_jobs")
-              .select("engine")
-              .eq("version_id", id)
-              .maybeSingle();
-            if (error) throw Error("Could not identify the audio job's provider");
-            localVersion = job?.engine === "voxcpm2";
-          }
+          const localVersion = assignedEngine
+            ? assignedEngine === "voxcpm2"
+            : row.provider === "voxcpm2_local";
           if (localVersion) {
             if (!localAudioEnabled()) throw Error("Local companion is not configured");
             if (!clip) throw Error("Fixed script is unavailable");

@@ -5,6 +5,7 @@ import { AudioDeletionUnavailableError } from "./types";
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   remove: vi.fn(),
+  list: vi.fn(),
   bucket: vi.fn(),
   update: vi.fn(),
   eq: vi.fn(),
@@ -26,7 +27,8 @@ const wav = `${folder}/source.wav`;
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.rpc.mockResolvedValue({ data: { mp3, wav }, error: null });
-  mocks.bucket.mockReturnValue({ remove: mocks.remove });
+  mocks.bucket.mockReturnValue({ remove: mocks.remove, list: mocks.list });
+  mocks.list.mockResolvedValue({ data: [], error: null });
   mocks.remove.mockResolvedValue({ error: null });
   mocks.update.mockReturnValue({ eq: mocks.eq });
   mocks.eq.mockReturnValue({ not: mocks.not });
@@ -73,3 +75,11 @@ it.each(["PGRST202", "42883", "42703"])(
     expect(mocks.update).not.toHaveBeenCalled();
   },
 );
+
+it("also removes audio left under the version by earlier provider attempts", async () => {
+  mocks.list.mockResolvedValueOnce({ data: [{ id: null, name: "switch-old" }], error: null });
+  mocks.list.mockResolvedValueOnce({ data: [{ id: "asset", name: "part-1.wav" }], error: null });
+  await deleteAudioVersion(id, "admin");
+  expect(mocks.list.mock.calls.map(([path]) => path)).toEqual([folder, folder + "/switch-old"]);
+  expect(mocks.remove).toHaveBeenCalledWith([mp3, wav, folder + "/switch-old/part-1.wav"]);
+});

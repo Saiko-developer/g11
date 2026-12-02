@@ -56,8 +56,8 @@ async function transcript(job: LocalJob, initializeProvider = false) {
   if (row.provider !== "voxcpm2_local") {
     // A moved job gains its local version metadata under the local worker's
     // claim. The queue move itself only changes the job's engine.
-    if (!initializeProvider || row.provider != null) return null;
-    const { data, error } = await audioDb()
+    if (!initializeProvider || (row.provider != null && !job.asset_token)) return null;
+    const update = audioDb()
       .from("lesson_mp3_versions")
       .update({
         provider: "voxcpm2_local",
@@ -65,8 +65,10 @@ async function transcript(job: LocalJob, initializeProvider = false) {
         model: "VoxCPM2-Q8_0",
       })
       .eq("id", job.version_id)
-      .eq("status", "generating")
-      .is("provider", null)
+      .eq("status", "generating");
+    const { data, error } = await (
+      row.provider == null ? update.is("provider", null) : update.eq("provider", row.provider)
+    )
       .select("id")
       .maybeSingle();
     if (error) throw Error("Could not set the moved job's audio provider");

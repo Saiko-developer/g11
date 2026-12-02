@@ -39,6 +39,7 @@ export type AudioJob = {
   token: string;
   regenerate: boolean;
   attempts: number;
+  asset_token?: string | null;
 };
 export const MAX_TEACHING_SCRIPT_CHARS = 20_000;
 export const MAX_LEGACY_NARRATION_CHARS = 3_500;

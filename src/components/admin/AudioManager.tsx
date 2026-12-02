@@ -255,19 +255,14 @@ export function AudioManager() {
   const queue = (cloud ? cloudQueue : geminiQueue.filter((c) => c.pilot))
     .map((c) => c.id)
     .slice(0, 200);
-  const moveable = geminiQueue
-    .filter(
-      (c) =>
-        !c.removed_from_lesson &&
-        c.jobs.some(
-          (j) =>
-            j.state === "queued" &&
-            j.engine === "gemini" &&
-            j.attempts === 0 &&
-            j.allow_generation === true,
-        ),
-    )
-    .map((c) => c.id)
+  const providerName = local ? "VoxCPM2 Local" : cloud ? "VoxCPM2 Cloud" : "Gemini";
+  const canMove = (clip: Clip) =>
+    !clip.removed_from_lesson &&
+    (local || cloud || clip.pilot) &&
+    clip.jobs.some((job) => job.state === "queued" && job.engine && job.engine !== engine);
+  const moveable = filtered
+    .filter(canMove)
+    .map((clip) => clip.id)
     .slice(0, 200);
   const localJobs = filtered.flatMap((c) => c.jobs.filter((j) => routeToMac(c, j)));
   const localQueued = localJobs.filter((j) => j.state === "queued").length;
@@ -502,7 +497,7 @@ export function AudioManager() {
           ids,
           confirmed: true,
           macQueueScope,
-          ...((local || cloud) && ["enqueue", "regenerate", "move-to-local"].includes(action)
+          ...((local || cloud) && ["enqueue", "regenerate", "move-queue"].includes(action)
             ? { engine }
             : {}),
         }),
@@ -521,7 +516,7 @@ export function AudioManager() {
       setSelected([]);
       setReview([]);
     } catch (e) {
-      if (action === "delete-audio" || action === "move-to-local") await refresh();
+      if (action === "delete-audio" || action === "move-queue") await refresh();
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -848,23 +843,20 @@ export function AudioManager() {
                 </p>
               </div>
             ))}
-          {local && geminiQueue.length > 0 && moveable.length === 0 && (
-            <span>Only unstarted Gemini jobs can be moved to VoxCPM2.</span>
-          )}
-          {local && moveable.length > 0 && (
+          {moveable.length > 0 && (
             <Button
               type="button"
               variant="outline"
               disabled={busy || !unit}
               onClick={() =>
                 void run(
-                  "move-to-local",
+                  "move-queue",
                   moveable,
-                  "Move these unstarted Gemini jobs to VoxCPM2 on your Mac? Approved audio and saved scripts stay in place.",
+                  `Move these ${moveable.length} queued clips to ${providerName}? This may require fresh generation.`,
                 )
               }
             >
-              Move {moveable.length} queued to VoxCPM2
+              Move {moveable.length} queued to {providerName}
             </Button>
           )}
         </div>
@@ -899,6 +891,11 @@ export function AudioManager() {
         </Button>
         <Button
           disabled={busy || !unit || !missingIds.length}
+          title={
+            unit
+              ? `${missingIds.length} missing clips can be queued for ${providerName}`
+              : "Select one unit to prepare its missing audio"
+          }
           onClick={() =>
             void run(
               "enqueue",
@@ -1041,7 +1038,7 @@ export function AudioManager() {
             deleted = deletedAudio(clip);
           const job = clip.jobs.find((item) => item.version_id === latest?.id);
           const providerLabel =
-            latest?.provider === VOX_CLOUD_PROVIDER
+            (job?.engine ?? latest?.provider) === VOX_CLOUD_PROVIDER
               ? "VoxCPM2 Cloud API"
               : latest?.provider === "manual_upload"
                 ? "Uploaded MP3"
@@ -1067,8 +1064,8 @@ export function AudioManager() {
                   "delete-audio",
                   [v.id],
                   v.id === published?.id
-                    ? "Delete this approved MP3 and its source WAV? This removes it from playback and downloads. The script stays available."
-                    : "Delete this version's MP3 and source WAV? The script stays available.",
+                    ? "Permanently delete this approved recording and its saved audio files? The script stays available for regeneration."
+                    : "Permanently delete this version's saved audio files? The script stays available for regeneration.",
                 )
               }
             >
@@ -1295,6 +1292,22 @@ export function AudioManager() {
                     }
                   >
                     Regenerate audio
+                  </Button>
+                )}
+                {canMove(clip) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        "move-queue",
+                        [clip.id],
+                        `Move this queued clip to ${providerName}? This may require fresh generation.`,
+                      )
+                    }
+                  >
+                    Move clip to {providerName}
                   </Button>
                 )}
                 {deleteTarget && deleteButton(deleteTarget)}

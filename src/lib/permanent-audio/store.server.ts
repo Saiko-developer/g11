@@ -60,11 +60,41 @@ export async function deleteAudioVersion(id: string, userId: string) {
     );
   }
   const assets = data as { mp3: string | null; wav: string | null };
-  const paths = [...new Set([assets.mp3, assets.wav].filter((path) => path !== null))];
-  if (!paths.length) return;
+  const paths = new Set([assets.mp3, assets.wav].filter((path) => path !== null));
+  if (!paths.size) return;
 
-  const { error } = await audioDb().storage.from(AUDIO_BUCKET).remove(paths);
-  if (error) throw Error("Audio was unpublished. Retry deletion to remove the stored files.");
+  const bucket = audioDb().storage.from(AUDIO_BUCKET);
+  const root = [...paths][0].split("/").slice(0, 4).join("/");
+  const retry = () => Error("Audio was unpublished. Retry deletion to remove the stored files.");
+  if (!root.endsWith(`/${id}`) || [...paths].some((path) => !path.startsWith(root + "/")))
+    throw retry();
+  // Provider retries and switches can leave intermediate audio beside the
+  // published file. The deletion RPC validates the version-owned prefix.
+  const folders = [root];
+  while (folders.length) {
+    const folder = folders.pop()!;
+    for (let offset = 0; ; offset += 100) {
+      const { data: entries, error } = await bucket.list(folder, {
+        limit: 100,
+        offset,
+        sortBy: { column: "name", order: "asc" },
+      });
+      if (error || !entries) throw retry();
+      for (const entry of entries) {
+        if (!entry.name || /[/\\]/.test(entry.name) || entry.name === "." || entry.name === "..")
+          throw retry();
+        const path = `${folder}/${entry.name}`;
+        if (entry.id === null) folders.push(path);
+        else paths.add(path);
+      }
+      if (entries.length < 100) break;
+    }
+  }
+  const files = [...paths];
+  for (let offset = 0; offset < files.length; offset += 1000) {
+    const { error } = await bucket.remove(files.slice(offset, offset + 1000));
+    if (error) throw retry();
+  }
 
   const { error: saveError } = await audioDb()
     .from("lesson_mp3_versions")
