@@ -698,17 +698,32 @@ export async function audioManagerPost(request: Request) {
       await rpc("lesson_mp3_approve_selection", { p_versions: versions, p_user: access.userId });
       return Response.json({ ok: true, action, message: `Approved ${versions.length} clips` });
     }
-    const withDrafts = new Set<string>();
+    const withSavedScripts = new Set<string>();
     if (action === "enqueue" && !cloud) {
       // Keep the query URL within PostgREST proxy limits for large selections.
       for (let offset = 0; offset < ids.length; offset += 40) {
-        const { data, error } = await audioDb()
-          .from("lesson_mp3_catalog")
-          .select("id")
-          .in("id", ids.slice(offset, offset + 40))
-          .not("script_draft", "is", null);
-        if (error) throw Error("Could not check for updated scripts before generation");
-        for (const row of data ?? []) withDrafts.add(row.id);
+        const batch = ids.slice(offset, offset + 40);
+        const [drafts, deleted] = await Promise.all([
+          audioDb()
+            .from("lesson_mp3_catalog")
+            .select("id")
+            .in("id", batch)
+            .not("script_draft", "is", null),
+          audioDb()
+            .from("lesson_mp3_versions")
+            .select(
+              "clip_id,lesson_mp3_catalog!lesson_mp3_versions_clip_id_fkey!inner(approved_version)",
+            )
+            .in("clip_id", batch)
+            .not("audio_deleted_at", "is", null)
+            .not("script_text", "is", null)
+            .is("lesson_mp3_catalog.approved_version", null),
+        ]);
+        // Projects that predate the deletion migration have no deleted scripts to recover.
+        if (drafts.error || (deleted.error && deleted.error.code !== "42703"))
+          throw Error("Could not check for updated scripts before generation");
+        for (const row of drafts.data ?? []) withSavedScripts.add(row.id);
+        for (const row of deleted.data ?? []) withSavedScripts.add(row.clip_id);
       }
     }
     for (const id of ids) {
@@ -725,7 +740,7 @@ export async function audioManagerPost(request: Request) {
           continue;
         }
         if (!local) await requireClassroomPublication(clip);
-        if (action === "regenerate" || withDrafts.has(id)) {
+        if (action === "regenerate" || withSavedScripts.has(id)) {
           await rpc("lesson_mp3_regenerate", {
             p_clip: id,
             p_user: access.userId,

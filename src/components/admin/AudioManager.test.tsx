@@ -162,7 +162,7 @@ it.each([10, 12])("edits, regenerates and deletes a Grade %i audio version", asy
   );
   fireEvent.click(screen.getByRole("button", { name: "Regenerate audio" }));
   await waitFor(() => expect(posts()[1]).toMatchObject({ action: "regenerate", ids: [clip.id] }));
-  const remove = screen.getByRole("button", { name: "Delete generated audio" });
+  const remove = screen.getByRole("button", { name: "Delete approved audio" });
   await waitFor(() => expect(remove).toBeEnabled());
   confirm.mockReturnValue(false);
   fireEvent.click(remove);
@@ -186,7 +186,7 @@ it("explains why deletion is disabled when migration 0025 is missing", async () 
   render(<AudioManager />);
   fireEvent.click(await screen.findByRole("button", { name: "All (1)" }));
   expect(screen.getByText(/requires Audio Manager migration 0025/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Delete generated audio" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Delete approved audio" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Preview MP3" })).toBeEnabled();
   expect(fetcher.mock.calls.every(([, init]) => !init?.method)).toBe(true);
 });
@@ -215,7 +215,7 @@ it("targets the previewable version, with deletion retries in version history", 
   vi.spyOn(window, "confirm").mockReturnValue(true);
   render(<AudioManager />);
   fireEvent.click(await screen.findByRole("button", { name: "All (1)" }));
-  fireEvent.click(screen.getByRole("button", { name: "Delete generated audio" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete approved audio" }));
   const posts = () =>
     fetcher.mock.calls
       .filter(([, init]) => init?.method === "POST")
@@ -577,4 +577,96 @@ it("stops launching Cloud clips after the current batch request finishes", async
   await act(async () => finish(Response.json({ state: "pending" })));
   expect(await screen.findByText("Batch stopped. Remaining clips are still queued.")).toBeVisible();
   expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+});
+
+it("keeps a deleted approved recording visible and lets its clip be prepared again", async () => {
+  const approved = {
+    id: "approved-then-deleted",
+    status: "approved",
+    storage_path: "approved.mp3",
+    script_text: "Saved teaching script",
+  };
+  const clip = {
+    ...data.clips[0],
+    grade: 10,
+    unit: 2,
+    lesson_id: "g10-u2-grammar",
+    approved_version: approved.id,
+    versions: [approved],
+  };
+  const other = {
+    ...clip,
+    id: "never-generated",
+    segment_order: 2,
+    approved_version: null,
+    versions: [],
+  };
+  let deleted = false;
+  const posts: { action: string; ids: string[] }[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method === "POST") {
+      const post = JSON.parse(String(init.body));
+      posts.push(post);
+      if (post.action === "delete-audio") deleted = true;
+      return Response.json({ ok: true });
+    }
+    return Response.json({
+      ...data,
+      clips: [
+        deleted
+          ? {
+              ...clip,
+              approved_version: null,
+              versions: [
+                {
+                  ...approved,
+                  status: "rejected",
+                  storage_path: null,
+                  audio_deleted_at: "2026-12-02T00:00:00Z",
+                },
+              ],
+            }
+          : clip,
+        other,
+      ],
+      unitArchiveParts: { "10-2": deleted ? 0 : 1 },
+    });
+  });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  render(<AudioManager />);
+  fireEvent.change(screen.getByLabelText("Grade"), { target: { value: "10" } });
+  fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "2" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Approved (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete approved audio" }));
+  await waitFor(() => expect(screen.getByLabelText("Status")).toHaveValue("deleted"));
+  expect(posts[0]).toMatchObject({ action: "delete-audio", ids: [approved.id] });
+  expect(screen.getByRole("button", { name: "Approved (0)" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Download Unit 2 ZIP" })).toBeNull();
+  expect(screen.getByText("Audio deleted", { exact: true })).toBeInTheDocument();
+  fireEvent.click(screen.getByText("Version history / restore"));
+  expect(screen.getByText(/2026.*Audio deleted|Audio deleted.*bytes/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Prepare missing audio" }));
+  await waitFor(() => expect(posts[1]).toMatchObject({ action: "enqueue", ids: [clip.id] }));
+});
+
+it("offers separate actions for a published MP3 and a replacement awaiting review", async () => {
+  const approved = { id: "published", status: "approved", storage_path: "published.mp3" };
+  const replacement = { id: "replacement", status: "pending", storage_path: "replacement.mp3" };
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      ...data,
+      clips: [
+        {
+          ...data.clips[0],
+          versions: [replacement, approved],
+          approved_version: approved.id,
+        },
+      ],
+    }),
+  );
+  render(<AudioManager />);
+  expect(await screen.findByRole("button", { name: "Approved (1)" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Delete approved audio" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Delete generated audio" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
 });

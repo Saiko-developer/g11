@@ -58,19 +58,45 @@ function expiredCloudJob(c: Clip) {
     )
   );
 }
-function state(c: Clip) {
-  if (expiredCloudJob(c)) return "failed";
-  if (["queued", "generating", "pending", "failed"].includes(c.versions[0]?.status))
-    return c.versions[0].status;
-  if (c.approved_version) return "approved";
-  return c.versions[0]?.audio_deleted_at ? "missing" : (c.versions[0]?.status ?? "missing");
-}
 const isReviewedOrReady = (v: AudioVersion) =>
   ["pending", "approved", "rejected"].includes(v.status);
 const hasMP3 = (v: AudioVersion) =>
   Boolean(v.storage_path && !v.audio_deleted_at && isReviewedOrReady(v));
 const canDelete = (v: AudioVersion) =>
   Boolean((v.storage_path || v.raw_path) && isReviewedOrReady(v));
+const deletedAudio = (clip: Clip) => clip.versions.find((version) => version.audio_deleted_at);
+const approvedAudio = (clip: Clip) =>
+  !clip.removed_from_lesson
+    ? clip.versions.find(
+        (v) =>
+          v.id === clip.approved_version &&
+          v.status === "approved" &&
+          v.script_hash === clip.script_hash &&
+          hasMP3(v),
+      )
+    : undefined;
+function currentAudio(clip: Clip) {
+  const latest = clip.versions[0];
+  if (latest?.status === "pending" && hasMP3(latest)) return latest;
+  return (
+    approvedAudio(clip) ?? (latest?.status === "rejected" && hasMP3(latest) ? latest : undefined)
+  );
+}
+function state(c: Clip) {
+  const latest = c.versions[0];
+  if (!latest?.audio_deleted_at) {
+    if (expiredCloudJob(c)) return "failed";
+    if (["queued", "generating", "pending", "failed"].includes(latest?.status))
+      return latest.status;
+  }
+  if (approvedAudio(c)) return "approved";
+  return latest?.status === "rejected" && hasMP3(latest) ? "rejected" : "missing";
+}
+function matchesStatus(clip: Clip, filter: string) {
+  if (filter === "approved") return Boolean(approvedAudio(clip));
+  if (filter === "deleted") return Boolean(deletedAudio(clip));
+  return !filter || state(clip) === filter;
+}
 async function requestJson(path: string, init?: RequestInit) {
   const response = await fetch(path, init);
   const data = await response.json();
@@ -155,7 +181,7 @@ export function AudioManager() {
   const refresh = useCallback(async () => {
     const requestId = ++refreshSequence.current;
     try {
-      const snapshot = await requestJson("/api/audio-manager");
+      const snapshot = await requestJson("/api/audio-manager", { cache: "no-store" });
       if (requestId !== refreshSequence.current) return;
       setData(snapshot);
       setError("");
@@ -200,7 +226,7 @@ export function AudioManager() {
     [activeLesson, scopedClips],
   );
   const visible = filtered
-    .filter((c) => !status || state(c) === status)
+    .filter((c) => matchesStatus(c, status))
     .sort(
       (a, b) =>
         a.grade - b.grade ||
@@ -342,6 +368,15 @@ export function AudioManager() {
   const generationIds = filtered
     .filter((clip) => selected.includes(clip.id) && canGenerate(clip))
     .map((clip) => clip.id);
+  const missingIds = filtered
+    .filter(
+      (clip) =>
+        canGenerate(clip) &&
+        state(clip) === "missing" &&
+        (status !== "deleted" || deletedAudio(clip)),
+    )
+    .map((clip) => clip.id)
+    .slice(0, 200);
   const processQueue = async () => {
     if (
       !window.confirm(
@@ -427,15 +462,15 @@ export function AudioManager() {
     }
   };
   const playable = visible.flatMap((clip) => {
-    const version = clip.versions.find(hasMP3);
+    const version = status === "approved" ? approvedAudio(clip) : currentAudio(clip);
     return version ? [version.id] : [];
   });
   const previewIndex = playable.indexOf(previewVersion);
   const stats = useMemo(
     () => ({
       total: filtered.length,
-      generated: filtered.filter((c) => c.versions.some(hasMP3)).length,
-      approved: filtered.filter((c) => c.approved_version).length,
+      generated: filtered.filter(currentAudio).length,
+      approved: filtered.filter(approvedAudio).length,
       missing: filtered.filter((c) => state(c) === "missing").length,
       failed: filtered.filter((c) => c.versions[0]?.status === "failed").length,
       queued: filtered.filter((c) => c.versions[0]?.status === "queued").length,
@@ -479,6 +514,10 @@ export function AudioManager() {
             : `Audio action: ${result.state ?? result.action ?? "catalog registered"}`),
       );
       await refresh();
+      if (action === "delete-audio") {
+        setStatus("deleted");
+        setPage(0);
+      }
       setSelected([]);
       setReview([]);
     } catch (e) {
@@ -556,7 +595,7 @@ export function AudioManager() {
       </select>
     </label>
   );
-  const approved = filtered.filter((c) => c.approved_version).length;
+  const approved = filtered.filter(approvedAudio).length;
   return (
     <section className="space-y-5" aria-label="Audio Manager">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -634,9 +673,19 @@ export function AudioManager() {
           "Status",
           status,
           setStatus,
-          ["missing", "queued", "generating", "pending", "approved", "rejected", "failed"].map(
-            (s) => ({ value: s, label: s === "pending" ? "Pending review" : s }),
-          ),
+          [
+            "missing",
+            "queued",
+            "generating",
+            "pending",
+            "approved",
+            "rejected",
+            "failed",
+            "deleted",
+          ].map((s) => ({
+            value: s,
+            label: s === "pending" ? "Pending review" : s === "deleted" ? "Deleted audio" : s,
+          })),
         )}
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
@@ -849,17 +898,11 @@ export function AudioManager() {
           Register / update catalog
         </Button>
         <Button
-          disabled={
-            busy ||
-            !unit ||
-            !filtered.some((c) => eligible(c) && !c.removed_from_lesson && !c.versions.length)
-          }
+          disabled={busy || !unit || !missingIds.length}
           onClick={() =>
             void run(
               "enqueue",
-              filtered
-                .filter((c) => eligible(c) && !c.removed_from_lesson && !c.versions.length)
-                .map((c) => c.id),
+              missingIds,
               local
                 ? "Queue missing clips for your Mac? Confirm you reviewed the fixed scripts."
                 : "Queue missing clips for the selected unit and filters? Confirm you reviewed the scripts. Unedited clips can reuse cached WAVs. Updated scripts require new audio and may use provider credits.",
@@ -960,6 +1003,7 @@ export function AudioManager() {
         {[
           ["pending", "Review"],
           ["approved", "Approved"],
+          ["deleted", "Deleted audio"],
           ["queued", "Queue"],
           ["failed", "Failed"],
           ["", "All"],
@@ -973,7 +1017,7 @@ export function AudioManager() {
               setPage(0);
             }}
           >
-            {label} ({key ? filtered.filter((c) => state(c) === key).length : filtered.length})
+            {label} ({key ? filtered.filter((c) => matchesStatus(c, key)).length : filtered.length})
           </Button>
         ))}
         {status === "pending" && reviewIds.length > 0 && (
@@ -992,7 +1036,9 @@ export function AudioManager() {
       <div className="space-y-2">
         {visible.slice(pageIndex * 10, pageIndex * 10 + 10).map((clip) => {
           const latest = clip.versions[0],
-            asset = clip.versions.find(hasMP3);
+            published = approvedAudio(clip),
+            asset = status === "approved" ? published : currentAudio(clip),
+            deleted = deletedAudio(clip);
           const job = clip.jobs.find((item) => item.version_id === latest?.id);
           const providerLabel =
             latest?.provider === VOX_CLOUD_PROVIDER
@@ -1005,7 +1051,11 @@ export function AudioManager() {
                     : "Gemini"
                   : undefined;
           const lastScript = clip.versions.find((v) => v.script_text)?.script_text;
-          const deleteTarget = asset ?? clip.versions.find(canDelete);
+          const deleteTarget =
+            asset ??
+            (latest && canDelete(latest)
+              ? latest
+              : clip.versions.find((v) => v.audio_deleted_at && canDelete(v)));
           const active = ["queued", "generating", "pending"].includes(state(clip));
           const deleteButton = (v: AudioVersion) => (
             <Button
@@ -1016,13 +1066,17 @@ export function AudioManager() {
                 void run(
                   "delete-audio",
                   [v.id],
-                  v.id === clip.approved_version
+                  v.id === published?.id
                     ? "Delete this approved MP3 and its source WAV? This removes it from playback and downloads. The script stays available."
                     : "Delete this version's MP3 and source WAV? The script stays available.",
                 )
               }
             >
-              {v.audio_deleted_at ? "Retry audio deletion" : "Delete generated audio"}
+              {v.audio_deleted_at
+                ? "Retry audio deletion"
+                : v.id === published?.id
+                  ? "Delete approved audio"
+                  : "Delete generated audio"}
             </Button>
           );
           return (
@@ -1052,7 +1106,11 @@ export function AudioManager() {
                     ` · Original clip ${clip.part.clip}, part ${clip.part.number}/${clip.part.total}`}
                 </label>
                 <span className="rounded-full bg-primary/5 px-3 py-1 text-xs">
-                  {clip.removed_from_lesson ? "Removed from lesson" : state(clip)}
+                  {clip.removed_from_lesson
+                    ? "Removed from lesson"
+                    : state(clip) === "missing" && deleted
+                      ? "Audio deleted"
+                      : state(clip)}
                   {providerLabel && active
                     ? " · " + providerLabel
                     : !clip.pilot && latest?.provider !== "manual_upload"
@@ -1069,6 +1127,13 @@ export function AudioManager() {
                 · {clip.script_version} · WAV cache index:{" "}
                 {clip.legacyReady ? "ready (validated on reuse)" : "not marked ready"}
               </p>
+              {deleted && !published && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {canDelete(deleted)
+                    ? "Audio unpublished. File deletion can be retried."
+                    : "A previous recording was deleted. The script is still available."}
+                </p>
+              )}
               <details className="mt-2 text-sm">
                 <summary>Script and details</summary>
                 {(clip.editable ?? (clip.pilot && clip.source === "walkthrough")) && (
@@ -1233,6 +1298,7 @@ export function AudioManager() {
                   </Button>
                 )}
                 {deleteTarget && deleteButton(deleteTarget)}
+                {published && published.id !== deleteTarget?.id && deleteButton(published)}
                 {latest?.status === "pending" && (
                   <>
                     <Button
@@ -1252,13 +1318,13 @@ export function AudioManager() {
                     </Button>
                   </>
                 )}
-                {clip.approved_version && (
+                {published && (
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={busy}
                     onClick={() =>
-                      void file(`/api/audio-manager?version=${clip.approved_version}&download=1`)
+                      void file(`/api/audio-manager?version=${published.id}&download=1`)
                     }
                   >
                     Download MP3
@@ -1301,7 +1367,9 @@ export function AudioManager() {
                   </>
                 )}
               </div>
-              {clip.versions.length > 1 && (
+              {(clip.versions.length > 1 ||
+                deleted ||
+                (clip.versions.length === 1 && !asset && hasMP3(latest))) && (
                 <details className="mt-3 text-xs">
                   <summary>Version history / restore</summary>
                   {clip.versions.map((v) => (
@@ -1339,7 +1407,10 @@ export function AudioManager() {
                           Restore
                         </Button>
                       )}
-                      {v.id !== deleteTarget?.id && canDelete(v) && deleteButton(v)}
+                      {v.id !== deleteTarget?.id &&
+                        v.id !== published?.id &&
+                        canDelete(v) &&
+                        deleteButton(v)}
                     </div>
                   ))}
                 </details>

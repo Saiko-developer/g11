@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
   register: vi.fn(),
   drafts: vi.fn(),
+  deletedScripts: vi.fn(),
   scripts: vi.fn(),
   published: vi.fn(),
   move: vi.fn(),
@@ -25,6 +26,13 @@ vi.mock("./store.server", () => ({
     from: (table: string) => ({
       upsert: mocks.register,
       select: (columns: string) => {
+        if (table === "lesson_mp3_versions" && columns.startsWith("clip_id,")) {
+          const query = {
+            not: () => query,
+            is: () => mocks.deletedScripts(),
+          };
+          return { in: () => query };
+        }
         if (columns === "id") {
           return {
             in: (_column: string, ids: string[]) => ({
@@ -57,6 +65,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.register.mockResolvedValue({ error: null });
   mocks.drafts.mockResolvedValue({ data: [], error: null });
+  mocks.deletedScripts.mockResolvedValue({ data: [], error: null });
 });
 describe("audio management access and limits", () => {
   it("rejects anonymous preview, downloads and job actions before privileged reads", async () => {
@@ -213,37 +222,46 @@ it("lists the selected lesson's scripts using the shared draft and latest audio 
   expect(mocks.rpc).not.toHaveBeenCalled();
 });
 
-it.each(["gemini", "voxcpm2"])("generates a saved teaching draft using %s", async (engine) => {
-  mocks.auth.mockResolvedValue({ userId: "admin" });
-  mocks.admin.mockResolvedValue(true);
-  mocks.published.mockResolvedValue(true);
-  vi.stubEnv("AUDIO_LOCAL_WORKER_SECRET", "a".repeat(64));
-  const [edited, original] = (await audioCatalog()).filter(
-    (clip) => clip.grade === 10 && clip.unit === 2 && clip.section === "grammar",
-  );
-  mocks.drafts.mockResolvedValue({ data: [{ id: edited.id }], error: null });
-  try {
-    const result = await post({
-      action: "enqueue",
-      ids: [edited.id, original.id],
-      confirmed: true,
-      engine,
-    });
-    expect(result.status, await result.text()).toBe(200);
-    expect(mocks.rpc).toHaveBeenNthCalledWith(1, "lesson_mp3_regenerate", {
-      p_clip: edited.id,
-      p_user: "admin",
-      p_engine: engine,
-    });
-    expect(mocks.rpc).toHaveBeenNthCalledWith(
-      2,
-      engine === "gemini" ? "lesson_mp3_enqueue" : "lesson_mp3_local_enqueue",
-      { p_clip: original.id, p_user: "admin", p_regenerate: false },
+it.each(["gemini", "voxcpm2"])(
+  "queues saved drafts and deleted recordings' scripts using %s",
+  async (engine) => {
+    mocks.auth.mockResolvedValue({ userId: "admin" });
+    mocks.admin.mockResolvedValue(true);
+    mocks.published.mockResolvedValue(true);
+    vi.stubEnv("AUDIO_LOCAL_WORKER_SECRET", "a".repeat(64));
+    const [edited, deleted, original] = (await audioCatalog()).filter(
+      (clip) => clip.grade === 10 && clip.unit === 2 && clip.section === "grammar",
     );
-  } finally {
-    vi.unstubAllEnvs();
-  }
-});
+    mocks.drafts.mockResolvedValue({ data: [{ id: edited.id }], error: null });
+    mocks.deletedScripts.mockResolvedValue({ data: [{ clip_id: deleted.id }], error: null });
+    try {
+      const result = await post({
+        action: "enqueue",
+        ids: [edited.id, deleted.id, original.id],
+        confirmed: true,
+        engine,
+      });
+      expect(result.status, await result.text()).toBe(200);
+      expect(mocks.rpc).toHaveBeenNthCalledWith(1, "lesson_mp3_regenerate", {
+        p_clip: edited.id,
+        p_user: "admin",
+        p_engine: engine,
+      });
+      expect(mocks.rpc).toHaveBeenNthCalledWith(2, "lesson_mp3_regenerate", {
+        p_clip: deleted.id,
+        p_user: "admin",
+        p_engine: engine,
+      });
+      expect(mocks.rpc).toHaveBeenNthCalledWith(
+        3,
+        engine === "gemini" ? "lesson_mp3_enqueue" : "lesson_mp3_local_enqueue",
+        { p_clip: original.id, p_user: "admin", p_regenerate: false },
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
 
 it("moves only never-claimed Gemini job rows for the confirmed catalog selection", async () => {
   mocks.auth.mockResolvedValue({ userId: "admin" });
