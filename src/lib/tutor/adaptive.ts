@@ -59,6 +59,10 @@ export function parseTutorReply(raw: string) {
 
 export type TutorSpeechChunk = { text: string; scene: number; sentenceEnd: boolean };
 export type TutorVoiceTicket = { id: string; chunks: { token: string; scene: number }[] };
+export type TutorVoiceData = {
+  "tutor-voice": TutorVoiceTicket;
+  "tutor-voice-status": { state: "unavailable" };
+};
 
 export function tutorSpeechChunks(scenes: TeachingScene[]): TutorSpeechChunk[] {
   const chunks: TutorSpeechChunk[] = [];

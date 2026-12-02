@@ -49,7 +49,7 @@ export const tutorControls = z.object({
 export async function voiceSettings() {
   const { data, error } = await audioDb()
     .from("lesson_mp3_control")
-    .select("vox_cloud_settings")
+    .select("vox_cloud_settings,vox_tutor_streak")
     .eq("id", 1)
     .single();
   if (error) throw Error("VoxCPM2 settings unavailable.");

@@ -37,7 +37,11 @@ async function handle(request: Request) {
     );
   } catch {
     return Response.json(
-      { error: "Tutor voice monitoring needs migration 0033 and a database connection." },
+      {
+        error: configured
+          ? "Tutor voice needs migration 0033 and a working database connection."
+          : "Tutor voice needs migration 0033 and the server-only TUTOR_VOX_SIGNING_KEY.",
+      },
       { status: 503 },
     );
   }

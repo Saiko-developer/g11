@@ -19,11 +19,7 @@ import {
 } from "ai";
 import { getLovableChatModel } from "@/lib/ai-gateway.server";
 
-import {
-  ADAPTIVE_FORMAT,
-  ADAPTIVE_VOICE_FORMAT,
-  type TutorVoiceTicket,
-} from "@/lib/tutor/adaptive";
+import { ADAPTIVE_FORMAT, ADAPTIVE_VOICE_FORMAT, type TutorVoiceData } from "@/lib/tutor/adaptive";
 import { issueTutorVoiceTicket } from "@/lib/tutor/voice.server";
 
 const BASE_PROMPT = `သင်သည် "ဆရာဇီးကွက်" (Sayar Owl) ဖြစ်သည်။ မြန်မာနိုင်ငံ အထက်တန်း (Grade 10) ကျောင်းသားများအား အင်္ဂလိပ်စာ သင်ကြားပေးနေသော စိတ်ရှည်၍ ကြင်နာတတ်သော ဆရာတစ်ဦး၏ အသွင်ဖြင့် ဖြေကြားရမည်။
@@ -166,7 +162,7 @@ export const Route = createFileRoute("/api/chat")({
           });
 
           if (adaptive && mode === "voice") {
-            type TutorMessage = UIMessage<unknown, { "tutor-voice": TutorVoiceTicket }>;
+            type TutorMessage = UIMessage<unknown, TutorVoiceData>;
             return createUIMessageStreamResponse({
               stream: createUIMessageStream<TutorMessage>({
                 originalMessages: messages as TutorMessage[],
@@ -179,12 +175,18 @@ export const Route = createFileRoute("/api/chat")({
                   try {
                     const raw = await result.text;
                     const user = await requireUser(request, { reportServiceErrors: true });
-                    if (user instanceof Response) return;
-                    const ticket = await issueTutorVoiceTicket(user.userId, raw);
-                    if (ticket) writer.write({ type: "data-tutor-voice", data: ticket });
+                    const ticket =
+                      user instanceof Response
+                        ? null
+                        : await issueTutorVoiceTicket(user.userId, raw);
+                    if (ticket) {
+                      writer.write({ type: "data-tutor-voice", data: ticket });
+                      return;
+                    }
                   } catch {
-                    // Brain text remains available when voice setup is unavailable.
+                    // Keep the text reply and report the same student-facing fallback.
                   }
+                  writer.write({ type: "data-tutor-voice-status", data: { state: "unavailable" } });
                 },
                 onError: popupStreamError,
               }),

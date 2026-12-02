@@ -101,3 +101,19 @@ it("keeps standard text and shared pop-up calls on their existing response paths
   );
   expect(mocks.ticket).not.toHaveBeenCalled();
 });
+
+it.each(["disabled", "database unavailable"])(
+  "keeps the full text and reports voice unavailable when the voice backend is %s",
+  async (cause) => {
+    mocks.model.mockReturnValue(createModel(dialogue));
+    if (cause === "disabled") mocks.ticket.mockResolvedValue(null);
+    else mocks.ticket.mockRejectedValue(new Error("private database detail"));
+
+    const response = await invoke({ mode: "voice", adaptiveTutor: true });
+    const stream = await response.text();
+    expect(stream).toContain("Here is the rule.");
+    expect(stream).toContain('"type":"data-tutor-voice-status","data":{"state":"unavailable"}');
+    expect(stream).not.toContain('"type":"data-tutor-voice"');
+    expect(stream).not.toContain("private database detail");
+  },
+);

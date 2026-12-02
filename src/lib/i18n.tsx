@@ -71,6 +71,7 @@ const en: Dict = {
   // Tutor
   "tutor.subtitle": "English tutor for Grade 10 students in Myanmar",
   "tutor.voiceOn": "Voice on",
+  "tutor.voiceUnavailable": "Voice unavailable",
   "tutor.voice": "Voice",
   "tutor.greet.title": "Mingalaba! I'm Sayar Owl 🦉",
   "tutor.greet.desc":
@@ -150,6 +151,7 @@ const my: Dict = {
 
   "tutor.subtitle": "မြန်မာ Grade 10 ကျောင်းသားများအတွက် အင်္ဂလိပ်ဆရာ",
   "tutor.voiceOn": "အသံဖွင့်ထား",
+  "tutor.voiceUnavailable": "အသံ မရနိုင်သေးပါ",
   "tutor.voice": "အသံ",
   "tutor.greet.title": "မင်္ဂလာပါ! ကျွန်တော် ဆရာဇီးကွက် 🦉",
   "tutor.greet.desc":

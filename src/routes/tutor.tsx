@@ -30,16 +30,18 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { useTutorVoice } from "@/hooks/use-tutor-voice";
-import { parseTutorReply, type TutorVoiceTicket } from "@/lib/tutor/adaptive";
+import { parseTutorReply, type TutorVoiceData } from "@/lib/tutor/adaptive";
 import { useWhisperRecognition } from "@/hooks/use-whisper";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { TutorHistory } from "@/components/TutorHistory";
 
-type TutorMessage = UIMessage<unknown, { "tutor-voice": TutorVoiceTicket }>;
+type TutorMessage = UIMessage<unknown, TutorVoiceData>;
 const voiceTicket = (message: UIMessage) =>
   (message as TutorMessage).parts.find((part) => part.type === "data-tutor-voice")?.data;
+const hasUnavailableVoice = (message: UIMessage) =>
+  (message as TutorMessage).parts.some((part) => part.type === "data-tutor-voice-status");
 const tutorBody = (mode: "voice" | "text") => ({ body: { mode, adaptiveTutor: true } });
 
 type TutorSearch = { lesson?: string; category?: string; chat?: string };
@@ -412,6 +414,15 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
 
   const isLoading = status === "submitted" || status === "streaming";
   const lastMessage = messages[messages.length - 1];
+  const voiceUnavailable =
+    voiceMode &&
+    !isLoading &&
+    lastMessage?.role === "assistant" &&
+    (hasUnavailableVoice(lastMessage) ||
+      (playback?.id === lastMessage.id && playback.phase === "unavailable"));
+  const voiceLabel = t(
+    voiceUnavailable ? "tutor.voiceUnavailable" : voiceMode ? "tutor.voiceOn" : "tutor.voice",
+  );
   const showThinking = status === "submitted" || (status === "streaming" && lastMessage?.role !== "assistant");
   const toggleVoiceMode = () => {
     if (voiceMode) {
@@ -489,8 +500,14 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                   const current = playback?.id === m.id ? playback : null;
                   const streamingVoice = m.id === lastMessage?.id && isLoading &&
                     voiceMode && replyModeRef.current === "voice";
-                  const fallback = m.id === lastMessage?.id && voiceMode && replyModeRef.current === "voice" &&
-                    reply.tagged && !streamingVoice && !ticket;
+                  const fallback =
+                    hasUnavailableVoice(m) ||
+                    (m.id === lastMessage?.id &&
+                      voiceMode &&
+                      replyModeRef.current === "voice" &&
+                      reply.tagged &&
+                      !streamingVoice &&
+                      !ticket);
                   const showBoards = reply.tagged && (streamingVoice || !!ticket) &&
                     current?.phase !== "unavailable" && current?.phase !== "stopped";
                   const lastBoard = current?.scene ?? (ticket && m.id !== lastMessage?.id ? reply.scenes.length - 1 : 0);
@@ -657,14 +674,18 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                 )}
                 <Button
                   type="button"
-                  variant={voiceMode ? "default" : "outline"}
+                  variant={voiceMode && !voiceUnavailable ? "default" : "outline"}
                   size="sm"
                   onClick={toggleVoiceMode}
                   aria-pressed={voiceMode}
-                  title={voiceMode ? "Voice on" : "Turn on voice replies"}
+                  title={voiceLabel}
                 >
-                  {voiceMode ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-                  <span className="ml-1 hidden sm:inline">{voiceMode ? t("tutor.voiceOn") : t("tutor.voice")}</span>
+                  {voiceMode && !voiceUnavailable ? (
+                    <Volume2 className="h-4 w-4" />
+                  ) : (
+                    <VolumeX className="h-4 w-4" />
+                  )}
+                  <span className="ml-1 hidden sm:inline">{voiceLabel}</span>
                 </Button>
                 {speaking && (
                   <Button type="button" variant="ghost" size="icon-sm" onClick={() => stopSpeaking()} title="Stop speaking" aria-label="Stop speaking">
