@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseTutorReply, tutorChunkExamples, tutorSpeechChunks } from "./adaptive";
+import {
+  parseTutorReply,
+  tutorChunkExamples,
+  tutorNarrationFallback,
+  tutorSpeechChunks,
+} from "./adaptive";
 import { prepareVoxCloudScript } from "@/lib/permanent-audio/vox-cloud-script";
 
 describe("adaptive Tutor response format", () => {
@@ -73,4 +78,22 @@ it("accepts a legacy spoken block and skips an empty spoken placeholder before i
   expect(tutorSpeechChunks(reply.scenes)).toEqual([
     { text: "Here is a usable explanation.", scene: 1, sentenceEnd: true },
   ]);
+});
+
+it("keeps teaching prose available for speech while skipping fenced code and tables", () => {
+  const text =
+    "## Present Simple\nThe rule describes habits.\n```js\nconst hidden = 1;\n```\n| Column | Value |\n- He plays football.";
+  expect(tutorNarrationFallback(text, [])[0]).toEqual({
+    oral: "Present Simple။ The rule describes habits. He plays football.",
+    board: text,
+  });
+});
+
+it.each([
+  "Email name@example.com.",
+  "My address is a private place.",
+  "Call 09123456789.",
+  "Student ID: A234.",
+])("does not narrate untagged text with recognizable private details: %s", (text) => {
+  expect(tutorNarrationFallback(text, [])[0].oral).toBe("");
 });

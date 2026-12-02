@@ -15,8 +15,9 @@ what still needs explaining. Do not force a summary or the same structure on eve
 `;
 
 export const ADAPTIVE_VOICE_FORMAT = `
-For Tutor voice replies, use this exact format. Do not output <ui_display> or one combined short note.
-Output one or more <voice_only>natural spoken explanation</voice_only> blocks.
+The student requested an oral explanation. Begin immediately with <voice_only> and put the
+complete natural spoken answer inside one or more <voice_only>...</voice_only> blocks.
+A written-only answer cannot satisfy a voice request. Do not output <ui_display> or one combined short note.
 Follow each teaching block with <board>supporting Markdown</board> for that block only.
 For grammar or sentence teaching, write the exact full English example sentence(s) discussed in
 that block, paired with the relevant formula or correction where useful. Quote complete examples
@@ -25,8 +26,9 @@ Use a single voice block for short replies. Divide detailed explanations at chan
 Use boards only when helpful: examples, rules, formulas, corrections, translations, or writing.
 Never use the board as a transcript or a separate summary. Put all student-requested material
 that is best read on screen in the relevant board. Give the full explanation in the voice blocks.
-The voice blocks are sent to a third-party voice provider; omit personal names, contacts, identifiers
-and private student details. Use generic examples when necessary. Copy no private identifiers to voice.
+For this voice reply, use generic examples and exclude personal names, contacts, identifiers,
+addresses and private student details throughout the response, including outside any tags.
+The spoken answer is sent to a third-party voice provider.
 `;
 
 export type TeachingScene = { oral: string; board: string };
@@ -101,4 +103,33 @@ export function tutorSpeechChunks(scenes: TeachingScene[]): TutorSpeechChunk[] {
     }
   }
   return chunks;
+}
+
+/** Recover an educational answer that arrived without usable voice markup. */
+export function tutorNarrationFallback(text: string, scenes: TeachingScene[]) {
+  const written = scenes.length ? scenes.map(({ board }) => board) : [text];
+  return written.map((board) => {
+    // Only speak prose. Keep content with recognizable private details or raw HTML text-only.
+    if (
+      /(?:https?:\/\/|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\p{Nd}[ ()-]*){7,}|<\/?[a-z]|\b(?:(?:my|your) name is|(?:my|your|postal|home) address|contact me at|phone number|student id|passport number|password|verification code)\b|ကိုယ်ရေးအချက်အလက်|ဖုန်းနံပါတ်|နေရပ်လိပ်စာ|မှတ်ပုံတင်နံပါတ်)/iu.test(
+        board,
+      )
+    ) {
+      return { oral: "", board };
+    }
+    const oral = board
+      .replace(/^ *(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ *\1 *$|(?![\s\S]))/gm, "")
+      .split(/\r?\n/)
+      .filter((line) => !/^\s*(?:\||[-_*=]{3,}\s*$)/.test(line))
+      .map((line) =>
+        line
+          .replace(/^\s*(?:#{1,6}|>|[-+*]|\d+[.)])\s+/, "")
+          .replace(/[*_`~]/g, "")
+          .trim(),
+      )
+      .filter(Boolean)
+      .map((line) => (/[.!?။]$/u.test(line) ? line : line + "။"))
+      .join(" ");
+    return { oral, board };
+  });
 }

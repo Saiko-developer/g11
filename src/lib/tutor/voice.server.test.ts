@@ -169,10 +169,31 @@ it("distinguishes missing setup, pilot restrictions, and text-only replies befor
   vi.stubEnv("TUTOR_VOX_ALLOWED_USER_IDS", other);
   await expect(issueTutorVoiceTicket(owner, speak)).resolves.toEqual({ reason: "restricted" });
   vi.stubEnv("TUTOR_VOX_ALLOWED_USER_IDS", "");
-  await expect(issueTutorVoiceTicket(owner, "This is a written reply.")).resolves.toEqual({
+  await expect(issueTutorVoiceTicket(owner, "My name is Alice Example.")).resolves.toEqual({
     reason: "textOnly",
   });
   vi.stubEnv("TUTOR_VOX_SIGNING_KEY", "");
   await expect(issueTutorVoiceTicket(owner, speak)).resolves.toEqual({ reason: "unconfigured" });
   expect(mocks.generate).not.toHaveBeenCalled();
 });
+
+it.each([
+  "**Present Simple**\n\n- I get up early every morning.",
+  "<board>**Present Simple**\n\n- I get up early every morning.</board>",
+  "<voice_only>[...]</voice_only><board>**Present Simple**\n- I get up early every morning.</board>",
+])(
+  "converts an existing educational reply into VoxCPM2 audio when spoken markup is missing: %s",
+  async (answer) => {
+    const ticket = await testTicket(owner, answer);
+    expect(ticket.chunks).toHaveLength(1);
+    mocks.rpc.mockImplementation(async (name) =>
+      name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
+    );
+    mocks.generate.mockResolvedValue(new Uint8Array([1]));
+    const response = await tutorVoiceRequest(owner, ticket.chunks[0].token);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("audio/mpeg");
+    expect(mocks.generate.mock.calls[0][0]).toBe("Present Simple။ I get up early every morning.");
+    expect(mocks.generate).toHaveBeenCalledOnce();
+  },
+);

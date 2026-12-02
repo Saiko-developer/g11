@@ -24,6 +24,7 @@ import { splitVoxCloudPart } from "@/lib/permanent-audio/vox-cloud-script";
 import {
   parseTutorReply,
   tutorChunkExamples,
+  tutorNarrationFallback,
   tutorSpeechChunks,
   type TutorVoiceTicket,
   type TutorVoiceUnavailableReason,
@@ -101,9 +102,10 @@ export async function issueTutorVoiceTicket(
   const id = randomUUID();
   const exp = Date.now() + 24 * 60 * 60 * 1000;
   const key = profileKey(settings);
-  const { scenes } = parseTutorReply(raw);
+  const { scenes, text } = parseTutorReply(raw);
   const legacyNote = /<ui_display\s*>/i.test(raw);
-  const chunks = tutorSpeechChunks(scenes);
+  let chunks = tutorSpeechChunks(scenes);
+  if (!chunks.length) chunks = tutorSpeechChunks(tutorNarrationFallback(text, scenes));
   const first = chunks[0];
   const anchor =
     first && chunks.length > 1

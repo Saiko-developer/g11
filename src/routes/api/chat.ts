@@ -152,13 +152,12 @@ export const Route = createFileRoute("/api/chat")({
 
           system += `\n\n${adaptive ? POPUP_TEACHING_POLICY.split("Screen notes should")[0] : POPUP_TEACHING_POLICY}`;
 
-          if (adaptive)
-            system +=
-              "\n\n" +
-              ADAPTIVE_FORMAT +
-              (mode === "voice"
-                ? ADAPTIVE_VOICE_FORMAT
-                : "\nRespond directly in Markdown without XML tags or a mandatory summary.");
+          if (adaptive) system += "\n\n" + ADAPTIVE_FORMAT;
+          const adaptiveResponseFormat = adaptive
+            ? mode === "voice"
+              ? ADAPTIVE_VOICE_FORMAT
+              : "\nRespond directly in Markdown without XML tags or a mandatory summary."
+            : "";
           const result = streamText({
             model,
             maxOutputTokens: 2400,
@@ -168,7 +167,7 @@ export const Route = createFileRoute("/api/chat")({
               request.signal,
               AbortSignal.timeout(mode === "voice" ? 45000 : 60000),
             ]),
-            system: withTone(system),
+            system: withTone(system) + adaptiveResponseFormat,
             messages: await convertToModelMessages(messages as UIMessage[]),
           });
 

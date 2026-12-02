@@ -86,6 +86,9 @@ it("streams the board and the signed voice data from one model response", async 
   );
   expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("exact full English example");
   expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
+    "A written-only answer cannot satisfy a voice request",
+  );
+  expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
     "Never use the board as a transcript",
   );
 });
