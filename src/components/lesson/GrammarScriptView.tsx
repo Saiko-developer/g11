@@ -437,6 +437,7 @@ type CloudSpeech = {
 };
 
 function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech {
+  const playbackRate = managedLesson && /^grade12-unit[24]-/.test(managedLesson) ? 0.95 : 1;
   const [status, setStatus] = useState<SpeechStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [activeSegment, setActiveSegment] = useState<number | null>(null);
@@ -502,6 +503,10 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
       const url = URL.createObjectURL(blob);
       urlsRef.current.push(url);
       const audio = new Audio(url);
+      if (playbackRate !== 1) {
+        audio.defaultPlaybackRate = playbackRate;
+        audio.playbackRate = playbackRate;
+      }
       audioRef.current = audio;
       let settled = false;
       const done = (failure?: Error) => {
@@ -527,7 +532,7 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
         (err) => done(err instanceof Error ? err : new Error("autoplay blocked")),
       );
     });
-  }, []);
+  }, [playbackRate]);
 
   const toggle = useCallback(
     async (text: string, segments?: string[]) => {

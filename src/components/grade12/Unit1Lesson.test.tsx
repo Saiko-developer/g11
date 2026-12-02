@@ -230,14 +230,27 @@ it("requests the Audio Manager clip when Oral Explanation opens", async () => {
   }
 });
 
-it("highlights only the approved clip whose audio has started playing", async () => {
+it.each([
+  ["grade12-unit1-can", 1],
+  ["grade12-unit2-defining", 0.95],
+  ["grade12-unit2-non-defining", 0.95],
+  ["grade12-unit4-adjective-prepositions", 0.95],
+  ["grade12-unit11-as-if", 1],
+  ["grade12-unit12-relatives", 1],
+])("plays and highlights each approved %s clip at %sx", async (id, playbackRate) => {
   const players: TestAudio[] = [];
   class TestAudio {
     paused = true;
+    defaultPlaybackRate = 1;
+    playbackRate = 1;
+    startedAt: number[] = [];
     onended: (() => void) | null = null;
     onerror: (() => void) | null = null;
     constructor() { players.push(this); }
-    async play() { this.paused = false; }
+    async play() {
+      this.startedAt.push(this.playbackRate);
+      this.paused = false;
+    }
     pause() { this.paused = true; }
     end() {
       this.paused = true;
@@ -264,6 +277,7 @@ it("highlights only the approved clip whose audio has started playing", async ()
     const sentence = "ဒီဝါကျကို ဖတ်ကြည့်ရအောင်။ ".repeat(25);
     const grammar = { ...unit1Grammar, sections: [{
       ...original,
+      id,
       oral: { ...original.oral, scriptMy: sentence.repeat(2) },
     }] };
     render(<GrammarScriptView grammar={grammar} />);
@@ -277,6 +291,8 @@ it("highlights only the approved clip whose audio has started playing", async ()
     fireEvent.click(screen.getByRole("button", { name: "Play explanation" }));
     await act(async () => players[0].end());
     expect(await screen.findByText("ဒုတိယအတည်ပြုမှတ်စု။")).toHaveAttribute("aria-current", "true");
+    expect(players.slice(0, 2).map((player) => player.defaultPlaybackRate)).toEqual([playbackRate, playbackRate]);
+    expect(players.slice(0, 2).map((player) => player.startedAt)).toEqual([[playbackRate, playbackRate], [playbackRate]]);
   } finally {
     cleanup();
     vi.unstubAllGlobals();
