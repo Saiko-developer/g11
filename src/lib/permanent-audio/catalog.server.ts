@@ -1,3 +1,4 @@
+import { canGenerateTeachingScript } from "../classroom/teaching-script";
 import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
 import { grade11AuthoredClips, grade11AudioHash } from "../grade11GrammarAudioCache.server";
 import { methodLessons } from "../classroom/method-lessons";
@@ -32,7 +33,11 @@ export type AudioClip = {
   legacy_path?: string;
   pilot: boolean;
 };
+export function usesTeachingScriptReview(clip: AudioClip) {
+  return clip.source === "classroom" && canGenerateTeachingScript(clip.grade, clip.unit, clip.section);
+}
 export function canEditAudioScript(clip: AudioClip) {
+  if (usesTeachingScriptReview(clip)) return false;
   return (
     clip.source === "classroom" ||
     clip.source === "walkthrough" ||

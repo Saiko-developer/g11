@@ -169,35 +169,100 @@ it("edits the correct split clip inside its existing teacher checking topic", as
 it("offers exactly six Grade 12 Unit 1 review sections and keeps Grammar read-only", async () => {
   const fetcher = vi.mocked(fetch);
   const original = fetcher.getMockImplementation()!;
-  fetcher.mockImplementation(async (url, init) =>
-    String(url).includes("lessonId=g12-u1-grammar")
-      ? Response.json({
-          published: false,
-          contentHash: "a".repeat(64),
-          canApprove: true,
-          reviewNarration: [
-            "Existing can recording",
-            "Existing should recording",
-            "Existing must recording",
-          ],
-        })
-      : original(url, init),
-  );
+  fetcher.mockImplementation(async (url, init) => {
+    if (String(url).includes("lessonId=g12-u1-grammar"))
+      return Response.json({
+        published: false,
+        contentHash: "a".repeat(64),
+        canApprove: true,
+        reviewNarration: [
+          "Existing can recording",
+          "Existing should recording",
+          "Existing must recording",
+        ],
+      });
+    if (String(url).includes("/api/teaching-script?")) {
+      const skill = new URL(String(url), "https://example.test").searchParams.get("skill");
+      const lesson = getUnitLesson(12, 1, skill as "reading")!;
+      return Response.json({
+        revision: null,
+        reviewed: false,
+        prepared: false,
+        published: false,
+        narration: Array.from(
+          { length: lessonClipCount(lesson) },
+          (_, i) => spokenStepAt(lesson, i).narration,
+        ),
+      });
+    }
+    return original(url, init);
+  });
   render(<TeachingSetup />);
   fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "12" } });
   expect(
     within(screen.getByRole("combobox", { name: "Unit" })).getAllByRole("option"),
   ).toHaveLength(1);
-  for (const skill of ["Vocabulary", "Listening", "Speaking", "Writing", "Reading", "Grammar"]) {
+  for (const skill of ["Vocabulary", "Listening", "Speaking", "Writing", "Reading"]) {
     fireEvent.click(screen.getByRole("button", { name: skill }));
-    expect(
-      screen.getByRole("heading", {
-        name: new RegExp("Grade 12.*" + skill.toLowerCase() + ".*စစ်ဆေးရန်"),
-      }),
-    ).toBeVisible();
-    expect(screen.getByRole("button", { name: "ကျောင်းသားသင်ကြားမှု ဖွင့်မယ်" })).toBeDisabled();
+    expect(screen.getByRole("heading", { name: skill + " teaching script" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Generate Teaching Script" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Approve script" })).toBeDisabled();
   }
+  fireEvent.click(screen.getByRole("button", { name: "Grammar" }));
+  expect(screen.getByRole("button", { name: "ကျောင်းသားသင်ကြားမှု ဖွင့်မယ်" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Generate Teaching Script" })).toBeNull();
   expect(await screen.findByText("Existing Grammar Clip 1")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Edit script" })).toBeNull();
   expect(fetcher.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+});
+
+it("saves complete generation as a draft, then requires separate approval, audio preparation and publication", async () => {
+  const lesson = getUnitLesson(12, 1, "vocabulary")!;
+  const count = lessonClipCount(lesson);
+  const saved = { revision: "revision", reviewed: false, prepared: false, published: false };
+  const actions: string[] = [];
+  vi.mocked(fetch).mockImplementation(async (_url, init) => {
+    if (!init?.body)
+      return Response.json({ ...saved, revision: null, narration: Array(count).fill("Original") });
+    const body = JSON.parse(String(init.body));
+    actions.push(body.action);
+    if (body.action === "generate")
+      return Response.json({
+        clips: body.indexes.map((index: number) => ({
+          index,
+          text: "ဆရာ ပြောမယ့် စာသား။ " + index,
+        })),
+      });
+    if (body.action === "save") {
+      expect(body.clips).toHaveLength(count);
+      return Response.json({
+        ...saved,
+        narration: body.clips.map(({ text }: { text: string }) => text),
+      });
+    }
+    return Response.json({
+      ...saved,
+      narration: Array(count).fill("Approved"),
+      reviewed: true,
+      prepared: body.action !== "approve",
+      published: body.action === "publish",
+    });
+  });
+  render(<TeachingSetup />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "12" } });
+  fireEvent.click(screen.getByRole("button", { name: "Vocabulary" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Generate Teaching Script" }));
+  expect(await screen.findByText(/Draft saved for review/)).toBeVisible();
+  expect(actions).toEqual(["generate", "generate", "generate", "save"]);
+  expect(screen.queryByRole("button", { name: "Prepare Audio" })).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", { name: /checked every clip/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Approve script" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Prepare Audio" }));
+  expect(await screen.findByRole("link", { name: "Open Audio Manager" })).toHaveAttribute(
+    "href",
+    "/admin?panel=audio&teachingSkill=vocabulary",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Publish with approved audio" }));
+  expect(await screen.findByText(/available in the classroom/)).toBeVisible();
+  expect(actions.slice(-3)).toEqual(["approve", "prepare", "publish"]);
 });

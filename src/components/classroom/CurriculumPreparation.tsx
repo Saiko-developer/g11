@@ -1,5 +1,7 @@
 import { TeachingScriptEditor } from "./TeachingScriptEditor";
 import { getReadingLesson } from "@/lib/classroom/lessons";
+import { GeneratedScriptReview } from "./GeneratedScriptReview";
+import { canGenerateTeachingScript } from "@/lib/classroom/teaching-script";
 import { UnitScriptReview } from "./UnitScriptReview";
 import { useState, type ReactNode } from "react";
 import { useAuth } from "@/components/AuthGate";
@@ -128,6 +130,8 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
       </section>
       {pilot ? (
         children
+      ) : canGenerateTeachingScript(grade, unit, skill) ? (
+        <GeneratedScriptReview key={skill} skill={skill} />
       ) : skill === "grammar" ||
         skill === "writing" ||
         ((grade === 10 || grade === 12) && unit === 1) ? (

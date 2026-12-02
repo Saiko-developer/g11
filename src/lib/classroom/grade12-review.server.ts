@@ -4,7 +4,7 @@ import { inspectMp3 } from "@/lib/permanent-audio/codec.server";
 import { lessonClipCount, type ReadingLesson } from "./types";
 import { forbiddenGrade12Speech } from "./grade12-narration";
 
-async function orderedClips(lesson: ReadingLesson) {
+export async function orderedClips(lesson: ReadingLesson) {
   const { audioCatalog } = await import("@/lib/permanent-audio/catalog.server");
   const catalog = await audioCatalog();
   if (lesson.existingAudio)
@@ -80,7 +80,7 @@ export async function grade12Draft(lesson: ReadingLesson) {
 export async function grade12Publication(lesson: ReadingLesson) {
   const { data, error } = await audioDb()
     .from("classroom_publications")
-    .select("content_hash,narration")
+    .select("*")
     .eq("lesson_id", lesson.id)
     .eq("version", lesson.version)
     .maybeSingle();
@@ -93,7 +93,13 @@ export async function grade12Publication(lesson: ReadingLesson) {
     data.narration.some((text: unknown) => typeof text !== "string")
   )
     return null;
-  return { hash: data.content_hash as string, narration: data.narration as string[] };
+  return {
+    hash: data.content_hash as string,
+    narration: data.narration as string[],
+    ...(Array.isArray(data.audio_versions) && data.audio_versions.length === data.narration.length && {
+      audioVersions: data.audio_versions as string[],
+    }),
+  };
 }
 
 export async function grade12ClassroomAudio(
@@ -101,6 +107,7 @@ export async function grade12ClassroomAudio(
   cursor: number,
   approvedText: string,
   verifyOnly = false,
+  pinnedVersion?: string,
 ) {
   const clip = (await orderedClips(lesson))[cursor];
   const missing = () =>
@@ -118,11 +125,11 @@ export async function grade12ClassroomAudio(
     .eq("id", clip.id)
     .maybeSingle();
   if (error) throw error;
-  if (!row?.approved_version || row.removed_from_lesson) return missing();
+  if (!row || row.removed_from_lesson || !(pinnedVersion ?? row.approved_version)) return missing();
   const { data: version, error: versionError } = await audioDb()
     .from("lesson_mp3_versions")
     .select("clip_id,script_hash,script_text,status,storage_path,audio_deleted_at")
-    .eq("id", row.approved_version)
+    .eq("id", pinnedVersion ?? row.approved_version)
     .maybeSingle();
   if (versionError) throw versionError;
   if (

@@ -1,3 +1,7 @@
+// The first topic is already ticked in the textbook.
+export const listeningTopicAnswers = [1, 3, 4, 5];
+export const listeningChoiceAnswers = [2, 1, 0, 1, 0];
+
 export const listeningMy = {
   a: "နိုင်ငံလေးနိုင်ငံရှိ အမူအကျင့်ကောင်းများအကြောင်း ရေဒီယိုအစီအစဉ်ကို နားထောင်ပါ။ ဖော်ပြထားသော အကြံပြုချက်များကို အမှန်ခြစ်ပါ။ ပထမတစ်ခုကို နမူနာဖြေထားသည်။",
   b: "ထပ်နားထောင်၍ မှန်ကန်သော အဖြေကို ရွေးပါ။",

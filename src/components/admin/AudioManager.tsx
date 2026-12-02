@@ -1,3 +1,4 @@
+import { canGenerateTeachingScript, type GeneratedTeachingSkill } from "@/lib/classroom/teaching-script";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TutorVoxMonitoring } from "./TutorVoxMonitoring";
 import { VoxCloudSettings } from "./VoxCloudSettings";
@@ -20,6 +21,7 @@ type Clip = AudioCatalogRow & {
   lessonTitle?: string;
   part?: { clip: number; number: number; total: number };
   editable?: boolean;
+  teachingAudioPrepared?: boolean;
   pilot: boolean;
   legacyReady: boolean;
   versions: AudioVersion[];
@@ -103,15 +105,15 @@ async function requestJson(path: string, init?: RequestInit) {
   if (!response.ok) throw Error(data.error ?? "Audio operation failed");
   return data;
 }
-export function AudioManager() {
+export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeachingSkill } = {}) {
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [grade, setGrade] = useState("11"),
+    [grade, setGrade] = useState(teachingSkill ? "12" : "11"),
     [unit, setUnit] = useState("1"),
-    [lesson, setLesson] = useState("g11-u1-grammar-walkthrough"),
-    [section, setSection] = useState("grammar"),
-    [status, setStatus] = useState("pending"),
+    [lesson, setLesson] = useState(teachingSkill ? `g12-u1-${teachingSkill}` : "g11-u1-grammar-walkthrough"),
+    [section, setSection] = useState(teachingSkill ?? "grammar"),
+    [status, setStatus] = useState(teachingSkill ? "" : "pending"),
     [selected, setSelected] = useState<string[]>([]),
     [preview, setPreview] = useState(""),
     [previewVersion, setPreviewVersion] = useState(""),
@@ -120,7 +122,9 @@ export function AudioManager() {
     [review, setReview] = useState<string[]>([]),
     [editing, setEditing] = useState<string | null>(null),
     [script, setScript] = useState("");
-  const [engine, setEngine] = useState<"gemini" | "voxcpm2" | typeof VOX_CLOUD_PROVIDER>("gemini");
+  const [chosenEngine, setEngine] = useState<"gemini" | "voxcpm2" | typeof VOX_CLOUD_PROVIDER | null>(null);
+  const engine = chosenEngine ?? (teachingSkill && data?.voxCloudEnabled ? VOX_CLOUD_PROVIDER :
+    teachingSkill && data?.localEnabled ? "voxcpm2" : "gemini");
   const [processingProvider, setProcessingProvider] = useState<typeof engine | null>(null);
   const [stoppingBatch, setStoppingBatch] = useState(false);
   const stopBatch = useRef(false);
@@ -357,6 +361,7 @@ export function AudioManager() {
   const eligible = (clip: Clip) => local || cloud || clip.pilot;
   const canGenerate = (clip: Clip) =>
     eligible(clip) &&
+    clip.teachingAudioPrepared !== false &&
     !clip.removed_from_lesson &&
     !expiredCloudJob(clip) &&
     !["queued", "generating", "pending"].includes(state(clip));
@@ -367,7 +372,9 @@ export function AudioManager() {
     .filter(
       (clip) =>
         canGenerate(clip) &&
-        state(clip) === "missing" &&
+        (state(clip) === "missing" ||
+          (state(clip) === "approved" && clip.script_draft && clip.source === "classroom" &&
+            canGenerateTeachingScript(clip.grade, clip.unit, clip.section))) &&
         (status !== "deleted" || deletedAudio(clip)),
     )
     .map((clip) => clip.id)
@@ -1133,6 +1140,9 @@ export function AudioManager() {
               )}
               <details className="mt-2 text-sm">
                 <summary>Script and details</summary>
+                {clip.teachingAudioPrepared === false && (
+                  <p className="mt-2 text-muted-foreground">Approve the script and choose Prepare Audio in Teaching Setup.</p>
+                )}
                 {(clip.editable ?? (clip.pilot && clip.source === "walkthrough")) && (
                   <Button
                     size="sm"
@@ -1270,7 +1280,7 @@ export function AudioManager() {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={busy}
+                    disabled={busy || clip.teachingAudioPrepared === false}
                     onClick={() => setUploadClip(clip.id)}
                   >
                     Upload MP3
@@ -1280,7 +1290,7 @@ export function AudioManager() {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={busy || active}
+                    disabled={busy || !canGenerate(clip)}
                     onClick={() =>
                       void run(
                         "regenerate",

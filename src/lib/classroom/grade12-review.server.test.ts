@@ -92,3 +92,26 @@ it("reuses the current Grade 12 Grammar versions and ignores grammar drafts", as
   expect(draft.valid).toBe(true);
   expect(draft.narration).toEqual(refs.map(({ lessonId }) => "Existing recording " + lessonId));
 });
+
+it("keeps the published audio version available when a replacement takes the Audio Manager approval pointer", async () => {
+  const clip = (await audioCatalog()).find((item) => item.lesson_id === "g12-u1-writing")!;
+  mocks.version.mockResolvedValue({
+    data: {
+      clip_id: clip.id,
+      script_hash: clip.script_hash,
+      status: "approved",
+      storage_path: "published.mp3",
+      script_text: clip.text,
+    },
+  });
+  mocks.stored.mockResolvedValue(wavToMp3(syntheticWav()).bytes);
+  const audio = await grade12ClassroomAudio(
+    lessons.writing,
+    0,
+    clip.text,
+    false,
+    "published-version",
+  );
+  expect(audio.status).toBe(200);
+  expect(mocks.stored).toHaveBeenCalledWith("published.mp3");
+});

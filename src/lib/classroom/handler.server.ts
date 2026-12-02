@@ -136,6 +136,8 @@ export async function postClassroom(request: Request) {
       if (!(await classroomAdmin(request)))
         return Response.json({ error: "forbidden" }, { status: 403 });
       if (lesson.grade === 12) {
+        if (!lesson.existingAudio)
+          return Response.json({ error: "Use Teaching Setup to review and publish this script." }, { status: 409 });
         const draft = await grade12Draft(lesson);
         if (!body.acknowledge || !draft.valid || body.contentHash !== draft.hash)
           return Response.json(
@@ -207,6 +209,7 @@ export async function postClassroom(request: Request) {
         body.cursor,
         publication.narration[body.cursor],
         body.action === "warm_audio",
+        ...(publication.audioVersions ? [publication.audioVersions[body.cursor]] : []),
       );
     if (lesson.grade === 12 && body.action === "prepare")
       return Response.json({ error: "manual_audio_manager_only" }, { status: 403 });

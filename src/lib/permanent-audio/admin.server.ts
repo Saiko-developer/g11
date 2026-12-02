@@ -3,7 +3,7 @@ import { requireUser } from "../api-guard.server";
 import { classroomAdmin } from "../classroom/db.server";
 import { publishedLesson } from "../classroom/manifest.server";
 import { resolveClassroomLesson } from "../classroom/unit-course";
-import { AUDIO_GRADES, audioCatalog, canEditAudioScript, type AudioClip } from "./catalog.server";
+import { AUDIO_GRADES, audioCatalog, canEditAudioScript, usesTeachingScriptReview, type AudioClip } from "./catalog.server";
 import { audioDb, deleteAudioVersion, rows, rpc, version, stored } from "./store.server";
 import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_MODEL, VOX_CLOUD_PROVIDER } from "./vox-cloud-settings";
 import {
@@ -292,10 +292,13 @@ export async function audioManagerGet(request: Request) {
     }
     const manifest = await audioCatalog();
     const current = new Map(manifest.map((c) => [c.id, c]));
-    const [{ data: legacy }, { data: classroom }] = await Promise.all([
+    const [{ data: legacy }, { data: classroom }, { data: prepared }] = await Promise.all([
       audioDb().from("grade11_grammar_audio").select("hash,status"),
       audioDb().from("classroom_audio").select("hash,state"),
+      audioDb().from("classroom_script_drafts").select("lesson_id,prepared_revision"),
+
     ]);
+    const preparedLessons = new Set((prepared ?? []).filter((row) => row.prepared_revision).map((row) => row.lesson_id));
     const cached = new Set([
       ...(legacy ?? []).filter((r) => r.status === "ready").map((r) => `walkthrough-${r.hash}`),
       ...(classroom ?? []).filter((r) => r.state === "ready").map((r) => `classroom-${r.hash}`),
@@ -336,6 +339,9 @@ export async function audioManagerGet(request: Request) {
                   lessonTitle: authored.lessonTitle,
                   part: authored.part,
                   editable: canEditAudioScript(authored),
+                  ...(usesTeachingScriptReview(authored) && {
+                    teachingAudioPrepared: preparedLessons.has(authored.lesson_id),
+                  }),
                   legacyReady: cached.has(c.id),
                   versions: versions
                     .filter((v) => v.clip_id === c.id)
@@ -432,7 +438,15 @@ const actionSchema = z.object({
   engine: z.enum(["gemini", "voxcpm2", VOX_CLOUD_PROVIDER]).default("gemini"),
   voxCloudProfile: voxCloudProfileSchema.optional(),
 });
-async function requireClassroomPublication(clip: AudioClip) {
+async function requireClassroomPublication(clip: AudioClip, requiresPublication = true) {
+  if (usesTeachingScriptReview(clip)) {
+    const { data, error } = await audioDb().from("classroom_script_drafts")
+      .select("prepared_revision").eq("lesson_id", clip.lesson_id).maybeSingle();
+    if (error || !data?.prepared_revision)
+      throw Error("Approve the script and choose Prepare Audio in Teaching Setup first.");
+    return;
+  }
+  if (!requiresPublication) return;
   if (clip.source !== "classroom") return;
   const lesson = resolveClassroomLesson(clip.grade, clip.lesson_id);
   if (!lesson || !(await publishedLesson(lesson)))
@@ -576,7 +590,8 @@ export async function audioManagerPost(request: Request) {
       const matching = requested.map((id) => catalog.find((clip) => clip.id === id));
       if (matching.some((clip) => !clip || (!cloud && !local && !clip.pilot)))
         throw Error("Select current clips eligible for the selected provider.");
-      if (!cloud && !local) for (const clip of matching) await requireClassroomPublication(clip!);
+      for (const clip of new Map(matching.map((clip) => [clip!.lesson_id, clip!])).values())
+        await requireClassroomPublication(clip, !cloud && !local);
       let cloudSettings: unknown = null;
       if (cloud) {
         const { data, error } = await audioDb()
@@ -797,6 +812,11 @@ export async function audioManagerPost(request: Request) {
       await rpc("lesson_mp3_approve_selection", { p_versions: versions, p_user: access.userId });
       return Response.json({ ok: true, action, message: `Approved ${versions.length} clips` });
     }
+    if (action === "enqueue" || action === "regenerate") {
+      const selected = catalog.filter((clip) => ids.includes(clip.id));
+      for (const clip of new Map(selected.map((clip) => [clip.lesson_id, clip])).values())
+        await requireClassroomPublication(clip, !cloud && !local);
+    }
     const withSavedScripts = new Set<string>();
     if (action === "enqueue" && !cloud) {
       // Keep the query URL within PostgREST proxy limits for large selections.
@@ -837,7 +857,6 @@ export async function audioManagerPost(request: Request) {
           });
           continue;
         }
-        if (!local) await requireClassroomPublication(clip);
         if (action === "regenerate" || withSavedScripts.has(id)) {
           await rpc("lesson_mp3_regenerate", {
             p_clip: id,

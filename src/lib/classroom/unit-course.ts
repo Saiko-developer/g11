@@ -1,3 +1,4 @@
+import { listeningChoiceAnswers } from "@/data/grade12/unit1-media";
 import media12 from "@/data/grade12/unit1-listening-speaking.json";
 import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
 import core12 from "@/data/grade12/unit1-core.json";
@@ -242,7 +243,7 @@ const grade12Activities: Record<UnitSkill, CourseActivity[]> = {
       id: `l${index + 2}`,
       question: `${prompt} Choices: ${options.join(", ")}`,
       minLength: 2,
-      model: options[[2, 1, 0, 1, 0][index]],
+      model: options[listeningChoiceAnswers[index]],
     })),
   ],
   speaking: [

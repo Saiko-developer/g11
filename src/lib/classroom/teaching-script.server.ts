@@ -1,0 +1,239 @@
+import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import { requireUser } from "@/lib/api-guard.server";
+import { audioDb } from "@/lib/permanent-audio/store.server";
+import { classroomAdmin } from "./db.server";
+import { grade12Draft, grade12Publication, orderedClips } from "./grade12-review.server";
+import { getUnitLesson } from "./unit-course";
+import { lessonClipCount, type ReadingLesson } from "./types";
+import {
+  canGenerateTeachingScript,
+  GENERATED_TEACHING_SKILLS,
+  isValidTeachingClip,
+  TEACHING_CLIP_MAX,
+  TEACHING_SCRIPT_BATCH_SIZE,
+  type TeachingScriptState,
+} from "./teaching-script";
+
+const input = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("generate"),
+    revision: z.uuid().nullable(),
+    indexes: z.array(z.number().int().nonnegative()).min(1).max(TEACHING_SCRIPT_BATCH_SIZE),
+  }),
+  z.object({
+    action: z.literal("save"),
+    revision: z.uuid().nullable(),
+    clips: z
+      .array(
+        z.object({
+          index: z.number().int().nonnegative(),
+          text: z.string().trim().max(TEACHING_CLIP_MAX),
+        }),
+      )
+      .min(1)
+      .max(1000),
+  }),
+  z.object({ action: z.enum(["approve", "prepare", "publish"]), revision: z.uuid() }),
+]);
+
+type WorkingCopy = {
+  revision: string;
+  narration: string[];
+  reviewed_revision: string | null;
+  reviewed_by: string | null;
+  prepared_revision: string | null;
+};
+function error(message: string, status: number) {
+  return Response.json({ error: message }, { status });
+}
+const draftFields = "revision,narration,reviewed_revision,reviewed_by,prepared_revision";
+const changed = () => error("This draft changed. Reload it before continuing.", 409);
+const unavailable = () =>
+  error("Teaching script storage is unavailable. Check migrations 0035 and 0036.", 503);
+const fingerprint = (lesson: ReadingLesson, narration: string[]) =>
+  createHash("sha256")
+    .update(JSON.stringify([lesson, narration]))
+    .digest("hex");
+async function state(lesson: ReadingLesson, draft: WorkingCopy | null, narration: string[]) {
+  const publication = await grade12Publication(lesson);
+  return Response.json(
+    {
+      revision: draft?.revision ?? null,
+      narration,
+      reviewed: Boolean(draft?.reviewed_by && draft.reviewed_revision === draft.revision),
+      prepared: Boolean(draft?.revision && draft.prepared_revision === draft.revision),
+      published: publication?.hash === fingerprint(lesson, narration),
+    } satisfies TeachingScriptState,
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
+}
+
+export async function teachingScriptRequest(request: Request) {
+  const auth = await requireUser(request, { enforceAccountStatus: true });
+  if (auth instanceof Response) return auth;
+  if (!(await classroomAdmin(request))) return error("Admin access required.", 403);
+  const params = new URL(request.url).searchParams;
+  const skill = z.enum(GENERATED_TEACHING_SKILLS).safeParse(params.get("skill"));
+  const grade = Number(params.get("grade"));
+  const unit = Number(params.get("unit"));
+  if (!skill.success || !canGenerateTeachingScript(grade, unit, skill.data))
+    return error("Section unavailable.", 404);
+  const lesson = getUnitLesson(grade, unit, skill.data)!;
+  const db = audioDb();
+  const drafts = () => db.from("classroom_script_drafts");
+  try {
+    const { data, error: readError } = await drafts()
+      .select(draftFields)
+      .eq("lesson_id", lesson.id)
+      .maybeSingle();
+    if (readError) return unavailable();
+    const draft = data as WorkingCopy | null;
+    const narration = draft?.narration ?? (await grade12Draft(lesson)).narration;
+    if (narration.length !== lessonClipCount(lesson)) return unavailable();
+    if (request.method === "GET") return await state(lesson, draft, narration);
+
+    const raw = await request.text();
+    if (raw.length > 900000) return error("Script draft too large.", 413);
+    const action = input.safeParse(JSON.parse(raw || "null"));
+    if (!action.success) return error("Invalid teaching script request.", 400);
+    const body = action.data;
+    if ((draft?.revision ?? null) !== body.revision) return changed();
+
+    if (body.action === "generate") {
+      const { indexes } = body;
+      if (
+        new Set(indexes).size !== indexes.length ||
+        indexes.some((index) => index >= narration.length)
+      )
+        return error("Invalid narration clip selection.", 400);
+      try {
+        const { generateTeachingClips } = await import("./teaching-script-generation.server");
+        const result = await generateTeachingClips(skill.data, narration, indexes, request.signal);
+        if (result.reason === "missing_gemini")
+          return error("The existing GEMINI_API_KEY is required.", 503);
+        if (result.reason === "invalid_output")
+          return error(
+            "Gemini returned incomplete narration or unsupported punctuation. Try generating this selection again.",
+            502,
+          );
+        return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
+      } catch (err) {
+        const status = (err as { statusCode?: number })?.statusCode;
+        if (status === 429)
+          return error("Gemini is rate limited. Wait before generating again.", 429);
+        if (status === 401 || status === 403)
+          return error("Gemini rejected the configured API credentials.", 502);
+        return error(
+          "Gemini could not finish this draft. Try again after checking provider availability.",
+          502,
+        );
+      }
+    }
+
+    if (body.action === "save") {
+      const edits = new Map(body.clips.map(({ index, text }) => [index, text]));
+      if (
+        edits.size !== body.clips.length ||
+        body.clips.some(
+          ({ index, text }) => index >= narration.length || !isValidTeachingClip(text),
+        )
+      )
+        return error(
+          "Enter complete narration without colons, quotes, brackets, slashes or hyphens.",
+          400,
+        );
+      const next = narration.map((text, index) => edits.get(index) ?? text);
+      if (draft && next.every((text, i) => text === narration[i]))
+        return await state(lesson, draft, narration);
+      const values = {
+        revision: randomUUID(),
+        narration: next,
+        saved_by: auth.userId,
+        saved_at: new Date().toISOString(),
+      };
+      const write = draft
+        ? drafts().update(values).eq("lesson_id", lesson.id).eq("revision", draft.revision)
+        : drafts().insert({ lesson_id: lesson.id, ...values });
+      const { data: saved, error: writeError } = await write.select(draftFields).maybeSingle();
+      if (writeError?.code === "23505" || (!writeError && !saved)) return changed();
+      if (writeError || !saved) return unavailable();
+      return await state(lesson, saved as WorkingCopy, next);
+    }
+
+    if (!draft || !narration.every(isValidTeachingClip))
+      return error("Save and check every narration clip first.", 409);
+    if (body.action === "approve") {
+      const { data: approved, error: approveError } = await drafts()
+        .update({
+          reviewed_revision: draft.revision,
+          reviewed_narration: narration,
+          reviewed_by: auth.userId,
+          reviewed_at: new Date().toISOString(),
+        })
+        .eq("lesson_id", lesson.id)
+        .eq("revision", draft.revision)
+        .select(draftFields)
+        .maybeSingle();
+      if (approveError) return unavailable();
+      if (!approved) return changed();
+      return await state(lesson, approved as WorkingCopy, narration);
+    }
+
+    if (draft.reviewed_revision !== draft.revision || !draft.reviewed_by)
+      return error("Approve the reviewed script first.", 409);
+    const clips = await orderedClips(lesson);
+    if (clips.length !== narration.length) return unavailable();
+    if (body.action === "prepare") {
+      const { error: registerError } = await db.from("lesson_mp3_catalog").upsert(
+        clips.map(
+          ({
+            id,
+            grade,
+            unit,
+            lesson_id,
+            section,
+            segment_id,
+            segment_order,
+            script_hash,
+            script_version,
+          }) => ({
+            id,
+            grade,
+            unit,
+            lesson_id,
+            section,
+            segment_id,
+            segment_order,
+            script_hash,
+            script_version,
+          }),
+        ),
+        { onConflict: "id", ignoreDuplicates: true },
+      );
+      if (registerError) return unavailable();
+    }
+    const { data: result, error: syncError } = await db.rpc("classroom_teaching_audio", {
+      p_lesson: lesson.id,
+      p_revision: draft.revision,
+      p_version: lesson.version,
+      p_hash: fingerprint(lesson, narration),
+      p_clips: clips.map(({ id, text }) => ({ id, original: text })),
+      p_publish: body.action === "publish",
+    });
+    if (syncError?.code === "PT409") return error(syncError.message, 409);
+    if (syncError || !result) return unavailable();
+    if (result.reason === "audio_required")
+      return error(
+        `Approve matching audio in Audio Manager. ${result.missing} clips still need approved recordings.`,
+        409,
+      );
+    if (result.reason === "prepare_required")
+      return error("Prepare Audio for this approved script first.", 409);
+    if (!result.ok) return changed();
+    return await state(lesson, { ...draft, prepared_revision: draft.revision }, narration);
+  } catch (err) {
+    if (err instanceof SyntaxError) return error("Invalid teaching script request.", 400);
+    return unavailable();
+  }
+}

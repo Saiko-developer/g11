@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./catalog.server", () => ({
+  usesTeachingScriptReview: () => false,
   audioCatalog: async () => [
     {
       id: "g10-clip",

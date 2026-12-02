@@ -37,6 +37,7 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiMockExamRouteImport } from './routes/api/mock-exam'
 import { Route as ApiRoleplayRouteImport } from './routes/api/roleplay'
 import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
+import { Route as ApiTeachingScriptRouteImport } from './routes/api/teaching-script'
 import { Route as ApiTeachingSetupRouteImport } from './routes/api/teaching-setup'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
@@ -197,6 +198,11 @@ const ApiStudyPlanRoute = ApiStudyPlanRouteImport.update({
   path: '/api/study-plan',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTeachingScriptRoute = ApiTeachingScriptRouteImport.update({
+  id: '/api/teaching-script',
+  path: '/api/teaching-script',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTeachingSetupRoute = ApiTeachingSetupRouteImport.update({
   id: '/api/teaching-setup',
   path: '/api/teaching-setup',
@@ -322,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/api/mock-exam': typeof ApiMockExamRoute
   '/api/roleplay': typeof ApiRoleplayRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
+  '/api/teaching-script': typeof ApiTeachingScriptRoute
   '/api/teaching-setup': typeof ApiTeachingSetupRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
@@ -371,6 +378,7 @@ export interface FileRoutesByTo {
   '/api/mock-exam': typeof ApiMockExamRoute
   '/api/roleplay': typeof ApiRoleplayRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
+  '/api/teaching-script': typeof ApiTeachingScriptRoute
   '/api/teaching-setup': typeof ApiTeachingSetupRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
@@ -420,6 +428,7 @@ export interface FileRoutesById {
   '/api/mock-exam': typeof ApiMockExamRoute
   '/api/roleplay': typeof ApiRoleplayRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
+  '/api/teaching-script': typeof ApiTeachingScriptRoute
   '/api/teaching-setup': typeof ApiTeachingSetupRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
@@ -471,6 +480,7 @@ export interface FileRouteTypes {
     | '/api/mock-exam'
     | '/api/roleplay'
     | '/api/study-plan'
+    | '/api/teaching-script'
     | '/api/teaching-setup'
     | '/api/transcribe'
     | '/api/tts'
@@ -520,6 +530,7 @@ export interface FileRouteTypes {
     | '/api/mock-exam'
     | '/api/roleplay'
     | '/api/study-plan'
+    | '/api/teaching-script'
     | '/api/teaching-setup'
     | '/api/transcribe'
     | '/api/tts'
@@ -568,6 +579,7 @@ export interface FileRouteTypes {
     | '/api/mock-exam'
     | '/api/roleplay'
     | '/api/study-plan'
+    | '/api/teaching-script'
     | '/api/teaching-setup'
     | '/api/transcribe'
     | '/api/tts'
@@ -618,6 +630,7 @@ export interface RootRouteChildren {
   ApiMockExamRoute: typeof ApiMockExamRoute
   ApiRoleplayRoute: typeof ApiRoleplayRoute
   ApiStudyPlanRoute: typeof ApiStudyPlanRoute
+  ApiTeachingScriptRoute: typeof ApiTeachingScriptRoute
   ApiTeachingSetupRoute: typeof ApiTeachingSetupRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiTtsRoute: typeof ApiTtsRoute
@@ -835,6 +848,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStudyPlanRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/teaching-script': {
+      id: '/api/teaching-script'
+      path: '/api/teaching-script'
+      fullPath: '/api/teaching-script'
+      preLoaderRoute: typeof ApiTeachingScriptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/teaching-setup': {
       id: '/api/teaching-setup'
       path: '/api/teaching-setup'
@@ -1014,6 +1034,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMockExamRoute: ApiMockExamRoute,
   ApiRoleplayRoute: ApiRoleplayRoute,
   ApiStudyPlanRoute: ApiStudyPlanRoute,
+  ApiTeachingScriptRoute: ApiTeachingScriptRoute,
   ApiTeachingSetupRoute: ApiTeachingSetupRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiTtsRoute: ApiTtsRoute,

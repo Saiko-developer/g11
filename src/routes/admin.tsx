@@ -1,3 +1,4 @@
+import { canGenerateTeachingScript, type GeneratedTeachingSkill } from "@/lib/classroom/teaching-script";
 import { AudioManager } from "@/components/admin/AudioManager";
 import { TeachingSetup } from "@/components/classroom/TeachingSetup";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -27,8 +28,10 @@ import { AdminGrade11Audio } from "@/components/admin/AdminGrade11Audio";
 import { AdminSupportInbox, AdminAnnouncements } from "@/components/Support";
 
 export const Route = createFileRoute("/admin")({
-  validateSearch: (search: Record<string, unknown>): { panel?: "teaching" } => ({
-    panel: search.panel === "teaching" ? ("teaching" as const) : undefined,
+  validateSearch: (search: Record<string, unknown>): { panel?: "teaching" | "audio"; teachingSkill?: GeneratedTeachingSkill } => ({
+    panel: search.panel === "teaching" || search.panel === "audio" ? search.panel : undefined,
+    teachingSkill: search.panel === "audio" && typeof search.teachingSkill === "string" &&
+      canGenerateTeachingScript(12, 1, search.teachingSkill) ? search.teachingSkill : undefined,
   }),
   head: () => ({
     meta: [
@@ -48,7 +51,7 @@ export const Route = createFileRoute("/admin")({
 
 function AdminPage() {
   const { access, session, signOut, ready } = useAuth();
-  const { panel } = Route.useSearch();
+  const { panel, teachingSkill } = Route.useSearch();
   if (!ready || (session && !access))
     return (
       <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
@@ -72,7 +75,7 @@ function AdminPage() {
     );
   }
   return (
-    <Dashboard key={panel} myId={session.user.id} onSignOut={signOut} initialSection={panel} />
+    <Dashboard key={panel + ":" + teachingSkill} myId={session.user.id} onSignOut={signOut} initialSection={panel} teachingSkill={teachingSkill} />
   );
 }
 
@@ -80,10 +83,12 @@ function Dashboard({
   myId,
   onSignOut,
   initialSection,
+  teachingSkill,
 }: {
   myId: string;
   onSignOut: () => void;
-  initialSection?: "teaching";
+  initialSection?: "teaching" | "audio";
+  teachingSkill?: GeneratedTeachingSkill;
 }) {
   const qc = useQueryClient();
   const list = useServerFn(listStudents);
@@ -157,7 +162,7 @@ function Dashboard({
       onAction={onAction}
       panels={{
         teaching: <TeachingSetup />,
-        audio: <AudioManager />,
+        audio: <AudioManager teachingSkill={teachingSkill} />,
         ai: (
           <div className="space-y-4">
             <AdminAiStatus />

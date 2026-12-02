@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_TEACHING_SCRIPT_CHARS } from "@/lib/permanent-audio/types";
+import { isValidTeachingClip, TEACHING_CLIP_MAX } from "@/lib/classroom/teaching-script";
 import { lessonClipCount, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
 
 type ScriptClip = {
@@ -24,8 +25,15 @@ export function TeachingScriptEditor({
   editable,
   titleForSegment,
   onSaved,
+  review,
 }: {
   lesson: ReadingLesson;
+  review?: {
+    narration: string[];
+    busy: boolean;
+    save: (index: number, text: string) => Promise<void>;
+    regenerate: (index: number) => void;
+  };
   editable: boolean;
   onSaved?: () => void;
   titleForSegment?: (index: number) => string;
@@ -40,6 +48,8 @@ export function TeachingScriptEditor({
   const [savedId, setSavedId] = useState("");
   const [error, setError] = useState("");
   const section = lesson.section ?? "reading";
+  const maxLength = review ? TEACHING_CLIP_MAX : MAX_TEACHING_SCRIPT_CHARS;
+  const locked = busy || review?.busy;
   const steps = lesson.segments.map(
     () => [] as (ReturnType<typeof spokenStepAt> & { order: number })[],
   );
@@ -80,8 +90,12 @@ export function TeachingScriptEditor({
   }
 
   async function startEdit(source: ScriptClip["source"], order: number) {
-    if (editing || openedClip || busy) return;
+    if (editing || openedClip || locked) return;
     setSavedId("");
+    if (review) {
+      setEditing({ id: String(order), text: review.narration[order - 1] });
+      return;
+    }
     setOpenedClip(source + ":" + order);
     const items = loaded ? clips : await loadScripts();
     const clip = items.find((item) => item.source === source && item.order === order);
@@ -90,11 +104,23 @@ export function TeachingScriptEditor({
   }
 
   async function save(clip: ScriptClip, text: string) {
-    if (busy || !text || text.length > MAX_TEACHING_SCRIPT_CHARS || text === clip.text.trim())
+    if (
+      locked ||
+      !text ||
+      text.length > maxLength ||
+      text === clip.text.trim() ||
+      (review && !isValidTeachingClip(text))
+    )
       return;
     setBusy(true);
     setError("");
     try {
+      if (review) {
+        await review.save(clip.order - 1, text);
+        setEditing(null);
+        setSavedId(clip.id);
+        return;
+      }
       const response = await fetch("/api/audio-manager", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -127,6 +153,8 @@ export function TeachingScriptEditor({
     original: string,
     clip?: ScriptClip,
   ) {
+    if (review)
+      clip = { id: String(order), source, order, text: review.narration[order - 1], draft: false };
     const active = editing && clip && editing.id === clip.id;
     const draft = active ? editing.text.trim() : "";
     return (
@@ -141,42 +169,57 @@ export function TeachingScriptEditor({
               type="button"
               variant="outline"
               size="sm"
-              disabled={!!editing || !!openedClip || (loaded && !clip)}
+              disabled={locked || !!editing || !!openedClip || (loaded && !clip)}
               onClick={() => void startEdit(source, order)}
             >
               {openedClip === source + ":" + order ? "Loading…" : "Edit script"}
             </Button>
           )}
+          {review && !active && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={locked || !!editing}
+              onClick={() => {
+                setSavedId("");
+                review.regenerate(order - 1);
+              }}
+            >
+              Regenerate clip
+            </Button>
+          )}
         </div>
-        {active ? (
+        {active && clip ? (
           <>
             <Textarea
               aria-label={label + " narration text"}
               aria-describedby={scriptLengthId}
               rows={8}
               value={editing.text}
-              disabled={busy}
+              disabled={locked}
               onChange={(event) => setEditing({ id: clip.id, text: event.target.value })}
             />
             <p
               id={scriptLengthId}
-              className={
-                draft.length > MAX_TEACHING_SCRIPT_CHARS
-                  ? "text-destructive"
-                  : "text-muted-foreground"
-              }
+              className={draft.length > maxLength ? "text-destructive" : "text-muted-foreground"}
             >
-              {draft.length.toLocaleString()} / {MAX_TEACHING_SCRIPT_CHARS.toLocaleString()}{" "}
-              characters
+              {draft.length.toLocaleString()} / {maxLength.toLocaleString()} characters
             </p>
+            {review && draft && !isValidTeachingClip(draft) && draft.length <= maxLength && (
+              <p className="text-destructive">
+                Remove colons, quotes, brackets, slashes and hyphens from spoken narration.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 size="sm"
                 disabled={
-                  busy ||
+                  locked ||
                   !draft ||
-                  draft.length > MAX_TEACHING_SCRIPT_CHARS ||
+                  (review && !isValidTeachingClip(draft)) ||
+                  draft.length > maxLength ||
                   draft === clip.text.trim()
                 }
                 onClick={() => void save(clip, draft)}
@@ -187,7 +230,7 @@ export function TeachingScriptEditor({
                 type="button"
                 size="sm"
                 variant="ghost"
-                disabled={busy}
+                disabled={locked}
                 onClick={() => {
                   setEditing(null);
                   setError("");
@@ -207,7 +250,9 @@ export function TeachingScriptEditor({
         )}
         {clip && savedId === clip.id && (
           <p role="status" className="text-primary">
-            Saved. Audio Manager will use this draft for the next generation.
+            {review
+              ? "Draft saved for review."
+              : "Saved. Audio Manager will use this draft for the next generation."}
           </p>
         )}
       </div>
@@ -221,7 +266,7 @@ export function TeachingScriptEditor({
           key={segment.id}
           className="rounded-lg border p-4"
           onToggle={(event) => {
-            if (editable && event.currentTarget.open && !loaded) void loadScripts();
+            if (!review && editable && event.currentTarget.open && !loaded) void loadScripts();
           }}
         >
           <summary className="cursor-pointer">

@@ -12,15 +12,12 @@ import {
   grade12Unit1Roleplay,
   type Grade12Unit1RoleplayExercise,
 } from "@/data/grade12/unit1-roleplay";
-import { speakingMy, listeningMy, practiceLines } from "@/data/grade12/unit1-media";
+import { speakingMy, listeningMy, practiceLines, listeningTopicAnswers, listeningChoiceAnswers } from "@/data/grade12/unit1-media";
 import textbook from "@/data/grade12/unit1-listening-speaking.json";
 
 const panel = "space-y-3 rounded-2xl border bg-card p-4 sm:p-5";
 const roleplays = Object.keys(grade12Unit1Roleplay) as Grade12Unit1RoleplayExercise[];
 
-// The recording discusses every topic except dress code. The first is the textbook example.
-const listeningTopicAnswers = [1, 3, 4, 5];
-const listeningChoiceAnswers = [2, 1, 0, 1, 0];
 
 function Translation({ text }: { text: string }) {
   return (
