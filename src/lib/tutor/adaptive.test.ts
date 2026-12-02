@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTutorReply, tutorSpeechChunks } from "./adaptive";
+import { parseTutorReply, tutorChunkExamples, tutorSpeechChunks } from "./adaptive";
 import { prepareVoxCloudScript } from "@/lib/permanent-audio/vox-cloud-script";
 
 describe("adaptive Tutor response format", () => {
@@ -44,7 +44,7 @@ describe("adaptive Tutor response format", () => {
       "ဒီမှာ Subject + Verb ကို ကြည့်ပါ။ Verb ရဲ့ V3 ပုံစံနဲ့ V-ing ကို သုံးပါတယ်။ ".repeat(14);
     const parts = tutorSpeechChunks([{ oral, board: "Formula" }]);
     expect(parts.length).toBeGreaterThan(2);
-    expect(parts[0].text.length).toBeLessThan(300);
+    expect(parts.every(({ text }) => text.length <= 680)).toBe(true);
     expect(parts.map(({ text }) => text).join(" ")).toBe(prepareVoxCloudScript(oral));
     expect(parts.every(({ scene }) => scene === 0)).toBe(true);
   });
@@ -56,4 +56,12 @@ describe("adaptive Tutor response format", () => {
     expect(part.text).not.toMatch(/example|09123456789/);
     expect(part.text).toContain("ကိုယ်ရေးအချက်အလက်");
   });
+});
+
+it("extracts complete English examples from the spoken explanation without inventing a short note", () => {
+  expect(
+    tutorChunkExamples(
+      "ဥပမာ I get up early လို့ပြောပါ။ He gets up early. ကိုကြည့်ပါ။ Present Simple Tense ပါ။",
+    ),
+  ).toEqual(["I get up early", "He gets up early."]);
 });

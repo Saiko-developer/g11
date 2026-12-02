@@ -30,7 +30,7 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { useTutorVoice } from "@/hooks/use-tutor-voice";
-import { parseTutorReply, type TutorVoiceData } from "@/lib/tutor/adaptive";
+import { parseTutorReply, tutorChunkExamples, type TutorVoiceData } from "@/lib/tutor/adaptive";
 import { useWhisperRecognition } from "@/hooks/use-whisper";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/client";
@@ -510,7 +510,15 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                       !ticket);
                   const showBoards = reply.tagged && (streamingVoice || !!ticket) &&
                     current?.phase !== "unavailable" && current?.phase !== "stopped";
-                  const lastBoard = current?.scene ?? (ticket && m.id !== lastMessage?.id ? reply.scenes.length - 1 : 0);
+                  const lastBoard =
+                    current?.scene ??
+                    (m.id !== lastMessage?.id || !voiceMode ? reply.scenes.length - 1 : 0);
+                  const examples = current
+                    ? (ticket?.chunks[current.chunk]?.examples ??
+                      (/<ui_display\s*>/i.test(raw)
+                        ? tutorChunkExamples(reply.scenes[current.scene]?.oral ?? "")
+                        : undefined))
+                    : undefined;
 
                   return (
                     <Message from={m.role} key={m.id}>
@@ -537,6 +545,11 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                             ) : null,
                           ) : <MessageResponse>{reply.text}</MessageResponse>}
 
+                          {showBoards && !!examples?.length && (
+                            <ul className="mb-2 list-disc space-y-1 rounded-xl border border-primary/40 bg-primary/5 py-3 pl-8 pr-4">
+                              {examples.map((example) => <li key={example} lang="en">{example}</li>)}
+                            </ul>
+                          )}
                           {showBoards && !streamingVoice && (
                             <details className="mt-2 text-sm">
                               <summary className="cursor-pointer text-muted-foreground">စာဖြင့် ပြန်ကြည့်မည်</summary>
@@ -546,7 +559,9 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                           {(current || streamingVoice || ticket || fallback) && (
                             <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2 text-xs">
                               <span role="status" className="text-muted-foreground">
-                                {streamingVoice || current?.phase === "preparing" ? "ဆရာ့အသံ ပြင်ဆင်နေပါတယ်…" :
+                                {current?.phase === "preparing" && current.total > 1
+                                  ? `ဆရာ့အသံ ပြင်ဆင်နေပါတယ်… ${current.ready}/${current.total}`
+                                  : streamingVoice || current?.phase === "preparing" ? "ဆရာ့အသံ ပြင်ဆင်နေပါတယ်…" :
                                   current?.phase === "buffering" ? "နောက်အပိုင်း ပြင်ဆင်နေပါတယ်…" :
                                   current?.phase === "playing" ? "ဆရာ ရှင်းပြနေပါတယ်…" :
                                   current?.phase === "paused" ? "ခဏရပ်ထားပါတယ်" :

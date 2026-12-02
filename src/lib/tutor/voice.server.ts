@@ -11,6 +11,8 @@ import {
   decodeVoxAudio,
   encodeVoxAudio,
   pitchPreservingSpeed,
+  voxVoiceAnchor,
+  voxVoicedSeconds,
 } from "@/lib/permanent-audio/vox-cloud-audio.server";
 import {
   readVoxReference,
@@ -19,7 +21,12 @@ import {
   resolveVoxCloudLimit,
 } from "@/lib/permanent-audio/vox-cloud-profile.server";
 import { splitVoxCloudPart } from "@/lib/permanent-audio/vox-cloud-script";
-import { parseTutorReply, tutorSpeechChunks, type TutorVoiceTicket } from "./adaptive";
+import {
+  parseTutorReply,
+  tutorChunkExamples,
+  tutorSpeechChunks,
+  type TutorVoiceTicket,
+} from "./adaptive";
 
 const secret = () => process.env.TUTOR_VOX_SIGNING_KEY;
 function allowedForPilot(owner: string) {
@@ -38,6 +45,14 @@ const ticketSchema = z.object({
   text: z.string().min(1).max(680),
   sentenceEnd: z.boolean(),
   profileKey: z.string(),
+  steady: z.literal(true).optional(),
+  anchor: z
+    .object({
+      file: z.string().regex(/^[\w-]{43}$/),
+      units: z.number().min(0),
+      myanmarShare: z.number().min(0).max(1),
+    })
+    .optional(),
 });
 export const tutorControls = z.object({
   tutorEnabled: z.boolean(),
@@ -64,6 +79,16 @@ function tutorEnabled(settings: Record<string, unknown>) {
 const profileKey = (settings: unknown) =>
   sign(JSON.stringify(["tutor-v1", voxCloudProfile(settings)]));
 
+function speechShape(text: string) {
+  const myanmar = (text.match(/[က-အ]/gu) ?? []).length;
+  const units = myanmar + 2 * (text.match(/[A-Za-z0-9]+/g) ?? []).length;
+  return { units, myanmarShare: units ? myanmar / units : 0 };
+}
+
+function steadyFile(key: string, part: { text: string; sentenceEnd: boolean }, anchor?: string) {
+  return sign(JSON.stringify([key, part.text, part.sentenceEnd, "steady-v1", anchor ?? null]));
+}
+
 export async function issueTutorVoiceTicket(
   owner: string,
   raw: string,
@@ -74,15 +99,35 @@ export async function issueTutorVoiceTicket(
   const id = randomUUID();
   const exp = Date.now() + 24 * 60 * 60 * 1000;
   const key = profileKey(settings);
-  const chunks = tutorSpeechChunks(parseTutorReply(raw).scenes);
+  const { scenes } = parseTutorReply(raw);
+  const legacyNote = /<ui_display\s*>/i.test(raw);
+  const chunks = tutorSpeechChunks(scenes);
+  const first = chunks[0];
+  const anchor =
+    first && chunks.length > 1
+      ? { file: steadyFile(key, first), ...speechShape(first.text) }
+      : undefined;
   return chunks.length
     ? {
         id,
         chunks: chunks.map(({ scene, ...part }, index) => {
           const data = Buffer.from(
-            JSON.stringify({ ...part, owner, reply: id, index, exp, profileKey: key }),
+            JSON.stringify({
+              ...part,
+              owner,
+              reply: id,
+              index,
+              exp,
+              profileKey: key,
+              steady: true,
+              anchor: index ? anchor : undefined,
+            }),
           ).toString("base64url");
-          return { scene, token: data + "." + sign(data) };
+          const examples = tutorChunkExamples(part.text).filter(
+            (example) =>
+              legacyNote || !scenes[scene]?.board.includes(example.replace(/[.!?]$/, "")),
+          );
+          return { scene, token: data + "." + sign(data), ...(examples.length && { examples }) };
         }),
       }
     : null;
@@ -131,7 +176,10 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
   const settings = await voiceSettings();
   if (!tutorEnabled(settings)) return Response.json({ state: "unavailable" }, { status: 503 });
   const id = sign(JSON.stringify([owner, ticket.reply, ticket.index]));
-  const path = `tutor/${owner}/${sign(JSON.stringify([ticket.profileKey, ticket.text, ticket.sentenceEnd]))}.mp3`;
+  const file = ticket.steady
+    ? steadyFile(ticket.profileKey, ticket, ticket.anchor?.file)
+    : sign(JSON.stringify([ticket.profileKey, ticket.text, ticket.sentenceEnd]));
+  const path = `tutor/${owner}/${file}.mp3`;
   const existing = await stored(path);
   if (existing) {
     await voiceEvent(owner, ticket.reply, "cache_hit");
@@ -176,8 +224,23 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
       profile.referenceEnabled && profile.reference
         ? await readVoxReference(profile.reference)
         : null;
-    const reference = saved
-      ? await uploadVoxReference(saved.bytes, saved.format, AbortSignal.timeout(30000))
+    // The producer renders in order, so later chunks can share the first clip's voice and pace.
+    const anchorBytes = ticket.anchor
+      ? await stored(`tutor/${owner}/${ticket.anchor.file}.mp3`)
+      : null;
+    const anchorAudio = anchorBytes ? decodeVoxAudio(anchorBytes) : null;
+    const derivedVoice =
+      !saved && anchorAudio ? voxVoiceAnchor(anchorAudio.pcm, anchorAudio.rate) : null;
+    const sample = saved ?? (derivedVoice ? { bytes: derivedVoice, format: "wav" as const } : null);
+    const reference = sample
+      ? await uploadVoxReference(
+          sample.bytes,
+          sample.format,
+          AbortSignal.any([deadline, AbortSignal.timeout(30000)]),
+        ).catch((error) => {
+          if (saved) throw error;
+          return null;
+        })
       : null;
     const daily = resolveVoxCloudLimit(settings);
     const perUser =
@@ -212,7 +275,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
           return [
             {
               rate,
-              samples: pitchPreservingSpeed(pcm, rate, profile.speed),
+              samples: pcm,
               sentenceEnd: part.sentenceEnd,
             },
           ];
@@ -240,7 +303,29 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     const parts = await render(ticket);
     const rate = parts[0].rate;
     if (parts.some((part) => part.rate !== rate)) throw Error("Inconsistent VoxCPM2 sample rate.");
-    const mp3 = encodeVoxAudio(parts, rate, profile.pauseMs, ticket.sentenceEnd);
+    let speed = profile.speed;
+    if (ticket.anchor && anchorAudio) {
+      const shape = speechShape(ticket.text);
+      if (
+        shape.units >= 12 &&
+        ticket.anchor.units >= 12 &&
+        Math.abs(shape.myanmarShare - ticket.anchor.myanmarShare) <= 0.2
+      ) {
+        const baseline = voxVoicedSeconds(anchorAudio.pcm, anchorAudio.rate);
+        const rendered = parts.reduce((sum, part) => sum + voxVoicedSeconds(part.samples, rate), 0);
+        if (baseline >= 1.75 && rendered >= 1.75) {
+          const desired = ticket.anchor.units / baseline / (shape.units / rendered);
+          const correction = desired / profile.speed;
+          if (Math.abs(correction - 1) >= 0.08)
+            speed *= Math.min(1.15, Math.max(0.85, 1 + (correction - 1) * 0.7));
+        }
+      }
+    }
+    const adjusted = parts.map((part) => ({
+      ...part,
+      samples: pitchPreservingSpeed(part.samples, rate, speed),
+    }));
+    const mp3 = encodeVoxAudio(adjusted, rate, profile.pauseMs, ticket.sentenceEnd);
     await upload(path, mp3, "audio/mpeg");
     if (!(await finish(true))) throw Error("VoxCPM2 lease expired.");
     return audio(mp3);

@@ -81,6 +81,10 @@ it("streams the board and the signed voice data from one model response", async 
   expect(stream).toContain('"token":"signed"');
   expect(mocks.ticket).toHaveBeenCalledWith("student", dialogue);
   expect(model.doStreamCalls).toHaveLength(1);
+  expect(JSON.stringify(model.doStreamCalls[0].prompt)).not.toContain(
+    "Tags must be written exactly",
+  );
+  expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("exact full English example");
   expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
     "Never use the board as a transcript",
   );

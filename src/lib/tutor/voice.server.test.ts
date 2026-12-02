@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   insert: vi.fn(),
   generate: vi.fn(),
   reference: vi.fn(),
+  speed: vi.fn(),
+  voiceAnchor: vi.fn(),
+  voicedSeconds: vi.fn(),
 }));
 vi.mock("@/lib/permanent-audio/store.server", () => ({
   rpc: mocks.rpc,
@@ -29,7 +32,9 @@ vi.mock("@/lib/permanent-audio/vox-cloud-api.server", async (importOriginal) => 
 }));
 vi.mock("@/lib/permanent-audio/vox-cloud-audio.server", () => ({
   decodeVoxAudio: () => ({ rate: 24000, pcm: new Int16Array([1, 2, 3]) }),
-  pitchPreservingSpeed: (pcm: Int16Array) => pcm,
+  pitchPreservingSpeed: mocks.speed,
+  voxVoiceAnchor: mocks.voiceAnchor,
+  voxVoicedSeconds: mocks.voicedSeconds,
   encodeVoxAudio: () => new Uint8Array([1, 2, 3]),
 }));
 
@@ -43,6 +48,7 @@ beforeEach(() => {
     data: { vox_cloud_settings: { enabled: true, tutorEnabled: true, unlimitedTesting: true } },
   });
   mocks.stored.mockResolvedValue(null);
+  mocks.speed.mockImplementation((pcm: Int16Array) => pcm);
 });
 
 it("issues voice tickets only for enabled Tutor, rejects edits or another account", async () => {
@@ -119,4 +125,37 @@ it.each([
     }),
   );
   expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ kind }));
+});
+
+it("anchors subsequent clips to the first clip's voice and pitch-preserving rate adjustment", async () => {
+  const lesson = [
+    "<voice_only>I get up early every morning. The bus leaves at seven thirty.</voice_only>",
+    "<ui_display>Short note with I get up early every morning.</ui_display>",
+    "<voice_only>He gets up early every morning. The train leaves at eight fifteen.</voice_only>",
+  ].join("");
+  const ticket = await issueTutorVoiceTicket(owner, lesson);
+  expect(ticket?.chunks).toHaveLength(2);
+  expect(ticket?.chunks[0].examples).toContain("I get up early every morning.");
+  const cache = new Map<string, Uint8Array>();
+  mocks.stored.mockImplementation(async (path) => cache.get(path) ?? null);
+  mocks.upload.mockImplementation(async (path, bytes) => {
+    cache.set(path, bytes);
+  });
+  mocks.rpc.mockImplementation(async (name) =>
+    name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
+  );
+  mocks.generate.mockResolvedValue(new Uint8Array([1]));
+  const anchor = new Uint8Array([9]);
+  mocks.voiceAnchor.mockReturnValue(anchor);
+  mocks.reference.mockResolvedValue({ path: "mock/reference.wav" });
+  mocks.voicedSeconds.mockReturnValueOnce(5).mockReturnValueOnce(3);
+
+  expect((await tutorVoiceRequest(owner, ticket!.chunks[0].token)).status).toBe(200);
+  expect((await tutorVoiceRequest(owner, ticket!.chunks[1].token)).status).toBe(200);
+  expect(mocks.reference).toHaveBeenCalledTimes(1);
+  expect(mocks.reference).toHaveBeenCalledWith(anchor, "wav", expect.any(AbortSignal));
+  expect(mocks.generate.mock.calls[1][2]).toEqual({ path: "mock/reference.wav" });
+  expect(mocks.speed.mock.calls.map((call) => call[2])).toEqual([1, 0.85]);
+  expect((await tutorVoiceRequest(owner, ticket!.chunks[1].token)).status).toBe(200);
+  expect(mocks.generate).toHaveBeenCalledTimes(2);
 });

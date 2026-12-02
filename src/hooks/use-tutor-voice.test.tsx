@@ -48,49 +48,62 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it("plays the first chunk before the second is ready, uses media events to advance, then replays from memory", async () => {
-  let delivery: (response: Response) => void = () => {};
+it("buffers half the reply, renders ahead in order and replays without new requests", async () => {
+  const deliver = new Map<string, (response: Response) => void>();
+  const longTicket = {
+    ...ticket,
+    chunks: [...ticket.chunks, { token: "third", scene: 1 }, { token: "fourth", scene: 2 }],
+  };
   fetchVoice.mockImplementation(async (_url, request) => {
     const { token, action } = JSON.parse(request.body);
-    if (action === "audio")
-      return token === "first"
-        ? audio()
-        : new Promise<Response>((resolve) => {
-            delivery = resolve;
-          });
-    return new Response(null, { status: 204 });
+    if (action !== "audio") return new Response(null, { status: 204 });
+    return new Promise<Response>((resolve) => {
+      deliver.set(token, resolve);
+    });
   });
   const { result } = renderHook(useTutorVoice);
   act(() => {
-    void result.current.start("message", ticket, performance.now());
+    void result.current.start("message", longTicket, performance.now());
   });
   const player = Player.latest;
-  await waitFor(() => expect(player.play).toHaveBeenCalledTimes(1));
-  expect(audioRequests()).toEqual(["first"]);
-  act(() => player.onplaying?.());
+  await waitFor(() => expect(audioRequests()).toEqual(["first"]));
+  act(() => deliver.get("first")?.(audio()));
   await waitFor(() => expect(audioRequests()).toEqual(["first", "second"]));
-  expect(result.current.state).toMatchObject({ phase: "playing", scene: 0 });
+  expect(player.play).not.toHaveBeenCalled();
+  expect(result.current.state).toMatchObject({ phase: "preparing", ready: 1, total: 4 });
 
+  act(() => deliver.get("second")?.(audio()));
+  await waitFor(() => expect(player.play).toHaveBeenCalledOnce());
+  expect(audioRequests()).toEqual(["first", "second", "third"]);
+  act(() => player.onplaying?.());
+  expect(result.current.state).toMatchObject({ phase: "playing", scene: 0, chunk: 0 });
   act(() => result.current.pauseOrResume());
   expect(result.current.state?.phase).toBe("paused");
   act(() => result.current.pauseOrResume());
-  expect(player.play).toHaveBeenCalledTimes(2);
+  act(() => player.onended?.());
+  await waitFor(() => expect(player.play).toHaveBeenCalledTimes(3));
+  act(() => player.onplaying?.());
+  expect(result.current.state).toMatchObject({ scene: 1, chunk: 1 });
+  act(() => player.onended?.());
+  expect(result.current.state?.phase).toBe("buffering");
+
+  act(() => deliver.get("third")?.(audio()));
+  await waitFor(() => expect(audioRequests()).toEqual(["first", "second", "third", "fourth"]));
+  act(() => deliver.get("fourth")?.(audio()));
+  await waitFor(() => expect(player.play).toHaveBeenCalledTimes(4));
   act(() => player.onplaying?.());
   act(() => player.onended?.());
-  expect(result.current.state).toMatchObject({ phase: "buffering", scene: 0 });
-  act(() => delivery(audio()));
-  await waitFor(() => expect(player.play).toHaveBeenCalledTimes(3));
-  expect(result.current.state?.scene).toBe(0);
+  await waitFor(() => expect(player.play).toHaveBeenCalledTimes(5));
   act(() => player.onplaying?.());
-  expect(result.current.state).toMatchObject({ phase: "playing", scene: 1 });
+  expect(result.current.state).toMatchObject({ phase: "playing", scene: 2, chunk: 3 });
   act(() => player.onended?.());
   await waitFor(() => expect(result.current.state?.phase).toBe("complete"));
 
   act(() => {
-    void result.current.start("message", ticket);
+    void result.current.start("message", longTicket);
   });
   await waitFor(() => expect(Player.latest.play).toHaveBeenCalledOnce());
-  expect(audioRequests()).toEqual(["first", "second"]);
+  expect(audioRequests()).toEqual(["first", "second", "third", "fourth"]);
 });
 
 it("blocks stale audio after interruption and prompts for a tap after autoplay rejection", async () => {

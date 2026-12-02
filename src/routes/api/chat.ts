@@ -79,6 +79,7 @@ Tags must be written exactly as <voice_only>...</voice_only> then <ui_display>..
 - ပုံ မရှင်းလျှင် ပိုရှင်းသော ပုံ ပြန်ရိုက်ပေးရန် ယဉ်ကျေးစွာ တောင်းဆိုပါ။
 `;
 
+const ADAPTIVE_PROMPT = BASE_PROMPT.replace(/\n# အဖြေပုံစံ[^\n]*[\s\S]*?<\/ui_display>\n/, "");
 const VOICE_PROMPT = BASE_PROMPT;
 
 // Text mode: student is reading, not listening — give the full lesson on screen.
@@ -124,8 +125,14 @@ export const Route = createFileRoute("/api/chat")({
           }
           const model = getLovableChatModel("LOVABLE_CHAT_MODEL", 8000);
 
-          let system =
-            mode === "voice" ? VOICE_PROMPT : mode === "text" ? TEXT_PROMPT : BASE_PROMPT;
+          const adaptive = body.adaptiveTutor === true;
+          let system = adaptive
+            ? ADAPTIVE_PROMPT
+            : mode === "voice"
+              ? VOICE_PROMPT
+              : mode === "text"
+                ? TEXT_PROMPT
+                : BASE_PROMPT;
           const grade11 = body.grade === 11;
           if (grade11) system = system.replaceAll("Grade 10", "Grade 11");
           if (lessonContext) {
@@ -138,9 +145,8 @@ export const Route = createFileRoute("/api/chat")({
             system += `\n\nVisible Grade 11 section:\n${untrusted("screen_section", body.sectionContent, 16000)}`;
           }
 
-          system += `\n\n${POPUP_TEACHING_POLICY}`;
+          system += `\n\n${adaptive ? POPUP_TEACHING_POLICY.split("Screen notes should")[0] : POPUP_TEACHING_POLICY}`;
 
-          const adaptive = body.adaptiveTutor === true;
           if (adaptive)
             system +=
               "\n\n" +

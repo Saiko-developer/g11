@@ -4,7 +4,14 @@ import type { TutorVoiceTicket } from "@/lib/tutor/adaptive";
 
 type Phase =
   "preparing" | "buffering" | "playing" | "paused" | "tap" | "complete" | "stopped" | "unavailable";
-type Playback = { id: string; phase: Phase; scene: number };
+type Playback = {
+  id: string;
+  phase: Phase;
+  scene: number;
+  chunk: number;
+  ready: number;
+  total: number;
+};
 type Session = {
   id: string;
   ticket: TutorVoiceTicket;
@@ -103,12 +110,16 @@ export function useTutorVoice() {
       };
       current.current = session;
       const signal = session.controller.signal;
-      const update = (phase: Phase, scene?: number) => {
+      let ready = 0;
+      const update = (phase: Phase, scene?: number, chunk?: number) => {
         if (current.current !== session) return;
         setState((previous) => ({
           id,
           phase,
           scene: scene ?? (previous?.id === id ? previous.scene : 0),
+          chunk: chunk ?? (previous?.id === id ? previous.chunk : 0),
+          ready,
+          total: ticket.chunks.length,
         }));
       };
       const load = async (token: string) => {
@@ -147,25 +158,35 @@ export function useTutorVoice() {
         }
         throw Error("Tutor voice queue timed out.");
       };
-      const pending = (index: number) => {
-        const promise = load(ticket.chunks[index].token).then((blob) => {
-          if (!signal.aborted && index + 1 === ticket.chunks.length)
-            report(session, "response_ready", session.began);
-          return blob;
-        });
-        void promise.catch(() => {});
-        return promise;
-      };
       session.player.preload = "auto";
       session.player.setAttribute("playsinline", "");
       update("preparing", ticket.chunks[0].scene);
       report(session, "brain_ready", session.began);
 
       try {
-        let upcoming = pending(0);
+        // One producer keeps the shared provider queue serial and runs ahead of playback.
+        let rendered = Promise.resolve<Blob | undefined>(undefined);
+        const clips = ticket.chunks.map((chunk, index) => {
+          const next = rendered.then(async () => {
+            signal.throwIfAborted();
+            const blob = await load(chunk.token);
+            signal.throwIfAborted();
+            ready = index + 1;
+            if (current.current === session)
+              setState((previous) => (previous?.id === id ? { ...previous, ready } : previous));
+            if (ready === ticket.chunks.length) report(session, "response_ready", session.began);
+            return blob;
+          });
+          rendered = next;
+          void next.catch(() => {});
+          return next;
+        });
+        const warmup = Math.min(clips.length, Math.max(2, Math.ceil(clips.length / 2)));
+        // Play an available prefix if a later generation fails during warmup.
+        await clips[warmup - 1].catch(() => undefined);
         for (const [index, chunk] of ticket.chunks.entries()) {
           session.index = index;
-          const blob = await upcoming;
+          const blob = await clips[index];
           signal.throwIfAborted();
           if (session.url) URL.revokeObjectURL(session.url);
           session.url = URL.createObjectURL(blob);
@@ -179,7 +200,7 @@ export function useTutorVoice() {
             };
             signal.addEventListener("abort", abort, { once: true });
             player.onended = () => {
-              if (index + 1 < ticket.chunks.length) {
+              if (index + 1 < ticket.chunks.length && ready <= index + 1) {
                 session.bufferStart = performance.now();
                 update("buffering");
               }
@@ -189,8 +210,8 @@ export function useTutorVoice() {
               signal.removeEventListener("abort", abort);
               reject(Error("Tutor audio could not play."));
             };
-            let prefetched = false;
             player.onplaying = () => {
+              if (current.current !== session) return;
               if (session.first) {
                 session.first = false;
                 report(session, "first_play", session.began);
@@ -200,11 +221,7 @@ export function useTutorVoice() {
                   report(session, "interruption", session.bufferStart);
                 session.bufferStart = undefined;
               }
-              update("playing", chunk.scene);
-              if (!prefetched && index + 1 < ticket.chunks.length) {
-                prefetched = true;
-                upcoming = pending(index + 1);
-              }
+              update("playing", chunk.scene, index);
             };
             player.onwaiting = () => {
               if (!session.paused && player.currentTime > 0 && !player.ended) {
@@ -224,6 +241,7 @@ export function useTutorVoice() {
         update("complete");
       } catch {
         if (!signal.aborted) {
+          session.controller.abort();
           report(session, "cancel");
           update("unavailable");
         }

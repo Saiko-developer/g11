@@ -46,6 +46,11 @@ function speechWindows(pcm: Int16Array, rate: number) {
   return { size, voiced: energy.map((rms) => rms > Math.max(100, peak * 0.025)) };
 }
 
+export function voxVoicedSeconds(pcm: Int16Array, rate: number) {
+  const { size, voiced } = speechWindows(pcm, rate);
+  return (voiced.filter(Boolean).length * size) / rate;
+}
+
 export function voxVoiceAnchor(pcm: Int16Array, rate: number) {
   const { size, voiced } = speechWindows(pcm, rate);
   const first = voiced.indexOf(true);

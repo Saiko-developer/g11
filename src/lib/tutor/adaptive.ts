@@ -15,9 +15,12 @@ what still needs explaining. Do not force a summary or the same structure on eve
 `;
 
 export const ADAPTIVE_VOICE_FORMAT = `
-For Tutor voice replies, replace all earlier output-format instructions with the following:
+For Tutor voice replies, use this exact format. Do not output <ui_display> or one combined short note.
 Output one or more <voice_only>natural spoken explanation</voice_only> blocks.
-Optionally follow each voice block with <board>supporting Markdown</board> for that block only.
+Follow each teaching block with <board>supporting Markdown</board> for that block only.
+For grammar or sentence teaching, write the exact full English example sentence(s) discussed in
+that block, paired with the relevant formula or correction where useful. Quote complete examples
+in the spoken explanation too. A greeting or casual reply needs no board.
 Use a single voice block for short replies. Divide detailed explanations at changes in concept.
 Use boards only when helpful: examples, rules, formulas, corrections, translations, or writing.
 Never use the board as a transcript or a separate summary. Put all student-requested material
@@ -58,7 +61,17 @@ export function parseTutorReply(raw: string) {
 }
 
 export type TutorSpeechChunk = { text: string; scene: number; sentenceEnd: boolean };
-export type TutorVoiceTicket = { id: string; chunks: { token: string; scene: number }[] };
+export type TutorVoiceTicket = {
+  id: string;
+  chunks: { token: string; scene: number; examples?: string[] }[];
+};
+
+export function tutorChunkExamples(text: string) {
+  const sentences = text.matchAll(
+    /\b(?:I|You|He|She|It|We|They|There|This|That|The)(?: [a-zA-Z][a-zA-Z'-]*){1,16}(?=[.!?]|\s*[\u1000-\u109f]|$)[.!?]?/g,
+  );
+  return [...new Set(Array.from(sentences, ([sentence]) => sentence.trim()))].slice(0, 3);
+}
 export type TutorVoiceData = {
   "tutor-voice": TutorVoiceTicket;
   "tutor-voice-status": { state: "unavailable" };
@@ -67,9 +80,7 @@ export type TutorVoiceData = {
 export function tutorSpeechChunks(scenes: TeachingScene[]): TutorSpeechChunk[] {
   const chunks: TutorSpeechChunk[] = [];
   const add = (part: { text: string; sentenceEnd: boolean }, scene: number) => {
-    const shortFirst =
-      !chunks.length && part.text.length > 240 && /[။!?]|[.]\s/u.test(part.text.slice(0, 300));
-    const halves = (shortFirst || voxCloudNeedsShorterPart(part)) && splitVoxCloudPart(part);
+    const halves = voxCloudNeedsShorterPart(part) && splitVoxCloudPart(part);
     if (halves) {
       for (const piece of halves) add(piece, scene);
     } else chunks.push({ ...part, scene });
