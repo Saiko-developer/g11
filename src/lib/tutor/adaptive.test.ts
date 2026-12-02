@@ -61,6 +61,27 @@ describe("adaptive Tutor response format", () => {
     expect(part.text).not.toMatch(/example|09123456789/);
     expect(part.text).toContain("ကိုယ်ရေးအချက်အလက်");
   });
+
+  it("keeps bracketed words and grammar forms in plain spoken text while preserving the board", () => {
+    const board = "Subject + [is/are] + {V-ing} (Present Continuous)";
+    const reply = parseTutorReply(
+      `<voice_only>ဒီမှာ (Present Continuous)၊ [Subject 1] နဲ့ {Plural Verb} ကို ကြည့်ပါ။ is/are နဲ့ V-ing ကို ရွေးပါ။ after/before၊ step-by-step နဲ့ -ed ကို သတိထားပါ။</voice_only><board>${board}</board>`,
+    );
+    const chunks = tutorSpeechChunks(tutorSpokenScenes(reply));
+    expect(chunks.map(({ text }) => text).join(" ")).toBe(
+      "ဒီမှာ Present Continuous ၊ Subject 1 နဲ့ Plural Verb ကို ကြည့်ပါ။ is or are နဲ့ Verb plus I N G ကို ရွေးပါ။ after before၊ step by step နဲ့ E D ကို သတိထားပါ။",
+    );
+    expect(reply.scenes[0].board).toBe(board);
+  });
+
+  it("skips symbol-only narration without affecting the following scene", () => {
+    expect(
+      tutorSpeechChunks([
+        { oral: "(),-[]{}/", board: "" },
+        { oral: "ရှင်းပြမယ်နော်။", board: "" },
+      ]),
+    ).toEqual([{ text: "ရှင်းပြမယ်နော်။", scene: 1, sentenceEnd: true }]);
+  });
 });
 
 it("extracts complete English examples from the spoken explanation without inventing a short note", () => {

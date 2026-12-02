@@ -65,7 +65,10 @@ export function prepareVoxCloudScript(script: string) {
 export type VoxCloudPart = { text: string; sentenceEnd: boolean };
 
 export function voxCloudScriptParts(script: string) {
-  const text = prepareVoxCloudScript(script);
+  return splitPreparedVoxCloudScript(prepareVoxCloudScript(script));
+}
+
+export function splitPreparedVoxCloudScript(text: string) {
   const limit = 680; // Leaves room under the Space's source-documented 1,200-character limit.
   const parts: VoxCloudPart[] = [];
   let remaining = text;

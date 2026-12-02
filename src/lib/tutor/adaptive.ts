@@ -1,7 +1,8 @@
 import {
+  prepareVoxCloudScript,
+  splitPreparedVoxCloudScript,
   splitVoxCloudPart,
   voxCloudNeedsShorterPart,
-  voxCloudScriptParts,
 } from "@/lib/permanent-audio/vox-cloud-script";
 
 export const ADAPTIVE_FORMAT = `
@@ -12,6 +13,14 @@ original and corrected sentences, then explain the change. Translation: give the
 explanation only where helpful. Writing: show the requested structure, sentences or paragraphs.
 Exercises: give questions, hints and feedback as appropriate. Follow-up: use prior turns and focus on
 what still needs explaining. Do not force a summary or the same structure on every answer.
+`;
+
+const PLAIN_SPEECH_FORMAT = `
+Inside voice blocks, write plain speech. Avoid parentheses, square brackets, curly braces,
+slashes and dashes. Say the words inside brackets naturally, use words such as "or" for
+alternatives, and speak grammar notation in full, such as "Verb Form Three" or "Verb plus I N G".
+Use ordinary sentence punctuation for pauses, including Burmese commas and sentence endings.
+Keep exact written notation and punctuation in board blocks when useful.
 `;
 
 export const ADAPTIVE_VOICE_FORMAT = `
@@ -32,7 +41,7 @@ without teaching around them. For an essay, explain how to develop each paragrap
 For this voice reply, use generic examples and exclude personal names, contacts, identifiers,
 addresses and private student details throughout the response, including outside any tags.
 The spoken answer is sent to a third-party voice provider.
-`;
+${PLAIN_SPEECH_FORMAT}`;
 
 export type TeachingScene = { oral: string; board: string };
 const marker = /<(\/)?(voice_only|voice|board|ui_display)\s*>/gi;
@@ -103,7 +112,14 @@ export function tutorSpeechChunks(scenes: TeachingScene[]): TutorSpeechChunk[] {
           "ကိုယ်ရေးအချက်အလက်",
         );
       if (!/[\p{L}\p{N}]/u.test(safe)) continue;
-      for (const part of voxCloudScriptParts(safe)) add(part, index);
+      const speech = prepareVoxCloudScript(safe)
+        .replace(/(?<![\p{L}\p{N}])\p{Pd}(ing|ed)\b/giu, (_, suffix: string) =>
+          suffix.toUpperCase().split("").join(" "),
+        )
+        .replace(/[\p{Pd}−]/gu, " ")
+        .replace(/[\t ]+/gu, " ")
+        .trim();
+      for (const part of splitPreparedVoxCloudScript(speech)) add(part, index);
     }
   }
   return chunks;
@@ -119,7 +135,7 @@ Return only the requested number of blocks, each exactly <voice_only>spoken expl
 Do not return board tags, Markdown, lists, headings or a transcript of the support material.
 Use generic examples and omit names, contacts, addresses, identifiers and private details.
 The narration is for a third-party voice service.
-`;
+${PLAIN_SPEECH_FORMAT}`;
 
 function speechIdentity(text: string) {
   return text

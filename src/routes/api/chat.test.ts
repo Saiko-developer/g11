@@ -102,6 +102,9 @@ it("streams the board and the signed voice data from one model response", async 
   expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
     "Never use the board as a transcript",
   );
+  expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
+    "Inside voice blocks, write plain speech",
+  );
 });
 
 it("recovers narration once for a screen-only answer and keeps the streamed board intact", async () => {
@@ -117,6 +120,9 @@ it("recovers narration once for a screen-only answer and keeps the streamed boar
   expect(stream).toContain('"type":"data-tutor-voice"');
   expect(model.doStreamCalls).toHaveLength(1);
   expect(model.doGenerateCalls).toHaveLength(1);
+  expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain(
+    "Inside voice blocks, write plain speech",
+  );
   expect(mocks.ticket.mock.calls).toEqual([
     ["student", outline],
     ["student", outline, explanation],
