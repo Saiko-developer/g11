@@ -57,7 +57,7 @@ it("highlights the Grade 10 note only as its existing audio chunk starts", async
       "aria-current",
       "true",
     );
-    expect(within(card).getByText("Lesson example")).toBeVisible();
+    expect(within(card).queryByText("Lesson example")).toBeNull();
     expect(card.textContent).not.toContain("ပထမပိုင်းမှာ");
     fireEvent.click(screen.getByRole("button", { name: "Pause explanation" }));
     expect(card.querySelector("[aria-current]")).toBeNull();

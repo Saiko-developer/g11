@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { withAiCredit } from "@/lib/ai-credit.server";
 import { generateSpeech } from "@/lib/ttsGenerate.server";
-import { grammarSupportCues } from "@/lib/grammarSpeechNote";
+import { grammarSupportCues, normaliseGrammarExample, readVerifiedGrammarCues } from "@/lib/grammarSpeechNote";
 import { correctedGrammarRecording } from "./grade12-grammar-approved-routing";
 import { chunkScript } from "@/lib/grammarSpeechChunks";
 import { audioCatalog } from "./catalog.server";
@@ -28,9 +28,10 @@ import {
   type VoxCloudPart,
 } from "./vox-cloud-script";
 
-function withNote(response: Response, script: string, source: string) {
+function withNote(response: Response, script: string, source: string, timeline?: string) {
   const headers = new Headers(response.headers);
   headers.set("X-Lesson-Support", encodeURIComponent(JSON.stringify(grammarSupportCues(script))));
+  if (timeline) headers.set("X-Lesson-Timeline", timeline);
   headers.set("X-Lesson-Audio", source);
   headers.set("Cache-Control", "private, no-store");
   return new Response(response.body, { status: response.status, headers });
@@ -46,6 +47,25 @@ async function cachedMp3(path: string) {
     return bytes;
   } catch {
     return null;
+  }
+}
+
+/** A reviewed cue sheet can sit beside an existing recording without modifying it. */
+async function approvedGrammarTimeline(path: string, versionId: string, duration: number, script: string) {
+  try {
+    const bytes = await stored(path + ".notes.json");
+    if (!bytes || bytes.length > 16_384) return;
+    const document = JSON.parse(new TextDecoder().decode(bytes));
+    if (document?.versionId !== versionId || typeof document.duration !== "number" ||
+        Math.abs(document.duration - duration) > 0.25) return;
+    const cues = readVerifiedGrammarCues(document.cues, duration);
+    if (!cues.length) return;
+    const reference = normaliseGrammarExample(script);
+    if (cues.some(({ sentence }) => sentence && !reference.includes(normaliseGrammarExample(sentence)))) return;
+    const header = encodeURIComponent(JSON.stringify({ duration, cues }));
+    if (header.length <= 6000) return header;
+  } catch {
+    // Playback remains available if the optional cue sheet cannot be loaded.
   }
 }
 
@@ -97,7 +117,12 @@ export async function grade12GrammarPlayback(
         script = recordedScript || script;
         if (approved.storage_path) {
           const bytes = await cachedMp3(approved.storage_path);
-          if (bytes) return withNote(mp3(bytes), script, "approved-mp3");
+          if (bytes) {
+            const timeline = approved.duration
+              ? await approvedGrammarTimeline(approved.storage_path, approved.id, approved.duration, script)
+              : undefined;
+            return withNote(mp3(bytes), script, "approved-mp3", timeline);
+          }
         }
       }
       if (corrected)

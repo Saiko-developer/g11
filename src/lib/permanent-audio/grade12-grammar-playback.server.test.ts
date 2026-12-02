@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { grade12GrammarApprovedRouting as routing } from "./grade12-grammar-approved-routing";
-import { readGrammarSupport } from "@/lib/grammarSpeechNote";
+import { readGrammarSupport, readVerifiedGrammarHeader } from "@/lib/grammarSpeechNote";
 import { grade12GrammarPlayback } from "./grade12-grammar-playback.server";
 import { wavToMp3 } from "./codec.server";
 import { syntheticWav } from "./test-wav";
@@ -114,6 +114,37 @@ it("serves the exact approved MP3 and the edited version's note before contactin
   expect(mocks.vox).not.toHaveBeenCalled();
   expect(mocks.credit).not.toHaveBeenCalled();
 });
+
+it.each(["matching", "stale version", "unspoken example"])(
+  "serves approved audio with a %s cue sheet",
+  async (status) => {
+    const bytes = wavToMp3(syntheticWav()).bytes;
+    const duration = 90;
+    const cues = [
+      { atSeconds: 0, title: "Usage", rule: "Use must to express obligation." },
+      {
+        atSeconds: 60,
+        title: "Example",
+        rule: "Must is followed by the base verb.",
+        sentence: status === "unspoken example" ? "He must walk home." : "You must call your mother tonight.",
+      },
+    ];
+    const document = {
+      duration,
+      cues,
+      versionId: status === "stale version" ? "other-version" : "version-id",
+    };
+    mocks.version.mockResolvedValue({ ...version, id: "version-id", duration });
+    mocks.stored.mockResolvedValueOnce(bytes)
+      .mockResolvedValueOnce(new TextEncoder().encode(JSON.stringify(document)));
+    const audio = await request();
+    expect(readVerifiedGrammarHeader(audio.headers.get("X-Lesson-Timeline")))
+      .toEqual(status === "matching" ? cues : []);
+    expect(new Uint8Array(await audio.arrayBuffer())).toEqual(bytes);
+    expect(mocks.stored).toHaveBeenCalledWith("approved.mp3.notes.json");
+    expect(mocks.upload).not.toHaveBeenCalled();
+  },
+);
 
 it("uses VoxCPM2 with the approved script when its recording is missing", async () => {
   mocks.vox.mockResolvedValue(syntheticWav());

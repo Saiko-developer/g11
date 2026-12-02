@@ -271,6 +271,15 @@ it.each([
       headers: {
         "X-Lesson-Audio": "approved-mp3",
         "X-Lesson-Support": encodeURIComponent(JSON.stringify([{ sentence: index === 0 ? "You can lift that box." : "She can play the piano.", start: 0 }, ...(index === 0 ? [{ sentence: "You can ask for permission.", start: 0.5 }] : [])])),
+        ...(index === 0 && id === "grade12-unit2-non-defining" ? {
+          "X-Lesson-Timeline": encodeURIComponent(JSON.stringify({
+            duration: 100,
+            cues: [
+              { atSeconds: 0, title: "Ability", rule: unit1Grammar.sections[0].oral.note.ideaMy, sentence: "You can lift that box." },
+              { atSeconds: 55, title: "Permission", rule: "ခွင့်တောင်းဖို့ သုံးနိုင်ပါတယ်။", sentence: "You can ask for permission." },
+            ],
+          })),
+        } : {}),
         "X-Lesson-Note": "hidden transcript",
       },
     });
@@ -292,15 +301,22 @@ it.each([
     expect(fetchAudio.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(within(current).queryByText(/play the piano/)).toBeNull();
     expect(screen.queryByText("hidden transcript")).toBeNull();
-    expect(screen.getByText("can", { selector: "mark" })).toBeInTheDocument();
+    expect(within(current).getAllByText("can", { selector: "mark" }).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Pause explanation" }));
     expect(first).not.toHaveAttribute("aria-current");
     fireEvent.click(screen.getByRole("button", { name: "Play explanation" }));
-    await act(async () => { players[0].currentTime = 60; players[0].ontimeupdate?.(); });
+    await act(async () => { players[0].currentTime = 54; players[0].ontimeupdate?.(); });
+    if (id === "grade12-unit2-non-defining") {
+      expect(within(current).getByText("Ability")).toBeVisible();
+      await act(async () => { players[0].currentTime = 55; players[0].ontimeupdate?.(); });
+      expect(within(current).getByText("Permission")).toBeVisible();
+    } else {
+      expect(players[0].ontimeupdate).toBeNull();
+    }
     expect(within(current).getByText(/ask for permission/)).toBeVisible();
     await act(async () => players[0].end());
     expect(await within(current).findByText(/play the piano/)).toBeVisible();
-    expect(first).toHaveAttribute("aria-current", "true");
+    expect(within(current).getByText(original.oral.note.ideaMy)).toHaveAttribute("aria-current", "true");
     expect(players.slice(0, 2).map((player) => player.defaultPlaybackRate)).toEqual([playbackRate, playbackRate]);
     expect(players.slice(0, 2).map((player) => player.startedAt)).toEqual([[playbackRate, playbackRate], [playbackRate]]);
   } finally {

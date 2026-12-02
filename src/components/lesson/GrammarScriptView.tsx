@@ -10,7 +10,16 @@ import { BookOpen, Loader2, Mic, Pause, Play, Volume2 } from "lucide-react";
 
 import { OwlBadge } from "@/components/lesson/ExerciseKit";
 import { Button } from "@/components/ui/button";
-import { cueAtPlayback, grammarSupportCues, grammarSupportExample, readGrammarSupport, type GrammarSupportCue } from "@/lib/grammarSpeechNote";
+import {
+  grammarSupportCues,
+  grammarSupportExample,
+  localGrammarClipNote,
+  readGrammarSupport,
+  readVerifiedGrammarHeader,
+  verifiedGrammarCueIndex,
+  type GrammarSupportCue,
+  type VerifiedGrammarCue,
+} from "@/lib/grammarSpeechNote";
 import { chunkScript } from "@/lib/grammarSpeechChunks";
 import { sanitizeForSpeech } from "@/lib/sanitizeSpeech";
 import type { GrammarSection, UnitGrammar } from "@/data/grammar/types";
@@ -331,8 +340,19 @@ function OralMode({
 
   const loading = status === "loading";
   const playing = status === "playing";
-  const spokenExample = activeClip?.cues[activeClip.cueIndex]?.sentence;
-  const support = activeClip ? grammarSupportExample(section, spokenExample) : null;
+  const timedNote = activeClip?.timeline[activeClip.cueIndex];
+  const clipNote = activeClip && !timedNote
+    ? localGrammarClipNote(section.id, activeClip.text, activeClip.index)
+    : undefined;
+  const note = timedNote ?? clipNote;
+  const examples = !activeClip ? [] : (note
+    ? [note.sentence]
+    : activeClip.cues.slice(0, 4).map(({ sentence }) => sentence))
+    .flatMap((sentence) => {
+      const example = sentence && grammarSupportExample(section, sentence);
+      return example && example.fromScript ? [example] : [];
+    });
+  const firstExample = examples[0];
 
   return (
     <div className="mt-4 space-y-3">
@@ -343,7 +363,9 @@ function OralMode({
       <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs font-semibold text-primary">
-            {OralNotes ? "📝 အသံနဲ့အတူ လိုက်ကြည့်ရန်" : "📝 မှတ်စု အကျဉ်းချုပ် (Short notes)"}
+            {OralNotes || !section.id.startsWith("grade11-")
+              ? "📝 အသံနဲ့အတူ လိုက်ကြည့်ရန်"
+              : "📝 မှတ်စု အကျဉ်းချုပ် (Short notes)"}
           </p>
           <Button
             type="button"
@@ -381,42 +403,34 @@ function OralMode({
                   <span lang="my">
                     {playing ? "လက်ရှိရှင်းပြနေသည့်အပိုင်း" : "နောက်ဆုံးဖွင့်ထားသည့်အပိုင်း"}
                   </span>
-                  <span>
-                    {activeClip.index + 1} / {activeClip.total}
-                  </span>
+                  {timedNote ? (
+                    <span>{activeClip.cueIndex + 1} / {activeClip.timeline.length}</span>
+                  ) : activeClip.total > 1 ? (
+                    <span>{activeClip.index + 1} / {activeClip.total}</span>
+                  ) : null}
                 </div>
-                <h4 className="font-semibold text-primary">{section.titleEn}</h4>
-                {activeClip.source && (
-                  <p className="text-xs text-muted-foreground">
-                    {activeClip.source === "approved-mp3"
-                      ? "Approved recording"
-                      : activeClip.source === "voxcpm2-cloud"
-                        ? "VoxCPM2"
-                        : "Gemini TTS"}
-                  </p>
-                )}
+                <h4 className="font-semibold text-primary">{note?.title ?? section.titleEn}</h4>
                 <p
                   lang="my"
                   aria-current={playing ? "true" : undefined}
                   className={`rounded-lg border-l-4 p-3 text-sm leading-relaxed ${playing ? "border-primary bg-primary/5" : "border-border bg-muted/30"}`}
                 >
-                  {support?.rule ?? o.note.ideaMy}
-
+                  {note?.rule ?? firstExample?.rule ?? o.note.ideaMy}
                 </p>
-                {(support?.formula ?? o.note.formula) && (
+                {!timedNote && (firstExample?.formula ?? o.note.formula) && (
                   <p className="break-words rounded-lg bg-muted/40 px-3 py-2 font-mono text-sm text-primary">
-                    {support?.formula ?? o.note.formula}
+                    {firstExample?.formula ?? o.note.formula}
                   </p>
                 )}
-                {support && (
-                  <div className="space-y-1 rounded-lg border border-border bg-background/70 px-3 py-2">
-                    {!support.fromScript && <p className="text-xs text-muted-foreground">Lesson example</p>}
+                {examples.map((example, index) => (
+                  <div key={example.sentence} className="space-y-1 rounded-lg border border-border bg-background/70 px-3 py-2">
                     <p lang="en" className="text-base leading-relaxed">
-                      <SupportHighlight sentence={support.sentence} focus={support.focus} />
+                      <SupportHighlight sentence={example.sentence} focus={example.focus} />
                     </p>
-                    {support.translation && <p lang="my" className="text-sm text-muted-foreground">{support.translation}</p>}
+                    {example.translation && <p lang="my" className="text-sm text-muted-foreground">{example.translation}</p>}
+                    {index > 0 && example.rule && <p lang="my" className="text-sm text-muted-foreground">{example.rule}</p>}
                   </div>
-                )}
+                ))}
               </section>
             ) : loading ? (
               <p lang="my" role="status" className="text-sm text-muted-foreground">
@@ -482,8 +496,12 @@ function summarise(section: GrammarSection): string[] {
 
 type SpeechStatus = "idle" | "loading" | "playing" | "paused" | "error";
 
-type ActiveClip = { cues: GrammarSupportCue[]; cueIndex: number; source: string; index: number; total: number };
-type SpeechClip = { blob: Blob; cues: GrammarSupportCue[]; source: string };
+type SpeechNotes = {
+  cues: GrammarSupportCue[];
+  timeline: VerifiedGrammarCue[];
+};
+type ActiveClip = SpeechNotes & { cueIndex: number; text: string; index: number; total: number };
+type SpeechClip = SpeechNotes & { blob: Blob };
 
 type CloudSpeech = {
   status: SpeechStatus;
@@ -563,7 +581,9 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
         blob: await res.blob(),
         cues: managedLesson ? readGrammarSupport(res.headers.get("X-Lesson-Support"))
           : cacheUnit1 ? [] : grammarSupportCues(text),
-        source: res.headers.get("X-Lesson-Audio") ?? "",
+        timeline: managedLesson && res.headers.get("X-Lesson-Audio") === "approved-mp3"
+          ? readVerifiedGrammarHeader(res.headers.get("X-Lesson-Timeline"))
+          : [],
       };
     },
     [cacheUnit1, managedLesson],
@@ -594,11 +614,10 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
         finishRef.current = () => done();
         audio.onended = () => done();
         audio.onerror = () => done(new Error("audio playback failed"));
-        // The text positions give approximate cue timing within an existing recording.
-        if (clip.cues.length > 1) {
+        if (clip.timeline.length > 1) {
           audio.ontimeupdate = () => {
             if (myId !== runIdRef.current || audio.paused || settled) return;
-            const cueIndex = cueAtPlayback(clip.cues, audio.currentTime, audio.duration);
+            const cueIndex = verifiedGrammarCueIndex(clip.timeline, audio.currentTime);
             setActiveClip((current) => current?.index === clip.index && current.cueIndex !== cueIndex
               ? { ...current, cueIndex } : current);
           };
@@ -675,7 +694,14 @@ function useCloudSpeech(cacheUnit1 = false, managedLesson?: string): CloudSpeech
             await playBlob(
               clip.blob,
               myId,
-              { cues: clip.cues, source: clip.source, cueIndex: 0, index: i, total: chunks.length },
+              {
+                cues: clip.cues,
+                timeline: clip.timeline,
+                cueIndex: 0,
+                text: chunks[i].text,
+                index: i,
+                total: chunks.length,
+              },
               chunks[i].segment,
             );
           }
