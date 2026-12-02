@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import {
   AUDIO_DELETE_MIGRATION_MESSAGE,
   MAC_QUEUE_MIGRATION_MESSAGE,
+  MAX_TEACHING_SCRIPT_CHARS,
+  MAX_LEGACY_NARRATION_CHARS,
   type MacQueueScope,
   type AudioCatalogRow,
   type AudioVersion,
@@ -1005,14 +1007,33 @@ export function AudioManager() {
                   <div className="space-y-2">
                     <textarea
                       aria-label="Teaching narration draft"
+                      aria-describedby="audio-manager-script-length"
                       className="w-full rounded border bg-background p-2"
                       rows={6}
-                      maxLength={3500}
                       value={script}
                       onChange={(e) => setScript(e.target.value)}
                     />
+                    <p
+                      id="audio-manager-script-length"
+                      className={
+                        script.trim().length > MAX_TEACHING_SCRIPT_CHARS
+                          ? "text-destructive"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {script.trim().length.toLocaleString()} /{" "}
+                      {MAX_TEACHING_SCRIPT_CHARS.toLocaleString()} characters
+                    </p>
+                    {script.trim().length > MAX_LEGACY_NARRATION_CHARS && (
+                      <p className="text-muted-foreground">
+                        Select VoxCPM2 Cloud to generate scripts over{" "}
+                        {MAX_LEGACY_NARRATION_CHARS.toLocaleString()} characters.
+                      </p>
+                    )}
                     <Button
-                      disabled={busy || !script.trim()}
+                      disabled={
+                        busy || !script.trim() || script.trim().length > MAX_TEACHING_SCRIPT_CHARS
+                      }
                       onClick={() => void editAction("save-script", clip.id)}
                     >
                       Save draft
@@ -1022,6 +1043,8 @@ export function AudioManager() {
                         busy ||
                         !!clip.removed_from_lesson ||
                         !clip.script_draft ||
+                        (!cloud && script.trim().length > MAX_LEGACY_NARRATION_CHARS) ||
+                        script.trim().length > MAX_TEACHING_SCRIPT_CHARS ||
                         script.trim() !== clip.script_draft
                       }
                       onClick={() => void editAction("queue-script", clip.id)}

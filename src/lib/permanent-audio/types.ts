@@ -40,6 +40,8 @@ export type AudioJob = {
   regenerate: boolean;
   attempts: number;
 };
+export const MAX_TEACHING_SCRIPT_CHARS = 20_000;
+export const MAX_LEGACY_NARRATION_CHARS = 3_500;
 export const MAX_MP3_UPLOAD_BYTES = 8 * 1024 * 1024;
 export const AUDIO_BUCKET = "saya-owl-lesson-audio";
 export const AUDIO_DELETE_MIGRATION_MESSAGE =

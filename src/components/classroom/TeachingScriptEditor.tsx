@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { MAX_TEACHING_SCRIPT_CHARS } from "@/lib/permanent-audio/types";
 import { lessonClipCount, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
 
 type ScriptClip = {
@@ -27,6 +28,7 @@ export function TeachingScriptEditor({
   editable: boolean;
   titleForSegment?: (index: number) => string;
 }) {
+  const scriptLengthId = useId();
   const [clips, setClips] = useState<ScriptClip[]>([]);
   const request = useRef<Promise<ScriptClip[]> | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -86,7 +88,8 @@ export function TeachingScriptEditor({
   }
 
   async function save(clip: ScriptClip, text: string) {
-    if (busy || !text || text.length > 3500 || text === clip.text.trim()) return;
+    if (busy || !text || text.length > MAX_TEACHING_SCRIPT_CHARS || text === clip.text.trim())
+      return;
     setBusy(true);
     setError("");
     try {
@@ -146,16 +149,33 @@ export function TeachingScriptEditor({
           <>
             <Textarea
               aria-label={label + " narration text"}
+              aria-describedby={scriptLengthId}
               rows={8}
               value={editing.text}
               disabled={busy}
               onChange={(event) => setEditing({ id: clip.id, text: event.target.value })}
             />
+            <p
+              id={scriptLengthId}
+              className={
+                draft.length > MAX_TEACHING_SCRIPT_CHARS
+                  ? "text-destructive"
+                  : "text-muted-foreground"
+              }
+            >
+              {draft.length.toLocaleString()} / {MAX_TEACHING_SCRIPT_CHARS.toLocaleString()}{" "}
+              characters
+            </p>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 size="sm"
-                disabled={busy || !draft || draft.length > 3500 || draft === clip.text.trim()}
+                disabled={
+                  busy ||
+                  !draft ||
+                  draft.length > MAX_TEACHING_SCRIPT_CHARS ||
+                  draft === clip.text.trim()
+                }
                 onClick={() => void save(clip, draft)}
               >
                 {busy ? "Saving…" : "Save script"}
@@ -173,9 +193,6 @@ export function TeachingScriptEditor({
                 Cancel
               </Button>
             </div>
-            {draft.length > 3500 && (
-              <p className="text-destructive">Use 3,500 characters or fewer for this clip.</p>
-            )}
             {error && (
               <p role="alert" className="text-destructive">
                 {error}

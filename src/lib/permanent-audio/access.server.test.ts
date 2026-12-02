@@ -311,3 +311,19 @@ it("allows only an admin to set a valid Mac queue scope or pause it", async () =
     vi.unstubAllEnvs();
   }
 });
+
+it("saves a 20,000-character draft without cutting the text and rejects an oversized draft", async () => {
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  mocks.save.mockResolvedValue({ error: null });
+  const clip = (await audioCatalog()).find((c) => c.grade === 12 && c.section === "grammar")!;
+  const script = '“A” "B"။\n'.repeat(2000).padEnd(20_000, "x");
+  const action = { action: "save-script", ids: [clip.id], confirmed: true };
+  expect(script.length).toBe(20_000);
+  expect((await post({ ...action, script })).status).toBe(200);
+  expect(mocks.save).toHaveBeenCalledWith(clip.id, { script_draft: script });
+  const oversized = await post({ ...action, script: script + "x" });
+  expect(oversized.status).toBe(400);
+  expect(await oversized.json()).toMatchObject({ error: expect.stringContaining("20,000") });
+  expect(mocks.save).toHaveBeenCalledTimes(1);
+});

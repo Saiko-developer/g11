@@ -3,7 +3,7 @@ import { z } from "zod";
 import { audioCatalog, canEditAudioScript } from "./catalog.server";
 import { inspectMp3 } from "./codec.server";
 import { audioDb, rows, rpc, upload, version } from "./store.server";
-import type { AudioCatalogRow } from "./types";
+import { MAX_TEACHING_SCRIPT_CHARS, type AudioCatalogRow } from "./types";
 import { MAX_AUDIO_BACKUP_BYTES, readAudioZip } from "./zip.server";
 
 const manifestSchema = z.object({
@@ -18,7 +18,7 @@ const manifestSchema = z.object({
         filename: z.string().endsWith(".mp3"),
         scriptHash: z.string().regex(/^[a-f0-9]{64}$/),
         scriptVersion: z.string().max(150),
-        scriptText: z.string().min(1).max(3500).nullable().optional(),
+        scriptText: z.string().min(1).max(MAX_TEACHING_SCRIPT_CHARS).nullable().optional(),
         versionId: z.string().uuid(),
         voice: z.enum(["Puck", "VoxCPM2 Burmese Teacher", "Uploaded MP3", "VoxCPM2 Cloud API"]),
         provider: z.enum(["voxcpm2_local", "manual_upload", VOX_CLOUD_PROVIDER]).optional(),

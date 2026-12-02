@@ -21,6 +21,8 @@ import { localAudioEnabled } from "./local-worker.server";
 import { workOneAudioJob } from "./worker.server";
 import {
   MAC_QUEUE_MIGRATION_MESSAGE,
+  MAX_TEACHING_SCRIPT_CHARS,
+  MAX_LEGACY_NARRATION_CHARS,
   AudioDeletionUnavailableError,
   type AudioCatalogRow,
   type AudioVersion,
@@ -417,7 +419,7 @@ const actionSchema = z.object({
     .nullable()
     .optional(),
   ids: z.array(z.string().min(1).max(150)).max(200).default([]),
-  script: z.string().trim().min(1).max(3500).optional(),
+  script: z.string().trim().min(1).max(MAX_TEACHING_SCRIPT_CHARS).optional(),
   confirmed: z.boolean().default(false),
   engine: z.enum(["gemini", "voxcpm2", VOX_CLOUD_PROVIDER]).default("gemini"),
   voxCloudProfile: voxCloudProfileSchema.optional(),
@@ -468,7 +470,7 @@ export async function audioManagerPost(request: Request) {
     }
   }
   const raw = await request.text();
-  if (raw.length > 34000) return Response.json({ error: "Request too large" }, { status: 413 });
+  if (raw.length > 160_000) return Response.json({ error: "Request too large" }, { status: 413 });
   const parsed = actionSchema.safeParse(
     (() => {
       try {
@@ -478,7 +480,19 @@ export async function audioManagerPost(request: Request) {
       }
     })(),
   );
-  if (!parsed.success) return Response.json({ error: "Invalid audio action" }, { status: 400 });
+  if (!parsed.success) {
+    const tooLong = parsed.error.issues.some(
+      (issue) => issue.code === "too_big" && issue.path[0] === "script",
+    );
+    return Response.json(
+      {
+        error: tooLong
+          ? `Use ${MAX_TEACHING_SCRIPT_CHARS.toLocaleString("en-US")} characters or fewer for this clip.`
+          : "Invalid audio action",
+      },
+      { status: 400 },
+    );
+  }
   const { action, ids, confirmed, engine } = parsed.data;
   const local = engine === "voxcpm2";
   const cloud = engine === VOX_CLOUD_PROVIDER;
@@ -633,6 +647,8 @@ export async function audioManagerPost(request: Request) {
       const clip = catalog.find((c) => c.id === id);
       if (ids.length !== 1 || !clip || !canEditAudioScript(clip) || !script)
         throw Error("Select one editable clip and enter a script");
+      if (action === "queue-script" && !cloud && script.length > MAX_LEGACY_NARRATION_CHARS)
+        throw Error("Select VoxCPM2 Cloud to generate scripts over 3,500 characters.");
       if (action === "save-script") {
         const { error: registrationError } = await audioDb()
           .from("lesson_mp3_catalog")
@@ -644,7 +660,7 @@ export async function audioManagerPost(request: Request) {
           .eq("id", id)
           .select("id")
           .single();
-        if (error) throw Error("Draft could not be saved. Check migration 0016.");
+        if (error) throw Error("Draft could not be saved. Check migration 0032.");
       } else if (cloud) {
         await rpc("lesson_mp3_vox_cloud_enqueue", {
           p_clip: id,

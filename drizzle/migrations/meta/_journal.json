@@ -225,6 +225,13 @@
       "when": 1796130946298,
       "tag": "0031_voxcpm2_cloud_audio",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796176207663,
+      "tag": "0032_expand_teaching_script_drafts",
+      "breakpoints": true
     }
   ]
 }

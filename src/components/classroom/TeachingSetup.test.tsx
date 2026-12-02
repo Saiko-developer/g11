@@ -147,9 +147,13 @@ it("edits the correct split clip inside its existing teacher checking topic", as
   fireEvent.click(clip.getByRole("button", { name: "Edit script" }));
   const editor = clip.getByRole("textbox", { name: /Part 2.*narration text/ });
   expect(editor).toHaveValue("Previously saved narration");
-  fireEvent.change(editor, { target: { value: "Revised split narration" } });
+  const extended = "Revised split narration. ".repeat(180).trim();
+  fireEvent.change(editor, { target: { value: "x".repeat(20_001) } });
+  expect(clip.getByRole("button", { name: "Save script" })).toBeDisabled();
+  fireEvent.change(editor, { target: { value: extended } });
+  expect(clip.getByRole("button", { name: "Save script" })).toBeEnabled();
   fireEvent.click(clip.getByRole("button", { name: "Save script" }));
-  await clip.findByText("Revised split narration");
+  await clip.findByText(extended);
   expect(clip.getByRole("status")).toHaveTextContent(/Audio Manager will use this draft/);
   const writes = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST");
   expect(writes).toHaveLength(1);
@@ -157,7 +161,7 @@ it("edits the correct split clip inside its existing teacher checking topic", as
   expect(JSON.parse(writes[0][1]!.body as string)).toEqual({
     action: "save-script",
     ids: ["split-clip"],
-    script: "Revised split narration",
+    script: extended,
     confirmed: true,
   });
 });
