@@ -227,3 +227,36 @@ it("lets an in-flight claim proceed when another device adds versions to its bat
     .toMatchObject({ state: "pending" });
   expect(mock.generate).toHaveBeenCalledTimes(1);
 });
+
+it("checkpoints long Cloud clips between requests and renders only the missing part next time", async () => {
+  vi.useFakeTimers();
+  let attempts = 1;
+  const original = mock.rpc.getMockImplementation()!;
+  mock.rpc.mockImplementation(async (name, args) => {
+    const result = await original(name, args);
+    return name === "lesson_mp3_vox_cloud_claim" ? [{ ...result[0], attempts }] : result;
+  });
+  const audio = new Map<string, Uint8Array>();
+  mock.stored.mockImplementation(async (path) => audio.get(path));
+  mock.upload.mockImplementation(async (path, bytes) => { audio.set(path, bytes); });
+  mock.generate
+    .mockRejectedValueOnce(new VoxCloudLengthError("too long"))
+    .mockImplementationOnce(async () => {
+      vi.setSystemTime(Date.now() + 91_000);
+      return syntheticWav();
+    })
+    .mockResolvedValueOnce(syntheticWav());
+
+  const background = { versions: ["version"] };
+  await expect(workOneVoxCloudJob(["clip"], background)).resolves.toEqual({ state: "continuing" });
+  expect(mock.generate).toHaveBeenCalledTimes(2);
+  expect([...audio.keys()]).toEqual([expect.stringMatching(/part-0-0\.wav$/)]);
+  expect(mock.rpc).toHaveBeenLastCalledWith("lesson_mp3_vox_cloud_requeue", {
+    p_version: "version", p_generate: true,
+  });
+
+  attempts++;
+  mock.splitRows.mockResolvedValue({ data: [{ detail: mock.event.mock.calls.find(([, kind]) => kind === "vox_cloud_split")?.[2] }] });
+  await expect(workOneVoxCloudJob(["clip"], background)).resolves.toMatchObject({ state: "pending" });
+  expect(mock.generate).toHaveBeenCalledTimes(3);
+});

@@ -3,6 +3,7 @@ import { audioDb, rpc } from "./store.server";
 import type { AudioJob } from "./types";
 import { voxCloudConfigured } from "./vox-cloud-profile.server";
 import {
+  VOX_CLOUD_CONTINUATION_PREFIX,
   VOX_CLOUD_RECOVERY_PREFIX,
   VOX_CLOUD_RETRY_PREFIX,
   workOneVoxCloudJob,
@@ -109,16 +110,17 @@ export async function workVoxCloudBackgroundBatch() {
     if ((job.state === "queued" && status === "queued") || job.state === "running") {
       clips.push(job.clip_id);
     } else if (job.state === "failed" || job.state === "interrupted") {
+      const continuation = failure?.startsWith(VOX_CLOUD_CONTINUATION_PREFIX);
       const retry = job.attempts < 3 && failure?.startsWith(VOX_CLOUD_RETRY_PREFIX);
       const recover =
         (job.state === "interrupted" || failure?.startsWith(VOX_CLOUD_RECOVERY_PREFIX)) &&
         job.attempts < 4;
-      if (!retry && !recover) continue;
+      if (!continuation && !retry && !recover) continue;
       try {
         if (
           await rpc<boolean>("lesson_mp3_vox_cloud_requeue", {
             p_version: job.version_id,
-            p_generate: Boolean(retry),
+            p_generate: Boolean(continuation || retry),
           })
         )
           clips.push(job.clip_id);

@@ -32,6 +32,8 @@ type CloudJob = AudioJob & { vox_cloud_settings: unknown; allow_generation: bool
 
 export const VOX_CLOUD_RETRY_PREFIX = "Automatic retry scheduled. ";
 export const VOX_CLOUD_RECOVERY_PREFIX = "Automatic saved-audio check scheduled. ";
+export const VOX_CLOUD_CONTINUATION_PREFIX = "Continuing from saved audio. ";
+const BACKGROUND_SLICE_MS = 90_000;
 
 export async function workOneVoxCloudJob(clips?: string[], background?: { versions: string[] }) {
   const [job] = await rpc<CloudJob[]>("lesson_mp3_vox_cloud_claim", { p_clips: clips ?? null });
@@ -150,6 +152,7 @@ export async function workOneVoxCloudJob(clips?: string[], background?: { versio
         share: 1 / parts.length,
       }));
       let completed = 0;
+      let savedNewPart = false;
       const subdivide = (part: RenderPart) => {
         const children = part.depth < 5 ? splitVoxCloudPart(part) : null;
         if (!children)
@@ -181,6 +184,19 @@ export async function workOneVoxCloudJob(clips?: string[], background?: { versio
         if (!bytes) {
           if (!job.allow_generation)
             throw Error("Stored audio is incomplete. Explicit Retry is required for new requests.");
+          if (background && savedNewPart && Date.now() - began >= BACKGROUND_SLICE_MS) {
+            // Stop between provider requests, after a new part was saved. The
+            // next claim can submit only the parts still missing from storage.
+            await step({
+              status: "failed",
+              error: VOX_CLOUD_CONTINUATION_PREFIX + "The next worker pass will render the remaining parts.",
+            });
+            await rpc("lesson_mp3_vox_cloud_requeue", {
+              p_version: job.version_id,
+              p_generate: true,
+            }).catch(() => undefined);
+            return { state: "continuing" };
+          }
           if (!reference && useSavedReference) {
             stage = "preparing the voice reference";
             const sample = await readVoxReference(useSavedReference);
@@ -261,6 +277,7 @@ export async function workOneVoxCloudJob(clips?: string[], background?: { versio
           stage = "saving a generated audio part";
           if (bytes[0] === 82 && bytes[1] === 73) await upload(storedPath, bytes, "audio/wav");
           else await upload(cachedMp3Path, bytes, "audio/mpeg");
+          savedNewPart = true;
         }
         intermediate.push(cachedMp3Path, storedPath);
         stage = "decoding a stored audio part";

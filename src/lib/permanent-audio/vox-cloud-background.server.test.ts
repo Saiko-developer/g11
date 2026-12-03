@@ -31,6 +31,7 @@ vi.mock("./store.server", () => {
 });
 vi.mock("./vox-cloud-worker.server", () => ({
   workOneVoxCloudJob: mock.work,
+  VOX_CLOUD_CONTINUATION_PREFIX: "Continuing from saved audio. ",
   VOX_CLOUD_RETRY_PREFIX: "Automatic retry scheduled. ",
   VOX_CLOUD_RECOVERY_PREFIX: "Automatic saved-audio check scheduled. ",
 }));
@@ -139,4 +140,13 @@ it("processes a queued sibling when an interrupted clip cannot be requeued", asy
   await expect(workVoxCloudBackgroundBatch()).resolves.toEqual({ state: "pending" });
   expect(mock.work).toHaveBeenCalledWith(["clip-1"], { versions });
   expect(mock.save).not.toHaveBeenCalled();
+});
+
+it("continues a checkpoint even after several successful worker passes", async () => {
+  mock.jobs.mockResolvedValue(success([job(0, "failed", "Continuing from saved audio. Waiting for a worker.", 6)]));
+  await workVoxCloudBackgroundBatch();
+  expect(mock.requeue).toHaveBeenCalledWith("lesson_mp3_vox_cloud_requeue", {
+    p_version: versions[0], p_generate: true,
+  });
+  expect(mock.work).toHaveBeenCalledWith(["clip-0"], { versions });
 });
