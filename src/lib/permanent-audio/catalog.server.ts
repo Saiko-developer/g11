@@ -30,6 +30,7 @@ export type AudioClip = {
   text: string;
   source: "walkthrough" | "classroom" | "grade12-grammar" | "supplemental";
   lessonTitle?: string;
+  teachingTitle?: string;
   part?: { clip: number; number: number; total: number };
   legacy_bucket?: string;
   legacy_path?: string;
@@ -82,7 +83,7 @@ export function audioCatalog(): Promise<AudioClip[]> {
     ])
       for (let cursor = 0; cursor < lessonClipCount(lesson); cursor++) {
         const item = await classroomAudioIdentity(lesson, cursor);
-        const { parts, originalCursor, partIndex } = stepAt(lesson, cursor);
+        const { segment, parts, originalCursor, partIndex } = stepAt(lesson, cursor);
         clips.push({
           id: `classroom-${item.hash}`,
           grade: lesson.grade,
@@ -95,6 +96,7 @@ export function audioCatalog(): Promise<AudioClip[]> {
           script_version: `${item.version}:${lesson.teachingRevision ?? "legacy"}`,
           text: item.text,
           source: "classroom",
+          teachingTitle: `${lesson.id}:${segment.id}`,
           ...(parts
             ? { part: { clip: originalCursor + 1, number: partIndex + 1, total: parts.length } }
             : {}),
@@ -152,6 +154,7 @@ export function supplementalClip(row: AudioCatalogRow): AudioClip[] {
     id, grade, unit, lesson_id, section, segment_id, segment_order, script_hash, script_version,
     text: row.authored_script,
     source: "supplemental",
+    teachingTitle: segment_id.startsWith("title:") ? segment_id.slice(6) : undefined,
     lessonTitle: "Supplemental narration",
     pilot: true,
   }];

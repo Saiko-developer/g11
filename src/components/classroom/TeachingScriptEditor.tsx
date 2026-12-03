@@ -10,6 +10,8 @@ type ScriptClip = {
   id: string;
   source: "classroom" | "walkthrough" | "grade12-grammar" | "supplemental";
   order: number;
+  displayLessonId?: string;
+  displayOrder?: number;
   lessonId?: string;
   lessonTitle?: string;
   parent?: string;
@@ -70,7 +72,7 @@ export function TeachingScriptEditor({
   const [error, setError] = useState("");
   const [mode, setMode] = useState<"add" | "remove" | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<string[]>([]);
   const [showRemoved, setShowRemoved] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newText, setNewText] = useState("");
@@ -138,10 +140,14 @@ export function TeachingScriptEditor({
   });
   for (const clip of [...clips].sort(
     (a, b) =>
-      (a.lessonId ?? a.source).localeCompare(b.lessonId ?? b.source) ||
-      (a.source === "supplemental" && b.source === "supplemental"
-        ? (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id)
-        : a.order - b.order),
+      (a.displayLessonId ?? a.lessonId ?? a.source).localeCompare(
+        b.displayLessonId ?? b.lessonId ?? b.source,
+        undefined,
+        { numeric: true },
+      ) ||
+      (a.displayOrder ?? a.order) - (b.displayOrder ?? b.order) ||
+      (a.createdAt ?? "").localeCompare(b.createdAt ?? "") ||
+      a.id.localeCompare(b.id),
   )) {
     if (used.has(clip.id)) continue;
     if (lesson?.existingAudio && clip.source === "grade12-grammar") continue;
@@ -181,10 +187,12 @@ export function TeachingScriptEditor({
 
   const removableIds = ({ rows }: ScriptGroup) =>
     rows.flatMap(({ clip }) => (clip && !clip.removed ? [clip.id] : []));
+  const selectedIds = groups.flatMap(removableIds).filter((id) => selected.has(id));
+  const confirmed = new Set(confirming);
   const completeSelections = groups
     .map(removableIds)
-    .filter((ids) => ids.length && ids.every((id) => selected.has(id)));
-  const individualCount = selected.size - completeSelections.flat().length;
+    .filter((ids) => ids.length && ids.every((id) => confirmed.has(id)));
+  const individualCount = confirming.length - completeSelections.flat().length;
 
   function loadScripts(reload = false) {
     if (reload) request.current = null;
@@ -222,7 +230,7 @@ export function TeachingScriptEditor({
       for (const id of ids) checked ? next.add(id) : next.delete(id);
       return next;
     });
-    setConfirming(false);
+    setConfirming([]);
   }
 
   async function changeClips(
@@ -246,7 +254,9 @@ export function TeachingScriptEditor({
         }),
       });
       const data = await response.json();
-      const updated = new Set<string>(data.updated ?? (response.ok ? ids : []));
+      const updated = new Set<string>(
+        ids?.filter((id) => Array.isArray(data.updated) && data.updated.includes(id)),
+      );
       if (updated.size) {
         setClips((current) =>
           current.map((clip) =>
@@ -258,7 +268,7 @@ export function TeachingScriptEditor({
       if (!response.ok || !data.ok)
         throw Error(data.error ?? "Could not update the selected clips.");
       setMode(null);
-      setConfirming(false);
+      setConfirming([]);
       setNotice(
         action === "add-script"
           ? "Clip added. Audio preparation is available in Audio Manager."
@@ -271,7 +281,7 @@ export function TeachingScriptEditor({
         await loadScripts(true);
       }
     } catch (err) {
-      setConfirming(false);
+      setConfirming([]);
       setError(err instanceof Error ? err.message : "Could not update the selected clips.");
     } finally {
       setBusy(false);
@@ -362,6 +372,9 @@ export function TeachingScriptEditor({
                 checked={selected.has(catalogClip.id)}
                 onChange={(event) => toggleSelection([catalogClip.id], event.target.checked)}
               />
+            )}
+            {catalogClip?.displayOrder !== undefined && (
+              <span className="text-xs text-muted-foreground">#{catalogClip.displayOrder}</span>
             )}
             {label}
             {removed && <span className="text-xs text-muted-foreground">Removed</span>}
@@ -523,10 +536,10 @@ export function TeachingScriptEditor({
           <Button
             type="button"
             variant="destructive"
-            disabled={locked || !selected.size}
-            onClick={() => setConfirming(true)}
+            disabled={locked || !selectedIds.length}
+            onClick={() => setConfirming([...new Set(selectedIds)])}
           >
-            Remove selected ({selected.size})
+            Remove selected ({selectedIds.length})
           </Button>
         )}
         {mode && (
@@ -536,7 +549,7 @@ export function TeachingScriptEditor({
             disabled={locked}
             onClick={() => {
               setMode(null);
-              setConfirming(false);
+              setConfirming([]);
               setSelected(new Set());
             }}
           >
@@ -594,19 +607,32 @@ export function TeachingScriptEditor({
           </Button>
         </div>
       )}
-      {confirming && selected.size > 0 && (
+      {confirming.length > 0 && (
         <div className="space-y-2 rounded-lg border border-destructive/30 p-3">
           <p>
             Remove {completeSelections.length} whole{" "}
             {completeSelections.length === 1 ? "title" : "titles"} and {individualCount} individual{" "}
-            {individualCount === 1 ? "clip" : "clips"}? {selected.size} clips total. Audio and
+            {individualCount === 1 ? "clip" : "clips"}? {confirming.length} clips total. Audio and
             version history will stay recoverable.
           </p>
+          <ul className="max-h-32 list-disc overflow-auto pl-5 text-sm">
+            {groups.flatMap(({ title, rows }) =>
+              rows.flatMap(({ clip, label }) =>
+                clip && confirmed.has(clip.id)
+                  ? [
+                      <li key={clip.id}>
+                        {title} · {label}
+                      </li>,
+                    ]
+                  : [],
+              ),
+            )}
+          </ul>
           <Button
             type="button"
             variant="destructive"
-            disabled={locked}
-            onClick={() => void changeClips("remove-script", [...selected])}
+            disabled={locked || confirming.some((id) => !selectedIds.includes(id))}
+            onClick={() => void changeClips("remove-script", confirming)}
           >
             Confirm removal
           </Button>

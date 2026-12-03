@@ -18,6 +18,7 @@ import {
 import { workOneVoxCloudJob } from "./vox-cloud-worker.server";
 import { importLessonMp3 } from "./import.server";
 import { inspectMp3 } from "./codec.server";
+import { clipDisplayPositions, type ClipDisplayPosition } from "./clip-order";
 import { zipStream } from "./zip.server";
 import { localAudioEnabled } from "./local-worker.server";
 import { workOneAudioJob } from "./worker.server";
@@ -58,7 +59,7 @@ export function archiveParts<T extends { bytes: number }>(
 export function lessonArchiveParts<
   T extends {
     bytes: number;
-    clip: { grade: number; unit: number; lesson_id: string; segment_order: number };
+    clip: { grade: number; unit: number; lesson_id: string; segment_order: number } & Partial<ClipDisplayPosition>;
   },
 >(items: T[], grade: number, unit?: number) {
   const selected = items
@@ -66,8 +67,10 @@ export function lessonArchiveParts<
     .sort(
       (a, b) =>
         a.clip.unit - b.clip.unit ||
-        a.clip.lesson_id.localeCompare(b.clip.lesson_id) ||
-        a.clip.segment_order - b.clip.segment_order,
+        (a.clip.displayLessonId ?? a.clip.lesson_id).localeCompare(
+          b.clip.displayLessonId ?? b.clip.lesson_id, undefined, { numeric: true },
+        ) ||
+        (a.clip.displayOrder ?? a.clip.segment_order) - (b.clip.displayOrder ?? b.clip.segment_order),
     );
   if (unit !== undefined) return archiveParts(selected, undefined, 200);
   return Array.from({ length: 12 }, (_, i) => i + 1).flatMap((number) =>
@@ -135,19 +138,21 @@ async function teachingScriptList(url: URL) {
   const saved = new Map(rows.map((row) => [row.id, row]));
   const authored = (await audioCatalog())
     .filter((clip) => clip.grade === grade && clip.unit === unit && clip.section === section);
-  const clips = [...authored, ...rows.flatMap(supplementalClip)]
-    .sort((a, b) => a.lesson_id.localeCompare(b.lesson_id) || a.segment_order - b.segment_order);
+  const clips = [...authored, ...rows.flatMap(supplementalClip)];
+  const positions = clipDisplayPositions(clips, new Map(rows.map((row) => [row.id, row.created_at])));
+  const byId = new Map(clips.map((clip) => [clip.id, clip]));
 
   return Response.json(
     {
-      clips: clips.map((clip) => {
-        const row = saved.get(clip.id);
+      clips: [...positions].map(([id, position]) => {
+        const clip = byId.get(id)!;
+        const row = saved.get(id);
         return {
           id: clip.id,
           source: clip.source,
           lessonId: clip.lesson_id,
-          parent: clip.source === "supplemental" && clip.segment_id.startsWith("title:")
-            ? clip.segment_id.slice(6) : undefined,
+          parent: clip.source === "supplemental" ? clip.teachingTitle : undefined,
+          ...position,
           createdAt: row?.created_at,
           order: clip.segment_order,
           part: clip.part,
@@ -206,6 +211,9 @@ export async function audioManagerGet(request: Request) {
       await rpc("lesson_mp3_local_expire");
     const catalog = await rows<AudioCatalogRow>("lesson_mp3_catalog"),
       versions = await rows<AudioVersion>("lesson_mp3_versions");
+    const manifest = await audioCatalog();
+    const current = new Map([...manifest, ...catalog.flatMap(supplementalClip)].map((c) => [c.id, c]));
+    const positions = clipDisplayPositions([...current.values()], new Map(catalog.map((row) => [row.id, row.created_at])));
     const ready = catalog
       .filter((clip) => !clip.removed_from_lesson)
       .flatMap((clip) => {
@@ -217,7 +225,7 @@ export async function audioManagerGet(request: Request) {
             v.script_hash === clip.script_hash &&
             v.storage_path,
         );
-        return v ? [{ ...v, clip }] : [];
+        return v ? [{ ...v, clip: { ...clip, ...positions.get(clip.id) } }] : [];
       });
     const grade = Number(url.searchParams.get("grade"));
     const rawUnit = url.searchParams.get("unit");
@@ -291,8 +299,6 @@ export async function audioManagerGet(request: Request) {
         },
       });
     }
-    const manifest = await audioCatalog();
-    const current = new Map([...manifest, ...catalog.flatMap(supplementalClip)].map((c) => [c.id, c]));
     const [{ data: legacy }, { data: classroom }, { data: prepared }] = await Promise.all([
       audioDb().from("grade11_grammar_audio").select("hash,status"),
       audioDb().from("classroom_audio").select("hash,state"),
@@ -334,6 +340,7 @@ export async function audioManagerGet(request: Request) {
             ? [
                 {
                   ...c,
+                  ...positions.get(c.id),
                   script: authored.text,
                   pilot: authored.pilot,
                   source: authored.source,
@@ -794,14 +801,13 @@ export async function audioManagerPost(request: Request) {
       for (let offset = 0; offset < requested.length; offset += 40) {
         const batch = requested.slice(offset, offset + 40);
         const change = audioDb().from("lesson_mp3_catalog").update({ removed_from_lesson: removed });
-        const { error } = batch.length === 1
-          ? await change.eq("id", batch[0]).select("id").single()
-          : await change.in("id", batch);
-        if (error) return Response.json({
+        const { data, error } = await change.in("id", batch).select("id");
+        const matched = new Set((data ?? []).map((row) => row.id));
+        updated.push(...batch.filter((id) => matched.has(id)));
+        if (error || batch.some((id) => !matched.has(id))) return Response.json({
           error: "Could not update all selected clips. Review your remaining selection and retry.",
           updated,
         }, { status: 503 });
-        updated.push(...batch);
       }
       return Response.json({ ok: true, action, updated });
     }

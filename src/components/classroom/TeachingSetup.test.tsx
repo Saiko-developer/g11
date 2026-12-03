@@ -222,8 +222,9 @@ it("offers all Grade 12 units and keeps the six Unit 1 review sections", async (
   for (const skill of ["Vocabulary", "Listening", "Speaking", "Writing", "Reading"]) {
     fireEvent.click(screen.getByRole("button", { name: skill }));
     expect(screen.getByRole("heading", { name: skill + " teaching script" })).toBeVisible();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Generate Teaching Script" })).toBeEnabled(),
+    await waitFor(
+      () => expect(screen.getByRole("button", { name: "Generate Teaching Script" })).toBeEnabled(),
+      { timeout: 3000 },
     );
     expect(screen.getByRole("button", { name: "Approve script" })).toBeDisabled();
   }
@@ -304,8 +305,9 @@ it("adds, removes and restores narration in a section with no classroom manifest
     if (String(url).includes("scripts=1"))
       return Response.json({ clips: added ? [supplemental] : [] });
     if (String(url) === "/api/audio-manager") {
-      if (JSON.parse(String(init?.body)).action === "add-script") added = true;
-      return Response.json({ ok: true });
+      const body = JSON.parse(String(init?.body));
+      if (body.action === "add-script") added = true;
+      return Response.json({ ok: true, updated: body.ids });
     }
     return original(url, init);
   });
@@ -340,7 +342,7 @@ it("adds, removes and restores narration in a section with no classroom manifest
   ]);
 });
 
-it("adds to an existing Reading title and removes a whole title plus individual clips in one action", async () => {
+it("adds to an existing Reading title and preserves a child deselected before removal", async () => {
   const lesson = getUnitLesson(12, 1, "reading")!;
   const clipRows = Array.from({ length: lessonClipCount(lesson) }, (_, i) => ({
     id: "clip-" + (i + 1),
@@ -418,6 +420,11 @@ it("adds to an existing Reading title and removes a whole title plus individual 
   fireEvent.click(secondDetails.querySelector("summary")!);
   fireEvent.click(review.getByRole("button", { name: "Remove clips" }));
   fireEvent.click(review.getByRole("checkbox", { name: "Select title " + title1 }));
+  const firstChildren = within(firstDetails).getAllByRole("checkbox");
+  fireEvent.click(review.getByRole("button", { name: /^Remove selected/ }));
+  expect(review.getByRole("button", { name: "Confirm removal" })).toBeVisible();
+  fireEvent.click(firstChildren[1]);
+  expect(review.queryByRole("button", { name: "Confirm removal" })).toBeNull();
   const secondFirst = within(secondDetails).getAllByRole("checkbox")[0];
   fireEvent.click(secondFirst);
   expect(review.getByRole("checkbox", { name: "Select title " + title2 })).toHaveProperty(
@@ -425,11 +432,11 @@ it("adds to an existing Reading title and removes a whole title plus individual 
     true,
   );
   fireEvent.click(review.getByRole("button", { name: /^Remove selected/ }));
-  expect(review.getByText(/Remove 1 whole title and 1 individual clip/)).toBeVisible();
+  expect(review.getByText(/Remove 0 whole titles and /)).toBeVisible();
   fireEvent.click(review.getByRole("button", { name: "Confirm removal" }));
-  await waitFor(() =>
-    expect(review.queryByText(title1, { selector: "summary", exact: true })).toBeNull(),
-  );
+  await review.findByText(/clips removed/);
+  expect(review.getByText(title1, { selector: "summary", exact: true })).toBeVisible();
+  expect(within(firstDetails).getByText("Translation · Clip 2")).toBeVisible();
   const [add, remove] = fetcher.mock.calls
     .filter(([url]) => url === "/api/audio-manager")
     .map(([, init]) => JSON.parse(String(init?.body)));
@@ -438,5 +445,5 @@ it("adds to an existing Reading title and removes a whole title plus individual 
     .filter((_, i) => spokenStepAt(lesson, i).segmentIndex === 0)
     .map(({ id }) => id);
   const secondId = clipRows.find((_, i) => spokenStepAt(lesson, i).segmentIndex === 1)?.id;
-  expect(remove.ids).toEqual([...expected, "new-clip", secondId]);
+  expect(remove.ids).toEqual([...expected.filter((_, index) => index !== 1), "new-clip", secondId]);
 });

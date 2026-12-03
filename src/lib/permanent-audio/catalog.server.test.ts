@@ -44,3 +44,31 @@ it("registers every authored Grade 12 grammar unit and exposes the right editabl
     expect(canEditAudioScript(clip)).toBe(!(clip.grade === 12 && clip.unit === 1 && clip.source === "classroom"));
   }
 });
+
+it("places supplemental narration after the right title in the real Reading sequence", async () => {
+  const { clipDisplayPositions } = await import("./clip-order");
+  const { supplementalClip } = await import("./catalog.server");
+  const authored = (await audioCatalog()).filter((clip) => clip.lesson_id === "g12-u1-reading");
+  const starter = authored[0];
+  const firstTitle = authored.filter((clip) => clip.teachingTitle === starter.teachingTitle);
+  const following = authored[firstTitle.length];
+  const added = ["teaching-extra-newer", "teaching-extra-older"].flatMap((id) =>
+    supplementalClip({
+      id, grade: 12, unit: 1, section: "reading",
+      lesson_id: "g12-u1-reading-supplemental",
+      segment_order: 1, segment_id: "title:" + starter.teachingTitle,
+      script_hash: id, script_version: "supplemental-v1", authored_script: id, approved_version: null,
+    }),
+  );
+  const positions = clipDisplayPositions([...added, ...authored.slice().reverse()], new Map([
+    ["teaching-extra-older", "2026-12-01T00:00:00Z"],
+    ["teaching-extra-newer", "2026-12-02T00:00:00Z"],
+  ]));
+  expect([...positions.keys()].slice(0, firstTitle.length + 3)).toEqual([
+    ...firstTitle.map((clip) => clip.id), "teaching-extra-older", "teaching-extra-newer", following.id,
+  ]);
+  expect(positions.get(added[0].id)).toEqual({
+    displayLessonId: starter.lesson_id,
+    displayOrder: firstTitle.length + 2,
+  });
+});

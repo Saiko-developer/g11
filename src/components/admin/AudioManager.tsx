@@ -15,7 +15,8 @@ import {
   type AudioCatalogRow,
   type AudioVersion,
 } from "@/lib/permanent-audio/types";
-type Clip = AudioCatalogRow & {
+import type { ClipDisplayPosition } from "@/lib/permanent-audio/clip-order";
+type Clip = AudioCatalogRow & Partial<ClipDisplayPosition> & {
   script: string;
   source: string;
   lessonTitle?: string;
@@ -210,7 +211,9 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           (!grade || c.grade === Number(grade)) &&
           (!unit || c.unit === Number(unit)) &&
           (!section ||
-            (section === "classroom" ? c.source === "classroom" : c.section === section)),
+            (section === "classroom"
+              ? c.source === "classroom" || Boolean(c.displayLessonId && c.displayLessonId !== c.lesson_id)
+              : c.section === section)),
       ) ?? [],
     [data, grade, unit, section],
   );
@@ -221,13 +224,17 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           c.lessonTitle ?? (c.source === "walkthrough" ? "Textbook walkthrough" : "AI classroom");
         const prefix = !grade || !unit ? `Grade ${c.grade} · Unit ${c.unit} · ` : "";
         const skill = !section || section === "classroom" ? `${c.section} · ` : "";
-        return [c.lesson_id, { value: c.lesson_id, label: prefix + skill + kind }] as const;
+        const id = c.displayLessonId ?? c.lesson_id;
+        const label = prefix + skill + (id === c.lesson_id ? kind : "AI classroom");
+        return [id, { value: id, label }] as const;
       }),
     ).values(),
   ].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
   const activeLesson = lessonOptions.some((option) => option.value === lesson) ? lesson : "";
   const filtered = useMemo(
-    () => (activeLesson ? scopedClips.filter((c) => c.lesson_id === activeLesson) : scopedClips),
+    () => activeLesson
+      ? scopedClips.filter((c) => (c.displayLessonId ?? c.lesson_id) === activeLesson)
+      : scopedClips,
     [activeLesson, scopedClips],
   );
   const visible = filtered
@@ -236,8 +243,10 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       (a, b) =>
         a.grade - b.grade ||
         a.unit - b.unit ||
-        a.lesson_id.localeCompare(b.lesson_id) ||
-        a.segment_order - b.segment_order ||
+        (a.displayLessonId ?? a.lesson_id).localeCompare(
+          b.displayLessonId ?? b.lesson_id, undefined, { numeric: true },
+        ) ||
+        (a.displayOrder ?? a.segment_order) - (b.displayOrder ?? b.segment_order) ||
         a.id.localeCompare(b.id),
     );
   const pageIndex = Math.min(page, Math.max(0, Math.ceil(visible.length / 10) - 1));
@@ -334,7 +343,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
                 : "Combining saved audio parts";
         }
         progress.workDone += reported / 100;
-        currentClip ??= `Grade ${clip.grade} · Unit ${clip.unit} · Clip ${clip.segment_order}${reported ? ` · ${reported}%` : ""}`;
+        currentClip ??= `Grade ${clip.grade} · Unit ${clip.unit} · Clip ${clip.displayOrder ?? clip.segment_order}${reported ? ` · ${reported}%` : ""}`;
         break;
       case "failed":
       case "interrupted":
@@ -1107,7 +1116,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
                         : select(clip.id)
                     }
                   />
-                  {clip.lesson_id} · {clip.segment_order}
+                  {clip.displayLessonId ?? clip.lesson_id} · {clip.displayOrder ?? clip.segment_order}
                   {clip.part &&
                     ` · Original clip ${clip.part.clip}, part ${clip.part.number}/${clip.part.total}`}
                 </label>

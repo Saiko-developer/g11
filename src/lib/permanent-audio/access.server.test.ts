@@ -68,7 +68,7 @@ vi.mock("./store.server", () => ({
           : table === "lesson_mp3_versions"
             ? { in: () => ({ eq: () => mocks.queueVersions(data) }) }
             : {
-                in: (_column: string, ids: string[]) => mocks.updateSelection(ids, data),
+                in: (_column: string, ids: string[]) => ({ select: () => mocks.updateSelection(ids, data) }),
                 eq: (_column: string, id: string) => ({
                   select: () => ({ single: () => mocks.save(id, data) }),
                 }),
@@ -426,14 +426,14 @@ it("adds a supplemental teaching clip without queueing audio and rejects non-adm
 it("removes and restores a canonical classroom clip without changing audio or script records", async () => {
   mocks.auth.mockResolvedValue({ userId: "admin" });
   mocks.admin.mockResolvedValue(true);
-  mocks.save.mockResolvedValue({ error: null });
+  mocks.updateSelection.mockImplementation(async (ids: string[]) => ({ data: ids.map((id) => ({ id })) }));
   const clip = (await audioCatalog()).find((clip) => clip.source === "classroom" && clip.grade === 10)!;
   for (const action of ["remove-script", "restore-script"]) {
     const response = await audioManagerPost(new Request("https://app/api/audio-manager", {
       method: "POST", body: JSON.stringify({ action, confirmed: true, ids: [clip.id] }),
     }));
     expect(response.status).toBe(200);
-    expect(mocks.save).toHaveBeenLastCalledWith(clip.id, { removed_from_lesson: action === "remove-script" });
+    expect(mocks.updateSelection).toHaveBeenLastCalledWith([clip.id], { removed_from_lesson: action === "remove-script" });
   }
   expect(mocks.deleteAudioVersion).not.toHaveBeenCalled();
 });
@@ -502,7 +502,7 @@ it("validates all selected clips before bulk removal and updates only the visibi
   const ids = clips.slice(0, 4).map((clip) => clip.id);
   mocks.auth.mockResolvedValue({ userId: "admin" });
   mocks.admin.mockResolvedValue(true);
-  mocks.updateSelection.mockResolvedValue({ error: null });
+  mocks.updateSelection.mockImplementation(async (ids: string[]) => ({ data: ids.map((id) => ({ id })) }));
   const submit = (ids: string[]) => audioManagerPost(new Request("https://app/api/audio-manager", {
     method: "POST",
     body: JSON.stringify({ action: "remove-script", confirmed: true,
@@ -515,4 +515,16 @@ it("validates all selected clips before bulk removal and updates only the visibi
   expect(await response.json()).toMatchObject({ updated: ids });
   expect(mocks.updateSelection).toHaveBeenCalledExactlyOnceWith(ids, { removed_from_lesson: true });
   expect(mocks.deleteAudioVersion).not.toHaveBeenCalled();
+});
+
+it("reports only rows the database actually returned for a removal batch", async () => {
+  const ids = (await audioCatalog()).filter((clip) => clip.lesson_id === "g12-u1-reading").slice(0, 3)
+    .map((clip) => clip.id);
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  mocks.updateSelection.mockResolvedValue({ data: [{ id: ids[0] }, { id: ids[2] }] });
+  const response = await post({ action: "remove-script", ids: ids.slice(0, 2), confirmed: true });
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ updated: [ids[0]] });
+  expect(mocks.updateSelection).toHaveBeenCalledWith(ids.slice(0, 2), { removed_from_lesson: true });
 });
