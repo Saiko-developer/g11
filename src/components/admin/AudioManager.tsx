@@ -86,7 +86,6 @@ function currentAudio(clip: Clip) {
   );
 }
 function state(c: Clip) {
-  if (c.removed_from_lesson) return "removed";
   const latest = c.versions[0];
   if (!latest?.audio_deleted_at) {
     if (expiredCloudJob(c)) return "failed";
@@ -204,9 +203,13 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
     },
     [preview],
   );
+  const activeClips = useMemo(
+    () => data?.clips.filter((clip) => !clip.removed_from_lesson) ?? [],
+    [data],
+  );
   const scopedClips = useMemo(
     () =>
-      data?.clips.filter(
+      activeClips.filter(
         (c) =>
           (!grade || c.grade === Number(grade)) &&
           (!unit || c.unit === Number(unit)) &&
@@ -214,8 +217,8 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
             (section === "classroom"
               ? c.source === "classroom" || Boolean(c.displayLessonId && c.displayLessonId !== c.lesson_id)
               : c.section === section)),
-      ) ?? [],
-    [data, grade, unit, section],
+      ),
+    [activeClips, grade, unit, section],
   );
   const lessonOptions = [
     ...new Map(
@@ -281,7 +284,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
   const localJobs = filtered.flatMap((c) => c.jobs.filter((j) => routeToMac(c, j)));
   const localQueued = localJobs.filter((j) => j.state === "queued").length;
   const macQueueScope = data?.macQueueScope;
-  const macRunningClip = data?.clips.find((clip) =>
+  const macRunningClip = activeClips.find((clip) =>
     clip.jobs.some((job) => job.state === "running" && routeToMac(clip, job)),
   );
   const localRunning = macRunningClip?.jobs.find(
@@ -645,8 +648,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       )}
       {data && (
         <p className="text-xs text-muted-foreground">
-          Registered current clips: {data.clips.length} / {data.requiredInRepository} fixed-script
-          clips in the repository. Register the catalog before generating.
+          Registered clips: {activeClips.length} / {data.requiredInRepository} active catalog clips. Register the catalog before generating.
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -694,7 +696,6 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
             "rejected",
             "failed",
             "deleted",
-            "removed",
           ].map((s) => ({
             value: s,
             label: s === "pending" ? "Pending review" : s === "deleted" ? "Deleted audio" : s,
@@ -1121,11 +1122,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
                     ` · Original clip ${clip.part.clip}, part ${clip.part.number}/${clip.part.total}`}
                 </label>
                 <span className="rounded-full bg-primary/5 px-3 py-1 text-xs">
-                  {clip.removed_from_lesson
-                    ? "Removed from lesson"
-                    : state(clip) === "missing" && deleted
-                      ? "Audio deleted"
-                      : state(clip)}
+                  {state(clip) === "missing" && deleted ? "Audio deleted" : state(clip)}
                   {providerLabel && active
                     ? " · " + providerLabel
                     : !clip.pilot && latest?.provider !== "manual_upload"
@@ -1167,22 +1164,20 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
                     Edit script
                   </Button>
                 )}
-                {(clip.removed_from_lesson || (clip.pilot && clip.source === "walkthrough")) && (
+                {clip.pilot && clip.source === "walkthrough" && (
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={busy}
                     onClick={() =>
                       void run(
-                        clip.removed_from_lesson ? "restore-script" : "remove-script",
+                        "remove-script",
                         [clip.id],
-                        clip.removed_from_lesson
-                          ? "Restore this narration in the lesson?"
-                          : "Skip this narration in the student lesson? The file and history are kept.",
+                        "Skip this narration in the student lesson? The file and history are kept.",
                       )
                     }
                   >
-                    {clip.removed_from_lesson ? "Restore to lesson" : "Remove from lesson"}
+                    Remove from lesson
                   </Button>
                 )}
                 {editing === clip.id && (

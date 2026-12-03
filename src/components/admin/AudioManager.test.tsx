@@ -675,3 +675,35 @@ it("offers separate actions for a published MP3 and a replacement awaiting revie
   expect(screen.getByRole("button", { name: "Delete generated audio" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
 });
+
+it("hides removed narration from every view and shows it again after restoration", async () => {
+  let removed = true;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({
+      ...data,
+      requiredInRepository: 2,
+      clips: [
+        ...data.clips,
+        {
+          ...data.clips[0],
+          id: "retired",
+          segment_order: 2,
+          removed_from_lesson: removed,
+          versions: [{ id: "retired-version", status: "pending" }],
+        },
+      ],
+    }),
+  );
+
+  render(<AudioManager />);
+  fireEvent.click(await screen.findByRole("button", { name: "All (1)" }));
+  expect(screen.getByText("g11-u1-grammar-walkthrough · 1")).toBeVisible();
+  expect(screen.queryByText("g11-u1-grammar-walkthrough · 2")).toBeNull();
+  expect(screen.queryByRole("option", { name: "removed" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Restore to lesson" })).toBeNull();
+
+  removed = false;
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  expect(await screen.findByRole("button", { name: "All (2)" })).toBeVisible();
+  expect(screen.getByText("g11-u1-grammar-walkthrough · 2")).toBeVisible();
+});

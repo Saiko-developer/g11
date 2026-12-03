@@ -214,19 +214,18 @@ export async function audioManagerGet(request: Request) {
     const manifest = await audioCatalog();
     const current = new Map([...manifest, ...catalog.flatMap(supplementalClip)].map((c) => [c.id, c]));
     const positions = clipDisplayPositions([...current.values()], new Map(catalog.map((row) => [row.id, row.created_at])));
-    const ready = catalog
-      .filter((clip) => !clip.removed_from_lesson)
-      .flatMap((clip) => {
-        const v = versions.find(
-          (v) =>
-            v.id === clip.approved_version &&
-            v.status === "approved" &&
-            !v.audio_deleted_at &&
-            v.script_hash === clip.script_hash &&
-            v.storage_path,
-        );
-        return v ? [{ ...v, clip: { ...clip, ...positions.get(clip.id) } }] : [];
-      });
+    const activeCatalog = catalog.filter((clip) => !clip.removed_from_lesson);
+    const ready = activeCatalog.flatMap((clip) => {
+      const v = versions.find(
+        (v) =>
+          v.id === clip.approved_version &&
+          v.status === "approved" &&
+          !v.audio_deleted_at &&
+          v.script_hash === clip.script_hash &&
+          v.storage_path,
+      );
+      return v ? [{ ...v, clip: { ...clip, ...positions.get(clip.id) } }] : [];
+    });
     const grade = Number(url.searchParams.get("grade"));
     const rawUnit = url.searchParams.get("unit");
     const unit = rawUnit === null ? undefined : Number(rawUnit);
@@ -334,7 +333,7 @@ export async function audioManagerGet(request: Request) {
         : null;
     return Response.json(
       {
-        clips: catalog.flatMap((c) => {
+        clips: activeCatalog.flatMap((c) => {
           const authored = current.get(c.id);
           return authored
             ? [
@@ -368,7 +367,9 @@ export async function audioManagerGet(request: Request) {
           : undefined,
         audioDeletionAvailable:
           versions.length === 0 || Object.hasOwn(versions[0], "audio_deleted_at"),
-        requiredInRepository: manifest.length,
+        requiredInRepository: current.size - catalog.filter(
+          (clip) => clip.removed_from_lesson && current.has(clip.id),
+        ).length,
         stats: monitoring,
         control: {
           blocked_until: controls.data?.blocked_until ?? null,
