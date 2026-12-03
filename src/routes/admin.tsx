@@ -28,8 +28,10 @@ import { AdminGrade11Audio } from "@/components/admin/AdminGrade11Audio";
 import { AdminSupportInbox, AdminAnnouncements } from "@/components/Support";
 
 export const Route = createFileRoute("/admin")({
-  validateSearch: (search: Record<string, unknown>): { panel?: "teaching" | "audio"; teachingSkill?: GeneratedTeachingSkill } => ({
+  validateSearch: (search: Record<string, unknown>): { panel?: "teaching" | "audio"; teachingSkill?: GeneratedTeachingSkill; teachingUnit?: number } => ({
     panel: search.panel === "teaching" || search.panel === "audio" ? search.panel : undefined,
+    teachingUnit: Number.isInteger(Number(search.teachingUnit)) && Number(search.teachingUnit) >= 1 && Number(search.teachingUnit) <= 12
+      ? Number(search.teachingUnit) : undefined,
     teachingSkill: search.panel === "audio" && typeof search.teachingSkill === "string" &&
       canGenerateTeachingScript(12, 1, search.teachingSkill) ? search.teachingSkill : undefined,
   }),
@@ -51,7 +53,7 @@ export const Route = createFileRoute("/admin")({
 
 function AdminPage() {
   const { access, session, signOut, ready } = useAuth();
-  const { panel, teachingSkill } = Route.useSearch();
+  const { panel, teachingSkill, teachingUnit } = Route.useSearch();
   if (!ready || (session && !access))
     return (
       <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
@@ -75,7 +77,7 @@ function AdminPage() {
     );
   }
   return (
-    <Dashboard key={panel + ":" + teachingSkill} myId={session.user.id} onSignOut={signOut} initialSection={panel} teachingSkill={teachingSkill} />
+    <Dashboard key={panel + ":" + teachingSkill + ":" + teachingUnit} myId={session.user.id} onSignOut={signOut} initialSection={panel} teachingSkill={teachingSkill} teachingUnit={teachingUnit} />
   );
 }
 
@@ -84,11 +86,13 @@ function Dashboard({
   onSignOut,
   initialSection,
   teachingSkill,
+  teachingUnit,
 }: {
   myId: string;
   onSignOut: () => void;
   initialSection?: "teaching" | "audio";
   teachingSkill?: GeneratedTeachingSkill;
+  teachingUnit?: number;
 }) {
   const qc = useQueryClient();
   const list = useServerFn(listStudents);
@@ -162,7 +166,7 @@ function Dashboard({
       onAction={onAction}
       panels={{
         teaching: <TeachingSetup />,
-        audio: <AudioManager teachingSkill={teachingSkill} />,
+        audio: <AudioManager teachingSkill={teachingSkill} teachingUnit={teachingUnit} />,
         ai: (
           <div className="space-y-4">
             <AdminAiStatus />

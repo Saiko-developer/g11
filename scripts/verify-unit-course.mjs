@@ -199,6 +199,98 @@ try {
   console.log(
     "Grade 10 and Grade 12 Unit 1 SQL checks passed: all six sections same day, full-progress gate, publication gate, practice gate, idempotent homework, RLS and server-only writes.",
   );
+  // Exercise the classroom expansion against the same Unit 1 data and grants.
+  await db.exec(`RESET ROLE;
+    CREATE TABLE public.lesson_mp3_catalog (
+      id text PRIMARY KEY, lesson_id text, grade int, unit int, section text, segment_id text,
+      segment_order int, removed_from_lesson boolean DEFAULT false, approved_version uuid,
+      script_hash text, script_version text, script_draft text
+    );
+    CREATE TABLE public.lesson_mp3_versions (
+      id uuid PRIMARY KEY, clip_id text, script_hash text, script_text text, status text,
+      storage_path text, audio_deleted_at timestamptz, bytes bigint, duration float, last_error text, updated_at timestamptz
+    );
+    CREATE TABLE public.lesson_mp3_control (
+      id int PRIMARY KEY, lease_until timestamptz, blocked_until timestamptz, next_request_at timestamptz
+    );
+    CREATE TABLE public.lesson_mp3_jobs (
+      id int PRIMARY KEY, version_id uuid, clip_id text, engine text, state text,
+      lease_until timestamptz, updated_at timestamptz, created_at timestamptz, attempts int, token uuid
+    );
+    GRANT ALL ON public.lesson_mp3_catalog, public.lesson_mp3_versions TO service_role;
+  `);
+  for (const file of [
+    "0036_teaching_script_review",
+    "0038_teaching_clip_controls",
+    "0040_grade12_classroom_units",
+  ])
+    await db.exec(await readFile(`drizzle/migrations/${file}.sql`, "utf8"));
+  await db.exec("SET ROLE service_role");
+  const unit12 = (skill, practice = true) =>
+    db
+      .query(
+        "SELECT public.save_grade12_unit_section($1,12,$2,'g12-u12-teaching-v1',repeat('d',64),'{}',$3,true,1) AS result",
+        [alice, skill, practice],
+      )
+      .then(({ rows }) => rows[0].result);
+  assert.equal((await unit12("reading")).reason, "teacher_review_required");
+  const draft = "00000000-0000-4000-8000-000000000012";
+  const recording = "00000000-0000-4000-8000-000000000013";
+  await db.query(
+    "INSERT INTO classroom_script_drafts(lesson_id,revision,narration,reviewed_revision,reviewed_narration,reviewed_by,reviewed_at,saved_by) VALUES('g12-u12-reading',$1,'[\"Published reading\"]',$1,'[\"Published reading\"]',$2,now(),$2)",
+    [draft, alice],
+  );
+  await db.exec(
+    "INSERT INTO lesson_mp3_catalog(id,lesson_id,grade,unit,segment_order,script_hash) VALUES('u12-clip','g12-u12-reading',12,12,1,'test')",
+  );
+  const sync = (publish) =>
+    db
+      .query(
+        "SELECT public.classroom_teaching_audio('g12-u12-reading',$1,'g12-u12-teaching-v1',repeat('d',64),$2::jsonb,$3) AS result",
+        [draft, JSON.stringify([{ id: "u12-clip", original: "Published reading" }]), publish],
+      )
+      .then(({ rows }) => rows[0].result);
+  assert.deepEqual(await sync(false), { ok: true });
+  assert.deepEqual(await sync(true), { reason: "audio_required", missing: 1 });
+  await db.query(
+    "INSERT INTO lesson_mp3_versions(id,clip_id,script_hash,status,storage_path,bytes,duration) VALUES($1,'u12-clip','test','approved','u12.mp3',20,1)",
+    [recording],
+  );
+  await db.query("UPDATE lesson_mp3_catalog SET approved_version=$1 WHERE id='u12-clip'", [
+    recording,
+  ]);
+  assert.deepEqual(await sync(true), { ok: true });
+  for (const skill of skills) {
+    if (skill !== "reading")
+      await db.query(
+        "INSERT INTO classroom_publications(lesson_id,version,content_hash,reviewed_by,narration) VALUES($1,'g12-u12-teaching-v1',repeat('d',64),$2,'[\"Reviewed\"]')",
+        [`g12-u12-${skill}`, alice],
+      );
+    assert.equal((await unit12(skill)).reason, "section_incomplete");
+    const state = (
+      await db.query(
+        "SELECT save_classroom_progress($1,$2,'g12-u12-teaching-v1',0,0,'{0}',0,1) AS result",
+        [alice, `g12-u12-${skill}`],
+      )
+    ).rows[0].result;
+    assert.equal(state.ok, true);
+    if (skill === "speaking" || skill === "listening")
+      assert.equal((await unit12(skill, false)).reason, "practice_required");
+    assert.equal((await unit12(skill)).ok, true);
+  }
+  assert.deepEqual(
+    (await db.query("SELECT unit,course_version FROM unit_homework WHERE grade=12 ORDER BY unit"))
+      .rows,
+    [
+      { unit: 1, course_version: "g12-u1-course-v1" },
+      { unit: 12, course_version: "g12-u12-course-v1" },
+    ],
+  );
+  await db.exec("RESET ROLE; SET ROLE authenticated");
+  await assert.rejects(() => unit12("reading"), /permission denied/);
+  console.log(
+    "0040 passed: existing Unit 1 survives, Unit 12 publication pins approved audio, progress and homework stay unit-specific, and students cannot call write RPCs.",
+  );
 } finally {
   await db.close();
 }

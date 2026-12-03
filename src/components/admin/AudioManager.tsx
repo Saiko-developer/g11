@@ -106,13 +106,13 @@ async function requestJson(path: string, init?: RequestInit) {
   if (!response.ok) throw Error(data.error ?? "Audio operation failed");
   return data;
 }
-export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeachingSkill } = {}) {
+export function AudioManager({ teachingSkill, teachingUnit = 1 }: { teachingSkill?: GeneratedTeachingSkill; teachingUnit?: number } = {}) {
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [grade, setGrade] = useState(teachingSkill ? "12" : "11"),
-    [unit, setUnit] = useState("1"),
-    [lesson, setLesson] = useState(teachingSkill ? `g12-u1-${teachingSkill}` : "g11-u1-grammar-walkthrough"),
+    [unit, setUnit] = useState(teachingSkill ? String(teachingUnit) : "1"),
+    [lesson, setLesson] = useState(teachingSkill ? `g12-u${teachingUnit}-${teachingSkill}` : "g11-u1-grammar-walkthrough"),
     [section, setSection] = useState(teachingSkill ?? "grammar"),
     [status, setStatus] = useState(teachingSkill ? "" : "pending"),
     [selected, setSelected] = useState<string[]>([]),

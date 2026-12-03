@@ -50,7 +50,7 @@ function error(message: string, status: number) {
 const draftFields = "revision,narration,reviewed_revision,reviewed_by,prepared_revision";
 const changed = () => error("This draft changed. Reload it before continuing.", 409);
 const unavailable = () =>
-  error("Teaching script storage is unavailable. Check migrations 0035 and 0036.", 503);
+  error("Teaching script storage is unavailable. Check the Grade 12 classroom migrations, including 0040 for units 2 through 12.", 503);
 const fingerprint = (lesson: ReadingLesson, narration: string[]) =>
   createHash("sha256")
     .update(JSON.stringify([lesson, narration]))
@@ -109,7 +109,7 @@ export async function teachingScriptRequest(request: Request) {
         return error("Invalid narration clip selection.", 400);
       try {
         const { generateTeachingClips } = await import("./teaching-script-generation.server");
-        const result = await generateTeachingClips(skill.data, narration, indexes, request.signal);
+        const result = await generateTeachingClips(skill.data, narration, indexes, request.signal, unit);
         if (result.reason === "missing_gemini")
           return error("The existing GEMINI_API_KEY is required.", 503);
         if (result.reason === "invalid_output")

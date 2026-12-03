@@ -126,3 +126,26 @@ it("skips a removed clip for prefetch and playback, including an already pinned 
   expect(mocks.version).not.toHaveBeenCalled();
   expect(mocks.stored).not.toHaveBeenCalled();
 });
+
+it("uses the corrected Unit 3 Grammar recording from its approved catalog row", async () => {
+  const { getUnitLesson } = await import("./unit-course");
+  const { grade12GrammarApprovedRouting: routes } = await import("@/lib/permanent-audio/grade12-grammar-approved-routing");
+  const lesson = getUnitLesson(12, 3, "grammar")!;
+  const cursor = lesson.existingAudio!.findIndex(({ lessonId, index }) =>
+    lessonId === "grade12-unit3-participle" && index === 0,
+  );
+  expect(cursor).toBeGreaterThanOrEqual(0);
+  const route = routes["grade12-unit3-participle"];
+  const source = (await audioCatalog()).find((clip) =>
+    clip.lesson_id === route.lessonId && clip.segment_order === 1,
+  )!;
+  const script = "Approved explanation for the correct topic.";
+  mocks.catalog.mockResolvedValue({ data: { approved_version: route.misplaced } });
+  mocks.version.mockResolvedValue({
+    data: { clip_id: source.id, script_hash: source.script_hash, status: "approved", storage_path: "corrected.mp3", script_text: script },
+  });
+  mocks.stored.mockResolvedValue(wavToMp3(syntheticWav()).bytes);
+  const result = await grade12ClassroomAudio(lesson, cursor, script, false, route.recording);
+  expect(result.status).toBe(200);
+  expect(mocks.stored).toHaveBeenCalledWith("corrected.mp3");
+});

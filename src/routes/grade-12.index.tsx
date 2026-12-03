@@ -228,7 +228,7 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
                         Textbook page {page} · <span lang="my">သင်ခန်းစာ မထည့်ရသေးပါ။</span>
                       </p>
                     )}
-                    {number === 1 && <StartClassCard grade={12} unit={1} compact />}
+                    <StartClassCard grade={12} unit={number} compact />
                     <UnitSkillCards unit={number} />
                   </>
                 )}
@@ -344,7 +344,7 @@ function Grade12Home() {
                 </p>
               </div>
             </header>
-            {unit === 1 && <StartClassCard grade={12} unit={1} compact />}
+            <StartClassCard grade={12} unit={unit} compact />
             <SkillLinks current={skill} unit={unit} />
             <div data-saya-home-section>
               <LessonSection

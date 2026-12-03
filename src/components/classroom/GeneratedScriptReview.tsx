@@ -27,9 +27,9 @@ async function requestScript<T>(url: string, body?: object, signal?: AbortSignal
   return data;
 }
 
-export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill }) {
-  const lesson = getUnitLesson(12, 1, skill)!;
-  const url = `/api/teaching-script?grade=12&unit=1&skill=${skill}`;
+export function GeneratedScriptReview({ skill, unit = 1 }: { skill: GeneratedTeachingSkill; unit?: number }) {
+  const lesson = getUnitLesson(12, unit, skill)!;
+  const url = `/api/teaching-script?grade=12&unit=${unit}&skill=${skill}`;
   const [state, setState] = useState<TeachingScriptState | null>(null);
   const [work, setWork] = useState("");
   const [message, setMessage] = useState("");
@@ -208,7 +208,7 @@ export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill
               {state.prepared && (
                 <>
                   <Button asChild variant="outline">
-                    <a href={`/admin?panel=audio&teachingSkill=${skill}`}>Open Audio Manager</a>
+                    <a href={`/admin?panel=audio&teachingSkill=${skill}${unit === 1 ? "" : `&teachingUnit=${unit}`}`}>Open Audio Manager</a>
                   </Button>
                   <Button disabled={Boolean(work)} onClick={() => advance("publish")}>
                     Publish with approved audio

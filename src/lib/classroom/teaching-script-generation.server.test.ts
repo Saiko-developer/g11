@@ -70,3 +70,14 @@ it("preserves the textbook's exact Reading line in an English narration slot", a
     clips: [{ index: 0, text: "‘Manner’ refers to the way of doing something." }],
   });
 });
+
+it("uses Unit 12 material and preserves the English textbook narration slot", async () => {
+  const { getUnitLesson } = await import("./unit-course");
+  const { spokenStepAt } = await import("./types");
+  m.generate.mockResolvedValue({ output: { clips: [{ index: 0, text: "A paraphrase." }] } });
+  const result = await generateTeachingClips("reading", [], [0], new AbortController().signal, 12);
+  const lesson = getUnitLesson(12, 12, "reading")!;
+  expect(result).toEqual({ clips: [{ index: 0, text: spokenStepAt(lesson, 0).narration }] });
+  expect(m.generate.mock.calls[0][0].system).toContain("Intercultural Communication, Unit 12");
+  expect(m.generate.mock.calls[0][0].prompt).toContain(spokenStepAt(lesson, 0).segment.english.slice(0, 40));
+});

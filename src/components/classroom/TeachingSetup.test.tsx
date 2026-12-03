@@ -290,11 +290,12 @@ it("saves complete generation as a draft, then requires separate approval, audio
   expect(actions.slice(-3)).toEqual(["approve", "prepare", "publish"]);
 });
 
-it("adds, removes and restores narration in a section with no classroom manifest", async () => {
+it("adds, removes and restores narration in Grade 12 Unit 12 Listening", async () => {
   const supplemental = {
     id: "extra",
     order: 1,
     source: "supplemental",
+    parent: "g12-u12-listening:original-audio",
     removed: false,
     text: "Teacher narration.",
   };
@@ -302,6 +303,13 @@ it("adds, removes and restores narration in a section with no classroom manifest
   const fetcher = vi.mocked(fetch);
   const original = fetcher.getMockImplementation()!;
   fetcher.mockImplementation(async (url, init) => {
+    if (String(url).includes("/api/teaching-script?grade=12&unit=12&skill=listening")) {
+      const lesson = getUnitLesson(12, 12, "listening")!;
+      return Response.json({
+        revision: null, narration: Array(lessonClipCount(lesson)).fill("Review draft."),
+        reviewed: false, prepared: false, published: false,
+      });
+    }
     if (String(url).includes("scripts=1"))
       return Response.json({ clips: added ? [supplemental] : [] });
     if (String(url) === "/api/audio-manager") {
@@ -316,18 +324,21 @@ it("adds, removes and restores narration in a section with no classroom manifest
   fireEvent.change(screen.getByRole("combobox", { name: "Unit" }), { target: { value: "12" } });
   fireEvent.click(screen.getByRole("button", { name: "Listening" }));
   expect(screen.queryByText("Narration clip controls")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Add clip" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add clip" }));
   fireEvent.change(screen.getByRole("textbox", { name: "New clip narration" }), {
     target: { value: "Teacher narration." },
   });
   fireEvent.click(screen.getByRole("button", { name: "Save clip" }));
-  fireEvent.click(await screen.findByText("Teaching clips"));
+  const title = screen.getByText(/^1\. .+/, { selector: "summary" });
+  const details = title.closest("details")!;
+  fireEvent.click(title);
+  await within(details).findByText("Teacher narration.");
   fireEvent.click(screen.getByRole("button", { name: "Remove clips" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Select Added clip 1" }));
   fireEvent.click(screen.getByRole("button", { name: "Remove selected (1)" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirm removal" }));
   fireEvent.click(await screen.findByRole("button", { name: "Show removed clips" }));
-  fireEvent.click(await screen.findByText("Teaching clips", { selector: "summary" }));
+  expect(details.open).toBe(true);
   fireEvent.click(await screen.findByRole("button", { name: "Restore clip" }));
   await screen.findByText("Clip restored.");
   const lesson = { grade: 12, unit: 12, section: "listening" };
@@ -336,7 +347,8 @@ it("adds, removes and restores narration in a section with no classroom manifest
       .filter(([url]) => url === "/api/audio-manager")
       .map(([, init]) => JSON.parse(String(init?.body))),
   ).toEqual([
-    { action: "add-script", confirmed: true, lesson, script: "Teacher narration." },
+    { action: "add-script", confirmed: true, lesson, script: "Teacher narration.",
+      parent: { lessonId: "g12-u12-listening", segmentId: "original-audio" } },
     { action: "remove-script", confirmed: true, lesson, ids: ["extra"] },
     { action: "restore-script", confirmed: true, lesson, ids: ["extra"] },
   ]);

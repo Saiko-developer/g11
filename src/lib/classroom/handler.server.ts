@@ -170,6 +170,7 @@ export async function postClassroom(request: Request) {
           version: lesson.version,
           content_hash: draft.hash,
           narration: draft.narration,
+          ...(lesson.unit > 1 && draft.audioVersions && { audio_versions: draft.audioVersions }),
           reviewed_by: auth.userId,
           reviewed_at: new Date().toISOString(),
         });

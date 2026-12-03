@@ -159,7 +159,7 @@ export function useClassroom(
         try {
           const response = await classroomRequest(lesson.grade, {
             action: "save",
-            ...(lesson.section ? { lessonId: lesson.id } : {}),
+            ...((lesson.grade === 12 || lesson.section) ? { lessonId: lesson.id } : {}),
             ...snapshot,
             revision: revision.current,
           });
@@ -206,7 +206,7 @@ export function useClassroom(
                 {
                   action: "warm_audio",
                   cursor,
-                  ...(lesson.section ? { lessonId: lesson.id } : {}),
+                  ...((lesson.grade === 12 || lesson.section) ? { lessonId: lesson.id } : {}),
                 },
                 signal,
               );
@@ -215,7 +215,7 @@ export function useClassroom(
             load: async (cursor, signal) => {
               const response = await classroomRequest(
                 lesson.grade,
-                { action: "audio", cursor, ...(lesson.section ? { lessonId: lesson.id } : {}) },
+                { action: "audio", cursor, ...((lesson.grade === 12 || lesson.section) ? { lessonId: lesson.id } : {}) },
                 signal,
               );
               return response.status === 204 ? null : response.blob();
@@ -228,7 +228,7 @@ export function useClassroom(
       void (async () => {
         try {
           const response = await fetch(
-            `/api/classroom?grade=${lesson.grade}${lesson.section ? `&lessonId=${lesson.id}` : ""}`,
+            `/api/classroom?grade=${lesson.grade}${lesson.grade === 12 || lesson.section ? `&lessonId=${lesson.id}` : ""}`,
             {
               signal: abort.signal,
               cache: "no-store",
@@ -331,7 +331,7 @@ export function useClassroom(
         } else {
           const response = await classroomRequest(
             lesson.grade,
-            { action: "audio", cursor, ...(lesson.section ? { lessonId: lesson.id } : {}) },
+            { action: "audio", cursor, ...((lesson.grade === 12 || lesson.section) ? { lessonId: lesson.id } : {}) },
             abort.signal,
           );
           blob = response.status === 204 ? null : await response.blob();

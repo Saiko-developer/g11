@@ -17,7 +17,7 @@ export function canGenerateTeachingScript(
   unit: number,
   skill: string,
 ): skill is GeneratedTeachingSkill {
-  return grade === 12 && unit === 1 && GENERATED_TEACHING_SKILLS.some((item) => item === skill);
+  return grade === 12 && Number.isInteger(unit) && unit >= 1 && unit <= 12 && GENERATED_TEACHING_SKILLS.some((item) => item === skill);
 }
 
 export function isValidTeachingClip(text: string) {

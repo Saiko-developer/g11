@@ -133,9 +133,9 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
       {pilot ? (
         children
       ) : canGenerateTeachingScript(grade, unit, skill) ? (
-        <GeneratedScriptReview key={skill} skill={skill} />
+        <GeneratedScriptReview key={`${unit}:${skill}`} unit={unit} skill={skill} />
       ) : (grade !== 12 && (skill === "grammar" || skill === "writing")) ||
-        ((grade === 10 || grade === 12) && unit === 1) ? (
+        ((grade === 10 || grade === 12) && unit === 1) || (grade === 12 && skill === "grammar") ? (
         <UnitScriptReview
           key={`${grade}:${unit}:${skill}`}
           grade={grade}
