@@ -74,34 +74,26 @@ export function UnitScriptReview({
           ? "ဒီမူကြမ်းကို အတည်ပြုပြီး Audio Manager မှာ အသံကို ကိုယ်တိုင် ထုတ်လုပ်၊ စစ်ဆေးနိုင်ပါတယ်။ အတည်ပြုထားတဲ့ အသံဖိုင်ကိုပဲ ကျောင်းသားအတန်းမှာ သုံးပါမယ်။"
           : "စာအုပ်အကြောင်းအရာနဲ့ ဆက်စပ်ရေးထားသော သင်ကြားရေးမူကြမ်းပါ။ အတည်ပြုပြီးမှ ကျောင်းသားအသံအတန်း ဖွင့်နိုင်ပါမယ်။ အသံကို ပထမဆုံးလိုအပ်ချိန်မှာ ပြင်ဆင်ပြီး shared cache ထဲ သိမ်းပါမယ်။"}
       </p>
-      {grade === 12 && skill === "grammar" && grammarNarration.length ? (
-        grammarNarration.map((text, index) => (
-          <details key={index} className="rounded-lg border p-4">
-            <summary>Existing Grammar Clip {index + 1}</summary>
-            <p className="mt-2 whitespace-pre-wrap">{text}</p>
-          </details>
-        ))
-      ) : (
-        <TeachingScriptEditor
-          lesson={lesson}
-          editable={grade === 12 ? skill !== "grammar" : skill === "grammar" || skill === "writing"}
-          onSaved={
-            grade === 12
-              ? () => {
-                  setReviewed(false);
-                  setHash("");
-                  setPublished(false);
-                  setRefresh((value) => value + 1);
-                }
-              : undefined
-          }
-          titleForSegment={
-            skill === "writing"
-              ? (index) => index + 1 + ". " + lesson.title + " · သင်ကြားပိုင်း " + (index + 1)
-              : undefined
-          }
-        />
-      )}
+      <TeachingScriptEditor
+        lesson={lesson}
+        referenceNarration={grade === 12 && skill === "grammar" ? grammarNarration : undefined}
+        editable={grade === 12 ? skill !== "grammar" : skill === "grammar" || skill === "writing"}
+        onSaved={
+          grade === 12
+            ? () => {
+                setReviewed(false);
+                setHash("");
+                setPublished(false);
+                setRefresh((value) => value + 1);
+              }
+            : undefined
+        }
+        titleForSegment={
+          skill === "writing"
+            ? (index) => index + 1 + ". " + lesson.title + " · သင်ကြားပိုင်း " + (index + 1)
+            : undefined
+        }
+      />
       {published ? (
         <p role="status">ဒီ script version ကို အတည်ပြုပြီးပါပြီ။</p>
       ) : (

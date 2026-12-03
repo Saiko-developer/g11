@@ -1,4 +1,3 @@
-import { TeachingClipControls } from "./TeachingClipControls";
 import { TeachingScriptEditor } from "./TeachingScriptEditor";
 import { getReadingLesson } from "@/lib/classroom/lessons";
 import { GeneratedScriptReview } from "./GeneratedScriptReview";
@@ -130,7 +129,6 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
         >
           ရှိပြီးသား textbook lesson ကို ကြည့်မယ် →
         </a>
-        <TeachingClipControls key={`${grade}:${unit}:${skill}`} grade={grade} unit={unit} section={skill} />
       </section>
       {pilot ? (
         children
@@ -151,8 +149,10 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
             ဒီ section အတွက် automatic classroom ကို မဖွင့်ရသေးပါ။ မူရင်းစာကို တိုက်စစ်ပြီး
             ဆရာရှင်းပြချက်၊ ဘုတ်မှတ်စု၊ assessment နှင့် အသံကို စစ်ဆေးပြီးမှ ချိတ်ဆက်ပါမယ်။
           </p>
-          {readingLesson?.unit === unit && (
+          {readingLesson?.unit === unit ? (
             <TeachingScriptEditor key={readingLesson.id} lesson={readingLesson} editable />
+          ) : (
+            <TeachingScriptEditor key={`${grade}:${unit}:${skill}`} scope={{ grade, unit, section: skill }} editable />
           )}
           {selected.sourceFormat !== "text" && (
             <p className="mt-3 text-amber-800 dark:text-amber-200">

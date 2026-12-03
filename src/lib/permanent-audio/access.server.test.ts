@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   deleteAudioVersion: vi.fn(),
   save: vi.fn(),
   register: vi.fn(),
+  insert: vi.fn(),
+  updateSelection: vi.fn(),
   drafts: vi.fn(),
   deletedScripts: vi.fn(),
   scripts: vi.fn(),
@@ -27,6 +29,7 @@ vi.mock("./store.server", () => ({
   audioDb: () => ({
     from: (table: string) => ({
       upsert: mocks.register,
+      insert: mocks.insert,
       select: (columns: string) => {
         if (table === "lesson_mp3_control" && columns === "vox_cloud_settings") {
           const read = async () => ({
@@ -65,6 +68,7 @@ vi.mock("./store.server", () => ({
           : table === "lesson_mp3_versions"
             ? { in: () => ({ eq: () => mocks.queueVersions(data) }) }
             : {
+                in: (_column: string, ids: string[]) => mocks.updateSelection(ids, data),
                 eq: (_column: string, id: string) => ({
                   select: () => ({ single: () => mocks.save(id, data) }),
                 }),
@@ -465,4 +469,50 @@ it("lists added narration and removal state in sections lacking compiled teachin
       text: "Edited supplemental narration.",
     }],
   });
+});
+
+it("persists an added clip under its existing title using the 0038 catalog", async () => {
+  const { getUnitLesson } = await import("../classroom/unit-course");
+  const lesson = getUnitLesson(12, 1, "reading")!;
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  mocks.insert.mockResolvedValue({ error: null });
+  const submit = (segmentId: string) => audioManagerPost(new Request("https://app/api/audio-manager", {
+    method: "POST",
+    body: JSON.stringify({
+      action: "add-script", confirmed: true, lesson: { grade: 12, unit: 1, section: "reading" },
+      parent: { lessonId: lesson.id, segmentId }, script: "Extra narration.",
+    }),
+  }));
+  expect((await submit(lesson.segments[0].id)).status).toBe(201);
+  expect(mocks.insert).toHaveBeenCalledOnce();
+  expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({
+    segment_id: "title:" + lesson.id + ":" + lesson.segments[0].id,
+    authored_script: "Extra narration.",
+    lesson_id: "g12-u1-reading-supplemental",
+  }));
+  expect((await submit("no-such-title")).status).toBe(409);
+  expect(mocks.insert).toHaveBeenCalledOnce();
+  expect(mocks.rpc).not.toHaveBeenCalled();
+});
+
+it("validates all selected clips before bulk removal and updates only the visibility flag", async () => {
+  const clips = (await audioCatalog()).filter((clip) =>
+    clip.grade === 12 && clip.unit === 1 && clip.section === "reading");
+  const ids = clips.slice(0, 4).map((clip) => clip.id);
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  mocks.updateSelection.mockResolvedValue({ error: null });
+  const submit = (ids: string[]) => audioManagerPost(new Request("https://app/api/audio-manager", {
+    method: "POST",
+    body: JSON.stringify({ action: "remove-script", confirmed: true,
+      lesson: { grade: 12, unit: 1, section: "reading" }, ids }),
+  }));
+  expect((await submit([...ids, "missing"])).status).toBe(409);
+  expect(mocks.register).not.toHaveBeenCalled();
+  const response = await submit(ids);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ updated: ids });
+  expect(mocks.updateSelection).toHaveBeenCalledExactlyOnceWith(ids, { removed_from_lesson: true });
+  expect(mocks.deleteAudioVersion).not.toHaveBeenCalled();
 });

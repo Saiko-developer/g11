@@ -15,18 +15,20 @@ beforeEach(() => {
   auth.admin = true;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_url: string, init?: RequestInit) =>
+    vi.fn(async (url: string, init?: RequestInit) =>
       Response.json(
-        init?.method === "POST"
-          ? { ok: true }
-          : {
-              config: { database: true, serviceRole: true, speechProvider: true },
-              missing: [],
-              ready: [],
-              published: false,
-              live: false,
-              contentHash: "a".repeat(64),
-            },
+        url.includes("scripts=1")
+          ? { clips: [] }
+          : init?.method === "POST"
+            ? { ok: true }
+            : {
+                config: { database: true, serviceRole: true, speechProvider: true },
+                missing: [],
+                ready: [],
+                published: false,
+                live: false,
+                contentHash: "a".repeat(64),
+              },
       ),
     ),
   );
@@ -39,7 +41,9 @@ it("shows Grade → Unit → Reading and requires explicit approval without bulk
   expect(screen.getByRole("button", { name: "Grammar" })).toBeEnabled();
   const approve = screen.getByRole("button", { name: "Reading အတန်း ဖွင့်မယ်" });
   expect(approve).toBeDisabled();
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith("/api/teaching-setup?grade=10&day=0", expect.anything()),
+  );
   fireEvent.click(screen.getByRole("checkbox"));
   await waitFor(() => expect(approve).toBeEnabled());
   fireEvent.click(approve);
@@ -61,7 +65,9 @@ it("never loads admin setup for students", () => {
 
 it("lets admins review classroom Grammar/Writing in either grade without generating audio", async () => {
   render(<TeachingSetup />);
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith("/api/teaching-setup?grade=10&day=0", expect.anything()),
+  );
   fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "11" } });
   fireEvent.change(screen.getByRole("combobox", { name: "Unit" }), { target: { value: "7" } });
   fireEvent.click(screen.getByRole("button", { name: "Writing" }));
@@ -72,7 +78,12 @@ it("lets admins review classroom Grammar/Writing in either grade without generat
   );
   expect(screen.queryByRole("button", { name: "Reading အတန်း ဖွင့်မယ်" })).not.toBeInTheDocument();
   expect(screen.getByRole("checkbox")).not.toBeChecked();
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/classroom?grade=11&lessonId=g11-u7-writing",
+      expect.anything(),
+    ),
+  );
   expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
 });
 
@@ -94,7 +105,9 @@ it("shows the spoken Grade 10 Grammar script in Teaching Setup", async () => {
 
 it("clears Reading approval acknowledgement when switching preparation sections", async () => {
   render(<TeachingSetup />);
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith("/api/teaching-setup?grade=10&day=0", expect.anything()),
+  );
   fireEvent.click(screen.getByRole("checkbox"));
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Reading အတန်း ဖွင့်မယ်" })).toBeEnabled(),
@@ -103,7 +116,11 @@ it("clears Reading approval acknowledgement when switching preparation sections"
   expect(screen.getByRole("checkbox")).not.toBeChecked();
   await screen.findByRole("button", { name: "ကျောင်းသားသင်ကြားမှု ဖွင့်မယ်" });
   fireEvent.click(screen.getByRole("button", { name: "Reading" }));
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+  await waitFor(() =>
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/teaching-setup?grade=10&day=0"),
+    ).toHaveLength(2),
+  );
   expect(screen.getByRole("checkbox")).not.toBeChecked();
   expect(screen.getByRole("button", { name: "Reading အတန်း ဖွင့်မယ်" })).toBeDisabled();
   expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
@@ -205,7 +222,9 @@ it("offers all Grade 12 units and keeps the six Unit 1 review sections", async (
   for (const skill of ["Vocabulary", "Listening", "Speaking", "Writing", "Reading"]) {
     fireEvent.click(screen.getByRole("button", { name: skill }));
     expect(screen.getByRole("heading", { name: skill + " teaching script" })).toBeVisible();
-    expect(await screen.findByRole("button", { name: "Generate Teaching Script" })).toBeEnabled();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Generate Teaching Script" })).toBeEnabled(),
+    );
     expect(screen.getByRole("button", { name: "Approve script" })).toBeDisabled();
   }
   fireEvent.click(screen.getByRole("button", { name: "Grammar" }));
@@ -221,7 +240,8 @@ it("saves complete generation as a draft, then requires separate approval, audio
   const count = lessonClipCount(lesson);
   const saved = { revision: "revision", reviewed: false, prepared: false, published: false };
   const actions: string[] = [];
-  vi.mocked(fetch).mockImplementation(async (_url, init) => {
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (String(url).includes("scripts=1")) return Response.json({ clips: [] });
     if (!init?.body)
       return Response.json({ ...saved, revision: null, narration: Array(count).fill("Original") });
     const body = JSON.parse(String(init.body));
@@ -251,7 +271,9 @@ it("saves complete generation as a draft, then requires separate approval, audio
   render(<TeachingSetup />);
   fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "12" } });
   fireEvent.click(screen.getByRole("button", { name: "Vocabulary" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Generate Teaching Script" }));
+  const generate = await screen.findByRole("button", { name: "Generate Teaching Script" });
+  await waitFor(() => expect(generate).toBeEnabled());
+  fireEvent.click(generate);
   expect(await screen.findByText(/Draft saved for review/)).toBeVisible();
   expect(actions).toEqual(["generate", "generate", "generate", "save"]);
   expect(screen.queryByRole("button", { name: "Prepare Audio" })).toBeNull();
@@ -268,7 +290,13 @@ it("saves complete generation as a draft, then requires separate approval, audio
 });
 
 it("adds, removes and restores narration in a section with no classroom manifest", async () => {
-  const supplemental = { id: "extra", order: 1, source: "supplemental", removed: false, text: "Teacher narration." };
+  const supplemental = {
+    id: "extra",
+    order: 1,
+    source: "supplemental",
+    removed: false,
+    text: "Teacher narration.",
+  };
   let added = false;
   const fetcher = vi.mocked(fetch);
   const original = fetcher.getMockImplementation()!;
@@ -285,18 +313,130 @@ it("adds, removes and restores narration in a section with no classroom manifest
   fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "12" } });
   fireEvent.change(screen.getByRole("combobox", { name: "Unit" }), { target: { value: "12" } });
   fireEvent.click(screen.getByRole("button", { name: "Listening" }));
-  fireEvent.click(screen.getByText("Narration clip controls"));
-  await screen.findByText("This section has no narration clips yet.");
+  expect(screen.queryByText("Narration clip controls")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Add clip" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "New clip narration" }), { target: { value: "Teacher narration." } });
-  fireEvent.click(screen.getByRole("button", { name: "Save new clip" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Delete clip" }));
-  fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "New clip narration" }), {
+    target: { value: "Teacher narration." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save clip" }));
+  fireEvent.click(await screen.findByText("Teaching clips"));
+  fireEvent.click(screen.getByRole("button", { name: "Remove clips" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Select Added clip 1" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove selected (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm removal" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Show removed clips" }));
+  fireEvent.click(await screen.findByText("Teaching clips", { selector: "summary" }));
   fireEvent.click(await screen.findByRole("button", { name: "Restore clip" }));
-  await screen.findByRole("button", { name: "Delete clip" });
-  expect(fetcher.mock.calls.filter(([url]) => url === "/api/audio-manager").map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
-    { action: "add-script", confirmed: true, lesson: { grade: 12, unit: 12, section: "listening" }, script: "Teacher narration." },
-    { action: "remove-script", confirmed: true, ids: ["extra"] },
-    { action: "restore-script", confirmed: true, ids: ["extra"] },
+  await screen.findByText("Clip restored.");
+  const lesson = { grade: 12, unit: 12, section: "listening" };
+  expect(
+    fetcher.mock.calls
+      .filter(([url]) => url === "/api/audio-manager")
+      .map(([, init]) => JSON.parse(String(init?.body))),
+  ).toEqual([
+    { action: "add-script", confirmed: true, lesson, script: "Teacher narration." },
+    { action: "remove-script", confirmed: true, lesson, ids: ["extra"] },
+    { action: "restore-script", confirmed: true, lesson, ids: ["extra"] },
   ]);
+});
+
+it("adds to an existing Reading title and removes a whole title plus individual clips in one action", async () => {
+  const lesson = getUnitLesson(12, 1, "reading")!;
+  const clipRows = Array.from({ length: lessonClipCount(lesson) }, (_, i) => ({
+    id: "clip-" + (i + 1),
+    order: i + 1,
+    source: "classroom",
+    lessonId: lesson.id,
+    text: "Catalog script",
+  }));
+  const first = lesson.segments[0];
+  const second = lesson.segments[1];
+  const title1 = "1. " + first.english;
+  const title2 = "2. " + second.english;
+  const fetcher = vi.mocked(fetch);
+  const original = fetcher.getMockImplementation()!;
+  const removedIds = new Set<string>();
+  let added = false;
+  fetcher.mockImplementation(async (url, init) => {
+    if (String(url).includes("scripts=1"))
+      return Response.json({
+        clips: [
+          ...clipRows.map((clip) => ({ ...clip, removed: removedIds.has(clip.id) })),
+          ...(added
+            ? [
+                {
+                  id: "new-clip",
+                  order: 1,
+                  source: "supplemental",
+                  parent: lesson.id + ":" + first.id,
+                  text: "A new narration.",
+                },
+              ]
+            : []),
+        ],
+      });
+    if (String(url).includes("/api/teaching-script?"))
+      return Response.json({
+        revision: "revision",
+        narration: clipRows.map(() => "Draft script"),
+        reviewed: false,
+        prepared: false,
+        published: false,
+      });
+    if (url === "/api/audio-manager") {
+      const body = JSON.parse(String(init?.body));
+      if (body.action === "add-script") added = true;
+      else for (const id of body.ids) removedIds.add(id);
+      return Response.json({ ok: true, updated: body.ids });
+    }
+    return original(url, init);
+  });
+  render(<TeachingSetup />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "12" } });
+  const review = within(await screen.findByRole("region", { name: "Teaching script review" }));
+  const toolbar = (await review.findByRole("button", { name: "Regenerate section script" }))
+    .parentElement!;
+  expect(within(toolbar).getByRole("button", { name: "Add clip" })).toBeVisible();
+  expect(within(toolbar).getByRole("button", { name: "Remove clips" })).toBeVisible();
+  expect(screen.queryByText("Narration clip controls")).toBeNull();
+  fireEvent.click(review.getByRole("button", { name: "Add clip" }));
+  fireEvent.change(review.getByRole("combobox", { name: "Title" }), {
+    target: { value: lesson.id + ":" + first.id },
+  });
+  fireEvent.change(review.getByRole("textbox", { name: "New clip narration" }), {
+    target: { value: "A new narration." },
+  });
+  fireEvent.click(review.getByRole("button", { name: "Save clip" }));
+  const firstDetails = review
+    .getByText(title1, { exact: true, selector: "summary" })
+    .closest("details")!;
+  const secondDetails = review
+    .getByText(title2, { exact: true, selector: "summary" })
+    .closest("details")!;
+  fireEvent.click(firstDetails.querySelector("summary")!);
+  expect(await within(firstDetails).findByText("A new narration.")).toBeVisible();
+  fireEvent.click(secondDetails.querySelector("summary")!);
+  fireEvent.click(review.getByRole("button", { name: "Remove clips" }));
+  fireEvent.click(review.getByRole("checkbox", { name: "Select title " + title1 }));
+  const secondFirst = within(secondDetails).getAllByRole("checkbox")[0];
+  fireEvent.click(secondFirst);
+  expect(review.getByRole("checkbox", { name: "Select title " + title2 })).toHaveProperty(
+    "indeterminate",
+    true,
+  );
+  fireEvent.click(review.getByRole("button", { name: /^Remove selected/ }));
+  expect(review.getByText(/Remove 1 whole title and 1 individual clip/)).toBeVisible();
+  fireEvent.click(review.getByRole("button", { name: "Confirm removal" }));
+  await waitFor(() =>
+    expect(review.queryByText(title1, { selector: "summary", exact: true })).toBeNull(),
+  );
+  const [add, remove] = fetcher.mock.calls
+    .filter(([url]) => url === "/api/audio-manager")
+    .map(([, init]) => JSON.parse(String(init?.body)));
+  expect(add.parent).toEqual({ lessonId: lesson.id, segmentId: first.id });
+  const expected = clipRows
+    .filter((_, i) => spokenStepAt(lesson, i).segmentIndex === 0)
+    .map(({ id }) => id);
+  const secondId = clipRows.find((_, i) => spokenStepAt(lesson, i).segmentIndex === 1)?.id;
+  expect(remove.ids).toEqual([...expected, "new-clip", secondId]);
 });

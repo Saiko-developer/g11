@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { forbiddenGrade12Speech } from "@/lib/classroom/grade12-narration";
 import { requireUser } from "../api-guard.server";
 import { classroomAdmin } from "../classroom/db.server";
@@ -127,7 +128,10 @@ async function teachingScriptList(url: URL) {
     .order("id", { referencedTable: "versions", ascending: false })
     .limit(1, { referencedTable: "versions" });
   if (error) throw Error("Could not load saved audio scripts");
-  const rows = (data ?? []) as (AudioCatalogRow & { versions?: { script_text: string }[] })[];
+  const rows = (data ?? []) as (AudioCatalogRow & {
+    created_at?: string;
+    versions?: { script_text: string }[];
+  })[];
   const saved = new Map(rows.map((row) => [row.id, row]));
   const authored = (await audioCatalog())
     .filter((clip) => clip.grade === grade && clip.unit === unit && clip.section === section);
@@ -141,6 +145,10 @@ async function teachingScriptList(url: URL) {
         return {
           id: clip.id,
           source: clip.source,
+          lessonId: clip.lesson_id,
+          parent: clip.source === "supplemental" && clip.segment_id.startsWith("title:")
+            ? clip.segment_id.slice(6) : undefined,
+          createdAt: row?.created_at,
           order: clip.segment_order,
           part: clip.part,
           draft: row?.script_draft != null,
@@ -420,6 +428,7 @@ const actionSchema = z.object({
     "delete-audio",
   ]),
   lesson: scriptSelection.optional(),
+  parent: z.object({ lessonId: z.string().min(1).max(120), segmentId: z.string().min(1).max(120) }).optional(),
   macQueueScope: z
     .object({
       grade: z.union([z.literal(10), z.literal(11), z.literal(12)]),
@@ -427,7 +436,7 @@ const actionSchema = z.object({
     })
     .nullable()
     .optional(),
-  ids: z.array(z.string().min(1).max(150)).max(200).default([]),
+  ids: z.array(z.string().min(1).max(150)).max(1000).default([]),
   script: z.string().trim().min(1).max(MAX_TEACHING_SCRIPT_CHARS).optional(),
   confirmed: z.boolean().default(false),
   engine: z.enum(["gemini", "voxcpm2", VOX_CLOUD_PROVIDER]).default("gemini"),
@@ -511,6 +520,8 @@ export async function audioManagerPost(request: Request) {
     );
   }
   const { action, ids, confirmed, engine } = parsed.data;
+  if (ids.length > 200 && action !== "remove-script" && action !== "restore-script")
+    return Response.json({ error: "Select at most 200 clips for this action." }, { status: 400 });
   const local = engine === "voxcpm2";
   const cloud = engine === VOX_CLOUD_PROVIDER;
   if ((cloud || action === "save-vox-cloud-profile") && !(await voxCloudEnabled()))
@@ -569,11 +580,33 @@ export async function audioManagerPost(request: Request) {
       });
     }
     if (action === "add-script") {
-      const { lesson, script } = parsed.data;
+      const { lesson, script, parent } = parsed.data;
       if (ids.length || !lesson || !script)
         throw Error("Choose a grade, unit and section and enter narration.");
       if (lesson.grade === 12 && forbiddenGrade12Speech.test(script))
         throw Error("Use plain spoken text without colons, quotation marks, brackets, slashes or hyphens.");
+      if (parent) {
+        const titleLesson = resolveClassroomLesson(lesson.grade, parent.lessonId);
+        const position = titleLesson?.segments.findIndex(({ id }) => id === parent.segmentId) ?? -1;
+        const matchingLesson = titleLesson?.unit === lesson.unit &&
+          (titleLesson.section ?? "reading") === lesson.section;
+        if (!matchingLesson || position < 0) throw Error("Choose a title from the selected lesson.");
+        const id = `teaching-extra-${randomUUID()}`;
+        const { error } = await audioDb().from("lesson_mp3_catalog").insert({
+          id,
+          grade: lesson.grade,
+          unit: lesson.unit,
+          section: lesson.section,
+          lesson_id: `g${lesson.grade}-u${lesson.unit}-${lesson.section}-supplemental`,
+          segment_id: `title:${parent.lessonId}:${parent.segmentId}`,
+          segment_order: position + 1,
+          script_hash: createHash("sha256").update(id).update(script).digest("hex"),
+          script_version: "supplemental-v1",
+          authored_script: script,
+        });
+        if (error) throw Error("Could not add this clip. Check that migration 0038 is applied.");
+        return Response.json({ ok: true, action, id }, { status: 201 });
+      }
       const id = await rpc<string>("lesson_mp3_add_teaching_clip", {
         p_grade: lesson.grade, p_unit: lesson.unit, p_section: lesson.section, p_script: script,
       });
@@ -746,20 +779,31 @@ export async function audioManagerPost(request: Request) {
       return Response.json(result);
     }
     if (action === "remove-script" || action === "restore-script") {
-      const clip = catalog.find((c) => c.id === ids[0]);
-      if (ids.length !== 1 || !clip) throw Error("Choose one lesson clip");
-      const { error: registrationError } = await audioDb()
-        .from("lesson_mp3_catalog")
-        .upsert(catalogEntry(clip), { onConflict: "id", ignoreDuplicates: true });
-      if (registrationError) throw Error("Could not register this clip.");
-      const { error } = await audioDb()
-        .from("lesson_mp3_catalog")
-        .update({ removed_from_lesson: action === "remove-script" })
-        .eq("id", clip.id)
-        .select("id")
-        .single();
-      if (error) throw Error("Could not update lesson visibility. Check migration 0016.");
-      return Response.json({ ok: true, action });
+      const scope = parsed.data.lesson;
+      const requested = [...new Set(ids)];
+      const byId = new Map(catalog.map((clip) => [clip.id, clip]));
+      const clips = requested.map((id) => byId.get(id));
+      if (clips.some((clip) => !clip || (scope && (
+        clip.grade !== scope.grade || clip.unit !== scope.unit || clip.section !== scope.section
+      )))) throw Error("Choose clips from the selected lesson.");
+      const register = await audioDb().from("lesson_mp3_catalog")
+        .upsert(clips.map((clip) => catalogEntry(clip!)), { onConflict: "id", ignoreDuplicates: true });
+      if (register.error) throw Error("Could not register the selected clips.");
+      const removed = action === "remove-script";
+      const updated: string[] = [];
+      for (let offset = 0; offset < requested.length; offset += 40) {
+        const batch = requested.slice(offset, offset + 40);
+        const change = audioDb().from("lesson_mp3_catalog").update({ removed_from_lesson: removed });
+        const { error } = batch.length === 1
+          ? await change.eq("id", batch[0]).select("id").single()
+          : await change.in("id", batch);
+        if (error) return Response.json({
+          error: "Could not update all selected clips. Review your remaining selection and retry.",
+          updated,
+        }, { status: 503 });
+        updated.push(...batch);
+      }
+      return Response.json({ ok: true, action, updated });
     }
     if (action === "save-script" || action === "queue-script") {
       const [id] = ids;

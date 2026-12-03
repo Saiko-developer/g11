@@ -1,14 +1,20 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_TEACHING_SCRIPT_CHARS } from "@/lib/permanent-audio/types";
 import { isValidTeachingClip, TEACHING_CLIP_MAX } from "@/lib/classroom/teaching-script";
+import type { TeachingGrade, TeachingSkill } from "@/lib/classroom/curriculum-catalog";
 import { lessonClipCount, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
 
 type ScriptClip = {
   id: string;
-  source: "classroom" | "walkthrough";
+  source: "classroom" | "walkthrough" | "grade12-grammar" | "supplemental";
   order: number;
+  lessonId?: string;
+  lessonTitle?: string;
+  parent?: string;
+  createdAt?: string;
+  removed?: boolean;
   draft: boolean;
   text: string;
 };
@@ -20,14 +26,29 @@ const stepLabels = {
   reasoning: "Reasoning",
 };
 
+type Scope = { grade: TeachingGrade; unit: number; section: TeachingSkill };
+type ParentTitle = { lessonId: string; segmentId: string };
+type ScriptRow = {
+  order: number;
+  label: string;
+  text: string;
+  source: ScriptClip["source"];
+  clip?: ScriptClip;
+};
+type ScriptGroup = { key: string; title: string; parent?: ParentTitle; rows: ScriptRow[] };
+
 export function TeachingScriptEditor({
   lesson,
   editable,
   titleForSegment,
   onSaved,
   review,
-}: {
-  lesson: ReadingLesson;
+  scope,
+  toolbar,
+  referenceNarration,
+}: ({ lesson: ReadingLesson; scope?: never } | { lesson?: never; scope: Scope }) & {
+  toolbar?: (indexes: number[], disabled: boolean) => ReactNode;
+  referenceNarration?: string[];
   review?: {
     narration: string[];
     busy: boolean;
@@ -47,30 +68,129 @@ export function TeachingScriptEditor({
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState("");
   const [error, setError] = useState("");
-  const section = lesson.section ?? "reading";
+  const [mode, setMode] = useState<"add" | "remove" | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirming, setConfirming] = useState(false);
+  const [showRemoved, setShowRemoved] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newText, setNewText] = useState("");
+  const [notice, setNotice] = useState("");
+  const target = lesson
+    ? { grade: lesson.grade, unit: lesson.unit, section: lesson.section ?? "reading" }
+    : scope!;
+  const { grade, unit, section } = target;
+  const url =
+    "/api/audio-manager?" +
+    new URLSearchParams({
+      scripts: "1",
+      grade: String(grade),
+      unit: String(unit),
+      section,
+    });
   const maxLength = review ? TEACHING_CLIP_MAX : MAX_TEACHING_SCRIPT_CHARS;
   const locked = busy || review?.busy;
-  const steps = lesson.segments.map(
+  const steps = (lesson?.segments ?? []).map(
     () => [] as (ReturnType<typeof spokenStepAt> & { order: number })[],
   );
-  for (let cursor = 0; cursor < lessonClipCount(lesson); cursor++) {
+  for (let cursor = 0; lesson && cursor < lessonClipCount(lesson); cursor++) {
     const step = spokenStepAt(lesson, cursor);
     steps[step.segmentIndex].push({ ...step, order: cursor + 1 });
   }
   const classroom = new Map(
-    clips.filter((clip) => clip.source === "classroom").map((clip) => [clip.order, clip]),
+    clips
+      .filter(
+        (clip) => clip.source === "classroom" && (!clip.lessonId || clip.lessonId === lesson?.id),
+      )
+      .map((clip) => [clip.order, clip]),
   );
+  const used = new Set<string>();
+  const groups: ScriptGroup[] = (lesson?.segments ?? []).map((segment, index) => {
+    const key = `${lesson!.id}:${segment.id}`;
+    const rows: ScriptRow[] = steps[index].map(
+      ({ order, step, narration, parts, partIndex, originalCursor }) => {
+        const reference = lesson?.existingAudio?.[order - 1];
+        const clip = reference
+          ? clips.find(
+              (item) => item.lessonId === reference.lessonId && item.order === reference.index + 1,
+            )
+          : classroom.get(order);
+        if (clip) used.add(clip.id);
+        return {
+          order,
+          label: reference
+            ? "Existing Grammar Clip " + order
+            : stepLabels[step] +
+              " · Clip " +
+              (originalCursor + 1) +
+              (parts ? " · Part " + (partIndex + 1) + "/" + parts.length : ""),
+          text: referenceNarration?.[order - 1] ?? narration,
+          source: reference ? ("grade12-grammar" as const) : ("classroom" as const),
+          clip,
+        };
+      },
+    );
+    return {
+      key,
+      title: titleForSegment?.(index) ?? index + 1 + ". " + segment.english,
+      parent: { lessonId: lesson!.id, segmentId: segment.id },
+      rows,
+    };
+  });
+  for (const clip of [...clips].sort(
+    (a, b) =>
+      (a.lessonId ?? a.source).localeCompare(b.lessonId ?? b.source) ||
+      (a.source === "supplemental" && b.source === "supplemental"
+        ? (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id.localeCompare(b.id)
+        : a.order - b.order),
+  )) {
+    if (used.has(clip.id)) continue;
+    if (lesson?.existingAudio && clip.source === "grade12-grammar") continue;
+    const key =
+      clip.parent && groups.some((group) => group.key === clip.parent)
+        ? clip.parent
+        : (clip.lessonId ?? clip.source);
+    let group = groups.find((item) => item.key === key);
+    if (!group) {
+      group = {
+        key,
+        title:
+          clip.lessonTitle ??
+          (clip.source === "walkthrough" ? "Textbook walkthrough" : "Teaching clips"),
+        parent: undefined,
+        rows: [],
+      };
+      groups.push(group);
+    }
+    group.rows.push({
+      order: clip.order,
+      label:
+        clip.source === "supplemental"
+          ? "Added clip " + (group.rows.filter((row) => row.source === "supplemental").length + 1)
+          : "Clip " + clip.order,
+      text: clip.text,
+      source: clip.source,
+      clip,
+    });
+  }
 
-  function loadScripts() {
+  useEffect(() => {
+    if (!request.current) void loadScripts();
+    // The parent keys this editor by lesson selection.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url]);
+
+  const removableIds = ({ rows }: ScriptGroup) =>
+    rows.flatMap(({ clip }) => (clip && !clip.removed ? [clip.id] : []));
+  const completeSelections = groups
+    .map(removableIds)
+    .filter((ids) => ids.length && ids.every((id) => selected.has(id)));
+  const individualCount = selected.size - completeSelections.flat().length;
+
+  function loadScripts(reload = false) {
+    if (reload) request.current = null;
     if (!request.current) {
       setError("");
-      const query = new URLSearchParams({
-        scripts: "1",
-        grade: String(lesson.grade),
-        unit: String(lesson.unit),
-        section,
-      });
-      request.current = fetch("/api/audio-manager?" + query, { cache: "no-store" })
+      request.current = fetch(url, { cache: "no-store" })
         .then(async (response) => {
           const data = await response.json();
           if (!response.ok || !Array.isArray(data.clips))
@@ -89,16 +209,86 @@ export function TeachingScriptEditor({
     return request.current;
   }
 
-  async function startEdit(source: ScriptClip["source"], order: number) {
+  function startMode(next: "add" | "remove") {
+    setNotice("");
+    setMode(next);
+    setNewTitle(groups.find((group) => group.parent)?.key ?? "");
+    if (!loaded) void loadScripts();
+  }
+
+  function toggleSelection(ids: string[], checked: boolean) {
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const id of ids) checked ? next.add(id) : next.delete(id);
+      return next;
+    });
+    setConfirming(false);
+  }
+
+  async function changeClips(
+    action: "add-script" | "remove-script" | "restore-script",
+    ids?: string[],
+  ) {
+    if (locked) return;
+    setBusy(true);
+    setNotice("");
+    setError("");
+    const parent = groups.find(({ key }) => key === newTitle)?.parent;
+    try {
+      const response = await fetch("/api/audio-manager", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          lesson: target,
+          confirmed: true,
+          ...(ids ? { ids } : { script: newText.trim(), ...(parent && { parent }) }),
+        }),
+      });
+      const data = await response.json();
+      const updated = new Set<string>(data.updated ?? (response.ok ? ids : []));
+      if (updated.size) {
+        setClips((current) =>
+          current.map((clip) =>
+            updated.has(clip.id) ? { ...clip, removed: action === "remove-script" } : clip,
+          ),
+        );
+        toggleSelection([...updated], false);
+      }
+      if (!response.ok || !data.ok)
+        throw Error(data.error ?? "Could not update the selected clips.");
+      setMode(null);
+      setConfirming(false);
+      setNotice(
+        action === "add-script"
+          ? "Clip added. Audio preparation is available in Audio Manager."
+          : action === "restore-script"
+            ? "Clip restored."
+            : `${updated.size} ${updated.size === 1 ? "clip" : "clips"} removed.`,
+      );
+      if (action === "add-script") {
+        setNewText("");
+        await loadScripts(true);
+      }
+    } catch (err) {
+      setConfirming(false);
+      setError(err instanceof Error ? err.message : "Could not update the selected clips.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startEdit(source: ScriptClip["source"], order: number, selectedClip?: ScriptClip) {
     if (editing || openedClip || locked) return;
     setSavedId("");
-    if (review) {
+    if (review && source === "classroom") {
       setEditing({ id: String(order), text: review.narration[order - 1] });
       return;
     }
     setOpenedClip(source + ":" + order);
     const items = loaded ? clips : await loadScripts();
-    const clip = items.find((item) => item.source === source && item.order === order);
+    const clip =
+      selectedClip ?? items.find((item) => item.source === source && item.order === order);
     if (clip) setEditing({ id: clip.id, text: clip.text });
     setOpenedClip("");
   }
@@ -115,7 +305,7 @@ export function TeachingScriptEditor({
     setBusy(true);
     setError("");
     try {
-      if (review) {
+      if (review && clip.source === "classroom") {
         await review.save(clip.order - 1, text);
         setEditing(null);
         setSavedId(clip.id);
@@ -153,34 +343,64 @@ export function TeachingScriptEditor({
     original: string,
     clip?: ScriptClip,
   ) {
-    if (review)
+    const catalogClip = clip;
+    if (review && source === "classroom")
       clip = { id: String(order), source, order, text: review.narration[order - 1], draft: false };
+    const removed = catalogClip?.removed;
+    const selecting = mode === "remove";
     const active = editing && clip && editing.id === clip.id;
     const draft = active ? editing.text.trim() : "";
     return (
-      <div key={order} className="space-y-2 border-t py-3 text-sm leading-loose">
+      <div key={catalogClip?.id ?? order} className="space-y-2 border-t py-3 text-sm leading-loose">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-medium">
+          <label className="flex items-center gap-2 font-medium">
+            {selecting && catalogClip && !removed && (
+              <input
+                type="checkbox"
+                aria-label={"Select " + label}
+                disabled={locked}
+                checked={selected.has(catalogClip.id)}
+                onChange={(event) => toggleSelection([catalogClip.id], event.target.checked)}
+              />
+            )}
             {label}
-            {clip?.draft && <span className="ml-2 text-xs text-primary">Saved draft</span>}
-          </p>
-          {editable && !active && (
+            {removed && <span className="text-xs text-muted-foreground">Removed</span>}
+            {clip?.draft && <span className="text-xs text-primary">Saved draft</span>}
+          </label>
+          {removed && catalogClip && !selecting && (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={locked || !!editing || !!openedClip || (loaded && !clip)}
-              onClick={() => void startEdit(source, order)}
+              disabled={locked || Boolean(editing)}
+              onClick={() => void changeClips("restore-script", [catalogClip.id])}
+            >
+              Restore clip
+            </Button>
+          )}
+          {editable && !active && !removed && !selecting && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={
+                locked ||
+                !!editing ||
+                !!openedClip ||
+                (Boolean(review) && !loaded) ||
+                (loaded && !clip)
+              }
+              onClick={() => void startEdit(source, order, catalogClip)}
             >
               {openedClip === source + ":" + order ? "Loading…" : "Edit script"}
             </Button>
           )}
-          {review && !active && (
+          {review && source === "classroom" && !active && !removed && !selecting && (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={locked || !!editing}
+              disabled={locked || !!editing || !loaded}
               onClick={() => {
                 setSavedId("");
                 review.regenerate(order - 1);
@@ -246,11 +466,17 @@ export function TeachingScriptEditor({
             )}
           </>
         ) : (
-          <p className="whitespace-pre-wrap">{clip?.text ?? original}</p>
+          !removed && (
+            <p className="whitespace-pre-wrap">
+              {referenceNarration && source === "grade12-grammar"
+                ? original
+                : (clip?.text ?? original)}
+            </p>
+          )
         )}
         {clip && savedId === clip.id && (
           <p role="status" className="text-primary">
-            {review
+            {review && source === "classroom"
               ? "Draft saved for review."
               : "Saved. Audio Manager will use this draft for the next generation."}
           </p>
@@ -261,51 +487,185 @@ export function TeachingScriptEditor({
 
   return (
     <>
-      {lesson.segments.map((segment, index) => (
-        <details
-          key={segment.id}
-          className="rounded-lg border p-4"
-          onToggle={(event) => {
-            if (!review && editable && event.currentTarget.open && !loaded) void loadScripts();
-          }}
+      <div className="flex flex-wrap gap-2">
+        {toolbar?.(
+          review?.narration.flatMap((_, i) => (classroom.get(i + 1)?.removed ? [] : [i])) ?? [],
+          Boolean(locked || editing || mode || !loaded),
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          disabled={locked || Boolean(editing) || mode !== null}
+          onClick={() => startMode("add")}
         >
-          <summary className="cursor-pointer">
-            {titleForSegment?.(index) ?? index + 1 + ". " + segment.english}
-          </summary>
-          <div className="mt-3">
-            {steps[index].map(({ order, step, narration, parts, partIndex, originalCursor }) =>
-              scriptRow(
-                "classroom",
-                order,
-                stepLabels[step] +
-                  " · Clip " +
-                  (originalCursor + 1) +
-                  (parts ? " · Part " + (partIndex + 1) + "/" + parts.length : ""),
-                narration,
-                classroom.get(order),
-              ),
-            )}
-          </div>
-        </details>
-      ))}
-      {lesson.grade === 11 && section === "grammar" && (
-        <details
-          className="rounded-lg border p-4"
-          onToggle={(event) => {
-            if (event.currentTarget.open && !loaded) void loadScripts();
-          }}
+          Add clip
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={locked || Boolean(editing) || mode !== null}
+          onClick={() => startMode("remove")}
         >
-          <summary className="cursor-pointer">Textbook walkthrough</summary>
-          <div className="mt-3">
-            {!loaded && !error && <p role="status">Loading scripts…</p>}
-            {clips
-              .filter((clip) => clip.source === "walkthrough")
-              .map((clip) =>
-                scriptRow("walkthrough", clip.order, "Clip " + clip.order, clip.text, clip),
-              )}
-          </div>
-        </details>
+          Remove clips
+        </Button>
+        {!mode && clips.some((clip) => clip.removed) && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={locked || Boolean(editing)}
+            aria-pressed={showRemoved}
+            onClick={() => setShowRemoved((current) => !current)}
+          >
+            {showRemoved ? "Hide removed clips" : "Show removed clips"}
+          </Button>
+        )}
+        {mode === "remove" && (
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={locked || !selected.size}
+            onClick={() => setConfirming(true)}
+          >
+            Remove selected ({selected.size})
+          </Button>
+        )}
+        {mode && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={locked}
+            onClick={() => {
+              setMode(null);
+              setConfirming(false);
+              setSelected(new Set());
+            }}
+          >
+            Cancel
+          </Button>
+        )}
+      </div>
+      {mode === "add" && (
+        <div className="space-y-2 rounded-lg border p-3">
+          {!!lesson?.segments.length && (
+            <label className="block space-y-1 text-sm">
+              <span>Title</span>
+              <select
+                className="block w-full rounded-lg border bg-background p-2"
+                value={newTitle}
+                disabled={locked}
+                onChange={(event) => setNewTitle(event.target.value)}
+              >
+                {groups
+                  .filter(({ parent }) => parent)
+                  .map(({ key, title }) => (
+                    <option key={key} value={key}>
+                      {title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          <label className="block space-y-1 text-sm">
+            <span>New clip narration</span>
+            <Textarea
+              value={newText}
+              rows={5}
+              disabled={locked}
+              onChange={(event) => setNewText(event.target.value)}
+            />
+          </label>
+          {grade === 12 && newText.trim() && !isValidTeachingClip(newText.trim()) && (
+            <p className="text-sm text-destructive">
+              Use plain spoken narration within the character limit.
+            </p>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            disabled={
+              locked ||
+              !newText.trim() ||
+              newText.trim().length > maxLength ||
+              (grade === 12 && !isValidTeachingClip(newText.trim()))
+            }
+            onClick={() => void changeClips("add-script")}
+          >
+            Save clip
+          </Button>
+        </div>
       )}
+      {confirming && selected.size > 0 && (
+        <div className="space-y-2 rounded-lg border border-destructive/30 p-3">
+          <p>
+            Remove {completeSelections.length} whole{" "}
+            {completeSelections.length === 1 ? "title" : "titles"} and {individualCount} individual{" "}
+            {individualCount === 1 ? "clip" : "clips"}? {selected.size} clips total. Audio and
+            version history will stay recoverable.
+          </p>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={locked}
+            onClick={() => void changeClips("remove-script", [...selected])}
+          >
+            Confirm removal
+          </Button>
+        </div>
+      )}
+      {notice && (
+        <p role="status" className="text-sm text-primary">
+          {notice}
+        </p>
+      )}
+      {mode === "remove" && !loaded && !error && <p role="status">Loading clips…</p>}
+      {!loaded && error && (
+        <Button variant="outline" type="button" onClick={() => void loadScripts(true)}>
+          Retry loading clips
+        </Button>
+      )}
+      {groups.map(({ key, title, rows }) => {
+        const ids = removableIds({ key, title, rows });
+        const visibleRows =
+          showRemoved && mode !== "remove" ? rows : rows.filter(({ clip }) => !clip?.removed);
+        if (!visibleRows.length) return null;
+        const checked = ids.length > 0 && ids.every((id) => selected.has(id));
+        const partlyChecked = ids.some((id) => selected.has(id)) && !checked;
+        return (
+          <div key={key} className="flex items-start gap-2">
+            {mode === "remove" && ids.length > 0 && (
+              <input
+                type="checkbox"
+                className="mt-5"
+                aria-label={"Select title " + title}
+                disabled={locked}
+                checked={checked}
+                ref={(input) => {
+                  if (input) input.indeterminate = partlyChecked;
+                }}
+                onChange={(event) => toggleSelection(ids, event.target.checked)}
+              />
+            )}
+            <details
+              className="min-w-0 flex-1 rounded-lg border p-4"
+              onToggle={(event) => {
+                if (event.currentTarget.open && !loaded) void loadScripts();
+              }}
+            >
+              <summary className="cursor-pointer">
+                {title}
+                {rows.length > 0 && rows.every(({ clip }) => clip?.removed) && (
+                  <span className="ml-2 text-xs text-muted-foreground">Removed</span>
+                )}
+              </summary>
+              <div className="mt-3">
+                {visibleRows.map(({ source, order, label, text, clip }) =>
+                  scriptRow(source, order, label, text, clip),
+                )}
+              </div>
+            </details>
+          </div>
+        );
+      })}
       {error && !editing && (
         <p role="alert" className="text-sm text-destructive">
           {error}

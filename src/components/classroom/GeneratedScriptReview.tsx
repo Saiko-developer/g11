@@ -134,27 +134,6 @@ export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill
       <h2 className="text-xl font-bold">{skillLabels[skill]} teaching script</h2>
       {state ? (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={Boolean(work)}
-              onClick={() => generate(state.narration.map((_, i) => i))}
-            >
-              {state.revision ? "Regenerate section script" : "Generate Teaching Script"}
-            </Button>
-            {!state.revision && (
-              <Button
-                variant="outline"
-                disabled={Boolean(work)}
-                onClick={() =>
-                  void run("Saving draft…", async () =>
-                    save(state.narration.map((text, index) => ({ text, index }))),
-                  )
-                }
-              >
-                Use current script as draft
-              </Button>
-            )}
-          </div>
           <p className="text-sm text-muted-foreground" role="status">
             {work ||
               message ||
@@ -169,6 +148,26 @@ export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill
           <TeachingScriptEditor
             lesson={lesson}
             editable
+            toolbar={(indexes, disabled) => (
+              <>
+                <Button disabled={disabled || !indexes.length} onClick={() => generate(indexes)}>
+                  {state.revision ? "Regenerate section script" : "Generate Teaching Script"}
+                </Button>
+                {!state.revision && (
+                  <Button
+                    variant="outline"
+                    disabled={disabled}
+                    onClick={() =>
+                      void run("Saving draft…", async () =>
+                        save(state.narration.map((text, index) => ({ text, index }))),
+                      )
+                    }
+                  >
+                    Use current script as draft
+                  </Button>
+                )}
+              </>
+            )}
             review={{
               narration: state.narration,
               busy: Boolean(work),
