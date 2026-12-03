@@ -8,8 +8,9 @@ import {
   workOneVoxCloudJob,
 } from "./vox-cloud-worker.server";
 
+const MAX_BATCH_VERSIONS = 200;
 const batchSchema = z.object({
-  versions: z.array(z.string().uuid()).min(1).max(200),
+  versions: z.array(z.string().uuid()).min(1).max(MAX_BATCH_VERSIONS),
 });
 
 export function voxCloudBackgroundEnabled() {
@@ -20,8 +21,9 @@ function batchFrom(settings: { fixedBackgroundBatch?: unknown } | null | undefin
   return batchSchema.safeParse(settings?.fixedBackgroundBatch).data;
 }
 
-export function voxCloudBackgroundActive(settings: Parameters<typeof batchFrom>[0]) {
-  return Boolean(batchFrom(settings));
+export function voxCloudBackgroundStatus(settings: Parameters<typeof batchFrom>[0]) {
+  const versions = batchFrom(settings)?.versions ?? [];
+  return { active: versions.length > 0, versions };
 }
 
 async function control() {
@@ -50,10 +52,7 @@ async function saveBatch(
 }
 
 export async function setVoxCloudBackgroundBatch(clips: string[]) {
-  const { vox_cloud_settings: settings } = await control();
-  if (!clips.length && !batchFrom(settings)) return;
-  if (clips.length && batchFrom(settings)) throw Error("A background batch is already active.");
-  let batch: z.infer<typeof batchSchema> | null = null;
+  const requested: string[] = [];
   if (clips.length) {
     const { data, error } = await audioDb()
       .from("lesson_mp3_jobs")
@@ -62,10 +61,24 @@ export async function setVoxCloudBackgroundBatch(clips: string[]) {
       .eq("state", "queued")
       .in("clip_id", clips);
     if (error || !data?.length) throw Error("There are no eligible queued Cloud clips.");
-    batch = batchSchema.parse({ versions: data.map((job) => job.version_id) });
+    requested.push(...data.map((job) => job.version_id));
   }
-  if (!(await saveBatch(settings, batch)))
-    throw Error("Cloud queue settings changed. Refresh and try again.");
+
+  // Another device or the worker may update the shared batch while this request
+  // runs. Retry the compare-and-swap against the latest settings.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const { vox_cloud_settings: settings } = await control();
+    const existing = batchFrom(settings)?.versions ?? [];
+    const versions = [...new Set([...existing, ...requested])];
+    const added = versions.length - existing.length;
+    if (requested.length ? added === 0 : existing.length === 0) return { added };
+    if (versions.length > MAX_BATCH_VERSIONS)
+      throw Error("This batch is full. Add more clips after it finishes.");
+
+    if (await saveBatch(settings, requested.length ? batchSchema.parse({ versions }) : null))
+      return { added };
+  }
+  throw Error("Cloud queue settings changed. Refresh and try again.");
 }
 
 type BatchJob = Pick<AudioJob, "clip_id" | "version_id" | "attempts" | "state"> & {
@@ -90,6 +103,7 @@ export async function workVoxCloudBackgroundBatch() {
 
   const jobs = data as unknown as BatchJob[];
   const clips: string[] = [];
+  let recoveryDeferred = false;
   for (const job of jobs) {
     const { last_error: failure, status } = job.lesson_mp3_versions;
     if ((job.state === "queued" && status === "queued") || job.state === "running") {
@@ -99,18 +113,24 @@ export async function workVoxCloudBackgroundBatch() {
       const recover =
         (job.state === "interrupted" || failure?.startsWith(VOX_CLOUD_RECOVERY_PREFIX)) &&
         job.attempts < 4;
-      if (
-        (retry || recover) &&
-        (await rpc<boolean>("lesson_mp3_vox_cloud_requeue", {
-          p_version: job.version_id,
-          p_generate: Boolean(retry),
-        }))
-      )
-        clips.push(job.clip_id);
+      if (!retry && !recover) continue;
+      try {
+        if (
+          await rpc<boolean>("lesson_mp3_vox_cloud_requeue", {
+            p_version: job.version_id,
+            p_generate: Boolean(retry),
+          })
+        )
+          clips.push(job.clip_id);
+      } catch {
+        // A recovery error on one clip must not keep queued siblings from running.
+        recoveryDeferred = true;
+      }
     }
   }
 
   if (!clips.length) {
+    if (recoveryDeferred) return { state: "recovery-deferred" };
     await saveBatch(settings, null);
     return { state: "complete" };
   }

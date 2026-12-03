@@ -17,7 +17,7 @@ import {
 } from "./vox-cloud-profile.server";
 import {
   setVoxCloudBackgroundBatch,
-  voxCloudBackgroundActive,
+  voxCloudBackgroundStatus,
   voxCloudBackgroundEnabled,
 } from "./vox-cloud-background.server";
 import { workOneVoxCloudJob } from "./vox-cloud-worker.server";
@@ -368,7 +368,10 @@ export async function audioManagerGet(request: Request) {
         localEnabled,
         voxCloudEnabled: cloudEnabled,
         voxCloudBackground: cloudEnabled && voxCloudBackgroundEnabled()
-          ? { active: voxCloudBackgroundActive(controls.data?.vox_cloud_settings) }
+          ? {
+              ...voxCloudBackgroundStatus(controls.data?.vox_cloud_settings),
+              retryAt: controls.data?.vox_cloud_next ?? null,
+            }
           : undefined,
         voxCloudProfile: cloudEnabled
           ? voxCloudProfile(controls.data?.vox_cloud_settings ?? VOX_CLOUD_DEFAULTS)
@@ -645,10 +648,12 @@ export async function audioManagerPost(request: Request) {
       if (!cloud || !voxCloudBackgroundEnabled()) throw Error("The Cloud background worker is not configured.");
       if (!ids.length || ids.some((id) => !catalog.some((clip) => clip.id === id)))
         throw Error("Select current queued Cloud clips.");
-      await setVoxCloudBackgroundBatch(ids);
+      const { added } = await setVoxCloudBackgroundBatch(ids);
       return Response.json({
         ok: true,
-        message: "Background batch queued. You can close Audio Manager.",
+        message: added
+          ? `${added} ${added === 1 ? "clip added" : "clips added"} to the shared Cloud batch. You can close Audio Manager.`
+          : "These clips are already in the shared Cloud batch.",
       });
     }
     if (action === "register") {

@@ -111,3 +111,32 @@ it("persists the queued versions and pauses without discarding them", async () =
   await expect(workVoxCloudBackgroundBatch()).resolves.toEqual({ state: "idle" });
   expect(mock.work).not.toHaveBeenCalled();
 });
+
+it("merges a concurrent device update and keeps each version only once", async () => {
+  const third = "28e02354-2dc5-4c5a-a5bc-4d37775a56a2";
+  mock.control.mockResolvedValueOnce(
+    success({
+      vox_cloud_settings: { enabled: true, fixedBackgroundBatch: { versions: [versions[0]] } },
+    }),
+  );
+  mock.jobs.mockResolvedValue(success([{ version_id: versions[0] }, { version_id: third }]));
+  const lostUpdate = {
+    eq: () => lostUpdate,
+    select: () => ({ maybeSingle: async () => success(null) }),
+  };
+  mock.save.mockReturnValueOnce(lostUpdate);
+
+  await expect(setVoxCloudBackgroundBatch(["clip-0", "clip-2"])).resolves.toEqual({ added: 1 });
+  expect(mock.save).toHaveBeenCalledTimes(2);
+  expect(mock.save).toHaveBeenLastCalledWith({
+    vox_cloud_settings: { enabled: true, fixedBackgroundBatch: { versions: [...versions, third] } },
+  });
+});
+
+it("processes a queued sibling when an interrupted clip cannot be requeued", async () => {
+  mock.jobs.mockResolvedValue(success([job(0, "interrupted"), job(1, "queued")]));
+  mock.requeue.mockRejectedValue(new Error("Temporary database error"));
+  await expect(workVoxCloudBackgroundBatch()).resolves.toEqual({ state: "pending" });
+  expect(mock.work).toHaveBeenCalledWith(["clip-1"], { versions });
+  expect(mock.save).not.toHaveBeenCalled();
+});

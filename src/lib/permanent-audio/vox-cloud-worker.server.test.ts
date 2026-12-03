@@ -217,3 +217,13 @@ it("does not synthesize a job claimed just as the background batch was paused", 
     p_version: "version", p_generate: true,
   });
 });
+
+it("lets an in-flight claim proceed when another device adds versions to its batch", async () => {
+  mock.control.mockResolvedValue({ data: { vox_cloud_settings: {
+    fixedBackgroundBatch: { versions: ["version", "added-from-phone"] },
+  } } });
+  mock.generate.mockResolvedValue(syntheticWav());
+  await expect(workOneVoxCloudJob(["clip"], { versions: ["version"] })).resolves
+    .toMatchObject({ state: "pending" });
+  expect(mock.generate).toHaveBeenCalledTimes(1);
+});

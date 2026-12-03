@@ -745,3 +745,58 @@ it("starts one server batch and can pause it after reopening Audio Manager", asy
   await waitFor(() => expect(screen.queryByRole("button", { name: "Stop after current clip" })).toBeNull());
   expect(actions).toEqual(["start-cloud-background", "stop-cloud-background"]);
 });
+
+it("lets another device add unscheduled clips to an active shared Cloud batch", async () => {
+  const clips = ["one", "two"].map((id, index) => ({
+    ...data.clips[0],
+    id,
+    segment_order: index + 1,
+    versions: [{ id, status: "queued", provider: "voxcpm2_cloud" }],
+    jobs: [{ version_id: id, engine: "voxcpm2_cloud", state: "queued" }],
+  }));
+  const post = vi.fn();
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method === "POST") {
+      post(JSON.parse(String(init.body)));
+      return Response.json({ ok: true });
+    }
+    return Response.json({
+      ...data, clips, voxCloudEnabled: true,
+      voxCloudBackground: { active: true, versions: ["one"] },
+    });
+  });
+  render(<AudioManager />);
+  fireEvent.change(await screen.findByLabelText("Voice provider"), {
+    target: { value: "voxcpm2_cloud" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add to Shared Cloud Batch (1)" }));
+  expect(post).toHaveBeenCalledWith(expect.objectContaining({
+    action: "start-cloud-background", ids: ["two"], engine: "voxcpm2_cloud",
+  }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Add to Shared Cloud Batch (1)" })).toBeEnabled());
+});
+
+it("continues on-page Cloud processing after one clip fails", async () => {
+  const clips = ["one", "two"].map((id, index) => ({
+    ...data.clips[0],
+    id,
+    segment_order: index + 1,
+    versions: [{ id, status: "queued", provider: "voxcpm2_cloud" }],
+    jobs: [{ version_id: id, engine: "voxcpm2_cloud", state: "queued" }],
+  }));
+  const next = vi.fn()
+    .mockReturnValueOnce({ state: "failed", message: "The clip could not be rendered." })
+    .mockReturnValueOnce({ state: "pending" });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) =>
+    Response.json(init?.method === "POST" ? next() : { ...data, clips, voxCloudEnabled: true }),
+  );
+  render(<AudioManager />);
+  fireEvent.change(await screen.findByLabelText("Voice provider"), {
+    target: { value: "voxcpm2_cloud" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Process VoxCPM2 Cloud Queue (2)" }));
+  expect(await screen.findByText("Processed 2 of 2 queued clips · 1 failed")).toBeVisible();
+  expect(next).toHaveBeenCalledTimes(2);
+});

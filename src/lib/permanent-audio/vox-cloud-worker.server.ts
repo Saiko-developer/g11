@@ -72,8 +72,11 @@ export async function workOneVoxCloudJob(clips?: string[], background?: { versio
         .single();
       const active = data?.vox_cloud_settings?.fixedBackgroundBatch?.versions;
       if (error) throw Error("VoxCPM2 Cloud could not verify the active batch.");
-      if (!background.versions.includes(job.version_id) ||
-          JSON.stringify(active) !== JSON.stringify(background.versions)) {
+      if (
+        !background.versions.includes(job.version_id) ||
+        !Array.isArray(active) ||
+        !active.includes(job.version_id)
+      ) {
         // The claim can race with an admin pause or a replacement job. Release
         // the lease without submitting any text, preserving the job's retry mode.
         await step({ status: "failed", error: "VoxCPM2 Cloud batch paused or changed." });

@@ -28,7 +28,7 @@ vi.mock(import("../classroom/manifest.server"), async (original) => ({
 }));
 vi.mock("./vox-cloud-background.server", () => ({
   setVoxCloudBackgroundBatch: mocks.setVoxCloudBackgroundBatch,
-  voxCloudBackgroundActive: () => false,
+  voxCloudBackgroundStatus: () => ({ active: false, versions: [] }),
   voxCloudBackgroundEnabled: mocks.voxCloudBackgroundEnabled,
 }));
 vi.mock("./store.server", () => ({
@@ -94,7 +94,7 @@ beforeEach(() => {
   mocks.moveRetries.mockResolvedValue({ data: [], error: null });
   mocks.queueVersions.mockResolvedValue({ error: null });
   mocks.voxCloudBackgroundEnabled.mockReturnValue(false);
-  mocks.setVoxCloudBackgroundBatch.mockResolvedValue(undefined);
+  mocks.setVoxCloudBackgroundBatch.mockResolvedValue({ added: 1 });
 });
 describe("audio management access and limits", () => {
   it("rejects anonymous preview, downloads and job actions before privileged reads", async () => {
