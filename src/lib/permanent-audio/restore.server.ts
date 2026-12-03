@@ -1,6 +1,6 @@
 import { VOX_CLOUD_MODEL, VOX_CLOUD_PROVIDER } from "./vox-cloud-settings";
 import { z } from "zod";
-import { audioCatalog, canEditAudioScript } from "./catalog.server";
+import { audioCatalog, supplementalClip, canEditAudioScript } from "./catalog.server";
 import { inspectMp3 } from "./codec.server";
 import { audioDb, rows, rpc, upload, version } from "./store.server";
 import { MAX_TEACHING_SCRIPT_CHARS, type AudioCatalogRow } from "./types";
@@ -70,10 +70,11 @@ export async function restoreAudio(request: Request, userId: string, apply: bool
   )
     throw Error("Backup entries do not match the manifest");
 
-  const catalog = await audioCatalog();
+
   const registered = new Map(
     (await rows<AudioCatalogRow>("lesson_mp3_catalog")).map((row) => [row.id, row]),
   );
+  const catalog = [...(await audioCatalog()), ...[...registered.values()].flatMap(supplementalClip)];
   const report = [];
   const seen = new Set<string>();
   for (const entry of manifest.clips) {

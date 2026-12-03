@@ -14,7 +14,7 @@ vi.mock("./store.server", () => ({
     throw Error("Unexpected database call");
   }),
 }));
-vi.mock("./catalog.server", () => ({ audioCatalog: mocks.catalog }));
+vi.mock("./catalog.server", () => ({ findAudioClip: async (id: string) => (await mocks.catalog()).find((clip: { id: string }) => clip.id === id) }));
 vi.mock("../ttsGenerate.server", () => ({ generateSpeech: mocks.generate }));
 import { workOneAudioJob, retryAfterSeconds } from "./worker.server";
 import { syntheticWav } from "./test-wav";

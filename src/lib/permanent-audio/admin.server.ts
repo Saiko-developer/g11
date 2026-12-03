@@ -3,7 +3,7 @@ import { requireUser } from "../api-guard.server";
 import { classroomAdmin } from "../classroom/db.server";
 import { publishedLesson } from "../classroom/manifest.server";
 import { resolveClassroomLesson } from "../classroom/unit-course";
-import { AUDIO_GRADES, audioCatalog, canEditAudioScript, usesTeachingScriptReview, type AudioClip } from "./catalog.server";
+import { AUDIO_GRADES, audioCatalog, canEditAudioScript, supplementalClip, supplementalClips, usesTeachingScriptReview, type AudioClip } from "./catalog.server";
 import { audioDb, deleteAudioVersion, rows, rpc, version, stored } from "./store.server";
 import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_MODEL, VOX_CLOUD_PROVIDER } from "./vox-cloud-settings";
 import {
@@ -114,35 +114,25 @@ async function teachingScriptList(url: URL) {
   const parsed = scriptSelection.safeParse(Object.fromEntries(url.searchParams));
   if (!parsed.success) return Response.json({ error: "Invalid lesson selection" }, { status: 400 });
   const { grade, unit, section } = parsed.data;
-  if (
-    (grade === 12 && unit !== 1) ||
-    (grade !== 12 && !["reading", "grammar", "writing"].includes(section))
-  )
-    return Response.json({ error: "Invalid lesson selection" }, { status: 400 });
-  const clips = (await audioCatalog())
-    .filter((clip) => clip.grade === grade && clip.unit === unit && clip.section === section)
+  const { data, error } = await audioDb()
+    .from("lesson_mp3_catalog")
+    .select(
+      "*,versions:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(id,script_text,created_at)",
+    )
+    .eq("grade", grade)
+    .eq("unit", unit)
+    .eq("section", section)
+    .not("versions.script_text", "is", null)
+    .order("created_at", { referencedTable: "versions", ascending: false })
+    .order("id", { referencedTable: "versions", ascending: false })
+    .limit(1, { referencedTable: "versions" });
+  if (error) throw Error("Could not load saved audio scripts");
+  const rows = (data ?? []) as (AudioCatalogRow & { versions?: { script_text: string }[] })[];
+  const saved = new Map(rows.map((row) => [row.id, row]));
+  const authored = (await audioCatalog())
+    .filter((clip) => clip.grade === grade && clip.unit === unit && clip.section === section);
+  const clips = [...authored, ...rows.flatMap(supplementalClip)]
     .sort((a, b) => a.lesson_id.localeCompare(b.lesson_id) || a.segment_order - b.segment_order);
-
-  const saved = new Map(
-    clips.length
-      ? await audioDb()
-          .from("lesson_mp3_catalog")
-          .select(
-            "id,script_draft,versions:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(id,script_text,created_at)",
-          )
-          .eq("grade", grade)
-          .eq("unit", unit)
-          .eq("section", section)
-          .not("versions.script_text", "is", null)
-          .order("created_at", { referencedTable: "versions", ascending: false })
-          .order("id", { referencedTable: "versions", ascending: false })
-          .limit(1, { referencedTable: "versions" })
-          .then(({ data, error }) => {
-            if (error) throw Error("Could not load saved audio scripts");
-            return (data ?? []).map((row) => [row.id, row] as const);
-          })
-      : [],
-  );
 
   return Response.json(
     {
@@ -154,7 +144,10 @@ async function teachingScriptList(url: URL) {
           order: clip.segment_order,
           part: clip.part,
           draft: row?.script_draft != null,
-          text: row?.script_draft ?? row?.versions[0]?.script_text ?? clip.text,
+          removed: row?.removed_from_lesson === true,
+          editable: canEditAudioScript(clip),
+          lessonTitle: clip.lessonTitle,
+          text: row?.script_draft ?? row?.versions?.[0]?.script_text ?? clip.text,
         };
       }),
     },
@@ -291,7 +284,7 @@ export async function audioManagerGet(request: Request) {
       });
     }
     const manifest = await audioCatalog();
-    const current = new Map(manifest.map((c) => [c.id, c]));
+    const current = new Map([...manifest, ...catalog.flatMap(supplementalClip)].map((c) => [c.id, c]));
     const [{ data: legacy }, { data: classroom }, { data: prepared }] = await Promise.all([
       audioDb().from("grade11_grammar_audio").select("hash,status"),
       audioDb().from("classroom_audio").select("hash,state"),
@@ -421,10 +414,12 @@ const actionSchema = z.object({
     "move-to-local",
     "move-queue",
     "set-mac-queue-scope",
+    "add-script",
     "remove-script",
     "restore-script",
     "delete-audio",
   ]),
+  lesson: scriptSelection.optional(),
   macQueueScope: z
     .object({
       grade: z.union([z.literal(10), z.literal(11), z.literal(12)]),
@@ -573,7 +568,18 @@ export async function audioManagerPost(request: Request) {
         message: "Audio files permanently deleted. The saved script is available for regeneration.",
       });
     }
-    const catalog = await audioCatalog();
+    if (action === "add-script") {
+      const { lesson, script } = parsed.data;
+      if (ids.length || !lesson || !script)
+        throw Error("Choose a grade, unit and section and enter narration.");
+      if (lesson.grade === 12 && forbiddenGrade12Speech.test(script))
+        throw Error("Use plain spoken text without colons, quotation marks, brackets, slashes or hyphens.");
+      const id = await rpc<string>("lesson_mp3_add_teaching_clip", {
+        p_grade: lesson.grade, p_unit: lesson.unit, p_section: lesson.section, p_script: script,
+      });
+      return Response.json({ ok: true, action, id }, { status: 201 });
+    }
+    const catalog = [...(await audioCatalog()), ...await supplementalClips(ids)];
     if (action === "register") {
       for (let offset = 0; offset < catalog.length; offset += 200) {
         const batch = catalog.slice(offset, offset + 200).map(catalogEntry);
@@ -741,8 +747,11 @@ export async function audioManagerPost(request: Request) {
     }
     if (action === "remove-script" || action === "restore-script") {
       const clip = catalog.find((c) => c.id === ids[0]);
-      if (ids.length !== 1 || !clip?.pilot || clip.source !== "walkthrough")
-        throw Error("Choose one walkthrough clip");
+      if (ids.length !== 1 || !clip) throw Error("Choose one lesson clip");
+      const { error: registrationError } = await audioDb()
+        .from("lesson_mp3_catalog")
+        .upsert(catalogEntry(clip), { onConflict: "id", ignoreDuplicates: true });
+      if (registrationError) throw Error("Could not register this clip.");
       const { error } = await audioDb()
         .from("lesson_mp3_catalog")
         .update({ removed_from_lesson: action === "remove-script" })

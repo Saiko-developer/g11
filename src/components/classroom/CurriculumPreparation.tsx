@@ -1,3 +1,4 @@
+import { TeachingClipControls } from "./TeachingClipControls";
 import { TeachingScriptEditor } from "./TeachingScriptEditor";
 import { getReadingLesson } from "@/lib/classroom/lessons";
 import { GeneratedScriptReview } from "./GeneratedScriptReview";
@@ -45,7 +46,7 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
       <header>
         <h1 className="text-2xl font-bold">သင်ခန်းစာ စီမံရန်</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Grade 10 / 11 · Units 1–12 · Grade 12 · Unit 1
+          Grades 10–12 · Units 1–12
         </p>
       </header>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -55,9 +56,7 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
             aria-label="Grade"
             value={grade}
             onChange={(e) => {
-              const next = Number(e.target.value) as TeachingGrade;
-              if (next === 12) setUnit(1);
-              setGrade(next);
+              setGrade(Number(e.target.value) as TeachingGrade);
             }}
             className="block w-full rounded-xl border bg-background p-3"
           >
@@ -110,11 +109,15 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
         </p>
         <ul className="space-y-2 text-sm leading-loose">
           <li>{format}</li>
-          <li>လေ့ကျင့်ခန်း source records: {selected.exerciseCount}</li>
-          <li>
-            Source ထဲက အဖြေ: {selected.providedAnswers} · Suggested အဖြေ:{" "}
-            {selected.suggestedAnswers}
-          </li>
+          {selected.exerciseCount !== null && (
+            <>
+              <li>လေ့ကျင့်ခန်း source records: {selected.exerciseCount}</li>
+              <li>
+                Source ထဲက အဖြေ: {selected.providedAnswers} · Suggested အဖြေ:{" "}
+                {selected.suggestedAnswers}
+              </li>
+            </>
+          )}
           {selected.audio && <li>မူရင်း textbook audio ဖိုင် ရှိသည်</li>}
         </ul>
         <p className="text-xs leading-loose text-muted-foreground">
@@ -127,13 +130,13 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
         >
           ရှိပြီးသား textbook lesson ကို ကြည့်မယ် →
         </a>
+        <TeachingClipControls key={`${grade}:${unit}:${skill}`} grade={grade} unit={unit} section={skill} />
       </section>
       {pilot ? (
         children
       ) : canGenerateTeachingScript(grade, unit, skill) ? (
         <GeneratedScriptReview key={skill} skill={skill} />
-      ) : skill === "grammar" ||
-        skill === "writing" ||
+      ) : (grade !== 12 && (skill === "grammar" || skill === "writing")) ||
         ((grade === 10 || grade === 12) && unit === 1) ? (
         <UnitScriptReview
           key={`${grade}:${unit}:${skill}`}

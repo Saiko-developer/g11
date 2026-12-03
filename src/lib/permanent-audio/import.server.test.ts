@@ -16,16 +16,14 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./catalog.server", () => ({
   usesTeachingScriptReview: () => false,
-  audioCatalog: async () => [
-    {
+  findAudioClip: async () => ({
       id: "g10-clip",
       grade: 10,
       unit: 2,
       section: "grammar",
       script_hash: "test-hash",
       text: "Compiled text",
-    },
-  ],
+    }),
 }));
 vi.mock("./store.server", () => ({
   audioDb: () => ({ rpc: mocks.rpc, storage: { from: () => ({ remove: mocks.remove }) } }),

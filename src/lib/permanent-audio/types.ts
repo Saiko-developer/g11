@@ -29,6 +29,7 @@ export type AudioCatalogRow = {
   script_version: string;
   removed_from_lesson?: boolean;
   script_draft?: string | null;
+  authored_script?: string | null;
   approved_version: string | null;
 };
 export type AudioJob = {

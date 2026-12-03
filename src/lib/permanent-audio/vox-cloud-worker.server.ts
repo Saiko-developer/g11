@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { audioCatalog } from "./catalog.server";
+import { findAudioClip } from "./catalog.server";
 import { inspectMp3 } from "./codec.server";
 import { audioDb, event, rpc, stored, upload, version } from "./store.server";
 import { AUDIO_BUCKET, MAX_MP3_UPLOAD_BYTES, type AudioJob } from "./types";
@@ -61,7 +61,7 @@ export async function workOneVoxCloudJob(clips?: string[]) {
     event(job.version_id, kind, detail).catch(() => undefined);
   let stage = "loading the script and saved audio";
   try {
-    const clip = (await audioCatalog()).find((item) => item.id === job.clip_id);
+    const clip = await findAudioClip(job.clip_id);
     const row = await version(job.version_id);
     if (!clip || !row || clip.script_hash !== row.script_hash)
       throw Error("The teaching script identity changed.");

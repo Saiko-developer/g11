@@ -16,8 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./store.server", () => mocks);
 vi.mock("../ttsGenerate.server", () => ({ generateSpeech: mocks.generateSpeech }));
 vi.mock("./catalog.server", () => ({
-  audioCatalog: async () => [
-    {
+  findAudioClip: async () => ({
       id: "clip",
       grade: 11,
       unit: 1,
@@ -27,8 +26,7 @@ vi.mock("./catalog.server", () => ({
       script_hash: "hash",
       source: "walkthrough",
       text: "မင်္ဂလာပါ။ Both and.",
-    },
-  ],
+    }),
 }));
 const secret = "test-".repeat(8);
 const job = {

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { audioCatalog, usesTeachingScriptReview } from "./catalog.server";
+import { findAudioClip, usesTeachingScriptReview } from "./catalog.server";
 import { inspectMp3 } from "./codec.server";
 import { audioDb, upload, version } from "./store.server";
 import { AUDIO_BUCKET, MAX_MP3_UPLOAD_BYTES } from "./types";
@@ -12,9 +12,12 @@ const errorResponse = (error: string, status: number) => Response.json({ error }
 export async function importLessonMp3(request: Request, clipId: string | null, userId: string) {
   if (!clipId || clipId.length > 150)
     return errorResponse("Choose a clip from the current audio catalog", 404);
-  const catalog = await audioCatalog().catch(() => null);
-  if (!catalog) return errorResponse("The audio catalog is temporarily unavailable", 503);
-  const clip = catalog.find((entry) => entry.id === clipId);
+  let clip;
+  try {
+    clip = await findAudioClip(clipId);
+  } catch {
+    return errorResponse("The audio catalog is temporarily unavailable", 503);
+  }
   if (!clip) return errorResponse("Choose a clip from the current audio catalog", 404);
 
   if (usesTeachingScriptReview(clip)) {

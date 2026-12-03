@@ -1,4 +1,4 @@
-import { audioCatalog } from "./catalog.server";
+import { findAudioClip } from "./catalog.server";
 import { audioDb, rpc, stored, upload, version, event } from "./store.server";
 import { wavToMp3, inspectMp3, pcm16Wav } from "./codec.server";
 import type { AudioJob } from "./types";
@@ -33,7 +33,7 @@ export async function workOneAudioJob(clipIds?: string[]) {
   let blockedUntil: string | undefined;
   let successfulProvider: { provider: string; model: string } | undefined;
   try {
-    const clip = (await audioCatalog()).find((c) => c.id === job.clip_id),
+    const clip = await findAudioClip(job.clip_id),
       row = await version(job.version_id);
     if (!clip || !clip.pilot || !row || row.script_hash !== clip.script_hash)
       throw Error("Script changed or clip is outside the cloud audio library");

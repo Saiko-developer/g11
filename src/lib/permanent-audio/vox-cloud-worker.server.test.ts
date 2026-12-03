@@ -13,9 +13,7 @@ const mock = vi.hoisted(() => ({
   splitRows: vi.fn(),
 }));
 vi.mock("./catalog.server", () => ({
-  audioCatalog: async () => [
-    { id: "clip", script_hash: "hash", text: "Compiled", grade: 10, unit: 1, section: "grammar" },
-  ],
+  findAudioClip: async () => ({ id: "clip", script_hash: "hash", text: "Compiled", grade: 10, unit: 1, section: "grammar" }),
 }));
 vi.mock("./store.server", () => ({
   rpc: mock.rpc,

@@ -29,7 +29,7 @@ export async function grade12Draft(lesson: ReadingLesson) {
   const { data, error } = await audioDb()
     .from("lesson_mp3_catalog")
     .select(
-      "id,script_draft,approved_version,versions:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(id,script_text,created_at)",
+      "id,script_draft,approved_version,removed_from_lesson,versions:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(id,script_text,created_at)",
     )
     .eq("grade", 12)
     .eq("unit", 1)
@@ -72,7 +72,7 @@ export async function grade12Draft(lesson: ReadingLesson) {
     valid:
       clips.length === lessonClipCount(lesson) &&
       (lesson.existingAudio
-        ? audioVersions.every((id) => id && approved.has(id))
+        ? audioVersions.every((id, i) => rows.get(clips[i].id)?.removed_from_lesson || (id && approved.has(id)))
         : narration.every((text) => text.trim() && !forbiddenGrade12Speech.test(text))),
   };
 }
@@ -97,7 +97,7 @@ export async function grade12Publication(lesson: ReadingLesson) {
     hash: data.content_hash as string,
     narration: data.narration as string[],
     ...(Array.isArray(data.audio_versions) && data.audio_versions.length === data.narration.length && {
-      audioVersions: data.audio_versions as string[],
+      audioVersions: data.audio_versions as (string | null)[],
     }),
   };
 }
@@ -107,7 +107,7 @@ export async function grade12ClassroomAudio(
   cursor: number,
   approvedText: string,
   verifyOnly = false,
-  pinnedVersion?: string,
+  pinnedVersion?: string | null,
 ) {
   const clip = (await orderedClips(lesson))[cursor];
   const missing = () =>
@@ -125,7 +125,9 @@ export async function grade12ClassroomAudio(
     .eq("id", clip.id)
     .maybeSingle();
   if (error) throw error;
-  if (!row || row.removed_from_lesson || !(pinnedVersion ?? row.approved_version)) return missing();
+  if (row?.removed_from_lesson)
+    return new Response(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
+  if (!row || !(pinnedVersion ?? row.approved_version)) return missing();
   const { data: version, error: versionError } = await audioDb()
     .from("lesson_mp3_versions")
     .select("clip_id,script_hash,script_text,status,storage_path,audio_deleted_at")

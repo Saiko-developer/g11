@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { audioCatalog, type AudioClip } from "./catalog.server";
+import { findAudioClip, type AudioClip } from "./catalog.server";
 import { inspectMp3, wavToMp3 } from "./codec.server";
 import { audioDb, rpc, stored, upload, version } from "./store.server";
 import { MAC_QUEUE_MIGRATION_MESSAGE, type AudioJob } from "./types";
@@ -50,7 +50,7 @@ async function step(job: Pick<AudioJob, "id" | "token">, stage: string, patch = 
 }
 
 async function transcript(job: LocalJob, initializeProvider = false) {
-  const clip = (await audioCatalog()).find((item) => item.id === job.clip_id);
+  const clip = await findAudioClip(job.clip_id);
   const row = await version(job.version_id);
   if (!clip || !row || row.clip_id !== clip.id || clip.script_hash !== row.script_hash) return null;
   if (row.provider !== "voxcpm2_local") {
@@ -144,7 +144,7 @@ async function claim() {
   const source = await transcript(job, true);
   if (!source?.text.trim() || source.text.length > 3500) {
     // Keep immutable versions intact; make stale-queue failures actionable.
-    const current = (await audioCatalog()).find((clip) => clip.id === job.clip_id);
+    const current = await findAudioClip(job.clip_id);
     const saved = await version(job.version_id);
     const error = !current
       ? "This queued clip is no longer in the current lesson catalog. Refresh and register the audio catalog, then queue the current clip."

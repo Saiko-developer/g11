@@ -2,12 +2,12 @@ type Options = {
   start: number;
   end: number;
   warm: (cursor: number, signal: AbortSignal) => Promise<void>;
-  load: (cursor: number, signal: AbortSignal) => Promise<Blob>;
+  load: (cursor: number, signal: AbortSignal) => Promise<Blob | null>;
 };
 /** Start after a contiguous half is ready; two workers finish the rest while the teacher speaks. */
 export function createClassAudioBuffer({ start, end, warm, load }: Options) {
   const prepared = new Set<number>();
-  const clips = new Map<number, Promise<Blob>>();
+  const clips = new Map<number, Promise<Blob | null>>();
   const lifetime = new AbortController();
   const changes = new Set<() => void>();
   let warming: AbortController | null = null;

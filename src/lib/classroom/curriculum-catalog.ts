@@ -1,6 +1,6 @@
 import core from "@/data/grade12/unit1-core.json";
 import media from "@/data/grade12/unit1-listening-speaking.json";
-import { grade12Units } from "@/data/grade12/syllabus";
+import { grade12SkillTopics, grade12Units } from "@/data/grade12/syllabus";
 import { grammarFlow, writingFlow } from "./teaching-method";
 import inventory from "@/data/classroom/curriculum-inventory.json";
 import { SYLLABUS } from "@/data/syllabus";
@@ -20,11 +20,13 @@ export const skillLabel = (skill: TeachingSkill) => skill[0].toUpperCase() + ski
 export const curriculumInventory = inventory;
 
 export function teachingUnits(grade: TeachingGrade) {
-  if (grade === 12) return [{ number: 1, title: grade12Units[0].title }];
+  if (grade === 12) return grade12Units;
   return (grade === 10 ? SYLLABUS : G11_SYLLABUS).filter((unit) => unit.type === "unit");
 }
 export function curriculumSection(grade: TeachingGrade, unit: number, skill: TeachingSkill) {
-  if (grade === 12)
+  if (grade === 12) {
+    const textbookUnit = grade12Units.find((item) => item.number === unit);
+    if (!textbookUnit) return null;
     return unit === 1
       ? {
           grade,
@@ -71,7 +73,26 @@ export function curriculumSection(grade: TeachingGrade, unit: number, skill: Tea
           scanPages: [],
           lessonUrl: `/grade-12?unit=1&skill=${skill}`,
         }
-      : null;
+      : {
+          grade,
+          unit,
+          skill,
+          unitTitle: textbookUnit.title,
+          topic: grade12SkillTopics[unit][skill],
+          sourceFormat: "text" as const,
+          classroomDelivery: "draft",
+          exerciseCount: null,
+          providedAnswers: null,
+          suggestedAnswers: null,
+          audio: false,
+          sourceFiles: [],
+          supportFiles: [],
+          teacherScript: undefined,
+          lessonTextBlocks: 0,
+          scanPages: [],
+          lessonUrl: `/grade-12?unit=${unit}&skill=${skill}`,
+        };
+  }
   const record = inventory.find(
     (item) => item.grade === grade && item.unit === unit && item.skill === skill,
   );

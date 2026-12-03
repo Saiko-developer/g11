@@ -267,6 +267,13 @@
       "when": 1796257614398,
       "tag": "0037_confirm_teaching_script_storage",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796257614399,
+      "tag": "0038_teaching_clip_controls",
+      "breakpoints": true
     }
   ]
 }

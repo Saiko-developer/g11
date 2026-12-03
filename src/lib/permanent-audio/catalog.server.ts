@@ -13,6 +13,8 @@ import { unit4Grammar } from "@/data/grade12/unit4-grammar";
 import { chunkScript } from "../grammarSpeechChunks";
 import { sanitizeForSpeech } from "../sanitizeSpeech";
 import { createHash } from "node:crypto";
+import { audioDb } from "./store.server";
+import type { AudioCatalogRow } from "./types";
 
 export const AUDIO_GRADES = [10, 11, 12] as const;
 export type AudioClip = {
@@ -26,7 +28,7 @@ export type AudioClip = {
   script_hash: string;
   script_version: string;
   text: string;
-  source: "walkthrough" | "classroom" | "grade12-grammar";
+  source: "walkthrough" | "classroom" | "grade12-grammar" | "supplemental";
   lessonTitle?: string;
   part?: { clip: number; number: number; total: number };
   legacy_bucket?: string;
@@ -41,7 +43,8 @@ export function canEditAudioScript(clip: AudioClip) {
   return (
     clip.source === "classroom" ||
     clip.source === "walkthrough" ||
-    clip.source === "grade12-grammar"
+    clip.source === "grade12-grammar" ||
+    clip.source === "supplemental"
   );
 }
 let catalog: Promise<AudioClip[]> | undefined;
@@ -137,4 +140,36 @@ export function audioCatalog(): Promise<AudioClip[]> {
     }
     return clips;
   })());
+}
+
+export const isSupplementalClipId = (id: string) => id.startsWith("teaching-extra-");
+
+export function supplementalClip(row: AudioCatalogRow): AudioClip[] {
+  if (!isSupplementalClipId(row.id) || !row.authored_script ||
+      (row.grade !== 10 && row.grade !== 11 && row.grade !== 12)) return [];
+  const { id, grade, unit, lesson_id, section, segment_id, segment_order, script_hash, script_version } = row;
+  return [{
+    id, grade, unit, lesson_id, section, segment_id, segment_order, script_hash, script_version,
+    text: row.authored_script,
+    source: "supplemental",
+    lessonTitle: "Supplemental narration",
+    pilot: true,
+  }];
+}
+
+export async function supplementalClips(ids: string[]) {
+  const clips: AudioClip[] = [];
+  const requested = [...new Set(ids.filter(isSupplementalClipId))];
+  for (let offset = 0; offset < requested.length; offset += 40) {
+    const { data, error } = await audioDb()
+      .from("lesson_mp3_catalog").select("*").in("id", requested.slice(offset, offset + 40));
+    if (error) throw Error("Could not load supplemental narration.");
+    clips.push(...(data as AudioCatalogRow[]).flatMap(supplementalClip));
+  }
+  return clips;
+}
+
+export async function findAudioClip(id: string) {
+  if (isSupplementalClipId(id)) return (await supplementalClips([id]))[0];
+  return (await audioCatalog()).find((clip) => clip.id === id);
 }

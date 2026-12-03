@@ -85,6 +85,7 @@ function currentAudio(clip: Clip) {
   );
 }
 function state(c: Clip) {
+  if (c.removed_from_lesson) return "removed";
   const latest = c.versions[0];
   if (!latest?.audio_deleted_at) {
     if (expiredCloudJob(c)) return "failed";
@@ -665,7 +666,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
             setSection(value);
             setLesson("");
           },
-          ["reading", "grammar", "vocabulary", "writing", "classroom"].map((s) => ({
+          ["reading", "grammar", "vocabulary", "listening", "speaking", "writing", "classroom"].map((s) => ({
             value: s,
             label: s,
           })),
@@ -684,6 +685,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
             "rejected",
             "failed",
             "deleted",
+            "removed",
           ].map((s) => ({
             value: s,
             label: s === "pending" ? "Pending review" : s === "deleted" ? "Deleted audio" : s,
@@ -1094,7 +1096,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
                         ? review.includes(latest.id)
                         : selected.includes(clip.id)
                     }
-                    disabled={busy || (latest?.status !== "pending" && !canGenerate(clip))}
+                    disabled={busy || clip.removed_from_lesson || (latest?.status !== "pending" && !canGenerate(clip))}
                     onChange={() =>
                       latest?.status === "pending"
                         ? setReview((ids) =>
@@ -1156,7 +1158,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
                     Edit script
                   </Button>
                 )}
-                {clip.pilot && clip.source === "walkthrough" && (
+                {(clip.removed_from_lesson || (clip.pilot && clip.source === "walkthrough")) && (
                   <Button
                     size="sm"
                     variant="outline"

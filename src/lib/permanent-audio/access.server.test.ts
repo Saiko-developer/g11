@@ -404,3 +404,65 @@ it("saves a 20,000-character draft without cutting the text and rejects an overs
   expect(await oversized.json()).toMatchObject({ error: expect.stringContaining("20,000") });
   expect(mocks.save).toHaveBeenCalledTimes(1);
 });
+
+it("adds a supplemental teaching clip without queueing audio and rejects non-admin writes", async () => {
+  mocks.auth.mockResolvedValue({ userId: "account" });
+  const body = { action: "add-script", confirmed: true, lesson: { grade: 12, unit: 12, section: "speaking" }, script: "Practise this sentence." };
+  const submit = () => audioManagerPost(new Request("https://app/api/audio-manager", { method: "POST", body: JSON.stringify(body) }));
+  mocks.admin.mockResolvedValue(false);
+  expect((await submit()).status).toBe(403);
+  expect(mocks.rpc).not.toHaveBeenCalled();
+  mocks.admin.mockResolvedValue(true);
+  mocks.rpc.mockResolvedValue("teaching-extra-new");
+  expect((await submit()).status).toBe(201);
+  expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("lesson_mp3_add_teaching_clip", {
+    p_grade: 12, p_unit: 12, p_section: "speaking", p_script: "Practise this sentence.",
+  });
+});
+it("removes and restores a canonical classroom clip without changing audio or script records", async () => {
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  mocks.save.mockResolvedValue({ error: null });
+  const clip = (await audioCatalog()).find((clip) => clip.source === "classroom" && clip.grade === 10)!;
+  for (const action of ["remove-script", "restore-script"]) {
+    const response = await audioManagerPost(new Request("https://app/api/audio-manager", {
+      method: "POST", body: JSON.stringify({ action, confirmed: true, ids: [clip.id] }),
+    }));
+    expect(response.status).toBe(200);
+    expect(mocks.save).toHaveBeenLastCalledWith(clip.id, { removed_from_lesson: action === "remove-script" });
+  }
+  expect(mocks.deleteAudioVersion).not.toHaveBeenCalled();
+});
+
+it("lists added narration and removal state in sections lacking compiled teaching scripts", async () => {
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  mocks.scripts.mockResolvedValue({
+    data: [{
+      id: "teaching-extra-existing",
+      grade: 11,
+      unit: 12,
+      section: "listening",
+      lesson_id: "g11-u12-listening-supplemental",
+      segment_id: "existing",
+      segment_order: 1,
+      script_hash: "original-hash",
+      script_version: "supplemental-v1",
+      authored_script: "Original supplemental narration.",
+      script_draft: null,
+      removed_from_lesson: true,
+      versions: [{ script_text: "Edited supplemental narration." }],
+    }],
+  });
+  const response = await audioManagerGet(new Request("https://app/api/audio-manager?scripts=1&grade=11&unit=12&section=listening"));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    clips: [{
+      id: "teaching-extra-existing",
+      source: "supplemental",
+      order: 1,
+      removed: true,
+      text: "Edited supplemental narration.",
+    }],
+  });
+});

@@ -212,14 +212,14 @@ export function useClassroom(
               );
               await response.body?.cancel();
             },
-            load: async (cursor, signal) =>
-              (
-                await classroomRequest(
-                  lesson.grade,
-                  { action: "audio", cursor, ...(lesson.section ? { lessonId: lesson.id } : {}) },
-                  signal,
-                )
-              ).blob(),
+            load: async (cursor, signal) => {
+              const response = await classroomRequest(
+                lesson.grade,
+                { action: "audio", cursor, ...(lesson.section ? { lessonId: lesson.id } : {}) },
+                signal,
+              );
+              return response.status === 204 ? null : response.blob();
+            },
           })
         : null;
     classBuffer.current = buffer;
@@ -314,7 +314,7 @@ export function useClassroom(
       setError("");
       setNotice("");
       try {
-        let blob: Blob;
+        let blob: Blob | null;
         const buffer = classBuffer.current;
         if (buffer) {
           if (!buffer.canPlay(cursor)) setPreparing(true);
@@ -334,10 +334,20 @@ export function useClassroom(
             { action: "audio", cursor, ...(lesson.section ? { lessonId: lesson.id } : {}) },
             abort.signal,
           );
-          blob = await response.blob();
+          blob = response.status === 204 ? null : await response.blob();
         }
         if (token !== generation.current || !active.current) return;
         setPreparing(false);
+        // An intentionally removed clip still occupies its authored progress position.
+        if (!blob) {
+          const next = complete(cursor);
+          setPlaying(false);
+          loadingRef.current = false;
+          if (!manualRef.current && cursor < maxCursor) queueMicrotask(() => {
+            if (token === generation.current && active.current) void playRef.current(next.cursor, 0);
+          });
+          return;
+        }
         objectUrl.current = URL.createObjectURL(blob);
         const a = new Audio(objectUrl.current);
         audio.current = a;

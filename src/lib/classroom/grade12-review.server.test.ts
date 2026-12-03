@@ -5,7 +5,7 @@ import { syntheticWav } from "@/lib/permanent-audio/test-wav";
 import { wavToMp3 } from "@/lib/permanent-audio/codec.server";
 import { grade12ClassroomAudio, grade12Draft } from "./grade12-review.server";
 
-const mocks = vi.hoisted(() => ({ rows: vi.fn(), stored: vi.fn(), version: vi.fn() }));
+const mocks = vi.hoisted(() => ({ rows: vi.fn(), stored: vi.fn(), version: vi.fn(), catalog: vi.fn() }));
 vi.mock("@/lib/permanent-audio/store.server", () => ({
   audioDb: () => ({
     from(table: string) {
@@ -22,7 +22,7 @@ vi.mock("@/lib/permanent-audio/store.server", () => ({
         maybeSingle: () =>
           table === "lesson_mp3_versions"
             ? mocks.version()
-            : Promise.resolve({ data: { approved_version: "current-version" } }),
+            : mocks.catalog(),
       };
       return query;
     },
@@ -33,6 +33,7 @@ vi.mock("@/lib/permanent-audio/store.server", () => ({
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.rows.mockReturnValue({ data: [], error: null });
+  mocks.catalog.mockResolvedValue({ data: { approved_version: "current-version" } });
 });
 
 it("keeps clip identities stable when one Teaching Setup draft changes", async () => {
@@ -114,4 +115,14 @@ it("keeps the published audio version available when a replacement takes the Aud
   );
   expect(audio.status).toBe(200);
   expect(mocks.stored).toHaveBeenCalledWith("published.mp3");
+});
+
+it("skips a removed clip for prefetch and playback, including an already pinned version", async () => {
+  mocks.catalog.mockResolvedValue({ data: { approved_version: "current-version", removed_from_lesson: true } });
+  for (const verifyOnly of [false, true]) {
+    const response = await grade12ClassroomAudio(lessons.writing, 0, "Reviewed narration.", verifyOnly, "pinned-version");
+    expect(response.status).toBe(204);
+  }
+  expect(mocks.version).not.toHaveBeenCalled();
+  expect(mocks.stored).not.toHaveBeenCalled();
 });
