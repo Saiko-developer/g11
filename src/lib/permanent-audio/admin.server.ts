@@ -549,17 +549,12 @@ export async function audioManagerPost(request: Request) {
   if (!confirmed && action !== "work")
     return Response.json({ error: "Please confirm this audio management action" }, { status: 400 });
   try {
-    if (action === "start-cloud-background" || action === "stop-cloud-background") {
+    if (action === "stop-cloud-background") {
       if (!cloud || !voxCloudBackgroundEnabled()) throw Error("The Cloud background worker is not configured.");
-      const start = action === "start-cloud-background";
-      if (start && (!ids.length || ids.some((id) => !catalog.some((clip) => clip.id === id))))
-        throw Error("Select current queued Cloud clips.");
-      await setVoxCloudBackgroundBatch(start ? ids : []);
+      await setVoxCloudBackgroundBatch([]);
       return Response.json({
         ok: true,
-        message: start
-          ? "Background batch queued. You can close Audio Manager."
-          : "Background batch paused. The current clip can finish.",
+        message: "Background batch paused. The current clip can finish.",
       });
     }
     if (cloud && voxCloudBackgroundEnabled() && (action === "work" || action === "process-selection"))
@@ -646,6 +641,16 @@ export async function audioManagerPost(request: Request) {
       return Response.json({ ok: true, action, id }, { status: 201 });
     }
     const catalog = [...(await audioCatalog()), ...await supplementalClips(ids)];
+    if (action === "start-cloud-background") {
+      if (!cloud || !voxCloudBackgroundEnabled()) throw Error("The Cloud background worker is not configured.");
+      if (!ids.length || ids.some((id) => !catalog.some((clip) => clip.id === id)))
+        throw Error("Select current queued Cloud clips.");
+      await setVoxCloudBackgroundBatch(ids);
+      return Response.json({
+        ok: true,
+        message: "Background batch queued. You can close Audio Manager.",
+      });
+    }
     if (action === "register") {
       for (let offset = 0; offset < catalog.length; offset += 200) {
         const batch = catalog.slice(offset, offset + 200).map(catalogEntry);
