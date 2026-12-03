@@ -274,6 +274,13 @@
       "when": 1796257614399,
       "tag": "0038_teaching_clip_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796260612374,
+      "tag": "0039_verify_teaching_clip_controls",
+      "breakpoints": true
     }
   ]
 }

@@ -949,6 +949,7 @@ export type Database = {
       lesson_mp3_catalog: {
         Row: {
           approved_version: string | null
+          authored_script: string | null
           created_at: string
           grade: number
           id: string
@@ -965,6 +966,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           approved_version?: string | null
+          authored_script?: string | null
           created_at?: string
           grade: number
           id: string
@@ -980,6 +982,7 @@ export type Database = {
         }
         Update: {
           approved_version?: string | null
+          authored_script?: string | null
           created_at?: string
           grade?: number
           id?: string
@@ -2008,6 +2011,15 @@ export type Database = {
       join_classroom: { Args: { _code: string }; Returns: string }
       join_classroom_named: {
         Args: { _code: string; _name: string }
+        Returns: string
+      }
+      lesson_mp3_add_teaching_clip: {
+        Args: {
+          p_grade: number
+          p_script: string
+          p_section: string
+          p_unit: number
+        }
         Returns: string
       }
       lesson_mp3_approve_selection: {
