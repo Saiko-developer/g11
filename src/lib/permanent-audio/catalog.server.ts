@@ -1,5 +1,4 @@
 import { canGenerateTeachingScript } from "../classroom/teaching-script";
-import { grade12AdditionalClassrooms } from "@/data/classroom/grade12-units";
 import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
 import { grade11AuthoredClips, grade11AudioHash } from "../grade11GrammarAudioCache.server";
 import { methodLessons } from "../classroom/method-lessons";
@@ -78,9 +77,6 @@ export function audioCatalog(): Promise<AudioClip[]> {
     for (const lesson of [
       ...methodLessons,
       ...readingLessons,
-      ...Object.values(grade12AdditionalClassrooms).flatMap((unit) =>
-        Object.values(unit).filter((lesson) => lesson.section !== "grammar"),
-      ),
       ...Object.values(grade12Unit1Lessons).filter(
         (lesson) => lesson.section && lesson.section !== "grammar",
       ),

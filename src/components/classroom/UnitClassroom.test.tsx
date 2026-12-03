@@ -199,21 +199,3 @@ it("opens Grade 12 Good Manners in the shared player while keeping a draft white
   );
   expect(fetcher.mock.calls.every(([, init]) => !init?.method)).toBe(true);
 });
-
-it("loads a later Grade 12 Reading classroom and its own account progress", async () => {
-  const fetcher = vi.mocked(fetch);
-  const original = fetcher.getMockImplementation()!;
-  fetcher.mockImplementation(async (url, init) =>
-    String(url).startsWith("/api/classroom?grade=12")
-      ? Response.json({ progress: emptyProgress(), published: false, admin: false })
-      : original(url, init),
-  );
-  render(<UnitClassroom grade={12} unit={12} skill="reading" autoStart />);
-  expect(screen.getByRole("heading", { level: 1, name: "Intercultural Communication" })).toBeVisible();
-  expect(await screen.findByRole("button", { name: "သင်ကြားမှု ဆက်မယ်" })).toBeDisabled();
-  expect(fetcher).toHaveBeenCalledWith("/api/unit-classroom?grade=12&unit=12", expect.any(Object));
-  expect(fetcher).toHaveBeenCalledWith("/api/classroom?grade=12&lessonId=g12-u12-reading", expect.any(Object));
-  expect(screen.getByRole("link", { name: "စာအုပ် section အပြည့် ကိုယ်တိုင်လေ့လာမယ်" })).toHaveAttribute(
-    "href", "/grade-12?unit=12&skill=reading",
-  );
-});

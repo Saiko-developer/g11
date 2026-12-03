@@ -5,7 +5,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { grade12Units } from "@/data/grade12/syllabus";
 import { Route } from "@/routes/grade-12.index";
@@ -126,3 +126,31 @@ it("opens a Unit 1 skill and returns to the expanded curriculum card", async () 
   }
   expect(screen.getByText("Writing a blog post")).toBeVisible();
 }, 30000);
+
+
+it("opens Start Teaching with Saya Owl for every later Grade 12 unit", async () => {
+  const root = createRootRoute();
+  const grade12 = createRoute({
+    getParentRoute: () => root,
+    path: "/grade-12/",
+    validateSearch: Route.options.validateSearch,
+    component: Route.options.component,
+  });
+  const classroom = createRoute({ getParentRoute: () => root, path: "/class", component: () => null });
+  const router = createRouter({
+    routeTree: root.addChildren([grade12, classroom]),
+    history: createMemoryHistory({ initialEntries: ["/grade-12"] }),
+  });
+  render(<RouterProvider router={router} />);
+  await screen.findByRole("button", { name: /Unit 1 Good Manners/i });
+  for (const { number, title } of grade12Units.slice(1)) {
+    fireEvent.click(screen.getByRole("button", { name: `${number} Unit ${number} ${title}` }));
+    const card = screen.getByRole("region", { name: `Grade 12 Unit ${number} learning modes` });
+    const href = within(card).getByRole("link", { name: "အတန်းစမယ်" }).getAttribute("href")!;
+    const target = new URL(href, "https://academy.example");
+    expect(target.pathname).toBe("/class");
+    expect(target.searchParams.get("unit")).toBe(String(number));
+    expect(target.searchParams.get("grade")).toBe("12");
+    expect(target.searchParams.get("start")).toBe("true");
+  }
+});

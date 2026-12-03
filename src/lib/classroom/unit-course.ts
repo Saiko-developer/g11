@@ -8,8 +8,6 @@ import { isAnswerMatch } from "@/lib/answerMatch";
 import scripts from "@/data/classroom/grade10-unit1-skills.json";
 import textbook from "@/data/textbookUnit1.json";
 import { getReadingLesson } from "./lessons";
-import { grade12AdditionalClassrooms, grade12ClassroomActivities } from "@/data/classroom/grade12-units";
-import type { TextbookUnitNumber } from "@/data/grade12/textbookUnits";
 import type { ReadingLesson } from "./types";
 
 export const UNIT_SKILLS = [
@@ -34,9 +32,7 @@ export function isUnitSkill(value: unknown): value is UnitSkill {
   return UNIT_SKILLS.includes(value as UnitSkill);
 }
 export function getUnitLesson(grade: number, unit: number, skill: UnitSkill): ReadingLesson | null {
-  if (grade === 12)
-    return unit === 1 ? grade12Unit1Lessons[skill] ?? null
-      : grade12AdditionalClassrooms[unit as TextbookUnitNumber]?.[skill] ?? null;
+  if (grade === 12) return unit === 1 ? (grade12Unit1Lessons[skill] ?? null) : null;
   if (skill === "grammar" || skill === "writing") return getMethodLesson(grade, unit, skill);
   if (grade !== 10 || unit !== 1) return null;
   if (skill === "reading") return getReadingLesson(10);
@@ -60,10 +56,8 @@ export function resolveClassroomLesson(grade: unknown, lessonId?: string): Readi
   if (!lessonId || reading?.id === lessonId) return reading;
   const method = methodLessons.find((l) => l.grade === Number(grade) && l.id === lessonId);
   if (method) return method;
-  if (Number(grade) === 12) {
-    const match = /^g12-u([1-9]|1[0-2])-(reading|vocabulary|grammar|listening|speaking|writing)$/.exec(lessonId);
-    return match && isUnitSkill(match[2]) ? getUnitLesson(12, Number(match[1]), match[2]) : null;
-  }
+  if (Number(grade) === 12)
+    return Object.values(grade12Unit1Lessons).find((lesson) => lesson.id === lessonId) ?? null;
   if (Number(grade) !== 10) return null;
   return (
     UNIT_SKILLS.map((skill) => getUnitLesson(10, 1, skill)).find((l) => l?.id === lessonId) ?? null
@@ -148,10 +142,9 @@ export function validUnitActivity(
   answers: Record<string, string>,
   practised: boolean,
   grade: number = 10,
-  unit = 1,
 ) {
   if (
-    !activitiesForGrade(grade, unit)[skill].every(
+    !activitiesForGrade(grade)[skill].every(
       (a) => (answers[a.id]?.trim().length ?? 0) >= a.minLength,
     )
   )
@@ -196,8 +189,8 @@ export const unitHomework = [
     answer: null,
   },
 ] as const;
-export function gradeUnitHomework(answers: Record<string, string>, grade = 10, unit = 1) {
-  const tasks = homeworkForGrade(grade, unit);
+export function gradeUnitHomework(answers: Record<string, string>, grade = 10) {
+  const tasks = homeworkForGrade(grade);
   const items = tasks.map((q) => ({
     id: q.id,
     status: !q.answer
@@ -306,20 +299,6 @@ const grade12Homework = [
   },
   { id: "h6", skill: "writing", question: grade12Activities.writing[1].question, answer: null },
 ];
-export function activitiesForGrade(grade: number, unit = 1): Record<UnitSkill, CourseActivity[]> {
-  if (grade !== 12) return unitActivities;
-  if (unit === 1) return grade12Activities;
-  return Object.fromEntries(UNIT_SKILLS.map((skill) =>
-    [skill, grade12ClassroomActivities(unit as TextbookUnitNumber, skill)],
-  )) as Record<UnitSkill, CourseActivity[]>;
-}
-
-export function homeworkForGrade(grade: number, unit = 1) {
-  if (grade !== 12) return unitHomework;
-  if (unit === 1) return grade12Homework;
-  const activities = activitiesForGrade(grade, unit);
-  return UNIT_SKILLS.map((skill, i) => {
-    const task = activities[skill].at(-1)!;
-    return { id: `h${i + 1}`, skill, question: task.question, answer: task.model ?? null };
-  });
-}
+export const activitiesForGrade = (grade: number) =>
+  grade === 12 ? grade12Activities : unitActivities;
+export const homeworkForGrade = (grade: number) => (grade === 12 ? grade12Homework : unitHomework);

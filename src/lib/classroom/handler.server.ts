@@ -33,6 +33,11 @@ const bodySchema = z.object({
 export async function getClassroom(request: Request) {
   const auth = await requireUser(request, { enforceAccountStatus: true });
   if (auth instanceof Response) return auth;
+  const params = new URL(request.url).searchParams;
+  if (params.get("mode") === "teacher-clips") {
+    const { grade12TeacherClips } = await import("./teacher-clips.server");
+    return grade12TeacherClips(params);
+  }
   const lesson = resolveClassroomLesson(
     new URL(request.url).searchParams.get("grade"),
     new URL(request.url).searchParams.get("lessonId") ?? undefined,
@@ -170,7 +175,6 @@ export async function postClassroom(request: Request) {
           version: lesson.version,
           content_hash: draft.hash,
           narration: draft.narration,
-          ...(lesson.unit > 1 && draft.audioVersions && { audio_versions: draft.audioVersions }),
           reviewed_by: auth.userId,
           reviewed_at: new Date().toISOString(),
         });

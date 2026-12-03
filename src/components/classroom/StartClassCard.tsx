@@ -27,9 +27,11 @@ export function StartClassCard({
             </p>
             <h2 className="mt-1 text-lg font-bold">Saya Owl နဲ့ သင်မလား၊ ကိုယ်တိုင် လေ့လာမလား?</h2>
             <p className="mt-2 text-sm leading-loose opacity-90">
-              {ready
-                ? "Section တစ်ခုပြီးတစ်ခု ဆရာသင်ပေးမယ်။ ရပ်ထားတဲ့နေရာက ပြန်ဆက်နိုင်ပါတယ်။"
-                : "Self-study ကို ဖွင့်လေ့လာနိုင်ပါတယ်။ Saya Owl Teaching ကို စစ်ဆေးပြင်ဆင်နေဆဲပါ။"}
+              {grade === 12 && unit > 1
+                ? "ဆရာ အတည်ပြုထားတဲ့ ရှင်းလင်းချက်တွေကို နားထောင်ပြီး သင်ယူနိုင်ပါတယ်။"
+                : ready
+                  ? "Section တစ်ခုပြီးတစ်ခု ဆရာသင်ပေးမယ်။ ရပ်ထားတဲ့နေရာက ပြန်ဆက်နိုင်ပါတယ်။"
+                  : "Self-study ကို ဖွင့်လေ့လာနိုင်ပါတယ်။ Saya Owl Teaching ကို စစ်ဆေးပြင်ဆင်နေဆဲပါ။"}
             </p>
           </div>
         </div>
@@ -40,7 +42,7 @@ export function StartClassCard({
             className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-background px-5 py-3 font-bold text-foreground hover:bg-secondary"
           >
             <Play className="h-4 w-4" />
-            အတန်းစမယ် / ဆက်သင်မယ်
+            {grade === 12 && unit > 1 ? "အတန်းစမယ်" : "အတန်းစမယ် / ဆက်သင်မယ်"}
           </Link>
         )}
       </div>

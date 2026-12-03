@@ -25,9 +25,8 @@ export async function courseRequest(
   body?: Record<string, unknown>,
   signal?: AbortSignal,
   grade: 10 | 12 = 10,
-  unit = 1,
 ): Promise<CourseState> {
-  const response = await fetch(`/api/unit-classroom?grade=${grade}&unit=${unit}`, {
+  const response = await fetch(`/api/unit-classroom?grade=${grade}&unit=1`, {
     ...(body
       ? {
           method: "POST",
@@ -37,7 +36,7 @@ export async function courseRequest(
               ? { "Idempotency-Key": crypto.randomUUID() }
               : {}),
           },
-          body: JSON.stringify({ grade, unit, ...body }),
+          body: JSON.stringify({ grade, unit: 1, ...body }),
         }
       : {}),
     cache: "no-store",

@@ -133,9 +133,9 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
       {pilot ? (
         children
       ) : canGenerateTeachingScript(grade, unit, skill) ? (
-        <GeneratedScriptReview key={`${unit}:${skill}`} unit={unit} skill={skill} />
+        <GeneratedScriptReview key={skill} skill={skill} />
       ) : (grade !== 12 && (skill === "grammar" || skill === "writing")) ||
-        ((grade === 10 || grade === 12) && unit === 1) || (grade === 12 && skill === "grammar") ? (
+        ((grade === 10 || grade === 12) && unit === 1) ? (
         <UnitScriptReview
           key={`${grade}:${unit}:${skill}`}
           grade={grade}
@@ -146,8 +146,9 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
         <section className="rounded-2xl border p-5 text-sm leading-loose">
           <h2 className="font-semibold">ဆရာသင်ကြားရေး ပြင်ဆင်ရန်</h2>
           <p className="mt-2">
-            ဒီ section အတွက် automatic classroom ကို မဖွင့်ရသေးပါ။ မူရင်းစာကို တိုက်စစ်ပြီး
-            ဆရာရှင်းပြချက်၊ ဘုတ်မှတ်စု၊ assessment နှင့် အသံကို စစ်ဆေးပြီးမှ ချိတ်ဆက်ပါမယ်။
+            {grade === 12 && unit > 1
+              ? "Add clip ကိုနှိပ်ပြီး ကိုယ်တိုင်ရေးထားတဲ့ ဆရာသင်ကြားရေးစာသား ထည့်ပါ။ Audio Manager မှာ အသံဖိုင် အတည်ပြုပြီးရင် Saya Owl အတန်းထဲမှာ နားထောင်နိုင်ပါပြီ။"
+              : "ဒီ section အတွက် automatic classroom ကို မဖွင့်ရသေးပါ။ မူရင်းစာကို တိုက်စစ်ပြီး ဆရာရှင်းပြချက်၊ ဘုတ်မှတ်စု၊ assessment နှင့် အသံကို စစ်ဆေးပြီးမှ ချိတ်ဆက်ပါမယ်။"}
           </p>
           {readingLesson?.unit === unit ? (
             <TeachingScriptEditor key={readingLesson.id} lesson={readingLesson} editable />

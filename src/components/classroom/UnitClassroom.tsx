@@ -1,5 +1,3 @@
-import { Grade12ListeningAudio } from "@/components/grade12/ListeningAudio";
-import { isAdditionalUnit } from "@/data/grade12/additionalUnits";
 import { sampleReply } from "@/data/grade12/unit1-support";
 import { lazy, Suspense } from "react";
 import { AudioPreparation } from "./AudioPreparation";
@@ -27,12 +25,6 @@ const SpeakingPractice = lazy(() =>
   import("@/components/grade12/Unit1ListeningSpeaking").then((module) => ({
     default: module.Unit1ListeningSpeaking,
   })),
-);
-const TextbookSpeaking = lazy(() =>
-  import("@/components/grade12/TextbookUnitLesson").then(({ TextbookUnitLesson }) => ({ default: TextbookUnitLesson })),
-);
-const AdditionalSpeaking = lazy(() =>
-  import("@/components/grade12/AdditionalTextbookLesson").then(({ AdditionalTextbookLesson }) => ({ default: AdditionalTextbookLesson })),
 );
 type UnitClassroomProps = {
   grade: 10 | 11 | 12;
@@ -62,7 +54,7 @@ function UnitCourse({
   const [loading, setLoading] = useState(!!userId);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const supported = getUnitLesson(grade, unit, "reading") !== null;
+  const supported = (grade === 10 || grade === 12) && unit === 1;
   useEffect(() => {
     setCourse(null);
     setError("");
@@ -72,7 +64,7 @@ function UnitCourse({
     }
     const abort = new AbortController();
     setLoading(true);
-    void courseRequest(undefined, abort.signal, grade === 12 ? 12 : 10, unit)
+    void courseRequest(undefined, abort.signal, grade === 12 ? 12 : 10)
       .then((data) => {
         if (abort.signal.aborted) return;
         setCourse(data);
@@ -90,7 +82,7 @@ function UnitCourse({
         if (!abort.signal.aborted) setLoading(false);
       });
     return () => abort.abort();
-  }, [userId, supported, grade, unit, skill, retry]);
+  }, [userId, supported, grade, skill, retry]);
   if (!supported)
     return (
       <section className="space-y-4 py-8">
@@ -119,10 +111,10 @@ function UnitCourse({
       <header className="flex items-center gap-4">
         <SayaOwlAvatar state="ready" size={64} />
         <div>
-          <p className="text-sm text-primary">Grade {grade} · Unit {unit} · Saya Owl Teaching</p>
+          <p className="text-sm text-primary">Grade {grade} · Unit 1 · Saya Owl Teaching</p>
           <h1 className="text-2xl font-bold">{getUnitLesson(grade, unit, "reading")!.title}</h1>
           <a
-            href={grade === 12 ? `/grade-12?unit=${unit}` : "/#lessons"}
+            href={grade === 12 ? "/grade-12?unit=1" : "/#lessons"}
             className="text-sm text-primary underline"
           >
             Self-study ပြန်သွားမယ်
@@ -171,12 +163,11 @@ function UnitCourse({
           course={course}
           onSaved={setCourse}
           grade={grade === 12 ? 12 : 10}
-          unit={unit}
         />
       ) : (
         <UnitSection
           key={`${userId}:${selected}`}
-          lesson={getUnitLesson(grade, unit, selected)!}
+          lesson={getUnitLesson(grade, 1, selected)!}
           skill={selected}
           userId={userId}
           saved={course?.sections.find((s) => s.skill === selected)}
@@ -205,7 +196,6 @@ function UnitSection({
   autoStart: boolean;
   onCompleted: (course: CourseState) => void;
 }) {
-  const { unit } = lesson;
   const total = lessonClipCount(lesson);
   const grade = lesson.grade === 12 ? 12 : 10;
   const listening12 = grade === 12 && skill === "listening";
@@ -235,7 +225,6 @@ function UnitSection({
         },
         undefined,
         grade,
-        unit,
       );
       if (finish) onCompleted(next);
       else setNotice("လေ့ကျင့်မှုမူကြမ်း Account ထဲ သိမ်းပြီးပါပြီ။");
@@ -253,15 +242,13 @@ function UnitSection({
         </h2>
         <a
           className="text-sm text-primary underline"
-          href={grade === 12 ? `/grade-12?unit=${unit}&skill=${skill}` : `/practice/1/${skill}`}
+          href={grade === 12 ? `/grade-12?unit=1&skill=${skill}` : `/practice/1/${skill}`}
         >
           စာအုပ် section အပြည့် ကိုယ်တိုင်လေ့လာမယ်
         </a>
       </div>
       {!activity && listening12 && block > 0 && !practised && (
         <section className="space-y-3 rounded-xl border p-4">
-          {unit === 1 ? (
-            <>
           <p>မူရင်းရေဒီယိုအစီအစဉ်ကို နားထောင်ပြီး အဖြေတွေ မှတ်ထားပါ။ ပြီးမှ ဆရာနဲ့ ပြန်စစ်မယ်။</p>
           <audio
             controls
@@ -270,8 +257,6 @@ function UnitSection({
             aria-label="Original Grade 12 Unit 1 listening recording"
             onEnded={() => setPractised(true)}
           />
-            </>
-          ) : <Grade12ListeningAudio unit={unit} />}
           <Button variant="outline" onClick={() => setPractised(true)}>
             နားထောင်ပြီးပါပြီ၊ အဖြေစစ်မယ်
           </Button>
@@ -314,8 +299,7 @@ function UnitSection({
               </p>
             </div>
           )}
-          {grade === 12 && unit !== 1 && skill === "listening" && <Grade12ListeningAudio unit={unit} />}
-          {grade === 12 && unit === 1 && skill === "writing" && (
+          {grade === 12 && skill === "writing" && (
             <details className="rounded-xl border p-4">
               <summary>ကိုယ့်အဖြေနဲ့ စာအုပ်အထောက်အကူ နမူနာစာကို နှိုင်းကြည့်မယ်</summary>
               <p lang="en" className="mt-3 whitespace-pre-wrap">
@@ -325,13 +309,10 @@ function UnitSection({
           )}
           {grade === 12 && skill === "speaking" && (
             <Suspense fallback={<p role="status">Speaking practice ကို ဖွင့်နေပါတယ်။</p>}>
-              {unit === 1 ? <SpeakingPractice skill="speaking" />
-                : isAdditionalUnit(unit) ? <AdditionalSpeaking unit={unit} skill="speaking" />
-                : (unit === 2 || unit === 3 || unit === 4) && <TextbookSpeaking unit={unit} skill="speaking" />}
-
+              <SpeakingPractice skill="speaking" />
             </Suspense>
           )}
-          {activitiesForGrade(grade, unit)[skill].map((a) => (
+          {activitiesForGrade(grade)[skill].map((a) => (
             <div key={a.id}>
               <label
                 htmlFor={`activity-${a.id}`}
@@ -379,7 +360,7 @@ function UnitSection({
               မူကြမ်းသိမ်းမယ်
             </Button>
             <Button
-              disabled={!userId || busy || !validUnitActivity(skill, answers, practised, grade, unit)}
+              disabled={!userId || busy || !validUnitActivity(skill, answers, practised, grade)}
               onClick={() => void saveActivity(true)}
             >
               {busy ? "သိမ်းနေသည်…" : "Section လေ့ကျင့်မှုပြီးပြီ — ဆက်သင်မယ်"}
@@ -625,10 +606,8 @@ function UnitHomework({
   course,
   onSaved,
   grade,
-  unit,
 }: {
   grade: 10 | 12;
-  unit: number;
   course: CourseState | null;
   onSaved: (course: CourseState) => void;
 }) {
@@ -656,7 +635,6 @@ function UnitHomework({
           { action: submit ? "submit_homework" : "save_homework", answers },
           undefined,
           grade,
-          unit,
         ),
       );
       setNotice(submit ? "Homework တင်ပြီးပါပြီ။" : "Homework မူကြမ်း သိမ်းပြီးပါပြီ။");
@@ -668,9 +646,9 @@ function UnitHomework({
   };
   return (
     <section className="space-y-5 rounded-xl border p-5">
-      <h2 className="text-xl font-bold">Unit {unit} · Exam Practice Homework</h2>
+      <h2 className="text-xl font-bold">Unit 1 · Exam Practice Homework</h2>
       <p className="text-sm">Account ထဲ အပ်ထားသော လေ့ကျင့်ရေးအိမ်စာ — final exam မဟုတ်ပါ။</p>
-      {homeworkForGrade(grade, unit).map((q, i) => (
+      {homeworkForGrade(grade).map((q, i) => (
         <div key={q.id}>
           <label htmlFor={q.id}>
             {i + 1}. {q.question}
@@ -707,7 +685,7 @@ function UnitHomework({
               setBusy(true);
               setError("");
               try {
-                onSaved(await courseRequest({ action: "review_homework" }, undefined, grade, unit));
+                onSaved(await courseRequest({ action: "review_homework" }, undefined, grade));
               } catch (err) {
                 setError(err instanceof Error ? err.message : "AI review failed");
               } finally {

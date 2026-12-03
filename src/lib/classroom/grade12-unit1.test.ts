@@ -36,6 +36,7 @@ it("registers every new clip once, preserves its order and validates all spoken 
   for (const [index, skill] of UNIT_SKILLS.entries()) {
     const lesson = getUnitLesson(12, 1, skill)!;
     expect(resolveClassroomLesson(12, lesson.id)).toBe(lesson);
+    expect(getUnitLesson(12, 2, skill)).toBeNull();
     expect(lesson.review).toBe("draft");
     expect(onDemandReadingPilot(lesson)).toBe(false);
     expect(lessonClipCount(lesson)).toBe(counts[index]);

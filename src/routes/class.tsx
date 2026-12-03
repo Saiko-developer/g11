@@ -3,6 +3,7 @@ import { getMethodLesson } from "@/lib/classroom/method-lessons";
 import { MethodClassroom, ClassroomLessonChooser } from "@/components/classroom/MethodClassroom";
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
+import { TeacherClipClassroom } from "@/components/classroom/TeacherClipClassroom";
 import { UnitClassroom } from "@/components/classroom/UnitClassroom";
 import { isUnitSkill } from "@/lib/classroom/unit-course";
 export const Route = createFileRoute("/class")({
@@ -30,7 +31,14 @@ function ClassPage() {
         {grade !== 12 && (
           <ClassroomLessonChooser key={`${grade}:${unit}`} grade={grade} unit={unit} />
         )}
-        {method && !(grade === 10 && unit === 1) ? (
+        {grade === 12 && unit > 1 ? (
+          <TeacherClipClassroom
+            key={`${unit}:${skill ?? "reading"}`}
+            unit={unit}
+            skill={skill}
+            autoStart={start}
+          />
+        ) : method && !(grade === 10 && unit === 1) ? (
           <MethodClassroom
             key={`${method.id}:${session?.user.id ?? "guest"}`}
             lesson={method}
