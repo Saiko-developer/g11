@@ -15,6 +15,11 @@ import {
   voxCloudProfile,
   voxCloudProfileSchema,
 } from "./vox-cloud-profile.server";
+import {
+  setVoxCloudBackgroundBatch,
+  voxCloudBackgroundActive,
+  voxCloudBackgroundEnabled,
+} from "./vox-cloud-background.server";
 import { workOneVoxCloudJob } from "./vox-cloud-worker.server";
 import { importLessonMp3 } from "./import.server";
 import { inspectMp3 } from "./codec.server";
@@ -362,6 +367,9 @@ export async function audioManagerGet(request: Request) {
         }),
         localEnabled,
         voxCloudEnabled: cloudEnabled,
+        voxCloudBackground: cloudEnabled && voxCloudBackgroundEnabled()
+          ? { active: voxCloudBackgroundActive(controls.data?.vox_cloud_settings) }
+          : undefined,
         voxCloudProfile: cloudEnabled
           ? voxCloudProfile(controls.data?.vox_cloud_settings ?? VOX_CLOUD_DEFAULTS)
           : undefined,
@@ -426,6 +434,8 @@ const actionSchema = z.object({
     "save-script",
     "queue-script",
     "process-selection",
+    "start-cloud-background",
+    "stop-cloud-background",
     "save-vox-cloud-profile",
     "move-to-local",
     "move-queue",
@@ -539,6 +549,21 @@ export async function audioManagerPost(request: Request) {
   if (!confirmed && action !== "work")
     return Response.json({ error: "Please confirm this audio management action" }, { status: 400 });
   try {
+    if (action === "start-cloud-background" || action === "stop-cloud-background") {
+      if (!cloud || !voxCloudBackgroundEnabled()) throw Error("The Cloud background worker is not configured.");
+      const start = action === "start-cloud-background";
+      if (start && (!ids.length || ids.some((id) => !catalog.some((clip) => clip.id === id))))
+        throw Error("Select current queued Cloud clips.");
+      await setVoxCloudBackgroundBatch(start ? ids : []);
+      return Response.json({
+        ok: true,
+        message: start
+          ? "Background batch queued. You can close Audio Manager."
+          : "Background batch paused. The current clip can finish.",
+      });
+    }
+    if (cloud && voxCloudBackgroundEnabled() && (action === "work" || action === "process-selection"))
+      throw Error("Start the Cloud background batch from Audio Manager.");
     if (action === "work")
       return Response.json(cloud ? await workOneVoxCloudJob() : await workOneAudioJob());
     if (action === "save-vox-cloud-profile") {

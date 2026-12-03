@@ -41,6 +41,7 @@ type Data = {
   localEnabled?: boolean;
   voxCloudEnabled?: boolean;
   voxCloudProfile?: typeof VOX_CLOUD_DEFAULTS;
+  voxCloudBackground?: { active: boolean };
   macQueueScope?: MacQueueScope | null;
   audioDeletionAvailable?: boolean;
   requiredInRepository: number;
@@ -355,8 +356,9 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
         break;
     }
   }
-  const processingQueue = processingProvider === engine;
-  const pollInterval = processingProvider || progress.running > 0 ? 4000 : 15000;
+  const background = cloud ? data?.voxCloudBackground : undefined;
+  const processingQueue = processingProvider === engine || background?.active === true;
+  const pollInterval = processingQueue || progress.running > 0 ? 4000 : 15000;
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -401,6 +403,10 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       )
     )
       return;
+    if (background) {
+      await run("start-cloud-background", queue, null);
+      return;
+    }
     stopBatch.current = false;
     setStoppingBatch(false);
     setProcessingProvider(cloud ? VOX_CLOUD_PROVIDER : "gemini");
@@ -517,7 +523,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           ids,
           confirmed: true,
           macQueueScope,
-          ...((local || cloud) && ["enqueue", "regenerate", "move-queue"].includes(action)
+          ...((local || cloud) && ["enqueue", "regenerate", "move-queue", "start-cloud-background", "stop-cloud-background"].includes(action)
             ? { engine }
             : {}),
         }),
@@ -882,7 +888,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       )}
       <div className="sticky top-0 z-10 flex flex-wrap gap-2 border-b bg-background py-3">
         <Button
-          disabled={busy || local || !unit || !queue.length}
+          disabled={busy || local || !unit || !queue.length || background?.active}
           onClick={() => void processQueue()}
         >
           Process {cloud ? "VoxCPM2 Cloud" : "Gemini"} Queue ({queue.length})
@@ -969,8 +975,12 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           <Button
             size="sm"
             variant="outline"
-            disabled={stoppingBatch}
+            disabled={stoppingBatch || (background?.active && busy)}
             onClick={() => {
+              if (background?.active) {
+                void run("stop-cloud-background", [], null);
+                return;
+              }
               stopBatch.current = true;
               setStoppingBatch(true);
             }}
@@ -1011,7 +1021,9 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
         {local
           ? "The Mac companion processes queued jobs in lesson order. Resume checks stored WAVs. Retry allows the Mac to render again."
           : cloud
-            ? "The Cloud queue processes one job at a time. Resume checks saved audio. Retry can send new requests."
+            ? background
+              ? "The background worker processes this batch even when Audio Manager is closed. It retries temporary rejections and checks saved audio after interruptions."
+              : "The Cloud queue processes one job at a time. Resume checks saved audio. Retry can send new requests."
             : "Jobs are stored in the database. A scheduled server worker is required for unattended batches. Resume checks stored files only. Gemini retries can spend credits."}{" "}
         Preview, approval, download and replay use stored files.
       </p>

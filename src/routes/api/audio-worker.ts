@@ -22,6 +22,10 @@ export const Route = createFileRoute("/api/audio-worker")({
             await import("@/lib/permanent-audio/vox-cloud-profile.server");
           if (!(await voxCloudEnabled()))
             return Response.json({ error: "VoxCPM2 Cloud API is disabled" }, { status: 503 });
+          const { voxCloudBackgroundEnabled, workVoxCloudBackgroundBatch } =
+            await import("@/lib/permanent-audio/vox-cloud-background.server");
+          if (voxCloudBackgroundEnabled())
+            return Response.json(await workVoxCloudBackgroundBatch());
           return Response.json(
             await (
               await import("@/lib/permanent-audio/vox-cloud-worker.server")

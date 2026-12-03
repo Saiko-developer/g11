@@ -707,3 +707,41 @@ it("hides removed narration from every view and shows it again after restoration
   expect(await screen.findByRole("button", { name: "All (2)" })).toBeVisible();
   expect(screen.getByText("g11-u1-grammar-walkthrough · 2")).toBeVisible();
 });
+
+it("starts one server batch and can pause it after reopening Audio Manager", async () => {
+  const clip = {
+    ...data.clips[0],
+    versions: [{ id: "cloud-version", status: "queued", provider: "voxcpm2_cloud" }],
+    jobs: [{ version_id: "cloud-version", engine: "voxcpm2_cloud", state: "queued" }],
+  };
+  let active = false;
+  const actions: string[] = [];
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method === "POST") {
+      const { action } = JSON.parse(String(init.body));
+      actions.push(action);
+      active = action === "start-cloud-background";
+      return Response.json({ ok: true });
+    }
+    return Response.json({
+      ...data, clips: [clip], voxCloudEnabled: true, voxCloudBackground: { active },
+    });
+  });
+  const chooseCloud = async () => {
+    fireEvent.change(await screen.findByLabelText("Voice provider"), {
+      target: { value: "voxcpm2_cloud" },
+    });
+  };
+  const { unmount } = render(<AudioManager />);
+  await chooseCloud();
+  fireEvent.click(screen.getByRole("button", { name: "Process VoxCPM2 Cloud Queue (1)" }));
+  await screen.findByRole("button", { name: "Stop after current clip" });
+  unmount();
+
+  render(<AudioManager />);
+  await chooseCloud();
+  fireEvent.click(await screen.findByRole("button", { name: "Stop after current clip" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Stop after current clip" })).toBeNull());
+  expect(actions).toEqual(["start-cloud-background", "stop-cloud-background"]);
+});
