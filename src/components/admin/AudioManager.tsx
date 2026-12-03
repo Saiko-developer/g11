@@ -407,6 +407,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
     setBusy(true);
     setError("");
     try {
+      let skipped = 0;
       for (let i = 0; i < queue.length && !stopBatch.current; i++) {
         let result = await post(
           "process-selection",
@@ -435,13 +436,17 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
         }
         await refresh();
         if (stopBatch.current) break;
-        if (result.state !== "pending") {
+        if (cloud && result.state === "failed") {
+          skipped++;
+        } else if (result.state !== "pending") {
           setMessage(
             result.message ?? "Queue paused. Check pacing or an active worker before resuming.",
           );
           return;
         }
-        setMessage(`Processed ${i + 1} of ${queue.length} queued clips`);
+        setMessage(
+          `Processed ${i + 1} of ${queue.length} queued clips${skipped ? ` · ${skipped} failed and skipped` : ""}`,
+        );
       }
       if (stopBatch.current) setMessage("Batch stopped. Remaining clips are still queued.");
     } catch (e) {

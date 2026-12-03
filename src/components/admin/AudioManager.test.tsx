@@ -707,3 +707,34 @@ it("hides removed narration from every view and shows it again after restoration
   expect(await screen.findByRole("button", { name: "All (2)" })).toBeVisible();
   expect(screen.getByText("g11-u1-grammar-walkthrough · 2")).toBeVisible();
 });
+
+it("skips a failed Cloud clip and processes the next clip after a provider cooldown", async () => {
+  const clips = ["one", "two"].map((id, index) => ({
+    ...data.clips[0],
+    id,
+    segment_order: index + 1,
+    versions: [{ id, status: "queued", provider: "voxcpm2_cloud" }],
+    jobs: [{ version_id: id, engine: "voxcpm2_cloud", state: "queued" }],
+  }));
+  const process = vi.fn()
+    .mockReturnValueOnce({ state: "failed", message: "VoxCPM2 is busy." })
+    .mockReturnValueOnce({ state: "idle", retryInMs: 1 })
+    .mockReturnValueOnce({ state: "pending" });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) =>
+    Response.json(init?.method === "POST" ? process(JSON.parse(String(init.body))) : {
+      ...data, clips, voxCloudEnabled: true,
+    }),
+  );
+  render(<AudioManager />);
+  fireEvent.change(await screen.findByLabelText("Voice provider"), {
+    target: { value: "voxcpm2_cloud" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Process VoxCPM2 Cloud Queue (2)" }));
+
+  expect(await screen.findByText("Processed 2 of 2 queued clips · 1 failed and skipped")).toBeVisible();
+  expect(process).toHaveBeenCalledTimes(3);
+  expect(process.mock.calls.every(([request]) =>
+    request.action === "process-selection" && request.engine === "voxcpm2_cloud"
+  )).toBe(true);
+});
