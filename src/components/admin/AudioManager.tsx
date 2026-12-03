@@ -41,7 +41,6 @@ type Data = {
   localEnabled?: boolean;
   voxCloudEnabled?: boolean;
   voxCloudProfile?: typeof VOX_CLOUD_DEFAULTS;
-  voxCloudBackground?: { active: boolean; versions?: string[]; retryAt?: string | null };
   macQueueScope?: MacQueueScope | null;
   audioDeletionAvailable?: boolean;
   requiredInRepository: number;
@@ -267,21 +266,10 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       (j) => j.state === "queued" && !routeToMac(c, j) && j.engine !== VOX_CLOUD_PROVIDER,
     ),
   );
-  const background = cloud ? data?.voxCloudBackground : undefined;
-  const scheduledVersions = new Set(background?.versions);
   const cloudQueue = filtered.filter((c) =>
     c.jobs.some((job) => job.engine === VOX_CLOUD_PROVIDER && job.state === "queued"),
   );
-  const queue = (cloud
-    ? cloudQueue.filter((clip) =>
-        clip.jobs.some(
-          (job) =>
-            job.engine === VOX_CLOUD_PROVIDER &&
-            job.state === "queued" &&
-            !scheduledVersions.has(job.version_id),
-        ),
-      )
-    : geminiQueue.filter((c) => c.pilot))
+  const queue = (cloud ? cloudQueue : geminiQueue.filter((c) => c.pilot))
     .map((c) => c.id)
     .slice(0, 200);
   const providerName = local ? "VoxCPM2 Local" : cloud ? "VoxCPM2 Cloud" : "Gemini";
@@ -367,8 +355,8 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
         break;
     }
   }
-  const processingQueue = processingProvider === engine || background?.active === true;
-  const pollInterval = processingQueue || progress.running > 0 ? 4000 : 15000;
+  const processingQueue = processingProvider === engine;
+  const pollInterval = processingProvider || progress.running > 0 ? 4000 : 15000;
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -413,17 +401,12 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       )
     )
       return;
-    if (background) {
-      await run("start-cloud-background", queue, null);
-      return;
-    }
     stopBatch.current = false;
     setStoppingBatch(false);
     setProcessingProvider(cloud ? VOX_CLOUD_PROVIDER : "gemini");
     setBusy(true);
     setError("");
     try {
-      let failed = 0;
       for (let i = 0; i < queue.length && !stopBatch.current; i++) {
         let result = await post(
           "process-selection",
@@ -452,14 +435,13 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
         }
         await refresh();
         if (stopBatch.current) break;
-        if (cloud && result.state === "failed") failed++;
-        else if (result.state !== "pending") {
+        if (result.state !== "pending") {
           setMessage(
             result.message ?? "Queue paused. Check pacing or an active worker before resuming.",
           );
           return;
         }
-        setMessage(`Processed ${i + 1} of ${queue.length} queued clips${failed ? ` · ${failed} failed` : ""}`);
+        setMessage(`Processed ${i + 1} of ${queue.length} queued clips`);
       }
       if (stopBatch.current) setMessage("Batch stopped. Remaining clips are still queued.");
     } catch (e) {
@@ -535,7 +517,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           ids,
           confirmed: true,
           macQueueScope,
-          ...((local || cloud) && ["enqueue", "regenerate", "move-queue", "start-cloud-background", "stop-cloud-background"].includes(action)
+          ...((local || cloud) && ["enqueue", "regenerate", "move-queue"].includes(action)
             ? { engine }
             : {}),
         }),
@@ -903,9 +885,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           disabled={busy || local || !unit || !queue.length}
           onClick={() => void processQueue()}
         >
-          {background?.active
-            ? `Add to Shared Cloud Batch (${queue.length})`
-            : `Process ${cloud ? "VoxCPM2 Cloud" : "Gemini"} Queue (${queue.length})`}
+          Process {cloud ? "VoxCPM2 Cloud" : "Gemini"} Queue ({queue.length})
         </Button>
         <Button
           disabled={busy || !selectedReview.length}
@@ -989,12 +969,8 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           <Button
             size="sm"
             variant="outline"
-            disabled={stoppingBatch || (background?.active && busy)}
+            disabled={stoppingBatch}
             onClick={() => {
-              if (background?.active) {
-                void run("stop-cloud-background", [], null);
-                return;
-              }
               stopBatch.current = true;
               setStoppingBatch(true);
             }}
@@ -1025,12 +1001,6 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           </Button>
         )}
       </AudioQueueProgress>
-      {background?.active && background.retryAt && Date.parse(background.retryAt) > Date.now() && (
-        <p className="text-sm text-muted-foreground" role="status">
-          VoxCPM2 Cloud is cooling down until {new Date(background.retryAt).toLocaleTimeString()}.
-          The shared batch will continue automatically.
-        </p>
-      )}
       {data?.control?.blocked_until && Date.parse(data.control.blocked_until) > Date.now() && (
         <p className="rounded-lg border p-3 text-sm">
           Gemini generation paused until {new Date(data.control.blocked_until).toLocaleString()}.
@@ -1041,9 +1011,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
         {local
           ? "The Mac companion processes queued jobs in lesson order. Resume checks stored WAVs. Retry allows the Mac to render again."
           : cloud
-            ? background
-              ? "Devices share this Cloud batch. Add clips from any device and the worker processes one at a time, even after you close Audio Manager. Failed clips can be reviewed separately."
-              : "The Cloud queue processes one job at a time. Resume checks saved audio. Retry can send new requests."
+            ? "The Cloud queue processes one job at a time. Resume checks saved audio. Retry can send new requests."
             : "Jobs are stored in the database. A scheduled server worker is required for unattended batches. Resume checks stored files only. Gemini retries can spend credits."}{" "}
         Preview, approval, download and replay use stored files.
       </p>

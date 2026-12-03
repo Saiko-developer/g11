@@ -17,19 +17,12 @@ const mocks = vi.hoisted(() => ({
   moveCatalog: vi.fn(),
   moveRetries: vi.fn(),
   queueVersions: vi.fn(),
-  setVoxCloudBackgroundBatch: vi.fn(),
-  voxCloudBackgroundEnabled: vi.fn(),
 }));
 vi.mock("../api-guard.server", () => ({ requireUser: mocks.auth }));
 vi.mock("../classroom/db.server", () => ({ classroomAdmin: mocks.admin }));
 vi.mock(import("../classroom/manifest.server"), async (original) => ({
   ...(await original()),
   publishedLesson: mocks.published,
-}));
-vi.mock("./vox-cloud-background.server", () => ({
-  setVoxCloudBackgroundBatch: mocks.setVoxCloudBackgroundBatch,
-  voxCloudBackgroundStatus: () => ({ active: false, versions: [] }),
-  voxCloudBackgroundEnabled: mocks.voxCloudBackgroundEnabled,
 }));
 vi.mock("./store.server", () => ({
   ...mocks,
@@ -93,8 +86,6 @@ beforeEach(() => {
   mocks.deletedScripts.mockResolvedValue({ data: [], error: null });
   mocks.moveRetries.mockResolvedValue({ data: [], error: null });
   mocks.queueVersions.mockResolvedValue({ error: null });
-  mocks.voxCloudBackgroundEnabled.mockReturnValue(false);
-  mocks.setVoxCloudBackgroundBatch.mockResolvedValue({ added: 1 });
 });
 describe("audio management access and limits", () => {
   it("rejects anonymous preview, downloads and job actions before privileged reads", async () => {
@@ -157,25 +148,6 @@ const post = (body: Record<string, unknown>) =>
       body: JSON.stringify(body),
     }),
   );
-
-it("validates a background batch after loading the clip catalog and can pause it", async () => {
-  mocks.auth.mockResolvedValue({ userId: "admin" });
-  mocks.admin.mockResolvedValue(true);
-  mocks.voxCloudBackgroundEnabled.mockReturnValue(true);
-  const [clip] = await audioCatalog();
-  const options = { engine: "voxcpm2_cloud", confirmed: true };
-  const start = await post({ ...options, action: "start-cloud-background", ids: [clip.id] });
-  expect(start.status).toBe(200);
-  expect(mocks.setVoxCloudBackgroundBatch).toHaveBeenLastCalledWith([clip.id]);
-
-  const invalid = await post({ ...options, action: "start-cloud-background", ids: ["unknown"] });
-  await expect(invalid.json()).resolves.toMatchObject({ error: "Select current queued Cloud clips." });
-  expect(mocks.setVoxCloudBackgroundBatch).toHaveBeenCalledTimes(1);
-
-  const stop = await post({ ...options, action: "stop-cloud-background" });
-  expect(stop.status).toBe(200);
-  expect(mocks.setVoxCloudBackgroundBatch).toHaveBeenLastCalledWith([]);
-});
 
 it.each([10, 11, 12])("lets admins save and regenerate a Grade %i script", async (grade) => {
   mocks.auth.mockResolvedValue({ userId: "admin" });

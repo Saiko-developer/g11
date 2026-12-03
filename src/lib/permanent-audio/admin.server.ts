@@ -15,11 +15,6 @@ import {
   voxCloudProfile,
   voxCloudProfileSchema,
 } from "./vox-cloud-profile.server";
-import {
-  setVoxCloudBackgroundBatch,
-  voxCloudBackgroundStatus,
-  voxCloudBackgroundEnabled,
-} from "./vox-cloud-background.server";
 import { workOneVoxCloudJob } from "./vox-cloud-worker.server";
 import { importLessonMp3 } from "./import.server";
 import { inspectMp3 } from "./codec.server";
@@ -367,12 +362,6 @@ export async function audioManagerGet(request: Request) {
         }),
         localEnabled,
         voxCloudEnabled: cloudEnabled,
-        voxCloudBackground: cloudEnabled && voxCloudBackgroundEnabled()
-          ? {
-              ...voxCloudBackgroundStatus(controls.data?.vox_cloud_settings),
-              retryAt: controls.data?.vox_cloud_next ?? null,
-            }
-          : undefined,
         voxCloudProfile: cloudEnabled
           ? voxCloudProfile(controls.data?.vox_cloud_settings ?? VOX_CLOUD_DEFAULTS)
           : undefined,
@@ -437,8 +426,6 @@ const actionSchema = z.object({
     "save-script",
     "queue-script",
     "process-selection",
-    "start-cloud-background",
-    "stop-cloud-background",
     "save-vox-cloud-profile",
     "move-to-local",
     "move-queue",
@@ -552,16 +539,6 @@ export async function audioManagerPost(request: Request) {
   if (!confirmed && action !== "work")
     return Response.json({ error: "Please confirm this audio management action" }, { status: 400 });
   try {
-    if (action === "stop-cloud-background") {
-      if (!cloud || !voxCloudBackgroundEnabled()) throw Error("The Cloud background worker is not configured.");
-      await setVoxCloudBackgroundBatch([]);
-      return Response.json({
-        ok: true,
-        message: "Background batch paused. The current clip can finish.",
-      });
-    }
-    if (cloud && voxCloudBackgroundEnabled() && (action === "work" || action === "process-selection"))
-      throw Error("Start the Cloud background batch from Audio Manager.");
     if (action === "work")
       return Response.json(cloud ? await workOneVoxCloudJob() : await workOneAudioJob());
     if (action === "save-vox-cloud-profile") {
@@ -644,18 +621,6 @@ export async function audioManagerPost(request: Request) {
       return Response.json({ ok: true, action, id }, { status: 201 });
     }
     const catalog = [...(await audioCatalog()), ...await supplementalClips(ids)];
-    if (action === "start-cloud-background") {
-      if (!cloud || !voxCloudBackgroundEnabled()) throw Error("The Cloud background worker is not configured.");
-      if (!ids.length || ids.some((id) => !catalog.some((clip) => clip.id === id)))
-        throw Error("Select current queued Cloud clips.");
-      const { added } = await setVoxCloudBackgroundBatch(ids);
-      return Response.json({
-        ok: true,
-        message: added
-          ? `${added} ${added === 1 ? "clip added" : "clips added"} to the shared Cloud batch. You can close Audio Manager.`
-          : "These clips are already in the shared Cloud batch.",
-      });
-    }
     if (action === "register") {
       for (let offset = 0; offset < catalog.length; offset += 200) {
         const batch = catalog.slice(offset, offset + 200).map(catalogEntry);

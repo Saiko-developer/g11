@@ -11,7 +11,6 @@ const mock = vi.hoisted(() => ({
   referenceUpload: vi.fn(),
   event: vi.fn(),
   splitRows: vi.fn(),
-  control: vi.fn(),
 }));
 vi.mock("./catalog.server", () => ({
   findAudioClip: async () => ({ id: "clip", script_hash: "hash", text: "Compiled", grade: 10, unit: 1, section: "grammar" }),
@@ -31,7 +30,6 @@ vi.mock("./store.server", () => ({
       select: () => ({
         eq: () => ({
           eq: mock.splitRows,
-          single: mock.control,
           maybeSingle: async () => ({ data: { vox_cloud_settings: { dailyRequestLimit: 0 } } }),
         }),
       }),
@@ -48,9 +46,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   mock.event.mockResolvedValue(undefined);
   mock.splitRows.mockResolvedValue({ data: [] });
-  mock.control.mockResolvedValue({ data: { vox_cloud_settings: {
-    fixedBackgroundBatch: { versions: ["version"] },
-  } } });
   mock.rpc.mockImplementation(async (name) =>
     name === "lesson_mp3_vox_cloud_claim"
       ? [
@@ -60,7 +55,6 @@ beforeEach(() => {
             version_id: "version",
             token: "fence",
             allow_generation: true,
-            attempts: 1,
           },
         ]
       : true,
@@ -194,69 +188,4 @@ it("keeps saved parts and skips final MP3 upload when the lease expires during e
   mock.generate.mockResolvedValueOnce(syntheticWav());
   await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "failed" });
   expect(mock.upload.mock.calls.map(([, , mime]) => mime)).toEqual(["audio/wav"]);
-});
-
-it("persists the provider cooldown for a scheduled retry without another submission", async () => {
-  mock.generate.mockRejectedValue(new VoxCloudError("VoxCPM2 rate limit reached.", true, 90));
-  await expect(workOneVoxCloudJob(["clip"], { versions: ["version"] })).resolves
-    .toMatchObject({ state: "failed" });
-  expect(mock.generate).toHaveBeenCalledTimes(1);
-  expect(mock.rpc).toHaveBeenLastCalledWith("lesson_mp3_vox_cloud_step", expect.objectContaining({
-    p_patch: expect.objectContaining({
-      status: "failed", backoff: 90, error: expect.stringMatching(/^Automatic retry scheduled/),
-    }),
-  }));
-});
-
-it("does not synthesize a job claimed just as the background batch was paused", async () => {
-  mock.control.mockResolvedValue({ data: { vox_cloud_settings: { fixedBackgroundBatch: null } } });
-  await expect(workOneVoxCloudJob(["clip"], { versions: ["version"] })).resolves
-    .toEqual({ state: "idle" });
-  expect(mock.generate).not.toHaveBeenCalled();
-  expect(mock.rpc).toHaveBeenLastCalledWith("lesson_mp3_vox_cloud_requeue", {
-    p_version: "version", p_generate: true,
-  });
-});
-
-it("lets an in-flight claim proceed when another device adds versions to its batch", async () => {
-  mock.control.mockResolvedValue({ data: { vox_cloud_settings: {
-    fixedBackgroundBatch: { versions: ["version", "added-from-phone"] },
-  } } });
-  mock.generate.mockResolvedValue(syntheticWav());
-  await expect(workOneVoxCloudJob(["clip"], { versions: ["version"] })).resolves
-    .toMatchObject({ state: "pending" });
-  expect(mock.generate).toHaveBeenCalledTimes(1);
-});
-
-it("checkpoints long Cloud clips between requests and renders only the missing part next time", async () => {
-  vi.useFakeTimers();
-  let attempts = 1;
-  const original = mock.rpc.getMockImplementation()!;
-  mock.rpc.mockImplementation(async (name, args) => {
-    const result = await original(name, args);
-    return name === "lesson_mp3_vox_cloud_claim" ? [{ ...result[0], attempts }] : result;
-  });
-  const audio = new Map<string, Uint8Array>();
-  mock.stored.mockImplementation(async (path) => audio.get(path));
-  mock.upload.mockImplementation(async (path, bytes) => { audio.set(path, bytes); });
-  mock.generate
-    .mockRejectedValueOnce(new VoxCloudLengthError("too long"))
-    .mockImplementationOnce(async () => {
-      vi.setSystemTime(Date.now() + 91_000);
-      return syntheticWav();
-    })
-    .mockResolvedValueOnce(syntheticWav());
-
-  const background = { versions: ["version"] };
-  await expect(workOneVoxCloudJob(["clip"], background)).resolves.toEqual({ state: "continuing" });
-  expect(mock.generate).toHaveBeenCalledTimes(2);
-  expect([...audio.keys()]).toEqual([expect.stringMatching(/part-0-0\.wav$/)]);
-  expect(mock.rpc).toHaveBeenLastCalledWith("lesson_mp3_vox_cloud_requeue", {
-    p_version: "version", p_generate: true,
-  });
-
-  attempts++;
-  mock.splitRows.mockResolvedValue({ data: [{ detail: mock.event.mock.calls.find(([, kind]) => kind === "vox_cloud_split")?.[2] }] });
-  await expect(workOneVoxCloudJob(["clip"], background)).resolves.toMatchObject({ state: "pending" });
-  expect(mock.generate).toHaveBeenCalledTimes(3);
 });

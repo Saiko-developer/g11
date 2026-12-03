@@ -30,12 +30,7 @@ import {
 
 type CloudJob = AudioJob & { vox_cloud_settings: unknown; allow_generation: boolean };
 
-export const VOX_CLOUD_RETRY_PREFIX = "Automatic retry scheduled. ";
-export const VOX_CLOUD_RECOVERY_PREFIX = "Automatic saved-audio check scheduled. ";
-export const VOX_CLOUD_CONTINUATION_PREFIX = "Continuing from saved audio. ";
-const BACKGROUND_SLICE_MS = 90_000;
-
-export async function workOneVoxCloudJob(clips?: string[], background?: { versions: string[] }) {
+export async function workOneVoxCloudJob(clips?: string[]) {
   const [job] = await rpc<CloudJob[]>("lesson_mp3_vox_cloud_claim", { p_clips: clips ?? null });
   if (!job) {
     let retryInMs: number | undefined;
@@ -66,29 +61,6 @@ export async function workOneVoxCloudJob(clips?: string[], background?: { versio
     event(job.version_id, kind, detail).catch(() => undefined);
   let stage = "loading the script and saved audio";
   try {
-    if (background) {
-      const { data, error } = await audioDb()
-        .from("lesson_mp3_control")
-        .select("vox_cloud_settings")
-        .eq("id", 1)
-        .single();
-      const active = data?.vox_cloud_settings?.fixedBackgroundBatch?.versions;
-      if (error) throw Error("VoxCPM2 Cloud could not verify the active batch.");
-      if (
-        !background.versions.includes(job.version_id) ||
-        !Array.isArray(active) ||
-        !active.includes(job.version_id)
-      ) {
-        // The claim can race with an admin pause or a replacement job. Release
-        // the lease without submitting any text, preserving the job's retry mode.
-        await step({ status: "failed", error: "VoxCPM2 Cloud batch paused or changed." });
-        await rpc("lesson_mp3_vox_cloud_requeue", {
-          p_version: job.version_id,
-          p_generate: job.allow_generation,
-        });
-        return { state: "idle" };
-      }
-    }
     const clip = await findAudioClip(job.clip_id);
     const row = await version(job.version_id);
     if (!clip || !row || clip.script_hash !== row.script_hash)
@@ -152,7 +124,6 @@ export async function workOneVoxCloudJob(clips?: string[], background?: { versio
         share: 1 / parts.length,
       }));
       let completed = 0;
-      let savedNewPart = false;
       const subdivide = (part: RenderPart) => {
         const children = part.depth < 5 ? splitVoxCloudPart(part) : null;
         if (!children)
@@ -184,19 +155,6 @@ export async function workOneVoxCloudJob(clips?: string[], background?: { versio
         if (!bytes) {
           if (!job.allow_generation)
             throw Error("Stored audio is incomplete. Explicit Retry is required for new requests.");
-          if (background && savedNewPart && Date.now() - began >= BACKGROUND_SLICE_MS) {
-            // Stop between provider requests, after a new part was saved. The
-            // next claim can submit only the parts still missing from storage.
-            await step({
-              status: "failed",
-              error: VOX_CLOUD_CONTINUATION_PREFIX + "The next worker pass will render the remaining parts.",
-            });
-            await rpc("lesson_mp3_vox_cloud_requeue", {
-              p_version: job.version_id,
-              p_generate: true,
-            }).catch(() => undefined);
-            return { state: "continuing" };
-          }
           if (!reference && useSavedReference) {
             stage = "preparing the voice reference";
             const sample = await readVoxReference(useSavedReference);
@@ -277,7 +235,6 @@ export async function workOneVoxCloudJob(clips?: string[], background?: { versio
           stage = "saving a generated audio part";
           if (bytes[0] === 82 && bytes[1] === 73) await upload(storedPath, bytes, "audio/wav");
           else await upload(cachedMp3Path, bytes, "audio/mpeg");
-          savedNewPart = true;
         }
         intermediate.push(cachedMp3Path, storedPath);
         stage = "decoding a stored audio part";
@@ -345,20 +302,10 @@ export async function workOneVoxCloudJob(clips?: string[], background?: { versio
           : deadline.aborted
             ? "VoxCPM2 Cloud reached its processing time limit. Resume checks the saved parts."
             : `VoxCPM2 Cloud stopped while ${stage}. Resume checks stored audio.`;
-    const retry = background && job.allow_generation && job.attempts < 3 &&
-      error instanceof VoxCloudError && error.retryable;
-    const recover = background && job.allow_generation && job.attempts < 4 &&
-      !retry && (error instanceof VoxCloudError && /Resume checks stored audio/.test(error.message)
-        || deadline.aborted
-        || ["reading stored audio parts", "saving a generated audio part",
-          "saving the combined MP3", "preparing the MP3 for review"].includes(stage));
-    const backoff = retry
-      ? Math.max(error.backoff, 30 * 2 ** (job.attempts - 1))
-      : error instanceof VoxCloudError ? error.backoff : 0;
     await step({
       status: "failed",
-      error: (retry ? VOX_CLOUD_RETRY_PREFIX : recover ? VOX_CLOUD_RECOVERY_PREFIX : "") + message,
-      ...(backoff ? { backoff } : {}),
+      error: message,
+      ...(error instanceof VoxCloudError && error.backoff ? { backoff: error.backoff } : {}),
     }).catch(() => undefined);
     await monitor("vox_cloud_failed");
     return { state: "failed", message };
