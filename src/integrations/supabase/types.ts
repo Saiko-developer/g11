@@ -543,26 +543,72 @@ export type Database = {
       }
       classroom_publications: {
         Row: {
+          audio_versions: string[] | null
           content_hash: string
           lesson_id: string
+          narration: Json | null
           reviewed_at: string
           reviewed_by: string
           version: string
         }
         ComputedFields: never
         Insert: {
+          audio_versions?: string[] | null
           content_hash: string
           lesson_id: string
+          narration?: Json | null
           reviewed_at?: string
           reviewed_by: string
           version: string
         }
         Update: {
+          audio_versions?: string[] | null
           content_hash?: string
           lesson_id?: string
+          narration?: Json | null
           reviewed_at?: string
           reviewed_by?: string
           version?: string
+        }
+        Relationships: []
+      }
+      classroom_script_drafts: {
+        Row: {
+          lesson_id: string
+          narration: NonNullable<Json>
+          prepared_revision: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          reviewed_narration: Json | null
+          reviewed_revision: string | null
+          revision: string
+          saved_at: string
+          saved_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          lesson_id: string
+          narration: NonNullable<Json>
+          prepared_revision?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewed_narration?: Json | null
+          reviewed_revision?: string | null
+          revision?: string
+          saved_at?: string
+          saved_by: string
+        }
+        Update: {
+          lesson_id?: string
+          narration?: NonNullable<Json>
+          prepared_revision?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          reviewed_narration?: Json | null
+          reviewed_revision?: string | null
+          revision?: string
+          saved_at?: string
+          saved_by?: string
         }
         Relationships: []
       }
@@ -1856,6 +1902,17 @@ export type Database = {
           student_id: string
         }[]
       }
+      classroom_teaching_audio: {
+        Args: {
+          p_clips: Json
+          p_hash: string
+          p_lesson: string
+          p_publish: boolean
+          p_revision: string
+          p_version: string
+        }
+        Returns: Json
+      }
       consume_tutor_message: { Args: Record<PropertyKey, never>; Returns: Json }
       create_classroom: {
         Args: { _name: string; _subject: string }
@@ -2276,6 +2333,19 @@ export type Database = {
           p_steps: number
           p_user: string
           p_version: string
+        }
+        Returns: Json
+      }
+      save_grade12_unit1_section: {
+        Args: {
+          p_answers: Json
+          p_finish: boolean
+          p_hash: string
+          p_lesson_version: string
+          p_practised: boolean
+          p_skill: string
+          p_steps: number
+          p_user: string
         }
         Returns: Json
       }

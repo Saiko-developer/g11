@@ -1,0 +1,1 @@
+COMMENT ON TABLE public.classroom_script_drafts IS 'Private Grade 12 Unit 1 teaching script working copies; server-only access.';
