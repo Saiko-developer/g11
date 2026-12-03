@@ -1,3 +1,4 @@
+import { classroomBoardVersion, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isClassroomCancellation, CLASSROOM_PAUSED_NOTICE } from "@/lib/classroom/cancellation";
 import { createClassAudioBuffer } from "./class-audio-buffer";
@@ -92,6 +93,7 @@ export function useClassroom(
   const [saveStatus, setSaveStatus] = useState("Account ထဲ သိမ်းရန် Login ဝင်ပါ။");
   const [published, setPublished] = useState(false);
   const [approvedNarration, setApprovedNarration] = useState<string[]>([]);
+  const [approvedSupport, setApprovedSupport] = useState<Array<Grade12BoardSupport | null>>([]);
   const [admin, setAdmin] = useState(false);
   const [contentHash, setContentHash] = useState("");
   const [ready, setReady] = useState(!userId);
@@ -159,9 +161,10 @@ export function useClassroom(
         try {
           const response = await classroomRequest(lesson.grade, {
             action: "save",
-            ...(lesson.section ? { lessonId: lesson.id } : {}),
+            ...((lesson.section || lesson.grade === 12) ? { lessonId: lesson.id } : {}),
             ...snapshot,
             revision: revision.current,
+            ...classroomBoardVersion(lesson),
           });
           const data = await response.json();
           revision.current = data.revision;
@@ -179,7 +182,7 @@ export function useClassroom(
         }
       });
     },
-    [userId, ready, lesson.grade, lesson.id, lesson.section, pause],
+    [userId, ready, lesson, pause],
   );
   const invalidatePlayback = useCallback(() => {
     generation.current++;
@@ -206,7 +209,8 @@ export function useClassroom(
                 {
                   action: "warm_audio",
                   cursor,
-                  ...(lesson.section ? { lessonId: lesson.id } : {}),
+                  ...classroomBoardVersion(lesson),
+                  ...((lesson.section || lesson.grade === 12) ? { lessonId: lesson.id } : {}),
                 },
                 signal,
               );
@@ -215,7 +219,7 @@ export function useClassroom(
             load: async (cursor, signal) => {
               const response = await classroomRequest(
                 lesson.grade,
-                { action: "audio", cursor, ...(lesson.section ? { lessonId: lesson.id } : {}) },
+                { action: "audio", cursor, ...classroomBoardVersion(lesson), ...((lesson.section || lesson.grade === 12) ? { lessonId: lesson.id } : {}) },
                 signal,
               );
               return response.status === 204 ? null : response.blob();
@@ -228,7 +232,7 @@ export function useClassroom(
       void (async () => {
         try {
           const response = await fetch(
-            `/api/classroom?grade=${lesson.grade}${lesson.section ? `&lessonId=${lesson.id}` : ""}`,
+            `/api/classroom?grade=${lesson.grade}${(lesson.section || lesson.grade === 12) ? `&lessonId=${lesson.id}` : ""}${classroomBoardVersion(lesson).boardVersion ? `&boardVersion=${lesson.version}` : ""}`,
             {
               signal: abort.signal,
               cache: "no-store",
@@ -254,6 +258,7 @@ export function useClassroom(
           update(safe);
           setPublished(data.published);
           setApprovedNarration(data.narration ?? []);
+          setApprovedSupport(data.support ?? []);
           setAdmin(data.admin);
           setContentHash(data.contentHash);
           setSaveStatus("Account မှတ်တမ်း ပြန်ယူပြီးပါပြီ။");
@@ -331,7 +336,7 @@ export function useClassroom(
         } else {
           const response = await classroomRequest(
             lesson.grade,
-            { action: "audio", cursor, ...(lesson.section ? { lessonId: lesson.id } : {}) },
+            { action: "audio", cursor, ...classroomBoardVersion(lesson), ...((lesson.section || lesson.grade === 12) ? { lessonId: lesson.id } : {}) },
             abort.signal,
           );
           blob = response.status === 204 ? null : await response.blob();
@@ -412,9 +417,7 @@ export function useClassroom(
       published,
       endsCard,
       ready,
-      lesson.grade,
-      lesson.id,
-      lesson.section,
+      lesson,
       maxCursor,
       releaseAudio,
       complete,
@@ -522,6 +525,7 @@ export function useClassroom(
     admin,
     contentHash,
     approvedNarration,
+    approvedSupport,
     pause: bookmark,
     resume,
     move,

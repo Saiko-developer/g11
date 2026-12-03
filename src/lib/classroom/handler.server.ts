@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireUser, untrusted } from "@/lib/api-guard.server";
 import { withAiCredit } from "@/lib/ai-credit.server";
 import { resolveClassroomLesson } from "./unit-course";
+import { parseGrade12BoardId } from "./grade12-board";
 import { classroomAdmin, classroomUnavailable, classroomUserDb } from "./db.server";
 import { lessonHash, publishedLesson } from "./manifest.server";
 import { emptyProgress, lessonClipCount, readingFinished, stepAt } from "./types";
@@ -18,6 +19,7 @@ import {
 const bodySchema = z.object({
   grade: z.union([z.literal(10), z.literal(11), z.literal(12)]),
   lessonId: z.string().max(80).optional(),
+  boardVersion: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   action: z.enum(["save", "ask", "approve", "audio", "prepare", "warm_audio"]),
   cursor: z.number().int().nonnegative().default(0),
   offset: z.number().min(0).max(3600).default(0),
@@ -30,6 +32,11 @@ const bodySchema = z.object({
     .optional(),
   acknowledge: z.literal(true).optional(),
 });
+async function loadGrade12Board(scope: NonNullable<ReturnType<typeof parseGrade12BoardId>>) {
+  const { grade12PublishedBoard } = await import("./grade12-board.server");
+  return grade12PublishedBoard(scope.unit, scope.skill);
+}
+
 export async function getClassroom(request: Request) {
   const auth = await requireUser(request, { enforceAccountStatus: true });
   if (auth instanceof Response) return auth;
@@ -38,9 +45,20 @@ export async function getClassroom(request: Request) {
     const { grade12TeacherClips } = await import("./teacher-clips.server");
     return grade12TeacherClips(params);
   }
-  const lesson = resolveClassroomLesson(
-    new URL(request.url).searchParams.get("grade"),
-    new URL(request.url).searchParams.get("lessonId") ?? undefined,
+  const boardScope = params.get("grade") === "12"
+    ? parseGrade12BoardId(params.get("lessonId") ?? undefined) : null;
+  let board: Awaited<ReturnType<typeof loadGrade12Board>> = null;
+  try {
+    if (boardScope) board = await loadGrade12Board(boardScope);
+  } catch {
+    return classroomUnavailable();
+  }
+  if (boardScope && !board)
+    return Response.json({ published: false }, { headers: { "Cache-Control": "private, no-store" } });
+  if (board && params.has("boardVersion") && params.get("boardVersion") !== board.lesson.version)
+    return Response.json({ error: "classroom_changed" }, { status: 409 });
+  const lesson = board?.lesson ?? resolveClassroomLesson(
+    params.get("grade"), params.get("lessonId") ?? undefined,
   );
   if (!lesson) return Response.json({ error: "lesson_not_found" }, { status: 404 });
   try {
@@ -57,11 +75,16 @@ export async function getClassroom(request: Request) {
       return classroomUnavailable();
     }
     const admin = await classroomAdmin(request);
-    const publication = lesson.grade === 12 ? await grade12Publication(lesson) : null;
+    const publication = board ? { hash: lesson.version, narration: board.narration }
+      : lesson.grade === 12 ? await grade12Publication(lesson) : null;
     const draft =
-      admin && lesson.grade === 12 && new URL(request.url).searchParams.get("review") === "1"
+      !board && admin && lesson.grade === 12 && params.get("review") === "1"
         ? await grade12Draft(lesson)
         : null;
+    const support = board?.support ?? (lesson.grade === 12 && lesson.unit === 1 && publication
+      ? await (await import("./grade12-board.server")).unit1PublishedSupport(lesson, publication.narration)
+          .catch(() => undefined)
+      : undefined);
     return Response.json(
       {
         progress: data
@@ -79,6 +102,8 @@ export async function getClassroom(request: Request) {
         admin,
         contentHash: draft?.hash ?? publication?.hash ?? (await lessonHash(lesson)),
         ...(publication && { narration: publication.narration }),
+        ...(board && { lesson: board.lesson }),
+        ...(support && { support }),
         ...(draft && { canApprove: draft.valid }),
         ...(draft && lesson.existingAudio && { reviewNarration: draft.narration }),
       },
@@ -108,15 +133,31 @@ export async function postClassroom(request: Request) {
   );
   if (!parsed.success) return Response.json({ error: "invalid_request" }, { status: 400 });
   const body = parsed.data;
-  const lesson = resolveClassroomLesson(body.grade, body.lessonId);
+  const scope = body.grade === 12 ? parseGrade12BoardId(body.lessonId) : null;
+  let board: Awaited<ReturnType<typeof loadGrade12Board>> = null;
+  try {
+    if (scope) board = await loadGrade12Board(scope);
+  } catch {
+    return classroomUnavailable();
+  }
+  if (scope && !board) return Response.json({ error: "teacher_review_required" }, { status: 409 });
+  if (board && body.boardVersion !== board.lesson.version)
+    return Response.json({ error: "classroom_changed", message: "သင်ခန်းစာ ပြောင်းလဲထားပါသည်။ ပြန်ဖွင့်ပါ။" }, { status: 409 });
+  const lesson = board?.lesson ?? resolveClassroomLesson(body.grade, body.lessonId);
   if (!lesson) return Response.json({ error: "lesson_not_found" }, { status: 404 });
   const steps = lessonClipCount(lesson);
   if (body.cursor >= steps || body.completed.some((i) => i >= steps))
     return Response.json({ error: "invalid_cursor" }, { status: 400 });
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const publication =
-      lesson.grade === 12 && body.action !== "approve" ? await grade12Publication(lesson) : null;
+    const publication = board ? { hash: lesson.version, narration: board.narration }
+      : lesson.grade === 12 && body.action !== "approve" ? await grade12Publication(lesson) : null;
+    if (board && (body.action === "audio" || body.action === "warm_audio")) {
+      const { grade12BoardAudio } = await import("./grade12-board.server");
+      return await grade12BoardAudio(board, body.cursor, body.action === "warm_audio");
+    }
+    if (board && body.action === "approve")
+      return Response.json({ error: "review_in_teaching_setup" }, { status: 409 });
     if (lesson.grade === 12 && !publication && body.action !== "approve")
       return Response.json({ error: "teacher_review_required" }, { status: 409 });
     if (body.action === "save") {
@@ -214,7 +255,7 @@ export async function postClassroom(request: Request) {
         body.cursor,
         publication.narration[body.cursor],
         body.action === "warm_audio",
-        ...(publication.audioVersions ? [publication.audioVersions[body.cursor]] : []),
+        ...("audioVersions" in publication && publication.audioVersions ? [publication.audioVersions[body.cursor]] : []),
       );
     if (lesson.grade === 12 && body.action === "prepare")
       return Response.json({ error: "manual_audio_manager_only" }, { status: 403 });

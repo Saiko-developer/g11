@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthGate";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { SayaOwlAvatar } from "@/components/SayaOwlAvatar";
 import { Button } from "@/components/ui/button";
 import { grade12Skills, grade12Units, type Grade12Skill } from "@/data/grade12/syllabus";
 import { skillLabels } from "@/lib/classroom/unit-course";
-
-type ApprovedClip = { id: string; version: string; text: string };
+import { grade12BoardId, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
+import { lessonClipCount, type ReadingLesson } from "@/lib/classroom/types";
+import { UnitTeachingBlock } from "./UnitClassroom";
 
 export function TeacherClipClassroom({
   unit,
@@ -22,7 +23,7 @@ export function TeacherClipClassroom({
   return (
     <section className="space-y-5 py-6">
       <header className="flex items-center gap-4">
-        <SayaOwlAvatar state="ready" size={56} />
+        <SayaOwlAvatar state="ready" size={64} />
         <div>
           <p className="text-sm text-primary">Grade 12 · Unit {unit} · Saya Owl Teaching</p>
           <h1 className="text-2xl font-bold">{grade12Units[unit - 1]?.title}</h1>
@@ -30,8 +31,16 @@ export function TeacherClipClassroom({
             className="text-sm text-primary underline"
             href={`/grade-12?unit=${unit}&skill=${section}`}
           >
-            စာအုပ် section ကို ကိုယ်တိုင်လေ့လာမယ်
+            Self-study / Exercises
           </a>
+          {unit === 1 && (
+            <a
+              className="ml-4 text-sm text-primary underline"
+              href={`/class?grade=12&unit=1&course=true&skill=${section}`}
+            >
+              Unit course and homework
+            </a>
+          )}
         </div>
       </header>
       <nav aria-label="Unit teaching sections" className="flex flex-wrap gap-2">
@@ -47,8 +56,9 @@ export function TeacherClipClassroom({
         ))}
       </nav>
       {session ? (
-        <ApprovedNarration
+        <ApprovedBoard
           key={`${session.user.id}:${unit}:${section}`}
+          userId={session.user.id}
           unit={unit}
           section={section}
           autoStart={autoStart}
@@ -62,137 +72,95 @@ export function TeacherClipClassroom({
   );
 }
 
-function ApprovedNarration({
+type BoardState =
+  { published: true; lesson: ReadingLesson; support: Grade12BoardSupport[] } | { published: false };
+function ApprovedBoard({
   unit,
   section,
+  userId,
   autoStart,
 }: {
   unit: number;
   section: Grade12Skill;
+  userId: string;
   autoStart: boolean;
 }) {
-  const url = `/api/classroom?mode=teacher-clips&grade=12&unit=${unit}&skill=${section}`;
-  const [clips, setClips] = useState<ApprovedClip[] | null>(null);
-  const [cursor, setCursor] = useState(0);
-  const [source, setSource] = useState("");
-  const [error, setError] = useState("");
-  const [reload, setReload] = useState(0);
-  const audio = useRef<HTMLAudioElement>(null);
-  const continuePlaying = useRef(autoStart);
-  const current = clips?.[cursor];
-
+  const [state, setState] = useState<BoardState | null>(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [done, setDone] = useState(false);
+  const [replay, setReplay] = useState(false);
   useEffect(() => {
-    const controller = new AbortController();
-    void fetch(url, { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw Error();
-        const data = await response.json();
-        if (!Array.isArray(data.clips)) throw Error();
-        if (!controller.signal.aborted) setClips(data.clips);
+    const abort = new AbortController();
+    const id = grade12BoardId(unit, section);
+    void fetch(`/api/classroom?grade=12&lessonId=${id}`, {
+      cache: "no-store",
+      signal: abort.signal,
+    })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const result: BoardState = await r.json();
+        if (!abort.signal.aborted) setState(result);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError("သင်ခန်းစာအသံစာရင်း မရသေးပါ။ ပြန်စမ်းကြည့်ပါ။");
+        if (!abort.signal.aborted) setError(true);
       });
-    return () => controller.abort();
-  }, [url, reload]);
-
-  useEffect(() => {
-    if (!current) return;
-    const controller = new AbortController();
-    let objectUrl: string | undefined;
-    const identity = new URLSearchParams({ clip: current.id, version: current.version });
-    void fetch(`${url}&${identity}`, { cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw Error();
-        const blob = await response.blob();
-        if (controller.signal.aborted) return;
-        objectUrl = URL.createObjectURL(blob);
-        setSource(objectUrl);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError("အသံဖွင့်မရသေးပါ။ ပြန်စမ်းကြည့်ပါ။");
-      });
-    return () => {
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [current, url]);
-
-  useEffect(() => {
-    if (source && continuePlaying.current) void audio.current?.play().catch(() => {});
-  }, [source]);
-
-  function select(index: number, play: boolean) {
-    if (index === cursor) return;
-    continuePlaying.current = play;
-    setSource("");
-    setError("");
-    setCursor(index);
-  }
+    return () => abort.abort();
+  }, [unit, section, attempt]);
 
   if (error)
     return (
-      <div className="space-y-2 rounded-xl border p-4">
-        <p role="alert">{error}</p>
+      <div role="alert">
+        သင်ခန်းစာ ချိတ်ဆက်မရသေးပါ။{" "}
         <Button
           variant="outline"
           onClick={() => {
-            setError("");
-            setClips(null);
-            setSource("");
-            setCursor(0);
-            setReload((previous) => previous + 1);
+            setError(false);
+            setAttempt((a) => a + 1);
           }}
         >
-          ပြန်စမ်းကြည့်မယ်
+          ပြန်စမ်းမယ်
         </Button>
       </div>
     );
-  if (!clips) return <p role="status">သင်ခန်းစာ ပြင်ဆင်နေပါတယ်…</p>;
-  if (!current)
+  if (!state) return <p role="status">သင်ခန်းစာ ပြင်ဆင်နေပါတယ်…</p>;
+  if (!state.published)
     return (
       <p className="rounded-xl border bg-card p-5" role="status">
-        ဒီအပိုင်းအတွက် ဆရာ အတည်ပြုထားတဲ့ အသံ မရှိသေးပါ။ စာအုပ်ကို ကိုယ်တိုင် လေ့လာနိုင်ပါတယ်။
+        ဒီအပိုင်းရဲ့ ဘုတ်မှတ်စုနဲ့ သင်ကြားအသံကို ဆရာ စစ်ဆေးပြင်ဆင်နေဆဲပါ။ Self-study ကို
+        ဆက်လေ့လာနိုင်ပါတယ်။
       </p>
     );
-
-  return (
-    <div className="space-y-4 rounded-2xl border bg-card p-5">
-      <h2 className="text-lg font-bold">{skillLabels[section]}</h2>
-      {source ? (
-        <audio
-          ref={audio}
-          className="w-full"
-          controls
-          src={source}
-          aria-label={`${skillLabels[section]} teaching clip ${cursor + 1}`}
-          onError={() => setError("အသံဖွင့်မရသေးပါ။ ပြန်စမ်းကြည့်ပါ။")}
-          onEnded={() => {
-            if (cursor + 1 < clips.length) select(cursor + 1, true);
-          }}
-        />
-      ) : (
-        <p role="status">အသံ ပြင်ဆင်နေပါတယ်…</p>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" disabled={cursor === 0} onClick={() => select(cursor - 1, false)}>
-          Previous clip
-        </Button>
-        <span className="text-sm text-muted-foreground">
-          {cursor + 1} / {clips.length}
-        </span>
+  if (done)
+    return (
+      <div className="space-y-3 rounded-xl border p-5">
+        <p>ဒီအပိုင်းရဲ့ သင်ကြားမှု ပြီးပါပြီ။</p>
+        <a href={`/grade-12?unit=${unit}&skill=${section}`} className="mr-4 text-primary underline">
+          စာအုပ်လေ့ကျင့်ခန်း ဖြေမယ်
+        </a>
         <Button
           variant="outline"
-          disabled={cursor + 1 === clips.length}
-          onClick={() => select(cursor + 1, false)}
+          onClick={() => {
+            setReplay(true);
+            setDone(false);
+          }}
         >
-          Next clip
+          အစက ပြန်နားထောင်မယ်
         </Button>
       </div>
-      <details>
-        <summary className="cursor-pointer text-sm font-medium">ဆရာပြောစာသား ဖတ်မယ်</summary>
-        <p className="mt-3 whitespace-pre-wrap leading-loose">{current.text}</p>
-      </details>
-    </div>
+    );
+  return (
+    <UnitTeachingBlock
+      key={state.lesson.version}
+      lesson={state.lesson}
+      userId={userId}
+      start={0}
+      end={lessonClipCount(state.lesson)}
+      autoStart={autoStart || replay}
+      review={replay}
+      boardSupport={state.support}
+      originalRecording={section === "listening" ? `/audio/grade12/unit${unit}.mp3` : undefined}
+      onDone={() => setDone(true)}
+    />
   );
 }

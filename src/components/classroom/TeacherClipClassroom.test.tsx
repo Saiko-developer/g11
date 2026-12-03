@@ -1,6 +1,8 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TeacherClipClassroom } from "./TeacherClipClassroom";
+import { buildGrade12BoardLesson } from "@/lib/classroom/grade12-board-lesson";
+import { emptyProgress } from "@/lib/classroom/types";
 
 vi.mock("@/components/AuthGate", () => ({
   useAuth: () => ({ session: { user: { id: "student" } } }),
@@ -10,42 +12,78 @@ vi.mock("@/components/SayaOwlAvatar", () => ({ SayaOwlAvatar: () => null }));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
-it("plays saved narration in order and changes to the selected unit section", async () => {
-  const create = URL.createObjectURL;
-  const revoke = URL.revokeObjectURL;
-  URL.createObjectURL = vi.fn(() => "blob:approved");
-  URL.revokeObjectURL = vi.fn();
-  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
-  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-    const params = new URL(String(url), "https://test.example").searchParams;
-    if (params.has("clip")) return new Response("approved audio");
-    if (params.get("skill") === "grammar") return Response.json({ clips: [] });
+it("advances the shared whiteboard on audio end and hides an unfinished section", async () => {
+  const support = [
+    { title: "First phrase", notes: ["First brief note"], focus: [], formulas: [] },
+    { title: "Second phrase", notes: ["Second brief note"], focus: [], formulas: [] },
+  ];
+  const entries = support.map((cue, index) => ({
+    id: `clip-${index}`,
+    text: `Oral narration ${index}`,
+    support: cue,
+  }));
+  const lesson = buildGrade12BoardLesson(12, "reading", "Reading", "a".repeat(64), entries);
+  const audio: FakeAudio[] = [];
+  class FakeAudio {
+    onended: (() => void) | null = null;
+    src = "";
+    currentTime = 0;
+    ended = false;
+    play = vi.fn().mockResolvedValue(undefined);
+    pause = vi.fn();
+    constructor() {
+      audio.push(this);
+    }
+  }
+  vi.stubGlobal("Audio", FakeAudio);
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static createObjectURL = () => "blob:approved";
+      static revokeObjectURL = () => {};
+    },
+  );
+  const actions = vi.fn();
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+    if (options?.method === "POST") {
+      const body = JSON.parse(String(options.body));
+      actions(body);
+      if (body.action === "audio")
+        return new Response("approved", { headers: { "Content-Type": "audio/mpeg" } });
+      if (body.action === "save") return Response.json({ ok: true, revision: 1 });
+      return Response.json({ ok: true });
+    }
+    if (String(url).includes("grammar-board")) return Response.json({ published: false });
     return Response.json({
-      clips: [
-        { id: "clip-one", version: "version-one", text: "First approved script" },
-        { id: "clip-two", version: "version-two", text: "Second approved script" },
-      ],
+      lesson,
+      support,
+      published: true,
+      progress: emptyProgress(),
+      narration: entries.map((entry) => entry.text),
     });
   });
-  try {
-    render(<TeacherClipClassroom unit={12} autoStart />);
-    const first = await screen.findByLabelText("Reading teaching clip 1");
-    fireEvent.ended(first);
-    await screen.findByLabelText("Reading teaching clip 2");
-    expect(play).toHaveBeenCalled();
-    expect(
-      fetcher.mock.calls.map(([url]) => String(url)).filter((url) => url.includes("&clip=")),
-    ).toEqual([
-      "/api/classroom?mode=teacher-clips&grade=12&unit=12&skill=reading&clip=clip-one&version=version-one",
-      "/api/classroom?mode=teacher-clips&grade=12&unit=12&skill=reading&clip=clip-two&version=version-two",
-    ]);
-    fireEvent.click(screen.getByRole("button", { name: "Grammar" }));
-    expect(await screen.findByText(/ဆရာ အတည်ပြုထားတဲ့ အသံ မရှိသေးပါ/)).toBeVisible();
-  } finally {
-    cleanup();
-    URL.createObjectURL = create;
-    URL.revokeObjectURL = revoke;
-  }
+  render(<TeacherClipClassroom unit={12} autoStart />);
+  expect(await screen.findByText("First brief note")).toBeVisible();
+  expect(screen.queryByText("Second brief note")).toBeNull();
+  await waitFor(() => expect(audio[0]?.play).toHaveBeenCalled());
+  act(() => audio[0].onended?.());
+  expect(await screen.findByText("Second brief note")).toBeVisible();
+  await waitFor(() => expect(audio[1]?.play).toHaveBeenCalled());
+  expect(actions).toHaveBeenCalledWith(
+    expect.objectContaining({
+      action: "save",
+      lessonId: lesson.id,
+      boardVersion: lesson.version,
+      completed: [0],
+    }),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Grammar" }));
+  expect(
+    await screen.findByText(/ဘုတ်မှတ်စုနဲ့ သင်ကြားအသံကို ဆရာ စစ်ဆေးပြင်ဆင်နေဆဲ/),
+  ).toBeVisible();
+  expect(screen.queryByLabelText("Classroom whiteboard")).toBeNull();
 });

@@ -1,0 +1,285 @@
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { grade12Skills, grade12Units, type Grade12Skill } from "@/data/grade12/syllabus";
+import authored from "@/data/classroom/grade12-board-notes.json";
+import { orderedClips } from "./grade12-review.server";
+import type { ReadingLesson } from "./types";
+import { buildGrade12BoardLesson } from "./grade12-board-lesson";
+import { boardSupportSchema, grade12BoardSupportKey } from "./grade12-board";
+import { audioCatalog, supplementalClip } from "@/lib/permanent-audio/catalog.server";
+import { clipDisplayPositions } from "@/lib/permanent-audio/clip-order";
+import { audioDb, stored } from "@/lib/permanent-audio/store.server";
+import { inspectMp3 } from "@/lib/permanent-audio/codec.server";
+import { classroomAdmin } from "./db.server";
+import type { AudioCatalogRow, AudioVersion } from "@/lib/permanent-audio/types";
+
+type Approved = Pick<
+  AudioVersion,
+  | "id"
+  | "clip_id"
+  | "script_hash"
+  | "script_text"
+  | "status"
+  | "storage_path"
+  | "audio_deleted_at"
+  | "bytes"
+>;
+type CatalogRow = AudioCatalogRow & {
+  approved: Approved | Approved[] | null;
+  latest: { script_text: string | null }[];
+};
+const digest = (input: string) => createHash("sha256").update(input).digest("hex");
+const headers = { "Cache-Control": "private, no-store" };
+const bundled: Record<string, unknown> = authored;
+
+function bundledSupport(
+  clip: { id: string; lesson_id: string; segment_order: number; source: string },
+  hash: string,
+) {
+  const cue =
+    bundled[grade12BoardSupportKey(clip.id, hash)] ??
+    (clip.source === "classroom"
+      ? bundled[`${clip.lesson_id}:${clip.segment_order}:${hash}`]
+      : undefined);
+  return boardSupportSchema.safeParse(cue).data ?? null;
+}
+
+export async function unit1PublishedSupport(lesson: ReadingLesson, narration: string[]) {
+  const entries = await grade12BoardSection(1, lesson.section ?? "reading", true);
+  const byScript = new Map(
+    entries.map((entry) => [grade12BoardSupportKey(entry.id, entry.narrationHash), entry.support]),
+  );
+  return (await orderedClips(lesson)).map((clip, index) => {
+    const text = narration[index];
+    if (!text) return null;
+    const hash = digest(text);
+    return byScript.get(grade12BoardSupportKey(clip.id, hash)) ?? bundledSupport(clip, hash);
+  });
+}
+
+export async function grade12BoardSection(unit: number, skill: Grade12Skill, review = false) {
+  const query = audioDb()
+    .from("lesson_mp3_catalog")
+    .select(
+      "id,grade,unit,section,lesson_id,segment_id,segment_order,script_hash,script_version,authored_script,script_draft,approved_version,created_at,approved:lesson_mp3_versions!lesson_mp3_approved_fk(id,clip_id,script_hash,script_text,status,storage_path,audio_deleted_at,bytes),latest:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(script_text)",
+    )
+    .eq("grade", 12)
+    .eq("unit", unit)
+    .eq("section", skill)
+    .not("latest.script_text", "is", null)
+    .order("created_at", { referencedTable: "latest", ascending: false })
+    .order("id", { referencedTable: "latest", ascending: false })
+    .limit(1, { referencedTable: "latest" });
+  const reviewedUnitOne = unit === 1 && (skill === "listening" || skill === "speaking");
+  const draftQuery = reviewedUnitOne
+    ? audioDb()
+        .from("classroom_script_drafts")
+        .select("revision,reviewed_revision,reviewed_narration")
+        .eq("lesson_id", `g12-u1-${skill}`)
+        .maybeSingle()
+    : Promise.resolve({ data: null, error: null });
+  const [{ data, error }, catalog, draftResult] = await Promise.all([
+    query,
+    audioCatalog(),
+    draftQuery,
+  ]);
+  if (error || draftResult.error) throw Error("Could not load the Grade 12 classroom catalog.");
+  const draft = draftResult.data;
+  const reviewedNarration: string[] =
+    draft?.revision &&
+    draft.revision === draft.reviewed_revision &&
+    Array.isArray(draft.reviewed_narration) &&
+    draft.reviewed_narration.every((text) => typeof text === "string")
+      ? draft.reviewed_narration
+      : [];
+  const canonical = new Map(
+    catalog
+      .filter((c) => c.grade === 12 && c.unit === unit && c.section === skill)
+      .map((c) => [c.id, c]),
+  );
+  const rows = new Map(((data ?? []) as unknown as CatalogRow[]).map((row) => [row.id, row]));
+  const clips = [...rows.values()].flatMap((row) => {
+    if (row.removed_from_lesson) return [];
+    const supplemental = supplementalClip(row);
+    const compiled = canonical.get(row.id);
+    return supplemental.length ? supplemental : compiled ? [compiled] : [];
+  });
+  for (const clip of canonical.values()) {
+    if (reviewedNarration[clip.segment_order - 1] && !rows.has(clip.id)) clips.push(clip);
+  }
+  const positions = clipDisplayPositions(
+    clips,
+    new Map([...rows].map(([id, row]) => [id, row.created_at])),
+  );
+  const clipById = new Map(clips.map((clip) => [clip.id, clip]));
+  const lessonRanks = new Map<string, number>();
+  for (const clip of canonical.values()) {
+    if (!lessonRanks.has(clip.lesson_id)) lessonRanks.set(clip.lesson_id, lessonRanks.size);
+  }
+  const ordered = [...positions].sort(
+    ([, a], [, b]) =>
+      (lessonRanks.get(a.displayLessonId) ?? Infinity) -
+      (lessonRanks.get(b.displayLessonId) ?? Infinity),
+  );
+
+  const { data: reviewed, error: supportError } = await audioDb()
+    .from("grade12_classroom_board_support")
+    .select("clip_id,narration_hash,support")
+    .eq("unit", unit)
+    .eq("section", skill);
+  if (supportError) {
+    if (!["42P01", "PGRST205"].includes(supportError.code))
+      throw Error("Could not read the reviewed classroom support.");
+    if (!review) return [];
+  }
+  const notes = new Map(
+    (reviewed ?? []).map((row) => [
+      grade12BoardSupportKey(row.clip_id, row.narration_hash),
+      boardSupportSchema.parse(row.support),
+    ]),
+  );
+  return ordered.map(([id], index) => {
+    const row = rows.get(id);
+    const base = clipById.get(id)!;
+    const candidate = Array.isArray(row?.approved)
+      ? row.approved.find((version) => version.id === row.approved_version)
+      : row?.approved;
+    const version =
+      candidate &&
+      row &&
+      candidate.id === row.approved_version &&
+      candidate.clip_id === id &&
+      candidate.script_hash === row.script_hash &&
+      candidate.status === "approved" &&
+      candidate.storage_path &&
+      candidate.bytes > 0 &&
+      !candidate.audio_deleted_at
+        ? candidate
+        : null;
+    const saved =
+      row?.script_draft ??
+      row?.latest?.[0]?.script_text ??
+      (base.source === "classroom" ? reviewedNarration[base.segment_order - 1] : undefined) ??
+      row?.authored_script ??
+      base.text;
+    const text = version && !review ? (version.script_text ?? base.text) : saved;
+    const narrationHash = digest(text);
+    const key = grade12BoardSupportKey(id, narrationHash);
+    const support = notes.get(key) ?? bundledSupport(base, narrationHash);
+    return {
+      id,
+      text,
+      narrationHash,
+      support,
+      version,
+      title: base.lessonTitle,
+      order: index + 1,
+      registered: Boolean(row),
+      audioApproved: !!version && (version.script_text ?? base.text) === text,
+    };
+  });
+}
+
+export async function grade12PublishedBoard(unit: number, skill: Grade12Skill) {
+  const entries = await grade12BoardSection(unit, skill);
+  const ready =
+    entries.length > 0 &&
+    entries.every((clip) => clip.support && clip.version) &&
+    entries.some((clip) => !clip.support?.guidanceOnly);
+  if (!ready) return null;
+  const title = grade12Units[unit - 1].title;
+  const version = digest(
+    JSON.stringify(entries.map((e) => [e.id, e.version!.id, e.narrationHash])),
+  );
+  const lesson = buildGrade12BoardLesson(
+    unit,
+    skill,
+    title,
+    version,
+    entries.map((e) => ({
+      id: e.id,
+      text: e.text,
+      support: e.support!,
+    })),
+  );
+  return {
+    lesson,
+    entries,
+    support: entries.map((e) => e.support!),
+    narration: entries.map((e) => e.text),
+  };
+}
+
+export async function grade12BoardAudio(
+  board: NonNullable<Awaited<ReturnType<typeof grade12PublishedBoard>>>,
+  cursor: number,
+  warm: boolean,
+) {
+  const media = board.entries[cursor]?.version;
+  if (!media?.storage_path)
+    return Response.json({ error: "approved_audio_required" }, { status: 409 });
+  if (warm) return Response.json({ ok: true }, { headers });
+  const bytes = await stored(media.storage_path);
+  if (!bytes?.byteLength) return Response.json({ error: "classroom_audio_unavailable" }, { status: 503, headers });
+  inspectMp3(bytes);
+  return new Response(new Uint8Array(bytes).buffer, {
+    headers: { ...headers, "Content-Type": "audio/mpeg" },
+  });
+}
+
+const selection = z.object({
+  unit: z.coerce.number().int().min(1).max(12),
+  skill: z.enum(grade12Skills),
+});
+const update = z.object({
+  clip: z.string().min(1).max(150),
+  narrationHash: z.string().regex(/^[a-f0-9]{64}$/),
+  support: boardSupportSchema,
+});
+export async function grade12SupportReview(request: Request, userId: string) {
+  if (!(await classroomAdmin(request)))
+    return Response.json({ error: "forbidden" }, { status: 403 });
+  const scope = selection.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+  if (!scope.success) return Response.json({ error: "invalid_section" }, { status: 400 });
+  const { unit, skill } = scope.data;
+  try {
+    const entries = await grade12BoardSection(unit, skill, true);
+    if (request.method === "GET")
+      return Response.json(
+        { clips: entries.map(({ version: _version, ...entry }) => entry) },
+        { headers },
+      );
+    const raw = await request.text();
+    if (raw.length > 16000) return Response.json({ error: "invalid_support" }, { status: 400 });
+    const parsed = update.safeParse(JSON.parse(raw));
+    if (!parsed.success) return Response.json({ error: "invalid_support" }, { status: 400 });
+    const { clip, narrationHash, support } = parsed.data;
+    const entry = entries.find((item) => item.id === clip && item.narrationHash === narrationHash);
+    if (!entry)
+      return Response.json(
+        { error: "The narration changed. Reload the section before reviewing." },
+        { status: 409 },
+      );
+    if (!entry.registered)
+      return Response.json({ error: "Prepare Audio for this clip first." }, { status: 409 });
+    const { error } = await audioDb().from("grade12_classroom_board_support").upsert(
+      {
+        clip_id: clip,
+        unit,
+        section: skill,
+        narration_hash: narrationHash,
+        support,
+        reviewed_by: userId,
+        reviewed_at: new Date().toISOString(),
+      },
+      { onConflict: "clip_id,narration_hash" },
+    );
+    if (error) throw Error("The approved support notes could not be saved.");
+    return Response.json({ ok: true }, { headers });
+  } catch {
+    return Response.json(
+      { error: "Classroom support is unavailable. Check the Grade 12 support migration." },
+      { status: 503 },
+    );
+  }
+}

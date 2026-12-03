@@ -1,3 +1,4 @@
+import type { Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { WritingWhiteboard } from "./WritingWhiteboard";
 import { GrammarWhiteboard } from "./GrammarWhiteboard";
 import notes from "@/data/classroom/grade10-unit1-board-notes.json";
@@ -42,12 +43,14 @@ export function ReadingWhiteboard({
   completed,
   total,
   transcript,
+  support,
 }: {
   lesson: ReadingLesson;
   cursor: number;
   completed: number;
   total: number;
   transcript: string;
+  support?: Grade12BoardSupport;
 }) {
   if (lesson.section === "writing" && lesson.teachingMethod === "point-first")
     return (
@@ -57,6 +60,7 @@ export function ReadingWhiteboard({
         completed={completed}
         total={total}
         transcript={transcript}
+        support={support}
       />
     );
   if (lesson.section === "grammar" && lesson.teachingMethod === "rule-first")
@@ -67,16 +71,17 @@ export function ReadingWhiteboard({
         completed={completed}
         total={total}
         transcript={transcript}
+        support={support}
       />
     );
   const { segment } = stepAt(lesson, cursor);
   const stage = cursor % 4;
   const entry = notes.find((item) => item.id === segment.id);
-  const cue =
+  const cue = support ?? (
     (stage === 2 ? entry?.meaning : stage === 3 ? entry?.grammar : undefined) ??
     ((stage === 2 || stage === 3 || !!lesson.teachingMethod) && lesson.section && segment.notes
       ? { focus: segment.focus ?? [], notes: segment.notes, example: "", incorrect: undefined }
-      : undefined);
+      : undefined));
   return (
     <article
       aria-label="Classroom whiteboard"
@@ -85,7 +90,7 @@ export function ReadingWhiteboard({
       <div className="mb-5 flex items-center justify-between gap-3 border-b border-emerald-700/50 pb-3 text-xs text-emerald-200">
         <span>
           ဒီနေ့မှတ်စု · {lesson.section ? "Teaching point" : "Sentence"}{" "}
-          {Math.floor(cursor / 4) + 1}
+          {support ? cursor + 1 : Math.floor(cursor / 4) + 1}
         </span>
         <span>
           {completed} / {total}
@@ -94,7 +99,7 @@ export function ReadingWhiteboard({
       <p lang="en" className="text-xl font-semibold leading-loose md:text-2xl">
         <HighlightedSentence text={segment.english} phrases={cue?.focus ?? segment.focus ?? []} />
       </p>
-      {stage === 1 && !lesson.teachingMethod && (
+      {!support && stage === 1 && !lesson.teachingMethod && (
         <p
           aria-label="Burmese translation"
           lang="my"
@@ -116,18 +121,24 @@ export function ReadingWhiteboard({
                 ? "အဓိကအချက်"
                 : "Grammar · မှတ်ထားမယ်"}
           </h2>
+          {support?.focus.length ? <ul className="flex flex-wrap gap-2" aria-label="Highlighted phrases">
+            {support.focus.map(phrase => <li key={phrase}>
+              <mark className="rounded bg-amber-200 px-1 text-emerald-950">{phrase}</mark>
+            </li>)}
+          </ul> : null}
           <ul className="list-disc space-y-2 pl-5 text-base leading-loose">
             {cue.notes.map((note) => (
               <li key={note}>{note}</li>
             ))}
           </ul>
+          {support?.formulas.map(formula => <p key={formula} className="font-mono text-emerald-100">{formula}</p>)}
           {cue.example && (
             <div className="space-y-2 border-t border-emerald-700/60 pt-3 text-sm leading-loose">
               <p>
                 <span className="mr-2 font-semibold text-emerald-200">
                   {cue.incorrect ? "မှန်" : "ဥပမာ"}
                 </span>
-                {cue.example}
+                {support ? <HighlightedSentence text={cue.example} phrases={cue.focus} /> : cue.example}
               </p>
               {cue.incorrect && (
                 <p>
@@ -137,6 +148,7 @@ export function ReadingWhiteboard({
               )}
             </div>
           )}
+          {support?.check && <p className="border-t border-emerald-700/60 pt-3 text-emerald-200">{support.check}</p>}
         </section>
       )}
       <details className="mt-6 border-t border-emerald-700/50 pt-4 text-sm text-emerald-200">

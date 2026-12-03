@@ -281,6 +281,13 @@
       "when": 1796260612374,
       "tag": "0039_verify_teaching_clip_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796299200000,
+      "tag": "0040_grade12_whiteboard_support",
+      "breakpoints": true
     }
   ]
 }

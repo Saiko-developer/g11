@@ -1,0 +1,1575 @@
+{
+  "g12-grammar-1694235829cd34b7877fa5d1ca14191570173bbfae2c85c9c744f596983965bc:088e1b0eeebdb4e3b02b2c3ed746e5439cac2f94dacb4dd278902e9b2dc27d3c": {
+    "title": "Can · ability and permission",
+    "notes": [
+      "လုပ်နိုင်စွမ်းကို can နဲ့ ပြောတယ်။",
+      "Can I …? က ခွင့်တောင်းတဲ့ ပုံစံပါ။"
+    ],
+    "formulas": [
+      "Subject + can + V1",
+      "Subject + cannot + V1"
+    ],
+    "example": "Maung Maung can lift the heavy box.",
+    "focus": [
+      "can"
+    ],
+    "check": "can နောက်မှာ lift, lifts ထဲက ဘာကို ရွေးမလဲ?",
+    "parts": [
+      {
+        "text": "Maung Maung",
+        "role": "subject",
+        "label": "လုပ်နိုင်သူ"
+      },
+      {
+        "text": " can",
+        "role": "verb",
+        "label": "modal"
+      },
+      {
+        "text": " lift",
+        "role": "verb",
+        "label": "မူရင်းကြိယာ"
+      },
+      {
+        "text": " the heavy box.",
+        "role": "noun",
+        "label": "ကံ"
+      }
+    ]
+  },
+  "g12-grammar-26ce04303b30faac4d4f533102877ed44297bbdd67810415ea91c53b9f0da5d0:8bef0999f619ecea9e98e884a8a110c78efa1848e603d8f9c5848091edadf606": {
+    "title": "Should · advice",
+    "notes": [
+      "should က အကြံပေးဖို့ သုံးတယ်။",
+      "shouldn't က မလုပ်သင့်တဲ့အရာကို ပြောတာပါ။"
+    ],
+    "formulas": [
+      "Subject + should + V1",
+      "Subject + should not + V1"
+    ],
+    "example": "You should wake up early and study.",
+    "focus": [
+      "should"
+    ],
+    "check": "အကြံပေးတာနဲ့ တားမြစ်တာ ဘာကွာလဲ?"
+  },
+  "g12-grammar-3227e899e47568c786304826c82dd58e6346eee19a611d73198cf1b33049cc12:e9168157fa4e1211c129b5bfbdf258f80a3a63e6af9cac6dd70dcc5f8713dd90": {
+    "title": "Must · obligation and prohibition",
+    "notes": [
+      "must က လုပ်ဖို့ လိုအပ်ကြောင်း ပြောတယ်။",
+      "mustn't က တားမြစ်တာ၊ don't have to က လုပ်ဖို့ မလိုတာပါ။"
+    ],
+    "formulas": [
+      "Subject + must + V1",
+      "Subject + must not + V1"
+    ],
+    "example": "Passengers must wear a seatbelt.",
+    "focus": [
+      "must"
+    ],
+    "check": "မလာလည်းရတယ် ဆိုရင် mustn't သုံးမလား?"
+  },
+  "g12-grammar-78b77a08ed1c365d30399a4b4a406fd02491fa1e4c472ea29b2e14e67d7e3d1f:c29be8bde8cebbd20ee464ed799c6dbab41f77297ea527778c09e4aac739b63a": {
+    "title": "Defining Relative Clauses",
+    "notes": [
+      "ဘယ်သူ၊ ဘယ်အရာဆိုတာ တိကျစေတဲ့ clause ပါ။",
+      "Relative pronoun က object ဖြစ်ရင် ချန်ထားလို့ရနိုင်တယ်။"
+    ],
+    "formulas": [
+      "noun + relative clause"
+    ],
+    "example": "The movie we watched yesterday was great.",
+    "focus": [
+      "we watched yesterday"
+    ],
+    "check": "The movie နောက်မှာ object pronoun ကို ချန်ခဲ့သလား?",
+    "parts": [
+      {
+        "text": "The movie",
+        "role": "noun",
+        "label": "ဖော်ပြခံရသော နာမ်"
+      },
+      {
+        "text": " we watched yesterday",
+        "role": "modifier",
+        "label": "defining clause"
+      },
+      {
+        "text": " was great.",
+        "role": "verb",
+        "label": "main clause"
+      }
+    ]
+  },
+  "g12-grammar-890cfe3d0197f4626cb00e5c75dda8fd89687e057e515b0bcf982fd7a8d90c56:0533e8d19fd9a42afb4826d3618a06fabe803dde8ca2d05ce104adb95e8cbd6c": {
+    "title": "Non-defining Relative Clauses",
+    "notes": [
+      "ကော်မာကြားက clause က နားလည်ပြီးသား နာမ်အကြောင်း ထပ်ဖြည့်တယ်။",
+      "ဒီပုံစံမှာ that မသုံးပါ။"
+    ],
+    "formulas": [],
+    "example": "This book, which I bought yesterday, is interesting.",
+    "focus": [
+      "which I bought yesterday"
+    ],
+    "check": "ကော်မာကြားက အပိုင်းဖယ်ရင် ဘာကျန်မလဲ?",
+    "parts": [
+      {
+        "text": "This book",
+        "role": "noun",
+        "label": "ဖော်ပြခံရသော နာမ်"
+      },
+      {
+        "text": ", ",
+        "role": "punctuation"
+      },
+      {
+        "text": "which I bought yesterday",
+        "role": "modifier",
+        "label": "အပိုအချက်"
+      },
+      {
+        "text": ", ",
+        "role": "punctuation"
+      },
+      {
+        "text": "is interesting.",
+        "role": "verb",
+        "label": "main clause"
+      }
+    ]
+  },
+  "g12-grammar-30cb3e7c3d908e6b1c7e1f00cacaa033eac142efdfe85103f7bb0eed7baef4bc:9a4d03144dadf95f61fcb7236d3a686d50c01b9e60457aa875901c6756b20343": {
+    "title": "Not only … but also",
+    "notes": [
+      "ချိတ်တဲ့ အပိုင်းနှစ်ခုက တူညီတဲ့ သဒ္ဒါပုံစံ ဖြစ်ရမယ်။",
+      "Not only ကို ဝါကျရှေ့တင်ရင် subject နဲ့ auxiliary နေရာ ပြောင်းတတ်တယ်။"
+    ],
+    "formulas": [
+      "not only + parallel form + but also + parallel form"
+    ],
+    "example": "He not only sings but also dances.",
+    "focus": [
+      "sings",
+      "dances"
+    ],
+    "check": "sings နဲ့ dances က တူညီတဲ့ word class လား?"
+  },
+  "g12-grammar-36b5b9948d2385cea3e9bc8e3a8e2022b17de33c7a7a7fc316170e65289e647a:37ec212cb82e54ae64cc3ce392f64bfa911da4e2636f594b4fa07f0fafa5d554": {
+    "title": "Participle Phrases",
+    "notes": [
+      "Active ကို V-ing နဲ့၊ passive ကို V3 နဲ့ ချုံ့နိုင်တယ်။",
+      "ဝါကျရှေ့က participle phrase ရဲ့ လုပ်သူက main clause ရဲ့ ကတ္တားနဲ့ တူရမယ်။"
+    ],
+    "formulas": [
+      "who is standing → standing",
+      "which was left → left"
+    ],
+    "example": "The boy standing near the window is my brother.",
+    "focus": [
+      "standing near the window"
+    ],
+    "check": "The book left on the table မှာ left က active လား passive လား?",
+    "parts": [
+      {
+        "text": "The boy",
+        "role": "noun",
+        "label": "ဖော်ပြခံရသော နာမ်"
+      },
+      {
+        "text": " standing near the window",
+        "role": "modifier",
+        "label": "V-ing phrase"
+      },
+      {
+        "text": " is my brother.",
+        "role": "verb",
+        "label": "main clause"
+      }
+    ]
+  },
+  "g12-grammar-a3ff04f98c0dd0cedb0c35ce765b644978b90d0d7fe70b9e3217758d9f6cc658:01c789bf6cf3335e5d4d59a205ff413e4fe5adbbcf97674fda68bcfb7fa3e3d2": {
+    "title": "Cleft Sentences · Emphasis",
+    "notes": [
+      "အလေးပေးချင်တဲ့ လူ၊ အချိန်၊ နေရာကို It is သို့မဟုတ် It was နောက်မှာ ထားတယ်။",
+      "ကျန်တဲ့အချက်ကို who သို့မဟုတ် that နဲ့ ဆက်တယ်။"
+    ],
+    "formulas": [
+      "It is / was + focus + who / that + rest"
+    ],
+    "example": "It was yesterday that Maung Maung broke the plate.",
+    "focus": [
+      "yesterday"
+    ],
+    "check": "ဒီဝါကျက လူကို အလေးပေးတာလား၊ အချိန်ကိုလား?",
+    "parts": [
+      {
+        "text": "It was",
+        "role": "neutral",
+        "label": "အလေးပေးပုံစံ"
+      },
+      {
+        "text": " yesterday",
+        "role": "modifier",
+        "label": "အလေးပေးသော အချိန်"
+      },
+      {
+        "text": " that Maung Maung broke the plate.",
+        "role": "neutral",
+        "label": "ကျန်အချက်"
+      }
+    ]
+  },
+  "g12-grammar-3fa3a4d438d194d38dc7be5a81571a59f7f9b9ade412baeef5a168f9a98af808:42f9c2c7f828227c25538c77e0d8bbcc8c8db553c92af317ec8f58e4d6c81f87": {
+    "title": "Adjectives with Prepositions",
+    "notes": [
+      "Adjective နဲ့ လိုက်ဖက်တဲ့ preposition ကို တွဲမှတ်ပါ။",
+      "Preposition နောက်မှာ ကြိယာသုံးရင် V-ing ပြောင်းပါ။"
+    ],
+    "formulas": [
+      "interested + in",
+      "good + at + V-ing"
+    ],
+    "example": "I am good at swimming.",
+    "focus": [
+      "good at",
+      "swimming"
+    ],
+    "check": "swim နဲ့ swimming ဘာကြောင့် မတူသလဲ?",
+    "incorrect": "I am good at swim."
+  },
+  "g12-grammar-ee84a3f47bf07c4a823c07b6d2133be3608dea78a07573fdd35776ebed530eed:d3bad769fdf20d38d8973a3ff0e8e884d3639992e9c7c5928412b9675c722f78": {
+    "title": "Subordinating Conjunctions",
+    "notes": [
+      "when က အချိန်၊ because က အကြောင်းရင်း၊ although က ဆန့်ကျင်ချက်ကို ဖော်ပြတယ်။",
+      "Adverbial clause ရှေ့တင်ရင် ကော်မာနဲ့ ခွဲပါ။"
+    ],
+    "formulas": [
+      "subordinator + subject + verb"
+    ],
+    "example": "Although he was very tired, he kept working.",
+    "focus": [
+      "Although"
+    ],
+    "check": "ဒီနေရာမှာ ကော်မာကို ဘယ်နေရာမှာ ထားသလဲ?"
+  },
+  "g12-grammar-57346f9f5c8ace1b1c36b6a0e3475cbb88b09a5ca953cb94f6ce3c823ef25bf0:172e4b287d6a87eea0c2fbdd5895f510102d79355c00efdb8213587812efca0c": {
+    "title": "Linking Words for Cause and Effect",
+    "notes": [
+      "because နောက်မှာ clause၊ because of နောက်မှာ noun group သုံးပါ။",
+      "အကြောင်းပြ clause တစ်ခုမှာ because နဲ့ so ကို ထပ်မချိတ်ပါနဲ့။"
+    ],
+    "formulas": [
+      "because + clause",
+      "because of + noun group"
+    ],
+    "example": "The match was cancelled because of the rain.",
+    "focus": [
+      "because of the rain"
+    ],
+    "check": "the rain က clause လား noun group လား?",
+    "incorrect": "Because it rained, so I did not go."
+  },
+  "g12-grammar-7fb8120df8e3a8c9b81b588a8ce700c36a32ed4f6c84ced1709f87aa3c12d780:49cd6b80df26fd9379a5d6e26e2f028a8ef106e25f86d978a65897d9fb17b6e0": {
+    "title": "Second and Third Conditionals",
+    "notes": [
+      "Second က လက်ရှိ စိတ်ကူးအခြေအနေ၊ Third က မဖြစ်ခဲ့တဲ့ အတိတ်အခြေအနေပါ။",
+      "သာမန်ပုံစံမှာ would ကို result clause ထဲမှာ ထားတယ်။"
+    ],
+    "formulas": [
+      "If + past simple → would + V1",
+      "If + had + V3 → would have + V3"
+    ],
+    "example": "If I were a bird, I would fly in the sky.",
+    "focus": [
+      "were",
+      "would fly"
+    ],
+    "check": "ဒီဝါကျက လက်ရှိ စိတ်ကူးလား၊ အတိတ်လား?"
+  },
+  "g12-grammar-a98e417f23898711d65f45f1a63e61f1f05d8e9721975074eeb7559d3475c999:219bd10f74ac1c92529bfda6d47add9f20ea9d4dad8ded077940088bb8217a40": {
+    "title": "Bare and To-infinitives",
+    "notes": [
+      "tell၊ advise တို့နောက်မှာ object နဲ့ to-infinitive တွဲတယ်။",
+      "make၊ let တို့နောက်မှာ object နဲ့ bare infinitive တွဲတယ်။"
+    ],
+    "formulas": [
+      "verb + object + to + V1",
+      "make / let + object + V1"
+    ],
+    "example": "My mother made me wake up early.",
+    "focus": [
+      "made me wake up"
+    ],
+    "check": "ဒီဥပမာမှာ make နောက်က object က ဘာလဲ?",
+    "parts": [
+      {
+        "text": "My mother",
+        "role": "subject",
+        "label": "ကတ္တား"
+      },
+      {
+        "text": " made",
+        "role": "verb",
+        "label": "make"
+      },
+      {
+        "text": " me",
+        "role": "noun",
+        "label": "ကံ"
+      },
+      {
+        "text": " wake up early.",
+        "role": "verb",
+        "label": "bare infinitive"
+      }
+    ]
+  },
+  "g12-grammar-bcf1e70a54442f90a400f333827d70e9ca7b770675f545f67cb673cadd4f8074:1e519736cdde66385703faef934c153ea959105a5694d88fcb0fe648592c9231": {
+    "title": "Connectors of Purpose",
+    "notes": [
+      "to နောက်မှာ ကြိယာမူရင်းပုံစံ၊ so that နောက်မှာ clause လာတယ်။"
+    ],
+    "formulas": [
+      "to + V1",
+      "so that + subject + verb"
+    ],
+    "example": "I am studying hard so that I can pass the exam.",
+    "focus": [
+      "so that I can pass the exam"
+    ],
+    "check": "so that နောက်က ကတ္တားကို ရှာပါ။"
+  },
+  "g12-grammar-34f128c42417fd5d0f48550aee12023d71b43ff20d2da9c6ef9534b30ba3db31:fb5fd6ade665adcb14a6ca94fbd535208168ef0ea58e5e07194a9340f285857a": {
+    "title": "As if and As though",
+    "notes": [
+      "သဘောထားနဲ့ မြင်ရပုံကို ဖော်ပြတယ်။",
+      "လက်ရှိ မဖြစ်နိုင်တဲ့ ယူဆချက်မှာ past simple သုံးလို့ရတယ်။"
+    ],
+    "formulas": [
+      "as if / as though + clause"
+    ],
+    "example": "He talks as if he knew everything.",
+    "focus": [
+      "as if he knew everything"
+    ],
+    "check": "knew က တကယ်သိတယ်လို့ ဆိုလိုသလား?"
+  },
+  "g12-grammar-691de3025b1342366c4e0b2f50239bbf3b58c2717676ebef146adff6d5829b98:6110c82799f3a025b18ac16d036467de2518850bdd363a4f7d2845280201ec26": {
+    "title": "Relative Pronouns and Relative Adverbs",
+    "notes": [
+      "who၊ whom၊ which၊ whose ကို နာမ်နဲ့ လုပ်ဆောင်ချက်အလိုက် ရွေးပါ။",
+      "where၊ when၊ why က နေရာ၊ အချိန်၊ အကြောင်းရင်းကို ဆက်ပေးတယ်။"
+    ],
+    "formulas": [
+      "place + where + clause",
+      "time + when + clause"
+    ],
+    "example": "This is the cafe where we met.",
+    "focus": [
+      "where we met"
+    ],
+    "check": "where ကို ဘာကြောင့် ရွေးထားသလဲ?",
+    "parts": [
+      {
+        "text": "This is ",
+        "role": "neutral"
+      },
+      {
+        "text": "the cafe",
+        "role": "noun",
+        "label": "နေရာ"
+      },
+      {
+        "text": " where we met.",
+        "role": "modifier",
+        "label": "relative clause"
+      }
+    ]
+  },
+  "classroom-0c61ffeb54dc986cb4600757ce00bcaa4b69dffe5ceeee3b9a8e39fb371b6e0c:4231b1b3cbc6e2f112ff55a02f2811cc928a39330ad09c85f292b8aa93f76dbf": {
+    "title": "Manner and manners",
+    "notes": [
+      "manner က လုပ်ပုံလုပ်နည်း၊ manners က လူမှုဆက်ဆံရေးထဲက အမူအကျင့်ပါ။"
+    ],
+    "formulas": [],
+    "example": "Manner refers to the way of doing something.",
+    "focus": [
+      "Manner",
+      "the way"
+    ],
+    "check": "စကားလုံးနှစ်လုံးရဲ့ အဓိပ္ပာယ် ဘာကွာလဲ?"
+  },
+  "classroom-427f456eb6e5d91f76b2d430e7d34f28bdb68ce629752f703bf99a4575211dc0:2942aba5c10bc0d91d27d15ccceb49ed88bcb4fd61e1a70e83b6057e56f31f65": {
+    "title": "refers to · Thus",
+    "notes": [
+      "ဒီနေရာမှာ စကားလုံးရဲ့ အဓိပ္ပာယ်ကို သတ်မှတ်နေတဲ့အတွက် refers to သုံးထားတယ်။",
+      "Thus က ရှေ့အချက်ကနေ ဆက်ထွက်လာတဲ့ သဘောကို ပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "Thus, manners can be good or bad, polite or impolite.",
+    "focus": [
+      "Thus",
+      "good or bad",
+      "polite or impolite"
+    ]
+  },
+  "classroom-c665df3c4e65533b66563727e978df833a4921c570643278f9f8abc7efd19f5b:2e34a75dea0a11508e3df33b59799372337ecd146bc87ea7cc9cc41db71045d1": {
+    "title": "Manners at mealtimes",
+    "notes": [
+      "အငယ်က လူကြီးမစားခင် စစားတာကို စားပွဲဝိုင်း အမူအကျင့်နဲ့ ချိတ်ကြည့်ပါ။"
+    ],
+    "formulas": [
+      "It is … + for + person + to + verb"
+    ],
+    "example": "It is bad manners for a junior to start eating",
+    "focus": [
+      "for a junior",
+      "to start eating"
+    ]
+  },
+  "classroom-cc01ef22698bc60ac99d94a7395f0e0549dcf78f20a9be58cb9e4785f19deef5:64211ebf0f5c608ba4f3fe8dcc931608d87c02ddc9ec79d585f19ba52128e415": {
+    "title": "Listening politely",
+    "notes": [
+      "with arms folded က လက်ပိုက်ထားတဲ့ ဟန်ပန်ကို ဖော်ပြတယ်။",
+      "is spoken to က နားထောင်သူဘက်က passive ပုံစံပါ။"
+    ],
+    "formulas": [],
+    "example": "while he or she is spoken to by a senior",
+    "focus": [
+      "is spoken to",
+      "by a senior"
+    ]
+  },
+  "classroom-a0cf99af76643606b1b34aae48f649bdb515e6c597b70488d24a017c647eabd1:20ef24e66f45f2497a9d2c453a32d65ec159f346a01297960d607bc43c581309": {
+    "title": "Universal and culture-specific manners",
+    "notes": [
+      "universal က နေရာအများစုနဲ့ သက်ဆိုင်ပြီး culture-specific က ယဉ်ကျေးမှုအလိုက် ကွာတယ်။",
+      "while က အချက်နှစ်ဖက်ကို ယှဉ်ပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "some manners are universal while some are culture specific.",
+    "focus": [
+      "universal",
+      "while",
+      "culture specific"
+    ]
+  },
+  "classroom-04d3a0f5ab503d76dd7db4d71345519392526505f7dd249035653cf772dd36f1:788d48a78ef959c83b1ad42ea30dab2edf2cb8399acee4850bebd97ba647733b": {
+    "title": "Acceptable in one society",
+    "notes": [
+      "For instance က ဥပမာတစ်ခု ဆက်ပြောမယ်ဆိုတာ ပြတယ်။",
+      "belching နဲ့ breaking wind က လုပ်ရပ်တွေကို နာမ်သဘောနဲ့ ဖော်ပြထားတာပါ။"
+    ],
+    "formulas": [],
+    "example": "may be quite acceptable in one society but not tolerated in another",
+    "focus": [
+      "quite acceptable",
+      "but not tolerated"
+    ]
+  },
+  "classroom-e01702471ee69a46f2797f5ea0b44d2c7546a96968ef64765acc358b42cffa5b:69775a0c0ce577993cc75bea8e36a4f097078421c323ae7ea2536daec14d116e": {
+    "title": "Responsibility across generations",
+    "notes": [
+      "in the hands of someone က တစ်ယောက်ယောက်ရဲ့ တာဝန် ဒါမှမဟုတ် ထိန်းချုပ်မှုအောက်မှာ ရှိတာကို ဆိုလိုတယ်။",
+      "mutually က နှစ်ဖက်အပြန်အလှန် ပါဝင်တာကို ပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "The quality of the next generation is in the hands of the present generation.",
+    "focus": [
+      "in the hands of"
+    ]
+  },
+  "classroom-bd7e6520e6c2767b0d7eaa69b2aa270a9a192cd376d2c5600f554758883a4c21:6139bfbd8a26139cd5f63ff17cb8281f3f6c9d07268a5f28883c1fdffac24ae2": {
+    "title": "ဖတ်စာ ပြန်စဉ်းစားရန်",
+    "notes": [
+      "စာတစ်ပုဒ်လုံးက အမူအကျင့်တစ်ခုကို ဘယ်လို ရှင်းပြထားလဲ ပြန်စဉ်းစားပါ။"
+    ],
+    "formulas": [],
+    "focus": [],
+    "check": "ဖတ်စာထဲက ဥပမာတစ်ခုကို ရွေးပြီး ကိုယ့်စကားနဲ့ ရှင်းပြပါ။"
+  },
+  "classroom-3349bb51c6862aa83fec173eecb0816a57486cc36c23b6bffa8088ee245b2fc2:5ab274f17915e50b58a8ba72eaadea285e1d738211d076d7d2af045a3437413b": {
+    "title": "Comprehension A · Find the equivalent",
+    "notes": [
+      "ပေးထားတဲ့ အဓိပ္ပာယ်ကို ဖတ်စာထဲက နီးစပ်တဲ့ စကားလုံးနဲ့ တိုက်စစ်ပါ။",
+      "Part of Speech ကိုပါ စစ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "good enough to be considered satisfactory",
+    "focus": [
+      "satisfactory"
+    ]
+  },
+  "classroom-c3baa08bf1d33df3a9c30ea6610afcd0aa59bff0b9b2968bca13564fa08763cc:78bebb281feb899ca941aef1874ae1126162e833f6e6d666bfc557562abab86e": {
+    "title": "Comprehension B · Word and form",
+    "notes": [
+      "အဖြေစကားလုံးကို ဝါကျထဲ ပြန်ဖတ်ပြီး subject၊ verb နဲ့ စကားလုံးအမျိုးအစား ကိုက်မကိုက် စစ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "socially",
+    "focus": [
+      "socially"
+    ]
+  },
+  "classroom-2f01d26e80dfe90725c1b238a62d68039bbff4d927af857e57d9a1422a3a9b2c:a5a18be972fe981d730b01badbd760474892859d18d27dabc00abfd9f31c7b60": {
+    "title": "Comprehension C · Explain the difference",
+    "notes": [
+      "ကွာခြားချက်ကို မေးရင် အချက်နှစ်ဖက်လုံးကို ပြည့်စုံစွာ ဖြေပါ။",
+      "whereas သို့မဟုတ် while နဲ့ ယှဉ်ပြနိုင်တယ်။"
+    ],
+    "formulas": [],
+    "example": "The difference between manner and manners is that",
+    "focus": [
+      "difference"
+    ]
+  },
+  "classroom-a08d42bfaf9458831bf3098bf2a601f1f282e05caf38929e8b65c5d27cb7c0c5:fb44722aeefb8c3c8ae4b8da1d987b23ce7de9273d2882a56b335ef25dbac757": {
+    "title": "Compound nouns",
+    "notes": [
+      "စကားလုံးနှစ်လုံး သို့မဟုတ် ပိုများတာ ပေါင်းပြီး နာမ်တစ်ခု ဖြစ်လာတယ်။"
+    ],
+    "formulas": [],
+    "example": "role model",
+    "focus": [
+      "role model"
+    ]
+  },
+  "classroom-8ed50706ea97bf940d4aa8aa290626dcbfce107d006f57513d23abf33968b57f:afdbec3497ba22550b8e1869d83627c7b205a44fc4e39468e80c774ab25b01e9": {
+    "title": "Compound adjectives",
+    "notes": [
+      "စကားလုံးတွေ ပေါင်းပြီး နာမ်ကို ဖော်ပြတဲ့ adjective ဖွဲ့တယ်။",
+      "well နဲ့ mannered ကို တွဲကြည့်ပါ။"
+    ],
+    "formulas": [],
+    "example": "well mannered",
+    "focus": [
+      "well",
+      "mannered"
+    ]
+  },
+  "classroom-d2d56de5f0e7fde4282e5ee2bbcdf54bb221318cc77736894bd37d985b86a381:88920e647c9d78cc410e30d97586119a003cb9b6e893d43de61d2d96bfce5fc7": {
+    "title": "Exercise A · Match the parts",
+    "notes": [
+      "Column A နဲ့ Column B ကို တွဲပြီး ပေါင်းလိုက်တဲ့ စကားလုံးက နာမ်လား၊ adjective လား စစ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "Column A · Column B",
+    "focus": [
+      "Column A",
+      "Column B"
+    ]
+  },
+  "classroom-4489dd65774dee860059a72b96748d563f5aa0072f16aadbd66ba4544224f566:cf1edd5fd8b4ffa897e1db01ebdc12183b6bc81e5075263bbd5352394cd3493e": {
+    "title": "Exercise B and C · Use compounds",
+    "notes": [
+      "ဖွဲ့ပြီးသား compound ကို ဝါကျအခြေအနေလိုက် ရွေးပါ။",
+      "science fiction နဲ့ kind hearted က အလုပ်လုပ်ပုံ မတူပါ။"
+    ],
+    "formulas": [],
+    "example": "science fiction · kind hearted",
+    "focus": [
+      "science fiction",
+      "kind hearted"
+    ]
+  },
+  "classroom-6a772b0d9b7ac212278e554222626722ca5a0a90d47784583bfb9d8793301271:6036795dd68a86e657f2bd8d7449d4011a4527df0e02e462c2387185e81cfb9e": {
+    "title": "Reply to an interview letter",
+    "notes": [
+      "ပြန်စာရေးမယ့်သူ၊ လက်ခံမယ့်သူနဲ့ အကြံပေးရမယ့် ရည်ရွယ်ချက်ကို အရင်သတ်မှတ်ပါ။"
+    ],
+    "formulas": [],
+    "focus": [],
+    "check": "ဘယ်သူ့အတွက် ပြန်စာရေးမလဲ?",
+    "writingPhase": 0
+  },
+  "classroom-3ef81126f333f7936874d6126ac15dcc2d8b8cf3fa64cb341d6c4c7c7d9f0d6e:04a7dc82a11dc6aa4891459ea7774e1d3a2de917353985b21e2d7d230ea4e41f": {
+    "title": "Brainstorm interview manners",
+    "notes": [
+      "အင်တာဗျူးအတွက် good manners နဲ့ bad manners ကို ဇယားနှစ်ဖက် ခွဲပါ။",
+      "ဇယားထဲမှာ လုပ်ရပ်ကို V-ing နဲ့ တစ်သမတ်တည်း ရေးနိုင်တယ်။"
+    ],
+    "formulas": [],
+    "example": "knocking at the door before you enter the room",
+    "focus": [
+      "knocking"
+    ],
+    "writingPhase": 1
+  },
+  "classroom-f6d4d8907e338c11938beeba9ce4aec80471743839c2d2426a590bf249003296:bef2de683868c85cccd31e04d287cd9860749a491af9a93a50ae4ff3e88cd4ce": {
+    "title": "Read the letter before replying",
+    "notes": [
+      "Exercise A က ဇယားကို သုံးဖို့ Exercise B က လမ်းညွှန်ထားတယ်။",
+      "ပေးစာထဲက လိုအပ်ချက်ကို အရင်ရွေးပါ။"
+    ],
+    "formulas": [],
+    "example": "write a reply based on the information in the above table",
+    "focus": [
+      "write a reply"
+    ],
+    "writingPhase": 0
+  },
+  "classroom-5ff8eca63a5d75b076a05657cd6837f60bc0191ba0dbedf628ca2025aadd8c81:d34ce84a2b4f068a33ff9971f73ce6d73f0447c0b280cdcec6ab25ab6ee42c9f": {
+    "title": "Identify the writer’s situation",
+    "notes": [
+      "ပထမဆုံး အင်တာဗျူးဖြစ်လို့ စိုးရိမ်နေတဲ့အချက်ကို ရှာပါ။",
+      "ဒါက ပြန်စာမှာ အားပေးစကား ထည့်ရတဲ့ အကြောင်းရင်းပါ။"
+    ],
+    "formulas": [],
+    "example": "This is my first experience",
+    "focus": [
+      "first experience"
+    ],
+    "writingPhase": 0
+  },
+  "classroom-9f8e9dfcc7c8b66c78660be2e52e91699faf5f40c78bdc8723b046efd8cb3e1a:6b5c9e162868f03eaa88b170727f598960198cb6c8dbb7af1208a935f58a04ec": {
+    "title": "Organise the reply",
+    "notes": [
+      "နှုတ်ဆက်၊ အားပေး၊ အကြံပေး၊ နှုတ်ဆက်ပိတ် စဉ်ပါ။",
+      "အကြံပေးရာမှာ You should၊ Remember to နဲ့ Do not ကို သုံးနိုင်တယ်။"
+    ],
+    "formulas": [],
+    "example": "You should · Remember to · Do not",
+    "focus": [
+      "You should",
+      "Remember to",
+      "Do not"
+    ],
+    "writingPhase": 1
+  },
+  "classroom-1a8d705c5c2933eed6923c6d44e4cddabff37a1b020eb3df5f51ccb9f2700ce9:998022fddd1c12fd123295b509c3d60133e0994e8daae50d7ee6cc1cd55717e1": {
+    "title": "Turn table points into advice",
+    "notes": [
+      "အချိန်မီရောက်တာ၊ သပ်ရပ်စွာ ဝတ်တာနဲ့ ဖုန်းပိတ်ထားတာကို အကြံပေးချက်အဖြစ် ရေးပါ။"
+    ],
+    "formulas": [],
+    "example": "arriving at the interview at least fifteen minutes early",
+    "focus": [
+      "fifteen minutes early"
+    ],
+    "writingPhase": 2
+  },
+  "classroom-2d8049596efbb4475ad668d26bc1ef0d7492ec7c4d3111466f6ecf14c9517416:fd59af087724ac3ad0c055f46d8e9cdc1d2c7a81d5ec0a846a23015aa94cedb1": {
+    "title": "Review the sample reply",
+    "notes": [
+      "ပေးစာကို တုံ့ပြန်ထားလား၊ အင်တာဗျူးအတွက် လက်တွေ့အကြံပေးထားလား စစ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "I am very happy to receive your letter",
+    "focus": [
+      "to receive your letter"
+    ],
+    "writingPhase": 3
+  },
+  "teaching-extra-6e19767b-3f4c-428b-a0da-07fe01a52c64:21c3c7cfa381e83dbd2f807e24416c711465647a5b23cf65fbaeece97be229b4": {
+    "title": "Listening self-study guidance",
+    "notes": [
+      "စာအုပ်ထဲက Listening အပိုင်းကို အရင် နားထောင်ပြီး ကိုယ်တိုင် လေ့လာပါ။",
+      "မရှင်းတဲ့အချက်အတွက် Saya Owl ကို မေးနိုင်တယ်။"
+    ],
+    "formulas": [],
+    "example": "Listening and Speaking",
+    "focus": [
+      "Listening"
+    ],
+    "guidanceOnly": true
+  },
+  "teaching-extra-cc0b7a89-2ec5-40d2-99ca-b1a06a9c9ecb:21c3c7cfa381e83dbd2f807e24416c711465647a5b23cf65fbaeece97be229b4": {
+    "title": "Speaking self-study guidance",
+    "notes": [
+      "စာအုပ်ထဲက Speaking အပိုင်းကို ဖွင့်ပြီး လေ့ကျင့်ပါ။",
+      "လိုအပ်ရင် Saya Owl ဆီက လမ်းညွှန်ချက် တောင်းနိုင်တယ်။"
+    ],
+    "formulas": [],
+    "example": "Listening and Speaking",
+    "focus": [
+      "Speaking"
+    ],
+    "guidanceOnly": true
+  },
+  "teaching-extra-9c0ad747-23b1-4c6e-bd15-3fbaecf94ac8:7269ab5cc95a0f2c53582635a1a744f78391ce29ab3de566147e959573b5a371": {
+    "title": "Key to Happiness · Opening question",
+    "notes": [
+      "ဖတ်စာက ပျော်ရွှင်မှုရဲ့ အဓိပ္ပာယ်ကို စဉ်းစားစေတဲ့ မေးခွန်းနဲ့ စတယ်။",
+      "were asked က past passive ပုံစံပါ။"
+    ],
+    "formulas": [],
+    "example": "If you were asked the question",
+    "focus": [
+      "were asked"
+    ]
+  },
+  "teaching-extra-405e0d19-5ba4-4ffa-ba42-14af48716b4f:983d43fcd7f3a0d58784061306eab69e25dda64edaf74d58a082fe933bcc57d6": {
+    "title": "Relationships and happiness",
+    "notes": [
+      "what makes people really happy ဆိုတဲ့ noun clause က ပျော်ရွှင်စေတဲ့ အကြောင်းရင်းကို ဖော်ပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "what makes people really happy",
+    "focus": [
+      "what makes people"
+    ]
+  },
+  "teaching-extra-597db175-edbb-4022-907e-fff3612a1c2b:f892dad1d213e290617feb22b07889c49b07bff2d7afbc70b647dae0f6ca0215": {
+    "title": "Job satisfaction and achievement",
+    "notes": [
+      "နှစ်သက်တဲ့အလုပ်မှာ တာဝန်တွေ ပြီးမြောက်ခြင်းနဲ့ ပျော်ရွှင်မှု ဆက်စပ်တယ်။",
+      "tend to က ဖြစ်လေ့ရှိတာကို ပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "job satisfaction and career success",
+    "focus": [
+      "job satisfaction",
+      "career success"
+    ]
+  },
+  "teaching-extra-a8da22ae-50d0-4b26-b174-6e1110c91a56:66cfbc8cca6ba75c27e581dc5d04decbbdfca6cb8c29bebc1251c5348f6c785c": {
+    "title": "Contentment",
+    "notes": [
+      "contentment က ရှိတာနဲ့ ရောင့်ရဲခြင်းပါ။",
+      "crave for က ပြင်းပြင်းပြပြ လိုချင်ခြင်းကို ပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "Contentment is the key to happiness",
+    "focus": [
+      "Contentment"
+    ]
+  },
+  "teaching-extra-026623e6-06d4-4fb9-abf9-35030017454f:ad34d86605a3befeb4e46b0a4cacee2446bffa598604e6e45c12edaa997cfa89": {
+    "title": "Cope with difficulties",
+    "notes": [
+      "cope with က အခက်အခဲကို ရင်ဆိုင်ဖြေရှင်းတာပါ။",
+      "rather than က လုပ်ရပ်နှစ်ခု ယှဉ်ရွေးတာကို ပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "cope with · rather than",
+    "focus": [
+      "cope with",
+      "rather than"
+    ]
+  },
+  "teaching-extra-1df579ad-4824-461f-bc08-074b66f0b319:d85e0617502c651a7c4df0b59a543a4aaa9b7b4970ad5deb5db5b8fae21847ab": {
+    "title": "Meditation and stress",
+    "notes": [
+      "To reduce stress က ရည်ရွယ်ချက်ကို ပြတယ်။",
+      "mindfulness က ဒီစာကြောင်းမှာ meditation ကို ထပ်ဖော်ပြတဲ့ အခေါ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "To reduce stress, people practise meditation",
+    "focus": [
+      "To reduce stress"
+    ]
+  },
+  "teaching-extra-2253e3f4-2364-479d-aa30-5a1aeed9c207:928d0400f9003d87ceb18db83f662215de8cbda6f28fccbc67939db8b5ab4f63": {
+    "title": "Comprehension A · Meaning in context",
+    "notes": [
+      "အဓိပ္ပာယ်ဖော်ပြချက်ထဲက သော့ချက်တွေကို ရှာပြီး ဖတ်စာထဲက စကားလုံးနဲ့ တိုက်စစ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "causing a lot of anxiety and worry",
+    "focus": [
+      "anxiety and worry"
+    ]
+  },
+  "teaching-extra-c421dffd-e339-4d0b-9588-a6fdc28929ab:494f74fa8d2edd7a8d3741a52b5b5f1d626ad29e37815d63bc0e5cdcf608c56a": {
+    "title": "Comprehension B and C · Answer starters",
+    "notes": [
+      "မေးခွန်းရဲ့ tense နဲ့ subject ကို စစ်ပြီး အဖြေဝါကျအစကို ဆက်ရေးပါ။",
+      "ကိုယ့်အမြင် မေးတဲ့နေရာမှာ အကြောင်းပြချက် ထည့်ပါ။"
+    ],
+    "formulas": [],
+    "example": "I prefer living with a large family to living on my own because",
+    "focus": [
+      "because"
+    ]
+  },
+  "teaching-extra-1714c23d-659a-458b-8dfe-dd44360f68b8:870cd676c6e37bcd1227f3b3a157602774192ead60fd6fffa6bc8c64f86da424": {
+    "title": "Comprehension C · Explain your response",
+    "notes": [
+      "Yes သို့မဟုတ် No တစ်လုံးတည်းနဲ့ မရပ်ဘဲ နောက်က အကြောင်းပြချက်ကို ဆက်ပေးပါ။"
+    ],
+    "formulas": [],
+    "example": "Yes, I agree · No, I do not agree",
+    "focus": [
+      "agree"
+    ]
+  },
+  "teaching-extra-e458d628-52b5-4c5c-9cfe-59268e554282:09792888787eb6e2552bfa7c6f9fb4420e432618dc860d6832d15ee5cb0c9592": {
+    "title": "Synonyms",
+    "notes": [
+      "Synonym ဆိုတာ တူညီ သို့မဟုတ် အလွန်နီးစပ်တဲ့ အဓိပ္ပာယ် ရှိတဲ့ စကားလုံးပါ။",
+      "slim နဲ့ skinny သုံးတဲ့အခါ ခံစားမှု ကွာနိုင်ပါတယ်။"
+    ],
+    "formulas": [],
+    "example": "thin · slim · slender · skinny",
+    "focus": [
+      "slim",
+      "skinny"
+    ]
+  },
+  "teaching-extra-7af595e9-2d9d-449a-9d0a-0873fcd663b3:73fa73380eebe94d3466e503c7f40933c1805fbb797e40ad490f8399ed46f5dd": {
+    "title": "Synonyms in sentences",
+    "notes": [
+      "Exercise B မှာ Column A က စကားလုံးကို ယူပြီး ဝါကျအလိုက် လိုတဲ့ပုံစံ ပြောင်းပါ။"
+    ],
+    "formulas": [],
+    "example": "depressed · attitude · mood · fatigue",
+    "focus": [
+      "depressed",
+      "mood"
+    ]
+  },
+  "teaching-extra-364da794-e7b6-4fe0-aca3-21589b3ed3d4:517827073150fea483e224d92d8e269241bc6227a64f75ce8bea0c5566bd57f4": {
+    "title": "Context and word form",
+    "notes": [
+      "ကွက်လပ်ရှေ့နောက်က စကားလုံးတွေကို စစ်ပြီး noun လိုသလား adjective လိုသလား ဆုံးဖြတ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "in a festive …",
+    "focus": [
+      "festive"
+    ]
+  },
+  "teaching-extra-4ea5daf6-4faf-48ba-9657-a279acd21c3a:f59e16c040d04f397f34d581e8f2d15a5d7575dcf9d5a83793fa0f5f127de1b8": {
+    "title": "essential · possible · long for",
+    "notes": [
+      "essential က မရှိမဖြစ် လိုအပ်တာပါ။",
+      "long for မှာ for ပါတဲ့ တွဲဖက်ပုံကို မှတ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "Children always long for excitement",
+    "focus": [
+      "long for"
+    ]
+  },
+  "teaching-extra-942ee531-23b3-4ed9-a2c2-0c7473d3d353:4829c0c2f0bb757caa13ae5492a8815fe0f4ec6f562cc43018365ac8bf28bb6f": {
+    "title": "What is a summary?",
+    "notes": [
+      "Summary က စာရှည်ထဲက အဓိကအချက်ကို တိုတိုပြောတာပါ။",
+      "Exercise A မှာ summary နဲ့ ပတ်သက်တဲ့ statements တွေကို စစ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "A summary is a short version of a longer text.",
+    "focus": [
+      "short version"
+    ],
+    "writingPhase": 0
+  },
+  "teaching-extra-c0acee52-78f2-4a61-9fb7-25f2905a64a9:0d6077c9a2ac3fb71564b6da18ec6df3b0552a6f6a79a89ecac133e0651edce6": {
+    "title": "Plan an 80-word summary",
+    "notes": [
+      "စာကို ပြန်ဖတ်ပြီး key points မှတ်ပါ။",
+      "ဥပမာ၊ ထပ်ပြောချက်နဲ့ ကိုယ်ရေးကိုယ်တာ အမြင်ကို ချန်ပြီး ကိုယ့်စကားနဲ့ ရေးပါ။"
+    ],
+    "formulas": [],
+    "example": "Read the following text and underline the key points",
+    "focus": [
+      "key points"
+    ],
+    "writingPhase": 1
+  },
+  "teaching-extra-11b6b90d-3838-4406-8f39-844ae88ffe22:b3df9bd26c75fdafa96f22e3c2fd2ab1efd996a0447073f23dffa257d6e118e5": {
+    "title": "Choose the main sleep point",
+    "notes": [
+      "sleep patterns က ပျော်ရွှင်မှုကို သက်ရောက်တယ်ဆိုတဲ့ အဓိကအချက်ကို ရွေးပါ။",
+      "ရှင်းပြချက်အားလုံးကို အကျဉ်းထဲ ထပ်မထည့်ပါနဲ့။"
+    ],
+    "formulas": [],
+    "example": "sleep patterns also influence your happiness",
+    "focus": [
+      "sleep patterns"
+    ],
+    "writingPhase": 1
+  },
+  "teaching-extra-3e642ab9-813b-45d8-933b-ebd1bc009383:f207bd2eb4a00f7c754b1ea9ed2f82c13e5bb2f6a2f60507b50abdc39b181c61": {
+    "title": "Review the three summary points",
+    "notes": [
+      "ကျန်းမာရေး၊ လုံလောက်တဲ့အိပ်ချိန်နဲ့ အခြားသူတွေကို ကြင်နာမှု ပါမပါ ပြန်စစ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "There are three main factors that help people lead a happy life.",
+    "focus": [
+      "three main factors"
+    ],
+    "writingPhase": 3
+  },
+  "teaching-extra-888fcedc-b4ae-47e2-b80e-2195d4f12fd7:bff2dbf3ce3b3f66753597de5826dc4419ba237e85c50aced59c70ca0b273c65": {
+    "title": "Diet and Nutrition · Diet",
+    "notes": [
+      "diet က ပုံမှန် စားသုံးနေတဲ့ အစားအစာပါ။",
+      "we consume regularly က food ကို ရှင်းပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "Diet is the food we consume regularly",
+    "focus": [
+      "consume regularly"
+    ]
+  },
+  "teaching-extra-91964fae-f233-4ed8-8e6a-d690210b663e:0123283187b22198234ced416a9df29c1fb4e809273e3a6bd667299229752512": {
+    "title": "Nutrition as a process",
+    "notes": [
+      "by which က ရှေ့က process ကို ပြန်ညွှန်းတယ်။",
+      "essential က မရှိမဖြစ်လိုအပ်တာကို ပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "essential for our health, energy and growth",
+    "focus": [
+      "essential for"
+    ]
+  },
+  "teaching-extra-d8869461-0466-4ec1-a03d-ef77051c5d26:28a090a9b8d1ed5f132b3f3d1a3ddce5655963668c732f3aa7aa9e07d8d48ff9": {
+    "title": "Nutrition and the environment",
+    "notes": [
+      "not only … but also … က အစားအသောက်နဲ့ အာဟာရဆက်နွှယ်မှုအပြင် ပတ်ဝန်းကျင်လွှမ်းမိုးမှုကို ထပ်ဖြည့်ဖော်ပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "linked to environmental factors",
+    "focus": [
+      "linked to"
+    ]
+  },
+  "teaching-extra-a3ed7112-b726-427c-8852-9995b8594cca:a6c6180adeed2047e6b6e0a271a617f39d2b39dd1b977d41dc586826944cddcf": {
+    "title": "Food groups and nutrients",
+    "notes": [
+      "classified into က အုပ်စုခွဲထားတာကို ပြတယ်။",
+      "Food group နဲ့ အစားအစာကပေးတဲ့ nutrient ကို ခွဲမှတ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "These foods carry six kinds of nutrients",
+    "focus": [
+      "six kinds of nutrients"
+    ]
+  },
+  "teaching-extra-7fac9fb5-1a95-4d8f-864b-54eb13bc2401:af41b73039620c6ee71204fd5b93808e7ee3ad60478997131cbe6fddc92ac965": {
+    "title": "Sources of nutrients",
+    "notes": [
+      "such as က ဥပမာပေးတာပါ။",
+      "a rich source of က အာဟာရတစ်မျိုး အများကြီး ရနိုင်တဲ့ အရင်းအမြစ်ကို ဆိုတယ်။"
+    ],
+    "formulas": [],
+    "example": "a rich source of proteins",
+    "focus": [
+      "rich source"
+    ]
+  },
+  "teaching-extra-2da8f365-5e89-41c6-9b24-d4d7227436cd:61d0ca5b3ecf0a6646564b5f2ece4652fa4ce6e14c688d1eb405a7e995d06d6a": {
+    "title": "A balanced diet",
+    "notes": [
+      "Recommend နောက်က that clause က အကြံပြုတဲ့ အချက်ပါ။",
+      "အသီးအရွက်နဲ့ အစေ့အဆန် ပိုစားဖို့ဆိုတဲ့ အပိုင်းကို ခွဲဖတ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "recommend that we should have a balanced diet",
+    "focus": [
+      "balanced diet"
+    ]
+  },
+  "teaching-extra-c109d7a2-e677-49c6-9c4d-e93a0307d772:b0aa57a83d08218a5b92807b43bd70c847750e1f5ef6f59916b71fc8fb6ce46a": {
+    "title": "Nutrition and immunity",
+    "notes": [
+      "Lack of က လိုအပ်တာ မပြည့်တာကို ဆိုတယ်။",
+      "It is … that က balanced diet ကို အလေးပေးထားတယ်။"
+    ],
+    "formulas": [],
+    "example": "It is a balanced diet that can strengthen our immune system",
+    "focus": [
+      "balanced diet",
+      "immune system"
+    ]
+  },
+  "teaching-extra-9466d168-686e-42ed-be6e-fac32f943626:c7cd3a27960cccb71a99e11e4fc65e3c3d02162206fdcb293142ed8968721941": {
+    "title": "Foods versus nutrients",
+    "notes": [
+      "bread က အစားအစာ၊ carbohydrates က အဲဒီအစားအစာထဲက အာဟာရဓာတ်ပါ။",
+      "help + object နောက်မှာ stay သုံးပုံကို ကြည့်ပါ။"
+    ],
+    "formulas": [],
+    "example": "helps us stay healthy",
+    "focus": [
+      "helps us stay"
+    ]
+  },
+  "teaching-extra-1a107189-47c1-4d04-a1a7-370ce3b3fbea:d6c29dd0066781c88622865552501e35336982a5f06c50f827a9315f1bf3998b": {
+    "title": "Foods to limit",
+    "notes": [
+      "On the other hand က ရှေ့ကအချက်နဲ့ ဆန့်ကျင်တဲ့အပိုင်းကို မိတ်ဆက်တယ်။",
+      "processed၊ refined နဲ့ high cholesterol foods ကို ခွဲကြည့်ပါ။"
+    ],
+    "formulas": [],
+    "example": "On the other hand",
+    "focus": [
+      "On the other hand"
+    ]
+  },
+  "teaching-extra-2f2c0e1e-9dce-413b-9515-fe043f163eb9:47dc9c59aa4bc54994cd02fae3bde3606fb08dfe2efc8343c9d47e1b3c715bf7": {
+    "title": "Sodium and processed foods",
+    "notes": [
+      "associated with က ဆက်နွှယ်မှုကို ဖော်ပြတယ်။",
+      "because နောက်က clause က အကြောင်းရင်းကို ရှင်းတယ်။"
+    ],
+    "formulas": [],
+    "example": "associated with high blood pressure because they contain a lot of sodium",
+    "focus": [
+      "because",
+      "contain a lot of sodium"
+    ]
+  },
+  "teaching-extra-6ae89323-6bc7-4c3c-9c58-253853922833:0dcf27f5d1ccc7755cf2441f721d7c86a0f3c047f5399bb8085b94b4f8b37201": {
+    "title": "Refined foods and health risks",
+    "notes": [
+      "stripped of က ဖယ်ထုတ်ထားတာကို ဆိုလိုတယ်။",
+      "စားသောက်ကုန် ပြုပြင်တဲ့အခါ လိုအပ်တဲ့ အာဟာရတွေ ဆုံးရှုံးနိုင်တယ်။"
+    ],
+    "formulas": [],
+    "example": "have been stripped of",
+    "focus": [
+      "stripped of"
+    ]
+  },
+  "teaching-extra-102a8698-ecfb-4446-ad59-a0cc08567ba5:fcca84777ea22d7129435806d3b0ee976f6c56d37a384d71044f83140e516519": {
+    "title": "Avoiding some foods",
+    "notes": [
+      "avoid နောက်မှာ consuming လို V-ing သုံးတယ်။",
+      "saturated fat ဆိုတာ ပြည့်ဝဆီ ဖြစ်ပါတယ်။"
+    ],
+    "formulas": [],
+    "example": "avoid consuming foods high in sodium, fat, sugar, and cholesterol",
+    "focus": [
+      "avoid consuming"
+    ]
+  },
+  "teaching-extra-1aa82c61-172f-458e-8fb9-2cef25889774:103f81fb99cbfeb77da827faf817db156f07e2f983e3209e3a6a8d7776960c30": {
+    "title": "Forests and food sources",
+    "notes": [
+      "Being a haven of biodiversity က သစ်တောက အစားအစာရင်းမြစ်ဖြစ်ရတဲ့ အကြောင်းကို ပြတယ်။"
+    ],
+    "formulas": [],
+    "example": "Being a haven of biodiversity",
+    "focus": [
+      "biodiversity"
+    ]
+  },
+  "teaching-extra-bfd13af5-5362-4118-984d-80de34a87873:125ee9ab932192cfa3a6ad62993e9b23327a040a69447d881be942860ddeebd3": {
+    "title": "Environmental damage and nutrition",
+    "notes": [
+      "adverse effects က ဆိုးကျိုးတွေပါ။",
+      "environmental deterioration ကြောင့် malnutrition ဖြစ်နိုင်ပုံကို ဆက်ကြည့်ပါ။"
+    ],
+    "formulas": [],
+    "example": "environmental deterioration can cause nutrition related health problems",
+    "focus": [
+      "environmental deterioration"
+    ]
+  },
+  "teaching-extra-4ae946a0-2222-4a8d-8545-ab552ba2a4e4:9ac362011b2ddc52e9ab19bdbaf8363f343ed7f000abdd48a4aac5f8ce7ef06c": {
+    "title": "Environmental policies",
+    "notes": [
+      "must be taken က modal passive ပုံစံပါ။",
+      "take into consideration ဆိုတာ ထည့်သွင်းစဉ်းစားတာပါ။"
+    ],
+    "formulas": [],
+    "example": "must be taken into consideration",
+    "focus": [
+      "must be taken"
+    ]
+  },
+  "teaching-extra-9436d361-2228-466d-9d1c-8e3d1130bf4d:9ff810bcd4e1adca5699db02f7a40bda6cc4f3e035735c38b4f885c36bb9f598": {
+    "title": "Comprehension A · Match the clause",
+    "notes": [
+      "စကားစုရှေ့က နာမ်ကို ရှာပြီး that သို့မဟုတ် which clause နဲ့ တွဲဖတ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "that can be harmful to our health",
+    "focus": [
+      "that"
+    ]
+  },
+  "teaching-extra-6f1e1f28-36b1-4759-8a06-830a51f295c6:ab0e51bd4a796b687b2b1b87b05747ba423c1686109398b46a6a3159fcf3330d": {
+    "title": "Comprehension A and B · Context",
+    "notes": [
+      "အဓိပ္ပာယ်တူတယ်လို့ ထင်ရုံနဲ့ မရွေးပါနဲ့။ ရှေ့နောက် အကြောင်းအရာနဲ့ ပြန်စစ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "we will get all our essential nutrients",
+    "focus": [
+      "essential nutrients"
+    ]
+  },
+  "teaching-extra-abf003f8-b635-41c8-9614-955bebcd57a2:d8c16bfae63ad2b0a3d0c0ec5c840dc39246bdc5b0cd2fcb1c12211ff345432d": {
+    "title": "Comprehension B · Definitions",
+    "notes": [
+      "make strong or stronger လို definition ကို ဖတ်စာထဲက သင့်တော်တဲ့ ကြိယာနဲ့ တိုက်စစ်ပါ။"
+    ],
+    "formulas": [],
+    "example": "make strong or stronger",
+    "focus": [
+      "make strong"
+    ]
+  },
+  "teaching-extra-abb4c886-f4fd-4ea0-8926-67627816d37b:0d9d447653d889f543352bfd6db3d5cf36f22d52ecd4feba7e786cad1cb0d015": {
+    "title": "Comprehension C · Complete the sentence",
+    "notes": [
+      "extend၊ improve တို့နဲ့ အပြိုင်လာတဲ့နေရာမှာ V1 လိုတာ သတိထားပါ။"
+    ],
+    "formulas": [],
+    "example": "Modern medicine can extend our lifespan, improve quality of life",
+    "focus": [
+      "extend",
+      "improve"
+    ]
+  },
+  "teaching-extra-cb236fcb-285f-49cf-8940-432d3062571e:5ee18e7185c3b6bf52f2dbb0fdbe54cc04e0e6fa40021814dfba75f050d010b1": {
+    "title": "Comprehension C · Use the context",
+    "notes": [
+      "သူမစားတာကို ပြောတဲ့ ဝါကျမှာ subject နဲ့ verb agreement ကိုပါ စစ်ပါ။",
+      "side effects ဆိုတာ ဘေးထွက်ဆိုးကျိုးပါ။"
+    ],
+    "formulas": [],
+    "example": "side effects",
+    "focus": [
+      "side effects"
+    ]
+  },
+  "teaching-extra-14cd437f-cfbe-4c5c-a801-2f30f55d0bd6:d401efc0a6b66b8994c4d99a7be998f57d8b81b14acea57f6e9ccaabefa446ea": {
+    "title": "Comprehension D · Questions 1–5",
+    "notes": [
+      "What၊ Name၊ Where၊ How ကို ခွဲပြီး မေးထားတဲ့ အချက်အတိုင်း ဖြေပါ။",
+      "How ရဲ့ အဖြေမှာ by + V-ing နဲ့ နည်းလမ်းပြနိုင်တယ်။"
+    ],
+    "formulas": [],
+    "example": "We can strengthen our immune system and protect ourselves against illness by",
+    "focus": [
+      "by"
+    ]
+  },
+  "teaching-extra-2b478312-c987-4ae7-a900-cf496d7ddc27:7039273126bb3eba8d4c94962845cdf438af62c49cb1624dc34d17b3168311c6": {
+    "title": "Comprehension D · Reasons and effects",
+    "notes": [
+      "Why က အကြောင်းရင်း မေးတာ၊ effects က ဖြစ်လာတဲ့ အကျိုးဆက် မေးတာပါ။",
+      "whereas နဲ့ အစားအစာ နှစ်မျိုးကို ယှဉ်ဖြေနိုင်တယ်။"
+    ],
+    "formulas": [],
+    "example": "The difference between refined foods and high cholesterol foods is that",
+    "focus": [
+      "difference"
+    ]
+  },
+  "teaching-extra-c5f79221-4b1e-4b66-947f-cebd2595b753:7f0806fa1a0431e47cb71a6fb09679dc71e1db18ff6e1c7650f91e5c030ac261": {
+    "title": "Comprehension D · Question 10",
+    "notes": [
+      "ပတ်ဝန်းကျင်ယိုယွင်းမှုကြောင့် ဖြစ်နိုင်တဲ့ အာဟာရဆိုင်ရာ ကျန်းမာရေးပြဿနာတွေကို ဖတ်စာထဲကနေ ရွေးဖော်ပြပါ။"
+    ],
+    "formulas": [],
+    "example": "Mention some nutrition related health problems caused by environmental deterioration.",
+    "focus": [
+      "environmental deterioration"
+    ]
+  },
+  "teaching-extra-539ad976-9554-4f6f-8bed-827e95f41473:c901c4f2a68c16b2d08863d02439a55dbd6885b358863b54315bbc68a7bc0a9f": {
+    "title": "Affixes · Prefix and suffix",
+    "notes": [
+      "စကားလုံးရှေ့ထည့်တာကို prefix၊ နောက်ထည့်တာကို suffix လို့ ခွဲပါ။",
+      "အပိုင်းဆက်လိုက်ရင် စကားလုံးသစ် ဘယ်လိုဖြစ်လာလဲ ကြည့်ပါ။"
+    ],
+    "formulas": [],
+    "example": "to the beginning or end of a word",
+    "focus": [
+      "beginning",
+      "end"
+    ]
+  },
+  "teaching-extra-d0046fe8-3cb6-4a95-bccc-27a9a4adcf86:a2f2509c2e96bfdaac5412fd6f80494d381392a61ca60037972b6bd0ca215100": {
+    "title": "Opinion writing · Organise an argument",
+    "notes": [
+      "အမြင်ကို ရှင်းရှင်းဖော်ပြပြီး supporting arguments နဲ့ counterarguments ကို ခွဲစီပါ။",
+      "စာပိုဒ်တိုင်း topic sentence တစ်ခုစီနဲ့ အဓိကအချက်ကို ဦးစွာ ပြပါ။"
+    ],
+    "formulas": [],
+    "example": "Firstly · In addition · In conclusion",
+    "focus": [
+      "Firstly",
+      "In addition",
+      "In conclusion"
+    ],
+    "writingPhase": 1
+  },
+  "g12-grammar-3ffe67f15c8895736933047e2540625604fe911d5561790efec2a5996d122b75:cc2d0831be94f7d3d8794efc8138757c86d3777681d12f1a98b4d0afdf356316": {
+    "title": "No matter + WH word",
+    "notes": [
+      "ဘယ်လို အခြေအနေဖြစ်ဖြစ် နောက်က အချက် မပြောင်းလဲဘူး။",
+      "how နောက်မှာ adjective သို့မဟုတ် adverb ကို ကတ္တားရှေ့မှာ ထားပါ။"
+    ],
+    "formulas": [
+      "no matter how + adjective / adverb + subject + verb"
+    ],
+    "example": "No matter how hard it is, you must keep trying.",
+    "focus": [
+      "how hard it is"
+    ],
+    "check": "how he is rich မှာ ဘယ်အပိုင်း နေရာပြောင်းရမလဲ?",
+    "incorrect": "no matter how he is rich"
+  },
+  "g12-grammar-8a245d81afad23f2c67c017bcef400de3fbac1bbaa6563f4ff20b367eb63bdac:6a59442f98bb6f92d274877e4719402bc6c90a0f8da5d8cdc789b3eb5bbc9732": {
+    "title": "Zero and First Conditionals",
+    "notes": [
+      "Zero က ပုံမှန်ဖြစ်စဉ်၊ First က အနာဂတ် ဖြစ်နိုင်ခြေပါ။"
+    ],
+    "formulas": [
+      "If + present simple → present simple/If + present simple → will + V1"
+    ],
+    "example": "If it is sunny tomorrow, we will go to the park.",
+    "focus": [
+      "is sunny",
+      "will go"
+    ],
+    "check": "will ကို ဘယ် clause ထဲမှာ သုံးထားသလဲ?",
+    "incorrect": "If it will be sunny tomorrow"
+  },
+  "g12-grammar-fba4b1c937449eb38d2eebd343195a0d136f4af5d49a2825b5a3cec7bc1bc2a3:f1fe02ac04542687a451eb80ceac33fc9ceba4a43f6639981448ef6cdd92dd86": {
+    "title": "Introductory Phrases",
+    "notes": [
+      "Introductory phrase က main clause ရှေ့မှာ အချိန်၊ ရည်ရွယ်ချက် သို့မဟုတ် ရှုထောင့် ပေးတယ်။",
+      "ရှေ့ဆောင် phrase နဲ့ main clause ကို ကော်မာနဲ့ ခွဲပါ။"
+    ],
+    "formulas": [
+      "introductory phrase + comma + main clause"
+    ],
+    "example": "To pass the exam, you must practice every day.",
+    "focus": [
+      "To pass the exam"
+    ],
+    "check": "ဒီရှေ့ဆောင် phrase က အချိန်လား၊ ရည်ရွယ်ချက်လား?"
+  },
+  "g12-grammar-60991ee3c4a606a164c4f13228417c646e8a22b241212e1cca3e1f49ccb5aa02:cfd28815826262fc24f0b1a22790198d1ba28065a98703083f75824fb6d2e54e": {
+    "title": "Verbs of Cause and Effect",
+    "notes": [
+      "result in နောက်မှာ အကျိုးဆက်၊ result from နောက်မှာ အကြောင်းရင်း လာတယ်။"
+    ],
+    "formulas": [
+      "cause + result in + effect",
+      "effect + result from + cause"
+    ],
+    "example": "Flooding resulted from heavy rain.",
+    "focus": [
+      "resulted from"
+    ],
+    "check": "ဒီဝါကျထဲက အကြောင်းရင်းက ဘာလဲ?"
+  },
+  "g12-u1-speaking:1:98046dfd032afd035d80156bea64526d409108334797e43a1c49b81e0d12d0e1": {
+    "title": "Open the speaking practice",
+    "notes": [
+      "နမူနာအသံနဲ့ လေ့ကျင့်ခန်းတွေကို Listening and Speaking စာမျက်နှာမှာ တွဲသုံးပါ။"
+    ],
+    "focus": [
+      "Listening and Speaking"
+    ],
+    "formulas": []
+  },
+  "g12-u1-speaking:2:933058db0146b5327f7f6ef8fc6241953467cac10485e353bb9a62e5c3786fb0": {
+    "title": "အကြံပေးရန် · မစားခင် စောင့်ပါ",
+    "notes": [
+      "လူကြီး အရင်စစားတဲ့အထိ စောင့်သင့်ကြောင်း ပြောပါ။"
+    ],
+    "focus": [],
+    "formulas": []
+  },
+  "g12-u1-speaking:3:c13f89b2a9bb4192ae303b3836189d27bad3c24b95d508ce42b17fc972b6d151": {
+    "title": "Form an advice sentence",
+    "notes": [
+      "should နောက်မှာ wait မူရင်းပုံစံကို ထားပြီး ဘယ်အချိန်ထိ စောင့်မလဲ ဆက်ပြောပါ။"
+    ],
+    "focus": [
+      "should",
+      "wait"
+    ],
+    "formulas": [
+      "should + V1"
+    ]
+  },
+  "g12-u1-speaking:4:3e92e59811132f8925c0175779c3b4b5042a7867dca086cf80104791f7c3f621": {
+    "title": "Give a reason",
+    "notes": [
+      "အကြံပေးစကားနောက်မှာ လေးစားမှုကို ဖော်ပြတဲ့ အကြောင်းပြချက်တစ်ကြောင်း ဖြည့်ပါ။"
+    ],
+    "focus": [
+      "It shows respect"
+    ],
+    "formulas": []
+  },
+  "g12-u1-speaking:5:2211cadf0cbac8e241b8179638fb33b8da2e503c5fbac04f27148a338d331df8": {
+    "title": "Prohibition and no obligation",
+    "notes": [
+      "mustn't နဲ့ don't have to တို့ကို နမူနာနှစ်ကြောင်းထဲမှာ ယှဉ်ကြည့်ပါ။"
+    ],
+    "focus": [
+      "mustn't",
+      "don't have to"
+    ],
+    "formulas": []
+  },
+  "g12-u1-speaking:6:461bc8292f7dfda91fe0eabd5e1349e43d75a0956754ea0fb1b5f23254801baa": {
+    "title": "တားမြစ်တာနဲ့ လုပ်ဖို့မလိုတာ",
+    "notes": [
+      "ဆေးလိပ်မသောက်ရတာ တားမြစ်ချက်ပါ။ လက်ဆောင် မယူလည်းရတာက ခွင့်ရှိတဲ့ အခြေအနေပါ။"
+    ],
+    "focus": [],
+    "formulas": []
+  },
+  "g12-u1-speaking:7:fbd58172dc2ba35e9a9633c8eac5e825d150309ab909273c3fdbde06e6175eec": {
+    "title": "Choose the correct modal",
+    "notes": [
+      "must not ဆိုတာ မလုပ်ရဘူး။ do not have to ဆိုတာ မဖြစ်မနေ လုပ်ဖို့ မလိုဘူး။"
+    ],
+    "focus": [
+      "must not",
+      "do not have to"
+    ],
+    "formulas": []
+  },
+  "g12-u1-speaking:8:4ba5710f6511835a8bd8f5a2cf182bbb974ed68ced0478de80f10ffc8872a04c": {
+    "title": "Pronounce advice and rules",
+    "notes": [
+      "must ကို ပြတ်ပြတ်သားသား၊ shouldn't ကို အကြံပေးသံနဲ့ ပြောကြည့်ပါ။"
+    ],
+    "focus": [
+      "must",
+      "shouldn't"
+    ],
+    "formulas": []
+  },
+  "g12-u1-speaking:9:664d14148039128c5d22624d0fed682981b0f4e1559c44ed007ec62255a7e48a": {
+    "title": "Ask about a home visit",
+    "notes": [
+      "What should I do …? နဲ့ လုပ်သင့်တာကို မေးပါ။"
+    ],
+    "focus": [
+      "What should I do"
+    ],
+    "formulas": []
+  },
+  "g12-u1-speaking:10:c160609e20c39412bbce494681ab611554a9009f26f2acd339ed7cc8bd750453": {
+    "title": "ဧည့်သည်အနေနဲ့ မေးပါ",
+    "notes": [
+      "သူများအိမ်သွားလည်ရင် ဘာလုပ်သင့်သလဲလို့ အကြံတောင်းပါ။"
+    ],
+    "focus": [],
+    "formulas": []
+  },
+  "g12-u1-speaking:11:894451a518e6a94ddb0ce60b5da376edc5b435ec454e68495c14cb7be155f6b9": {
+    "title": "Role-play · host and guest",
+    "notes": [
+      "အိမ်ရှင်က နှုတ်ဆက်ပုံကို အကြံပေးပြီး ဧည့်သည်က ရှောင်သင့်တာကို ဆက်မေးပါ။"
+    ],
+    "focus": [
+      "Remember to greet the elders politely",
+      "Is there anything I should avoid"
+    ],
+    "formulas": []
+  },
+  "g12-u1-speaking:12:fe80c6b033ee753c5f158f407b7bb0ffa335257f5087396fb817f660108fd848": {
+    "title": "Pronounce politely",
+    "notes": [
+      "polite ပိုင်းကို ဖိပြီး ly ကို ပေါ့ပေါ့ပြောပါ။"
+    ],
+    "focus": [
+      "politely"
+    ],
+    "formulas": []
+  },
+  "g12-u1-speaking:13:020460df5370cf3067327484cac5e868b304b31e577e625f5c1392cfb788f431": {
+    "title": "Birthday party discussion",
+    "notes": [
+      "မွေးနေ့ပွဲ အမူအကျင့်ကို ဆွေးနွေးပါ။"
+    ],
+    "focus": [
+      "birthday party"
+    ],
+    "formulas": []
+  },
+  "g12-u1-speaking:14:d8e5f9c3ac48aeba5ed6b62c48f47e0989559a8376d9d74a5346f68b23b1d718": {
+    "title": "Give do’s and don’ts with reasons",
+    "notes": [
+      "လုပ်သင့်တာ၊ မလုပ်သင့်တာ နှစ်မျိုးစလုံး အကြောင်းပြချက်နဲ့ ပြောပါ။"
+    ],
+    "focus": [],
+    "formulas": []
+  },
+  "g12-u1-speaking:15:9516987d07c04fd126db0dfa50761a1e99c92c575b8ae9c22f156d3be1f5ad6e": {
+    "title": "Discuss three party situations",
+    "notes": [
+      "လက်ဆောင်၊ အစားအသောက်ကို ညည်းညူခြင်းနဲ့ နောက်ကျခြင်းကို သီးခြားစဉ်းစားပါ။"
+    ],
+    "focus": [],
+    "formulas": []
+  },
+  "g12-u1-speaking:16:439a976255df348c91739b65d2665dba3e6e2b9b265130e9c99c72426efd7b09": {
+    "title": "Exercises C–E · Practise giving advice",
+    "notes": [
+      "ကောင်းတာ သုံးခု၊ ဆိုးတာ သုံးခု စုပါ။ သဘောကွဲရင် because နဲ့ ရှင်းပြပါ။"
+    ],
+    "focus": [
+      "because"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:1:98046dfd032afd035d80156bea64526d409108334797e43a1c49b81e0d12d0e1": {
+    "title": "Open the listening exercises",
+    "notes": [
+      "အသံဖိုင်နဲ့ လေ့ကျင့်ခန်းတွေကို Listening and Speaking စာမျက်နှာမှာ တွဲလေ့လာပါ။"
+    ],
+    "focus": [
+      "Listening and Speaking"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:2:72e20172d8cb7a544ce547c0a9f74b2cd2a5213abccf64bf49c66330186aae0b": {
+    "title": "Listen for place and purpose",
+    "notes": [
+      "နိုင်ငံအမည်နဲ့ ဘာကိစ္စအတွက် အကြံပေးလဲဆိုတာ တွဲမှတ်ပါ။"
+    ],
+    "focus": [],
+    "formulas": []
+  },
+  "g12-u1-listening:3:c0831e81e9830b300da24e19ddfdc0a04a7b243a7bb95fc510a5167aa7d2f212": {
+    "title": "First listen · four countries",
+    "notes": [
+      "ဝါကျအားလုံးကို ချရေးမယ့်အစား နိုင်ငံနာမည်ကို advice ခေါင်းစဉ်နဲ့ ချိတ်ပါ။"
+    ],
+    "focus": [
+      "Thailand",
+      "Japan",
+      "Russia",
+      "Korea"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:4:dcda9e00d30788538cd657e9ba86653960eaa5fcec4343b7749dc024f53d8fd0": {
+    "title": "Second listen · check the details",
+    "notes": [
+      "Exercise A မှာ တကယ်ကြားတာကိုပဲ အမှန်ခြစ်ပါ။ လုပ်သင့်၊ မလုပ်သင့်နဲ့ အစဉ်ကို နားစိုက်ပါ။"
+    ],
+    "focus": [
+      "Exercise A"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:5:919d106f11888710bcb35710be4e8435038bb540e582250ed8a04de15b89e17e": {
+    "title": "Thailand · the wai",
+    "notes": [
+      "wai နှုတ်ဆက်ပုံကို ထိုင်းနိုင်ငံနဲ့ တွဲမှတ်ပါ။"
+    ],
+    "focus": [
+      "wai"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:6:e881c93a7e43a5c024ec279b41507e7f6c51543e8e759d30b2ea0ac60b2d357d": {
+    "title": "နှုတ်ဆက်ပုံကို နားစိုက်ပါ",
+    "notes": [
+      "ထိုင်း wai ကို ဖော်ပြတဲ့ အသံအပိုင်းကို နားထောင်ပါ။"
+    ],
+    "focus": [
+      "wai"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:7:f23e0cca4138ea5b2e8f369c535f9d1d01fe76768fae0e61de5f78aea635c10c": {
+    "title": "Listen for a negative",
+    "notes": [
+      "do not need to က လုပ်ဖို့ မလိုအပ်ကြောင်း ပြတယ်။"
+    ],
+    "focus": [
+      "do not need to"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:8:2e08dc4c6edb4f260edca815f7bd126eeaca4c056e8a828aeaf0a3aab957069a": {
+    "title": "Thailand · answer reasoning",
+    "notes": [
+      "wai မလုပ်လည်းရမယ့်သူကို ပြောထားတဲ့ အချက်အရ တတိယရွေးချယ်စရာကို ရွေးပါ။"
+    ],
+    "focus": [],
+    "formulas": []
+  },
+  "g12-u1-listening:9:1b1da1faae8d00f7871f15fcc3d8d27d1eeea59b84f5d9f7fb6ab61e05947292": {
+    "title": "Japan · cards and shoes",
+    "notes": [
+      "အလုပ်ကတ်နဲ့ ဖိနပ် ဆိုတဲ့ အကြောင်းအရာနှစ်ခုကို သီးခြားနားထောင်ပါ။"
+    ],
+    "focus": [
+      "business cards",
+      "shoes"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:10:d4c2ab5cf2e792b0837f92173f20ba4aae895c7cb898f8d2b5710df5ebd24a15": {
+    "title": "Japan · sort the details",
+    "notes": [
+      "အလုပ်ကတ်ဆိုတဲ့ အချက်နဲ့ ဖိနပ်ဆိုတဲ့ အချက် မရောအောင် ခွဲမှတ်ပါ။"
+    ],
+    "focus": [],
+    "formulas": []
+  },
+  "g12-u1-listening:11:2fca8a970312f2c0032dfae5434cf91d4a2372d69e52a11bba864fc718d6fb0c": {
+    "title": "Japan · context matters",
+    "notes": [
+      "ပထမတွေ့ဆုံရာမှာ ကတ်လဲပြီး အိမ်ထဲဝင်ရာမှာ ဖိနပ်ချွတ်ပါတယ်။"
+    ],
+    "focus": [
+      "business cards"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:12:d4b93f2ff5b258ed51d0ccb99c0acd9561b937da4c01eba1f7aa922ed2447b84": {
+    "title": "Japan · answer reasoning",
+    "notes": [
+      "မေးခွန်း ၂ မှာ business cards၊ ၃ မှာ shoes ပါ။ first က အစဉ်ကို ပြပါတယ်။"
+    ],
+    "focus": [
+      "giving business cards",
+      "your shoes",
+      "first"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:13:de063b588de1b0cc1ec8e4bf1304d5ef218248bd8497450f64de7d4d425fb46b": {
+    "title": "Russia and Korea",
+    "notes": [
+      "Russia ကို dinner နဲ့၊ Korea ကို bowing နဲ့ တွဲမှတ်ပါ။"
+    ],
+    "focus": [
+      "Russia",
+      "Korea",
+      "bowing"
+    ],
+    "formulas": []
+  },
+  "g12-u1-listening:14:d426d89f41b8551b3a9ca7c5575b9be4bad5b6a17a2e1af713e4a520cbbb1366": {
+    "title": "Russia · dinner / Korea · bowing",
+    "notes": [
+      "စားပွဲအမူအကျင့်နဲ့ ဦးညွှတ်ပုံကို နိုင်ငံအလိုက် ခွဲနားထောင်ပါ။"
+    ],
+    "focus": [],
+    "formulas": []
+  },
+  "g12-u1-listening:15:9eaba95631f7bf03886e4aefee629af792fac04a0a6ed215bfc770b81794ff52": {
+    "title": "Distinguish the two customs",
+    "notes": [
+      "ရုရှားမှာ ပုလင်းအလွတ်အကြောင်း၊ ကိုရီးယားမှာ ဦးညွှတ်နက်ပုံအကြောင်း ပြောတယ်။"
+    ],
+    "focus": [],
+    "formulas": []
+  },
+  "g12-u1-listening:16:f93bea50f00cd21b082212342877cf7728f67d18bad74dbe240d8351ba0726fe": {
+    "title": "Review the listening answers",
+    "notes": [
+      "bad luck က အယူအဆ၊ deeply က ဦးညွှတ်ပုံကို ရှင်းတယ်။ အဝတ်အစားစည်းကမ်း မပါပါ။"
+    ],
+    "focus": [
+      "bad luck",
+      "deeply",
+      "Exercise A"
+    ],
+    "formulas": []
+  }
+}

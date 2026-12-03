@@ -1,3 +1,4 @@
+import { Grade12SupportReview } from "./Grade12SupportReview";
 import { TeachingScriptEditor } from "./TeachingScriptEditor";
 import { getReadingLesson } from "@/lib/classroom/lessons";
 import { GeneratedScriptReview } from "./GeneratedScriptReview";
@@ -130,6 +131,7 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
           ရှိပြီးသား textbook lesson ကို ကြည့်မယ် →
         </a>
       </section>
+      {grade === 12 && <Grade12SupportReview key={`board:${unit}:${skill}`} unit={unit} skill={skill} />}
       {pilot ? (
         children
       ) : canGenerateTeachingScript(grade, unit, skill) ? (
@@ -147,7 +149,7 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
           <h2 className="font-semibold">ဆရာသင်ကြားရေး ပြင်ဆင်ရန်</h2>
           <p className="mt-2">
             {grade === 12 && unit > 1
-              ? "Add clip ကိုနှိပ်ပြီး ကိုယ်တိုင်ရေးထားတဲ့ ဆရာသင်ကြားရေးစာသား ထည့်ပါ။ Audio Manager မှာ အသံဖိုင် အတည်ပြုပြီးရင် Saya Owl အတန်းထဲမှာ နားထောင်နိုင်ပါပြီ။"
+              ? "Add clip ကိုနှိပ်ပြီး ကိုယ်တိုင်ရေးထားတဲ့ ဆရာသင်ကြားရေးစာသား ထည့်ပါ။ Audio Manager မှာ အသံကို အတည်ပြုပြီး Review whiteboard support မှာ ဘုတ်မှတ်စုတွေကို စစ်ဆေးပါ။"
               : "ဒီ section အတွက် automatic classroom ကို မဖွင့်ရသေးပါ။ မူရင်းစာကို တိုက်စစ်ပြီး ဆရာရှင်းပြချက်၊ ဘုတ်မှတ်စု၊ assessment နှင့် အသံကို စစ်ဆေးပြီးမှ ချိတ်ဆက်ပါမယ်။"}
           </p>
           {readingLesson?.unit === unit ? (

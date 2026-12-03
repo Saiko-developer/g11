@@ -1,3 +1,4 @@
+import type { Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { Lightbulb, PenLine } from "lucide-react";
 import { writingBoardCue } from "@/lib/classroom/writing-board";
 import type { ReadingLesson } from "@/lib/classroom/types";
@@ -27,14 +28,26 @@ export function WritingWhiteboard({
   completed,
   total,
   transcript,
+  support,
 }: {
   lesson: ReadingLesson;
   cursor: number;
   completed: number;
   total: number;
   transcript: string;
+  support?: Grade12BoardSupport;
 }) {
-  const cue = writingBoardCue(lesson, cursor);
+  const cue = support ? {
+    title: lesson.title,
+    task: support.example ?? "",
+    part: support.writingPhase ?? 0,
+    phase: 0,
+    label: support.title,
+    focus: support.formulas.join(" · "),
+    terms: support.focus,
+    items: support.notes.map(note => ({ note, active: false })),
+    question: support.check ?? "",
+  } : writingBoardCue(lesson, cursor);
   return (
     <article
       aria-label="Classroom whiteboard"
@@ -53,7 +66,7 @@ export function WritingWhiteboard({
           {cue.title}
         </h2>
         <p className="mt-3 text-sm leading-loose text-emerald-200">{cue.task}</p>
-        <ol
+        {(!support || support.writingPhase !== undefined) && <ol
           aria-label="Writing teaching path"
           className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4"
         >
@@ -67,7 +80,7 @@ export function WritingWhiteboard({
               {label}
             </li>
           ))}
-        </ol>
+        </ol>}
       </header>
       <div
         key={cursor}
@@ -76,9 +89,9 @@ export function WritingWhiteboard({
         <section aria-label="Current writing focus" aria-live="polite">
           <div className="flex items-start justify-between gap-3">
             <h3 className="text-base font-semibold leading-loose">{cue.label}</h3>
-            <span className="shrink-0 rounded-full bg-white/5 px-2 py-1 text-xs text-emerald-300">
+            {!support && <span className="shrink-0 rounded-full bg-white/5 px-2 py-1 text-xs text-emerald-300">
               {cue.phase + 1} / 4
-            </span>
+            </span>}
           </div>
           <p className="mt-2 text-sm leading-loose text-emerald-100/80">{cue.focus}</p>
           {cue.terms.length > 0 && (
@@ -113,13 +126,13 @@ export function WritingWhiteboard({
             </div>
           ))}
         </section>
-        <aside className="flex items-start gap-3 rounded-xl border border-sky-200/20 bg-sky-200/5 p-4">
+        {(!support || cue.question) && <aside className="flex items-start gap-3 rounded-xl border border-sky-200/20 bg-sky-200/5 p-4">
           <Lightbulb aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-sky-200" />
           <div>
             <p className="text-xs font-semibold text-sky-200">ကိုယ်တိုင် စဉ်းစားကြည့်ပါ</p>
             <p className="mt-2 text-sm leading-loose">{cue.question}</p>
           </div>
-        </aside>
+        </aside>}
         <details className="border-t border-white/10 pt-4 text-sm text-emerald-200">
           <summary className="cursor-pointer">ဆရာပြောစာသား ကြည့်မယ်</summary>
           <p lang="my" className="mt-3 whitespace-pre-wrap leading-loose">

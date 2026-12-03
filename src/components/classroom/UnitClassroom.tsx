@@ -1,3 +1,4 @@
+import { classroomBoardVersion, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { sampleReply } from "@/data/grade12/unit1-support";
 import { lazy, Suspense } from "react";
 import { AudioPreparation } from "./AudioPreparation";
@@ -400,6 +401,8 @@ export function UnitTeachingBlock({
   autoStart,
   review,
   onDone,
+  boardSupport,
+  originalRecording,
 }: {
   lesson: ReadingLesson;
   userId?: string;
@@ -408,6 +411,8 @@ export function UnitTeachingBlock({
   autoStart: boolean;
   review: boolean;
   onDone: (steps: number[]) => void;
+  boardSupport?: Grade12BoardSupport[];
+  originalRecording?: string;
 }) {
   const engine = useClassroom(lesson, userId, { start, end }, false, true);
   const { narration } = spokenStepAt(lesson, engine.progress.cursor);
@@ -420,6 +425,7 @@ export function UnitTeachingBlock({
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const askAbort = useRef<AbortController | null>(null);
+  const textbookAudio = useRef<HTMLAudioElement>(null);
   const completed =
     (!review || engine.passCompleted) &&
     Array.from({ length: end - start }, (_, i) => i + start).every((i) =>
@@ -441,7 +447,8 @@ export function UnitTeachingBlock({
     engine.pause();
     try {
       await engine.flushProgress();
-      const response = await fetch(`/api/classroom?grade=${lesson.grade}&lessonId=${lesson.id}`, {
+      const version = classroomBoardVersion(lesson).boardVersion;
+      const response = await fetch(`/api/classroom?grade=${lesson.grade}&lessonId=${lesson.id}${version ? `&boardVersion=${version}` : ""}`, {
         cache: "no-store",
       });
       if (!response.ok) throw new Error("မှတ်တမ်း ပြန်စစ်မရပါ။ ပြန်စမ်းပါ။");
@@ -474,7 +481,7 @@ export function UnitTeachingBlock({
     try {
       const response = await classroomRequest(
         lesson.grade,
-        { action: "ask", lessonId: lesson.id, cursor: engine.progress.cursor, question },
+        { action: "ask", lessonId: lesson.id, cursor: engine.progress.cursor, question, ...classroomBoardVersion(lesson) },
         abort.signal,
       );
       setAnswer((await response.json()).answer);
@@ -502,6 +509,7 @@ export function UnitTeachingBlock({
           completed={engine.progress.completed.length}
           total={lessonClipCount(lesson)}
           transcript={approvedNarration ?? narration}
+          support={engine.approvedSupport?.[engine.progress.cursor] ?? boardSupport?.[engine.progress.cursor]}
         />
       )}
       <div className="flex flex-wrap gap-2">
@@ -514,14 +522,23 @@ export function UnitTeachingBlock({
         </Button>
         <Button
           disabled={!userId || !engine.ready || !engine.published || busy || completed}
-          onClick={engine.playing || engine.loading ? engine.pause : engine.resume}
+          onClick={() => {
+            if (engine.playing || engine.loading) engine.pause();
+            else {
+              textbookAudio.current?.pause();
+              engine.resume();
+            }
+          }}
         >
           {engine.playing || engine.loading ? "Pause" : "သင်ကြားမှု ဆက်မယ်"}
         </Button>
         <Button
           variant="outline"
           disabled={!userId || !engine.published || busy}
-          onClick={engine.repeat}
+          onClick={() => {
+            textbookAudio.current?.pause();
+            engine.repeat();
+          }}
         >
           Repeat
         </Button>
@@ -545,6 +562,14 @@ export function UnitTeachingBlock({
           Manual Mode {engine.manual ? "On" : "Off"}
         </Button>
       </div>
+      {originalRecording && engine.published && (
+        <details className="rounded-xl border p-4">
+          <summary className="cursor-pointer font-semibold">Original textbook recording</summary>
+          <audio ref={textbookAudio} className="mt-3 w-full" controls preload="none"
+            aria-label="Original textbook recording"
+            src={originalRecording} onPlay={() => engine.pause()} />
+        </details>
+      )}
       {engine.manual && (
         <Button
           variant="outline"

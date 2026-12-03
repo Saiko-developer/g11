@@ -15,13 +15,14 @@ export const Route = createFileRoute("/class")({
         ? Number(search.unit)
         : 1,
     skill: isUnitSkill(search.skill) ? search.skill : undefined,
+    ...((search.course === true || search.course === "true") && { course: true as const }),
     start: search.start === true || search.start === "true" || search.start === "1",
   }),
   head: () => ({ meta: [{ title: "Saya Owl Unit Classroom" }] }),
   component: ClassPage,
 });
 function ClassPage() {
-  const { start, grade, unit, skill } = Route.useSearch();
+  const { start, grade, unit, skill, course } = Route.useSearch();
   const { session } = useAuth();
   const method = getMethodLesson(grade, unit, skill ?? "");
   return (
@@ -31,7 +32,7 @@ function ClassPage() {
         {grade !== 12 && (
           <ClassroomLessonChooser key={`${grade}:${unit}`} grade={grade} unit={unit} />
         )}
-        {grade === 12 && unit > 1 ? (
+        {grade === 12 && (unit > 1 || !course) ? (
           <TeacherClipClassroom
             key={`${unit}:${skill ?? "reading"}`}
             unit={unit}

@@ -72,6 +72,10 @@ async function state(lesson: ReadingLesson, draft: WorkingCopy | null, narration
 export async function teachingScriptRequest(request: Request) {
   const auth = await requireUser(request, { enforceAccountStatus: true });
   if (auth instanceof Response) return auth;
+  if (new URL(request.url).searchParams.get("mode") === "board-support") {
+    const { grade12SupportReview } = await import("./grade12-board.server");
+    return grade12SupportReview(request, auth.userId);
+  }
   if (!(await classroomAdmin(request))) return error("Admin access required.", 403);
   const params = new URL(request.url).searchParams;
   const skill = z.enum(GENERATED_TEACHING_SKILLS).safeParse(params.get("skill"));

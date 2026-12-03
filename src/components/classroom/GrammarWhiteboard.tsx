@@ -1,3 +1,4 @@
+import type { Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { ArrowRight, Check, Lightbulb, ScanText } from "lucide-react";
 import { grammarBoardCue, grammarFormulaParts } from "@/lib/classroom/grammar-board";
 import { stepAt, type ReadingLesson } from "@/lib/classroom/types";
@@ -85,14 +86,28 @@ export function GrammarWhiteboard({
   completed,
   total,
   transcript,
+  support,
 }: {
   lesson: ReadingLesson;
   cursor: number;
   completed: number;
   total: number;
   transcript: string;
+  support?: Grade12BoardSupport;
 }) {
-  const cue = grammarBoardCue(lesson, cursor);
+  const cue: ReturnType<typeof grammarBoardCue> = support ? {
+    stage: "Rule & Form",
+    title: support.title,
+    focus: support.focus.join(" · "),
+    notes: support.notes.map((text, index) => ({ label: `Rule ${index + 1}`, text })),
+    formulas: support.formulas,
+    check: support.check ?? "",
+    ...(support.example && { parts: support.parts ?? [{ text: support.example }], example: true }),
+    ...(support.incorrect && support.example && { comparison: [
+      { title: "မှန်", pattern: support.example, reason: "" },
+      { title: "မသုံးရ", pattern: support.incorrect, reason: "" },
+    ] }),
+  } satisfies ReturnType<typeof grammarBoardCue> : grammarBoardCue(lesson, cursor);
   const { stage } = stepAt(lesson, cursor);
   const formulas = cue.formulas ?? [];
   return (
