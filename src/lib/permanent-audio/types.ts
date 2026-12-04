@@ -33,6 +33,13 @@ export type AudioCatalogRow = {
   created_at?: string;
   approved_version: string | null;
 };
+export function audioJobLeaseExpired(
+  job: { state: string; lease_until?: string | null },
+  now = Date.now(),
+) {
+  return job.state === "running" && Date.parse(job.lease_until ?? "") <= now;
+}
+
 export type AudioJob = {
   id: string;
   version_id: string;

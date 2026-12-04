@@ -31,6 +31,9 @@ vi.mock("./store.server", () => ({
       upsert: mocks.register,
       insert: mocks.insert,
       select: (columns: string) => {
+        if (table === "lesson_mp3_control" && columns === "*") {
+          return { eq: () => ({ single: async () => ({ data: {} }) }) };
+        }
         if (table === "lesson_mp3_control" && columns === "vox_cloud_settings") {
           const read = async () => ({
             data: { vox_cloud_settings: { enabled: true } },
@@ -527,4 +530,33 @@ it("reports only rows the database actually returned for a removal batch", async
   expect(response.status).toBe(503);
   expect(await response.json()).toMatchObject({ updated: [ids[0]] });
   expect(mocks.updateSelection).toHaveBeenCalledWith(ids.slice(0, 2), { removed_from_lesson: true });
+});
+
+it("reaps only providers with expired leases on an authenticated library refresh", async () => {
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  vi.stubEnv("AUDIO_LOCAL_WORKER_SECRET", "");
+  const jobs = [
+    { engine: "gemini", version_id: "gemini", state: "running", lease_until: "2020-01-01" },
+    { engine: "voxcpm2_cloud", version_id: "cloud", state: "running", lease_until: "2020-01-01" },
+    { engine: "voxcpm2", version_id: "local", state: "running", lease_until: "2099-01-01" },
+  ];
+  let jobReads = 0;
+  mocks.rows.mockImplementation(async (table: string) => {
+    if (table !== "lesson_mp3_jobs") return [];
+    return jobReads++ === 0 ? jobs : [jobs[2]];
+  });
+  mocks.rpc.mockResolvedValue({});
+  try {
+    const result = await audioManagerGet(new Request("https://app/api/audio-manager"));
+    expect(result.status).toBe(200);
+    expect(mocks.rpc.mock.calls).toEqual([
+      ["lesson_mp3_claim_cloud", { p_clips: [] }],
+      ["lesson_mp3_vox_cloud_claim", { p_clips: [] }],
+      ["lesson_mp3_stats"],
+    ]);
+    expect(jobReads).toBe(2);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

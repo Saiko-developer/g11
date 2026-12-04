@@ -26,6 +26,7 @@ import { localAudioEnabled } from "./local-worker.server";
 import { workOneAudioJob } from "./worker.server";
 import {
   MAC_QUEUE_MIGRATION_MESSAGE,
+  audioJobLeaseExpired,
   MAX_TEACHING_SCRIPT_CHARS,
   MAX_LEGACY_NARRATION_CHARS,
   AudioDeletionUnavailableError,
@@ -170,6 +171,46 @@ async function teachingScriptList(url: URL) {
   );
 }
 
+type LibraryJob = {
+  version_id: string;
+  state: string;
+  engine?: string;
+  progress?: number;
+  attempts?: number;
+  allow_generation?: boolean;
+  lease_until?: string | null;
+};
+const libraryJobs = () => rows<LibraryJob>(
+  "lesson_mp3_jobs",
+  "version_id,state,engine,progress,attempts,allow_generation,lease_until",
+);
+function reapExpiredAudioJobs(engine: string) {
+  if (engine === "voxcpm2") return rpc("lesson_mp3_local_expire");
+  // The existing claim RPCs reap expired leases before selecting work. An
+  // empty selection matches zero clip IDs, so this never starts generation.
+  return rpc(
+    engine === VOX_CLOUD_PROVIDER ? "lesson_mp3_vox_cloud_claim" : "lesson_mp3_claim_cloud",
+    { p_clips: [] },
+  );
+}
+
+async function loadAudioLibraryQueue(localEnabled: boolean) {
+  // Preserve cleanup of queued Mac jobs for clips removed from the lesson.
+  if (localEnabled) await reapExpiredAudioJobs("voxcpm2");
+  let [versions, jobs] = await Promise.all([
+    rows<AudioVersion>("lesson_mp3_versions"),
+    libraryJobs(),
+  ]);
+  const engines = new Set(jobs.filter((job) => audioJobLeaseExpired(job)).map((job) => job.engine ?? "gemini"));
+  if (localEnabled) engines.delete("voxcpm2");
+  if (engines.size) {
+    await Promise.all([...engines].map(reapExpiredAudioJobs));
+    // An expired lease also changes the version from generating to failed.
+    [versions, jobs] = await Promise.all([rows<AudioVersion>("lesson_mp3_versions"), libraryJobs()]);
+  }
+  return { versions, jobs };
+}
+
 export async function audioManagerGet(request: Request) {
   const access = await audioAdmin(request);
   if (access instanceof Response) return access;
@@ -216,29 +257,36 @@ export async function audioManagerGet(request: Request) {
       });
     }
     const localEnabled = localAudioEnabled();
-    if (localEnabled && url.searchParams.get("format") !== "zip")
-      await rpc("lesson_mp3_local_expire");
-    const catalog = await rows<AudioCatalogRow>("lesson_mp3_catalog"),
-      versions = await rows<AudioVersion>("lesson_mp3_versions");
-    const manifest = await audioCatalog();
+    const isArchive = url.searchParams.get("format") === "zip";
+    const [catalog, manifest, { versions, jobs }, metadata] = await Promise.all([
+      rows<AudioCatalogRow>("lesson_mp3_catalog"),
+      audioCatalog(),
+      isArchive
+        ? rows<AudioVersion>("lesson_mp3_versions").then((versions) => ({ versions, jobs: [] as LibraryJob[] }))
+        : loadAudioLibraryQueue(localEnabled),
+      isArchive ? null : Promise.all([
+        audioDb().from("grade11_grammar_audio").select("hash,status"),
+        audioDb().from("classroom_audio").select("hash,state"),
+        audioDb().from("classroom_script_drafts").select("lesson_id,prepared_revision"),
+        audioDb().from("lesson_mp3_control").select("*").eq("id", 1).single(),
+      ]),
+    ]);
+    const byVersion = new Map(versions.map((version) => [version.id, version]));
     const current = new Map([...manifest, ...catalog.flatMap(supplementalClip)].map((c) => [c.id, c]));
     const positions = clipDisplayPositions([...current.values()], new Map(catalog.map((row) => [row.id, row.created_at])));
     const activeCatalog = catalog.filter((clip) => !clip.removed_from_lesson);
     const ready = activeCatalog.flatMap((clip) => {
-      const v = versions.find(
-        (v) =>
-          v.id === clip.approved_version &&
-          v.status === "approved" &&
-          !v.audio_deleted_at &&
-          v.script_hash === clip.script_hash &&
-          v.storage_path,
-      );
-      return v ? [{ ...v, clip: { ...clip, ...positions.get(clip.id) } }] : [];
+      const v = clip.approved_version ? byVersion.get(clip.approved_version) : undefined;
+      return v?.clip_id === clip.id &&
+        v.status === "approved" && !v.audio_deleted_at &&
+        v.script_hash === clip.script_hash && v.storage_path
+        ? [{ ...v, clip: { ...clip, ...positions.get(clip.id) } }]
+        : [];
     });
     const grade = Number(url.searchParams.get("grade"));
     const rawUnit = url.searchParams.get("unit");
     const unit = rawUnit === null ? undefined : Number(rawUnit);
-    if (url.searchParams.get("format") === "zip") {
+    if (isArchive) {
       if (
         !AUDIO_GRADES.some((value) => value === grade) ||
         (unit !== undefined && (!Number.isInteger(unit) || unit < 1 || unit > 12))
@@ -307,33 +355,29 @@ export async function audioManagerGet(request: Request) {
         },
       });
     }
-    const [{ data: legacy }, { data: classroom }, { data: prepared }] = await Promise.all([
-      audioDb().from("grade11_grammar_audio").select("hash,status"),
-      audioDb().from("classroom_audio").select("hash,state"),
-      audioDb().from("classroom_script_drafts").select("lesson_id,prepared_revision"),
-
-    ]);
+    if (!metadata) throw Error("Audio library metadata is unavailable");
+    const [{ data: legacy }, { data: classroom }, { data: prepared }, controls] = metadata;
     const preparedLessons = new Set((prepared ?? []).filter((row) => row.prepared_revision).map((row) => row.lesson_id));
     const cached = new Set([
       ...(legacy ?? []).filter((r) => r.status === "ready").map((r) => `walkthrough-${r.hash}`),
       ...(classroom ?? []).filter((r) => r.state === "ready").map((r) => `classroom-${r.hash}`),
     ]);
-    const controls = await audioDb().from("lesson_mp3_control").select("*").eq("id", 1).single();
     const cloudEnabled = voxCloudConfigured(controls.data?.vox_cloud_settings);
-    const jobs = await rows<{
-      version_id: string;
-      state: string;
-      engine?: string;
-      progress?: number;
-      attempts?: number;
-      allow_generation?: boolean;
-      lease_until?: string | null;
-    }>(
-      "lesson_mp3_jobs",
-      localEnabled || cloudEnabled
-        ? "version_id,state,engine,progress,attempts,allow_generation,lease_until"
-        : "version_id,state",
-    );
+    const versionsByClip = new Map<string, AudioVersion[]>();
+    for (const version of versions) {
+      const list = versionsByClip.get(version.clip_id);
+      if (list) list.push(version);
+      else versionsByClip.set(version.clip_id, [version]);
+    }
+    for (const list of versionsByClip.values()) {
+      list.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    }
+    const jobsByVersion = new Map<string, LibraryJob[]>();
+    for (const job of jobs) {
+      const list = jobsByVersion.get(job.version_id);
+      if (list) list.push(job);
+      else jobsByVersion.set(job.version_id, [job]);
+    }
     const monitoring = await rpc<Record<string, unknown>>("lesson_mp3_stats");
     const price = Number(process.env.AUDIO_MP3_ESTIMATED_USD_PER_MINUTE);
     monitoring.estimatedCostUsd =
@@ -359,12 +403,8 @@ export async function audioManagerGet(request: Request) {
                     teachingAudioPrepared: preparedLessons.has(authored.lesson_id),
                   }),
                   legacyReady: cached.has(c.id),
-                  versions: versions
-                    .filter((v) => v.clip_id === c.id)
-                    .sort((a, b) => b.created_at.localeCompare(a.created_at)),
-                  jobs: jobs.filter((j) =>
-                    versions.some((v) => v.clip_id === c.id && v.id === j.version_id),
-                  ),
+                  versions: versionsByClip.get(c.id) ?? [],
+                  jobs: (versionsByClip.get(c.id) ?? []).flatMap((v) => jobsByVersion.get(v.id) ?? []),
                 },
               ]
             : [];
@@ -985,7 +1025,9 @@ export async function audioManagerPost(request: Request) {
             if (error) throw Error("Could not identify the audio job's provider");
             assignedEngine = job?.engine;
           }
-          if ((assignedEngine ?? row.provider) === VOX_CLOUD_PROVIDER) {
+          const jobEngine = assignedEngine ?? (row.provider === "voxcpm2_local" ? "voxcpm2" : row.provider ?? "gemini");
+          if (row.status === "generating") await reapExpiredAudioJobs(jobEngine);
+          if (jobEngine === VOX_CLOUD_PROVIDER) {
             if (!(await voxCloudEnabled())) throw Error("VoxCPM2 Cloud API is disabled.");
             if (action === "resume") {
               const { data, error } = await audioDb()
@@ -997,9 +1039,6 @@ export async function audioManagerPost(request: Request) {
               if (data.script_draft && data.script_draft !== row.script_text)
                 throw Error("The saved draft has changed. Use Retry to generate the latest draft.");
             }
-            // An empty selection reaps expired leases without claiming any queued job.
-            if (row.status === "generating")
-              await rpc("lesson_mp3_vox_cloud_claim", { p_clips: [] });
             if (
               !(await rpc<boolean>("lesson_mp3_vox_cloud_requeue", {
                 p_version: id,

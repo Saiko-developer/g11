@@ -527,7 +527,7 @@ it("updates the cloud progress ring from real job progress independently of the 
     fireEvent.click(screen.getByRole("button", { name: "Failed (0)" }));
     fetcher.mockImplementation(async () => Response.json(response(100, true)));
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(4000);
+      await vi.advanceTimersByTimeAsync(9000);
     });
     expect(ring).toHaveAttribute("aria-valuenow", "66");
     expect(panel).toHaveTextContent("2 complete · 1 left");
@@ -535,6 +535,53 @@ it("updates the cloud progress ring from real job progress independently of the 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("keeps library refreshes single-flight while an active job is polling", async () => {
+  vi.useFakeTimers();
+  const clip = {
+    ...data.clips[0],
+    versions: [{ id: "running", status: "generating", provider: "gemini" }],
+    jobs: [{ version_id: "running", engine: "gemini", state: "running", lease_until: "2099-01-01" }],
+  };
+  const snapshot = () => Response.json({ ...data, clips: [clip] });
+  let resolve!: (response: Response) => void;
+  const slow = new Promise<Response>((done) => { resolve = done; });
+  const fetcher = vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(snapshot())
+    .mockReturnValueOnce(slow)
+    .mockImplementation(async () => snapshot());
+  try {
+    render(<AudioManager />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(18000); });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    await act(async () => { resolve(snapshot()); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("offers stored audio recovery for a Gemini clip whose lease expired", async () => {
+  const clip = {
+    ...data.clips[0],
+    versions: [{ id: "gemini-v1", status: "generating", provider: "gemini" }],
+    jobs: [{ version_id: "gemini-v1", engine: "gemini", state: "running", lease_until: "2020-01-01" }],
+  };
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) =>
+    Response.json(init?.method === "POST" ? { ok: true } : { ...data, clips: [clip] }),
+  );
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  render(<AudioManager />);
+  fireEvent.click(await screen.findByRole("button", { name: "Failed (1)" }));
+  expect(screen.getByText(/Generation was interrupted/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Resume stored audio" }));
+  await waitFor(() => expect(fetcher.mock.calls.some(([, init]) =>
+    init?.method === "POST" && JSON.parse(String(init.body)).action === "resume",
+  )).toBe(true));
 });
 
 it("reports an expired Cloud finalization as interrupted and queues recovery without new TTS", async () => {
@@ -576,6 +623,35 @@ it("reports an expired Cloud finalization as interrupted and queues recovery wit
     ).toEqual([{ action: "resume", ids: [version.id], confirmed: true }]),
   );
   expect(await screen.findByText(/Saved-audio recovery queued/)).toBeVisible();
+});
+
+it("continues processing a batch while the library refresh is slow", async () => {
+  const clips = ["one", "two"].map((id, index) => ({
+    ...data.clips[0],
+    id,
+    segment_order: index + 1,
+    versions: [{ id, status: "queued", provider: "voxcpm2_cloud" }],
+    jobs: [{ version_id: id, engine: "voxcpm2_cloud", state: "queued" }],
+  }));
+  const fixture = { ...data, voxCloudEnabled: true, clips };
+  let finish!: (response: Response) => void;
+  const slowRefresh = new Promise<Response>((done) => { finish = done; });
+  let reads = 0;
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method === "POST") return Response.json({ state: "pending" });
+    return ++reads === 2 ? slowRefresh : Response.json(fixture);
+  });
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  render(<AudioManager />);
+  fireEvent.change(await screen.findByLabelText("Voice provider"), {
+    target: { value: "voxcpm2_cloud" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  fireEvent.click(screen.getByRole("button", { name: "Process VoxCPM2 Cloud Queue (2)" }));
+  await screen.findByText("Processed 2 of 2 queued clips");
+  expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(2);
+  expect(reads).toBe(2);
+  await act(async () => { finish(Response.json(fixture)); });
 });
 
 it("stops launching Cloud clips after the current batch request finishes", async () => {

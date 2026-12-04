@@ -8,6 +8,7 @@ import { AudioMp3Upload } from "./AudioMp3Upload";
 import { Button } from "@/components/ui/button";
 import {
   AUDIO_DELETE_MIGRATION_MESSAGE,
+  audioJobLeaseExpired,
   MAC_QUEUE_MIGRATION_MESSAGE,
   MAX_TEACHING_SCRIPT_CHARS,
   MAX_LEGACY_NARRATION_CHARS,
@@ -49,17 +50,10 @@ type Data = {
   archiveParts: Record<string, number>;
   unitArchiveParts: Record<string, number>;
 };
-function expiredCloudJob(c: Clip) {
-  return (
-    c.versions[0]?.status === "generating" &&
-    c.jobs.some(
-      (job) =>
-        job.version_id === c.versions[0].id &&
-        job.engine === VOX_CLOUD_PROVIDER &&
-        job.state === "running" &&
-        Date.parse(job.lease_until ?? "") <= Date.now(),
-    )
-  );
+function expiredJob(clip: Clip) {
+  const latest = clip.versions[0];
+  return latest?.status === "generating" &&
+    clip.jobs.some((job) => job.version_id === latest.id && audioJobLeaseExpired(job));
 }
 const isReviewedOrReady = (v: AudioVersion) =>
   ["pending", "approved", "rejected"].includes(v.status);
@@ -88,7 +82,8 @@ function currentAudio(clip: Clip) {
 function state(c: Clip) {
   const latest = c.versions[0];
   if (!latest?.audio_deleted_at) {
-    if (expiredCloudJob(c)) return "failed";
+    if (expiredJob(c)) return "failed";
+    if (latest?.status === "failed" && c.jobs.some((job) => job.version_id === latest.id && job.state === "queued")) return "queued";
     if (["queued", "generating", "pending", "failed"].includes(latest?.status))
       return latest.status;
   }
@@ -109,6 +104,7 @@ async function requestJson(path: string, init?: RequestInit) {
 export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeachingSkill } = {}) {
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
+    [refreshError, setRefreshError] = useState(""),
     [busy, setBusy] = useState(false),
     [grade, setGrade] = useState(teachingSkill ? "12" : "11"),
     [unit, setUnit] = useState("1"),
@@ -158,7 +154,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
         headers: { "Content-Type": "application/zip" },
       });
       setBackupReport(result.report);
-      if (apply) await refresh();
+      if (apply) await refreshAfterChange();
     } catch (error) {
       setError(error instanceof Error ? error.message : "Backup could not be read");
     } finally {
@@ -182,18 +178,31 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
         ...(provider !== "gemini" ? { engine: provider } : {}),
       }),
     });
-  const refreshSequence = useRef(0);
-  const refresh = useCallback(async () => {
-    const requestId = ++refreshSequence.current;
-    try {
-      const snapshot = await requestJson("/api/audio-manager", { cache: "no-store" });
-      if (requestId !== refreshSequence.current) return;
-      setData(snapshot);
-      setError("");
-    } catch (e) {
-      if (requestId === refreshSequence.current) setError((e as Error).message);
+  const refreshQueue = useRef<{ active?: Promise<void>; afterChange?: Promise<void> }>({});
+  const refresh = useCallback((afterChange = false): Promise<void> => {
+    const queue = refreshQueue.current;
+    const load = async () => {
+      try {
+        setData(await requestJson("/api/audio-manager", { cache: "no-store" }));
+        setRefreshError("");
+      } catch (error) {
+        setRefreshError((error as Error).message);
+      }
+    };
+    if (queue.afterChange) return queue.afterChange;
+    if (!queue.active) {
+      queue.active = load().finally(() => { queue.active = undefined; });
+      return queue.active;
     }
+    if (!afterChange) return queue.afterChange ?? queue.active;
+    queue.afterChange ??= queue.active.then(() => {
+      queue.afterChange = undefined;
+      queue.active = load().finally(() => { queue.active = undefined; });
+      return queue.active;
+    });
+    return queue.afterChange;
   }, []);
+  const refreshAfterChange = useCallback(() => refresh(true), [refresh]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -285,10 +294,10 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
   const localQueued = localJobs.filter((j) => j.state === "queued").length;
   const macQueueScope = data?.macQueueScope;
   const macRunningClip = activeClips.find((clip) =>
-    clip.jobs.some((job) => job.state === "running" && routeToMac(clip, job)),
+    clip.jobs.some((job) => job.state === "running" && !audioJobLeaseExpired(job) && routeToMac(clip, job)),
   );
   const localRunning = macRunningClip?.jobs.find(
-    (job) => job.state === "running" && routeToMac(macRunningClip, job),
+    (job) => job.state === "running" && !audioJobLeaseExpired(job) && routeToMac(macRunningClip, job),
   );
   const selectedMacUnit = grade && unit ? { grade: Number(grade), unit: Number(unit) } : null;
   const isMacUnitSelected =
@@ -303,7 +312,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
         (clip) =>
           !clip.removed_from_lesson &&
           clip.versions[0]?.provider === VOX_CLOUD_PROVIDER &&
-          (expiredCloudJob(clip) || clip.versions[0].status === "failed"),
+          (expiredJob(clip) || clip.versions[0].status === "failed"),
       )
     : [];
   const recoveryClip = cloudRecovery.length === 1 ? cloudRecovery[0] : undefined;
@@ -322,7 +331,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
     if (provider !== engine) continue;
 
     const reported = Math.max(0, Math.min(99, Number(job.progress) || 0));
-    switch (expiredCloudJob(clip) ? "interrupted" : job.state) {
+    switch (expiredJob(clip) ? "interrupted" : job.state) {
       case "complete":
         if (latest.status === "pending" || latest.status === "approved") {
           progress.completed++;
@@ -356,7 +365,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
     }
   }
   const processingQueue = processingProvider === engine;
-  const pollInterval = processingProvider || progress.running > 0 ? 4000 : 15000;
+  const pollInterval = processingProvider || progress.running > 0 ? 9000 : 15000;
   useEffect(() => {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -376,7 +385,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
     eligible(clip) &&
     clip.teachingAudioPrepared !== false &&
     !clip.removed_from_lesson &&
-    !expiredCloudJob(clip) &&
+    !expiredJob(clip) &&
     !["queued", "generating", "pending"].includes(state(clip));
   const generationIds = filtered
     .filter((clip) => selected.includes(clip.id) && canGenerate(clip))
@@ -434,7 +443,6 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
             cloud ? VOX_CLOUD_PROVIDER : "gemini",
           );
         }
-        await refresh();
         if (stopBatch.current) break;
         if (cloud && result.state === "failed") {
           skipped++;
@@ -450,9 +458,9 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       }
       if (stopBatch.current) setMessage("Batch stopped. Remaining clips are still queued.");
     } catch (e) {
-      await refresh();
       setError((e as Error).message);
     } finally {
+      void refreshAfterChange();
       setProcessingProvider(null);
       setStoppingBatch(false);
       setBusy(false);
@@ -472,7 +480,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
     setError("");
     try {
       await post(action, [id], script, action === "queue-script" ? engine : "gemini");
-      await refresh();
+      await refreshAfterChange();
       if (action === "queue-script") setEditing(null);
       setMessage(action === "save-script" ? "Draft saved" : "Revised narration queued");
     } catch (e) {
@@ -533,7 +541,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
             ? "Saved-audio recovery queued. Click Process VoxCPM2 Cloud Queue to recover it."
             : `Audio action: ${result.state ?? result.action ?? "catalog registered"}`),
       );
-      await refresh();
+      await refreshAfterChange();
       if (action === "delete-audio") {
         setStatus("deleted");
         setPage(0);
@@ -541,7 +549,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       setSelected([]);
       setReview([]);
     } catch (e) {
-      if (action === "delete-audio" || action === "move-queue") await refresh();
+      if (action === "delete-audio" || action === "move-queue") await refreshAfterChange();
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -629,12 +637,12 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           Refresh
         </Button>
       </div>
-      {error && (
+      {(error || refreshError) && (
         <p
           role="alert"
           className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"
         >
-          {error}
+          {error || refreshError}
         </p>
       )}
       {data?.audioDeletionAvailable === false && (
@@ -829,7 +837,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
             <VoxCloudSettings
               saved={data?.voxCloudProfile ?? VOX_MASTER_DEFAULTS}
               requestJson={requestJson}
-              onSaved={refresh}
+              onSaved={refreshAfterChange}
             />
           )}
           {data?.voxCloudEnabled && <TutorVoxMonitoring requestJson={requestJson} />}
@@ -1264,11 +1272,11 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
                     setStatus("pending");
                     setPage(0);
                     setMessage("MP3 uploaded and ready for review");
-                    await refresh();
+                    await refreshAfterChange();
                   }}
                 />
               )}
-              {expiredCloudJob(clip) && (
+              {expiredJob(clip) && (
                 <p className="mt-2 text-sm text-destructive">
                   Generation was interrupted. Recover the saved parts before retrying.
                 </p>
