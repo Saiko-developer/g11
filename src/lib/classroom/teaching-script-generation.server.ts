@@ -240,15 +240,23 @@ function splitGeneratedClip(text: string) {
 
 const supplementalTeachingGuidance: Record<GeneratedTeachingSkill, string[]> = {
   reading: [
-    "When teaching a passage, cover every sentence in the requested portion in order. Choose the level of detail sentence by sentence. Read a short, clear sentence as a whole and give its Burmese meaning. Break a long or dense sentence into only as many meaningful phrases or clauses as learners need. Keep idioms, phrasal verbs, and modifiers with the words they explain when that makes the meaning clearer.",
-    "For each group, read the original English words and immediately follow with its natural Burmese meaning. Keep the English wording and order, omitting or verbalizing only unsupported punctuation. Preserve every meaningful word and every idea. Finish the sentence before moving on.",
-    "Use familiar, conversational Burmese that a Grade 12 student can follow by ear. Put phrases in natural Burmese order and avoid stiff word-for-word glosses or unnecessary grammar terminology. Explain a difficult word or connection only when it helps the student understand the sentence. Give one brief everyday example when a difficult idea needs it, and make clear the example is your own. After a dense sentence, briefly restate the whole idea in simple Burmese if the parts need to be connected. After a dense paragraph, a one-sentence recap can help. Skip recaps when the meaning is already clear.",
+    "When teaching a passage, cover every sentence in the requested portion in order. Choose the level of detail sentence by sentence. Read a short, clear sentence as a whole and give its Burmese meaning. Break a long or dense sentence into only as many meaningful phrases or clauses as learners need. Keep idioms, phrasal verbs, and modifiers with the words they explain when that makes the meaning clearer. Privately identify the main clause, dependent clauses, and which words belong together before choosing the groups. Keep a noun with a phrase that completes its meaning.",
+    "For each group, read the original English words and immediately follow with its natural Burmese meaning. Keep the English wording and order, omitting or verbalizing only unsupported punctuation. Preserve every meaningful word and every idea. During the breakdown, give only the English group and its Burmese meaning. Do not insert grammar labels, idiom definitions, or teaching asides between groups. Finish all groups of the sentence first.",
+    "Use familiar, conversational Burmese that a Grade 12 student can follow by ear. Put phrases in natural Burmese order and avoid stiff word-for-word glosses or unnecessary grammar terminology. After translating the whole sentence, give a brief grammar usage explanation when a construction helps the student understand its meaning. Explain why the writer uses that construction here in plain Burmese. Choose the grammar point from the actual sentence and keep routine sentences brief. Give one brief everyday example when a difficult idea needs it, and make clear the example is your own. After a dense sentence, briefly restate the whole idea in simple Burmese if the parts need to be connected. After a dense paragraph, a one-sentence recap can help. Skip recaps when the meaning is already clear.",
     [
       "Example of how to group and explain a long sentence. Use its teaching pattern. Keep the actual lesson grounded in the selected textbook passage and never insert this example's content into a different passage.",
       "And the slow sad soulful music of the African Americans ပြီးတော့ အာဖရိကနွယ်ဖွား အမေရိကန်တွေရဲ့ နှေးနှေးလေးနဲ့ ဝမ်းနည်းတဲ့ ခံစားချက်အပြည့်ပါတဲ့ ဂီတကို",
       "is called blues Blues ဂီတလို့ ခေါ်ကြပါတယ်။",
       "because it reflects the sad lonely feelings of those African Americans ဘာလို့လဲဆိုတော့ ဒီဂီတက သူတို့ရဲ့ ဝမ်းနည်းမှုနဲ့ အထီးကျန်မှုကို ဖော်ပြပေးလို့ပါ။",
       "ကဲ၊ ဒီဝါကျမှာ Blues ဆိုတာ ဂီတအမျိုးအစားတစ်ခုရဲ့ နာမည်ပါ။ သူတို့ ဘယ်လိုဝမ်းနည်းပြီး အထီးကျန်ခဲ့ရလဲဆိုတာ ဂီတကနေ ခံစားလို့ရတယ်လို့ စာရေးသူက ပြောတာပါ။",
+    ].join("\n"),
+    [
+      "Example of translation first and grammar usage after the last group. This is a model for delivery only.",
+      "If somebody has green fingers တစ်ယောက်ယောက်က အပင်စိုက်ပျိုးရာမှာ လက်စွမ်းရှိတယ်ဆိုရင်",
+      "he or she အဲဒီလူမှာ",
+      "has ရှိတယ်",
+      "the natural skill of growing plants successfully အပင်တွေကို ကောင်းကောင်း စိုက်ပျိုးနိုင်တဲ့ မွေးရာပါ ကျွမ်းကျင်မှု။",
+      "ဒီဝါကျမှာ if နဲ့ စတဲ့အပိုင်းက အခြေအနေကို ပြောပြီး နောက်အပိုင်းက အဲဒီအခြေအနေမှာ ဘာကို ဆိုလိုသလဲဆိုတာ ရှင်းပြပါတယ်။ ယေဘုယျအဓိပ္ပာယ်ကို ဖော်ပြတာမို့ နှစ်ပိုင်းလုံးမှာ present simple သုံးထားပါတယ်။",
     ].join("\n"),
     "For comprehension exercises, show how to identify what kind of information the question asks for and how to test an interpretation against the passage. Do not point out the paragraph, line, phrase, or evidence that answers the assigned question.",
   ],

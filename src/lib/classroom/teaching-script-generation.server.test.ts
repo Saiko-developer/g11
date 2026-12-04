@@ -171,6 +171,20 @@ it("uses sentence-dependent explanations and the Blues example only for Reading"
   expect(reading.system).toContain(
     "Keep the actual lesson grounded in the selected textbook passage",
   );
+  expect(reading.system).toContain("Privately identify the main clause");
+  expect(reading.system).toContain("give only the English group and its Burmese meaning");
+  expect(reading.system).toContain("Do not insert grammar labels, idiom definitions");
+  expect(reading.system).toContain(
+    "After translating the whole sentence, give a brief grammar usage explanation",
+  );
+  expect(reading.system).toContain(
+    [
+      "he or she အဲဒီလူမှာ",
+      "has ရှိတယ်",
+      "the natural skill of growing plants successfully အပင်တွေကို ကောင်းကောင်း စိုက်ပျိုးနိုင်တဲ့ မွေးရာပါ ကျွမ်းကျင်မှု။",
+      "ဒီဝါကျမှာ if နဲ့ စတဲ့အပိုင်းက",
+    ].join("\n"),
+  );
   expect(reading.prompt).toContain("Emotion means a strong human feeling");
   expect(writing.system).not.toContain("is called blues");
 });
