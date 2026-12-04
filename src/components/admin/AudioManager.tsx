@@ -2,7 +2,7 @@ import { canGenerateTeachingScript, type GeneratedTeachingSkill } from "@/lib/cl
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TutorVoxMonitoring } from "./TutorVoxMonitoring";
 import { VoxCloudSettings } from "./VoxCloudSettings";
-import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_PROVIDER } from "@/lib/permanent-audio/vox-cloud-settings";
+import { VOX_MASTER_DEFAULTS, VOX_CLOUD_PROVIDER } from "@/lib/permanent-audio/vox-cloud-settings";
 import { AudioQueueProgress } from "./AudioQueueProgress";
 import { AudioMp3Upload } from "./AudioMp3Upload";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,7 @@ type Data = {
   clips: Clip[];
   localEnabled?: boolean;
   voxCloudEnabled?: boolean;
-  voxCloudProfile?: typeof VOX_CLOUD_DEFAULTS;
+  voxCloudProfile?: typeof VOX_MASTER_DEFAULTS;
   macQueueScope?: MacQueueScope | null;
   audioDeletionAvailable?: boolean;
   requiredInRepository: number;
@@ -827,7 +827,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           </span>
           {cloud && (
             <VoxCloudSettings
-              saved={data?.voxCloudProfile ?? VOX_CLOUD_DEFAULTS}
+              saved={data?.voxCloudProfile ?? VOX_MASTER_DEFAULTS}
               requestJson={requestJson}
               onSaved={refresh}
             />

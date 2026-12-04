@@ -149,7 +149,9 @@ export async function generateVoxCloudAudio(
   instruction: string,
   reference: Awaited<ReturnType<typeof uploadVoxReference>> | null,
   signal: AbortSignal,
+  transcript = "",
 ) {
+  if (transcript && !reference) throw new VoxCloudError("Ultimate Cloning requires the master reference.");
   const request = await spaceFetch("/call/v2/generate", "submission", signal, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -157,8 +159,8 @@ export async function generateVoxCloudAudio(
       text_input: text,
       control_instruction: instruction,
       reference_wav_path_input: reference,
-      use_prompt_text: false,
-      prompt_text_input: "",
+      use_prompt_text: Boolean(transcript),
+      prompt_text_input: transcript,
       cfg_value_input: 2.0,
       do_normalize: false,
       denoise: false,

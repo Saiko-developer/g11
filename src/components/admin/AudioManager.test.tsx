@@ -420,12 +420,23 @@ it("combines multiple MP3s in the reviewed order and submits one pending version
   }
 });
 
-it("selects VoxCPM2 Cloud, saves voice settings and processes only the cloud lesson queue", async () => {
+it("selects VoxCPM2 Cloud, approves the master profile and processes only the cloud lesson queue", async () => {
   const clip = data.clips[0];
   const fixture = {
     ...data,
     localEnabled: true,
     voxCloudEnabled: true,
+    voxCloudProfile: {
+      instruction: "Teacher voice",
+      referenceEnabled: true,
+      reference: "a".repeat(64),
+      referenceTranscript: "",
+      cloningMode: "reference",
+      speed: 1,
+      pauseMs: 500,
+      burmesePace: 4.5,
+      englishPace: 2.6,
+    },
     clips: [{ ...clip, jobs: [{ version_id: "cloud", state: "queued", engine: "voxcpm2_cloud" }] }],
   };
   const fetcher = vi
@@ -442,8 +453,13 @@ it("selects VoxCPM2 Cloud, saves voice settings and processes only the cloud les
   fireEvent.change(screen.getByLabelText("Voice instructions"), {
     target: { value: "Conversational teacher" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Save voice settings" }));
-  await screen.findByText("Settings saved for new VoxCPM2 Cloud jobs.");
+  expect(screen.getByText(/Locked master profile/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Test Ultimate Cloning" })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Exact transcript of the master recording"), {
+    target: { value: "မင်္ဂလာပါ။" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Approve master profile" }));
+  await screen.findByText("Master voice approved for Audio Manager and Tutor.");
   fireEvent.click(screen.getByRole("button", { name: "Process VoxCPM2 Cloud Queue (1)" }));
   await screen.findByText("Processed 1 of 1 queued clips");
   const actions = fetcher.mock.calls.flatMap(([, init]) =>
@@ -451,7 +467,15 @@ it("selects VoxCPM2 Cloud, saves voice settings and processes only the cloud les
   );
   expect(actions[0]).toMatchObject({
     action: "save-vox-cloud-profile",
-    voxCloudProfile: { instruction: "Conversational teacher", speed: 1, pauseMs: 500 },
+    voxCloudProfile: {
+      instruction: "Conversational teacher",
+      speed: 1,
+      pauseMs: 500,
+      reference: fixture.voxCloudProfile.reference,
+      referenceTranscript: "မင်္ဂလာပါ။",
+      referenceEnabled: true,
+      cloningMode: "reference",
+    },
   });
   expect(actions[1]).toMatchObject({
     action: "process-selection",

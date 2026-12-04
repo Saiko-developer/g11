@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { workOneVoxCloudJob } from "./vox-cloud-worker.server";
 import { VoxCloudError, VoxCloudLengthError } from "./vox-cloud-api.server";
+import { createHash } from "node:crypto";
 import { syntheticWav } from "./test-wav";
 
 const mock = vi.hoisted(() => ({
@@ -13,7 +14,14 @@ const mock = vi.hoisted(() => ({
   splitRows: vi.fn(),
 }));
 vi.mock("./catalog.server", () => ({
-  findAudioClip: async () => ({ id: "clip", script_hash: "hash", text: "Compiled", grade: 10, unit: 1, section: "grammar" }),
+  findAudioClip: async () => ({
+    id: "clip",
+    script_hash: "hash",
+    text: "Compiled",
+    grade: 10,
+    unit: 1,
+    section: "grammar",
+  }),
 }));
 vi.mock("./store.server", () => ({
   rpc: mock.rpc,
@@ -30,7 +38,15 @@ vi.mock("./store.server", () => ({
       select: () => ({
         eq: () => ({
           eq: mock.splitRows,
-          maybeSingle: async () => ({ data: { vox_cloud_settings: { dailyRequestLimit: 0 } } }),
+          maybeSingle: async () => ({
+            data: {
+              vox_cloud_settings: {
+                dailyRequestLimit: 0,
+                referenceEnabled: true,
+                reference: referenceId,
+              },
+            },
+          }),
         }),
       }),
     }),
@@ -42,10 +58,16 @@ vi.mock(import("./vox-cloud-api.server"), async (original) => ({
   generateVoxCloudAudio: mock.generate,
   uploadVoxReference: mock.referenceUpload,
 }));
+const master = syntheticWav(3);
+const referenceId = createHash("sha256").update(master).digest("hex");
+const masterPath = "voice-references/voxcpm2/" + referenceId;
+
 beforeEach(() => {
   vi.resetAllMocks();
   mock.event.mockResolvedValue(undefined);
   mock.splitRows.mockResolvedValue({ data: [] });
+  mock.stored.mockImplementation(async (path) => (path === masterPath ? master : null));
+  mock.referenceUpload.mockResolvedValue({ path: "mock/reference.wav" });
   mock.rpc.mockImplementation(async (name) =>
     name === "lesson_mp3_vox_cloud_claim"
       ? [
@@ -120,7 +142,7 @@ it("reuses stored audio on Resume without opening a cloud request", async () => 
       : true,
   );
   mock.stored.mockImplementation(async (path: string) =>
-    path.endsWith("/part-0.wav") ? syntheticWav() : null,
+    path === masterPath ? master : path.endsWith("/part-0.wav") ? syntheticWav() : null,
   );
   await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "pending" });
   expect(mock.generate).not.toHaveBeenCalled();
@@ -143,7 +165,7 @@ it("splits a provider-rejected part, remembers that split, and reuses saved chil
       : true,
   );
   const cached = new Map<string, Uint8Array>();
-  mock.stored.mockImplementation(async (path) => cached.get(path));
+  mock.stored.mockImplementation(async (path) => (path === masterPath ? master : cached.get(path)));
   mock.upload.mockImplementation(async (path, bytes) => {
     cached.set(path, bytes);
   });
@@ -164,7 +186,7 @@ it("splits a provider-rejected part, remembers that split, and reuses saved chil
   expect(mock.generate.mock.calls[0][0]).toContain("Verb plus I N G");
 });
 
-it("guides the next script part with speech from the first part", async () => {
+it("uses the approved master for every script part", async () => {
   const reference = { path: "/tmp/gradio/synthetic.wav", meta: { _type: "gradio.FileData" } };
   mock.referenceUpload.mockResolvedValue(reference);
   mock.generate
@@ -174,7 +196,8 @@ it("guides the next script part with speech from the first part", async () => {
   await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "pending" });
   expect(mock.referenceUpload).toHaveBeenCalledTimes(1);
   expect(mock.referenceUpload.mock.calls[0][1]).toBe("wav");
-  expect(mock.generate.mock.calls[1][2]).toBeNull();
+  expect(mock.generate.mock.calls[1][2]).toEqual(reference);
+  expect(mock.generate.mock.calls[0][2]).toEqual(reference);
   expect(mock.generate.mock.calls[2][2]).toEqual(reference);
 });
 

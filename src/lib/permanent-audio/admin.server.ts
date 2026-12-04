@@ -12,8 +12,10 @@ import {
   uploadCloudReference,
   voxCloudConfigured,
   voxCloudEnabled,
-  voxCloudProfile,
-  voxCloudProfileSchema,
+  voxMasterProfile,
+  voxMasterProfileSchema,
+  loadVoxCloudSettings,
+  readVoxMaster,
 } from "./vox-cloud-profile.server";
 import { workOneVoxCloudJob } from "./vox-cloud-worker.server";
 import { importLessonMp3 } from "./import.server";
@@ -174,6 +176,13 @@ export async function audioManagerGet(request: Request) {
   try {
     const url = new URL(request.url),
       assetId = url.searchParams.get("version");
+    if (url.searchParams.get("vox-reference") === "master") {
+      const profile = voxMasterProfile(await loadVoxCloudSettings());
+      const sample = await readVoxMaster(profile);
+      return Response.json({ data: Buffer.from(sample.bytes).toString("base64"), format: sample.format }, {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
     if (url.searchParams.get("mp3") === "import")
       return await importLessonMp3(request, url.searchParams.get("clip"), access.userId);
     if (url.searchParams.get("scripts") === "1") return await teachingScriptList(url);
@@ -363,7 +372,7 @@ export async function audioManagerGet(request: Request) {
         localEnabled,
         voxCloudEnabled: cloudEnabled,
         voxCloudProfile: cloudEnabled
-          ? voxCloudProfile(controls.data?.vox_cloud_settings ?? VOX_CLOUD_DEFAULTS)
+          ? voxMasterProfile(controls.data?.vox_cloud_settings ?? VOX_CLOUD_DEFAULTS)
           : undefined,
         audioDeletionAvailable:
           versions.length === 0 || Object.hasOwn(versions[0], "audio_deleted_at"),
@@ -427,6 +436,7 @@ const actionSchema = z.object({
     "queue-script",
     "process-selection",
     "save-vox-cloud-profile",
+    "preview-vox-cloud-profile",
     "move-to-local",
     "move-queue",
     "set-mac-queue-scope",
@@ -448,7 +458,11 @@ const actionSchema = z.object({
   script: z.string().trim().min(1).max(MAX_TEACHING_SCRIPT_CHARS).optional(),
   confirmed: z.boolean().default(false),
   engine: z.enum(["gemini", "voxcpm2", VOX_CLOUD_PROVIDER]).default("gemini"),
-  voxCloudProfile: voxCloudProfileSchema.optional(),
+  voxCloudProfile: voxMasterProfileSchema.optional(),
+  voxMasterPreview: z.object({
+    sample: z.enum(["short", "long", "english", "mixed"]),
+    cloningMode: z.enum(["reference", "ultimate"]),
+  }).optional(),
 });
 async function requireClassroomPublication(clip: AudioClip, requiresPublication = true) {
   if (usesTeachingScriptReview(clip)) {
@@ -532,7 +546,7 @@ export async function audioManagerPost(request: Request) {
     return Response.json({ error: "Select at most 200 clips for this action." }, { status: 400 });
   const local = engine === "voxcpm2";
   const cloud = engine === VOX_CLOUD_PROVIDER;
-  if ((cloud || action === "save-vox-cloud-profile") && !(await voxCloudEnabled()))
+  if ((cloud || action === "save-vox-cloud-profile" || action === "preview-vox-cloud-profile") && !(await voxCloudEnabled()))
     return Response.json({ error: "VoxCPM2 Cloud API is disabled." }, { status: 503 });
   if (local && !localAudioEnabled())
     return Response.json({ error: "Local companion is not configured" }, { status: 503 });
@@ -541,6 +555,14 @@ export async function audioManagerPost(request: Request) {
   try {
     if (action === "work")
       return Response.json(cloud ? await workOneVoxCloudJob() : await workOneAudioJob());
+    if (action === "preview-vox-cloud-profile") {
+      const target = parsed.data.voxMasterPreview;
+      if (!target || ids.length) throw Error("Choose a VoxCPM2 preview sample and cloning mode.");
+      const { previewVoxMaster } = await import("./vox-master-preview.server");
+      return Response.json(await previewVoxMaster(access.userId, target.sample, target.cloningMode, request.signal), {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
     if (action === "save-vox-cloud-profile") {
       if (!parsed.data.voxCloudProfile || ids.length)
         throw Error("Enter valid VoxCPM2 Cloud settings.");

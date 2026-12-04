@@ -11,7 +11,9 @@ type Playback = {
   chunk: number;
   ready: number;
   total: number;
+  masterReferenceUnavailable?: boolean;
 };
+class MasterReferenceUnavailable extends Error {}
 type Session = {
   id: string;
   ticket: TutorVoiceTicket;
@@ -111,7 +113,7 @@ export function useTutorVoice() {
       current.current = session;
       const signal = session.controller.signal;
       let ready = 0;
-      const update = (phase: Phase, scene?: number, chunk?: number) => {
+      const update = (phase: Phase, scene?: number, chunk?: number, masterReferenceUnavailable = false) => {
         if (current.current !== session) return;
         setState((previous) => ({
           id,
@@ -120,6 +122,7 @@ export function useTutorVoice() {
           chunk: chunk ?? (previous?.id === id ? previous.chunk : 0),
           ready,
           total: ticket.chunks.length,
+          masterReferenceUnavailable,
         }));
       };
       const load = async (token: string) => {
@@ -146,8 +149,11 @@ export function useTutorVoice() {
           }
           networkFailures = 0;
           if (response.status !== 202) {
-            if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/"))
+            if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/")) {
+              const details = response.status === 503 ? await response.json().catch(() => null) : null;
+              if (details?.state === "master_reference_unavailable") throw new MasterReferenceUnavailable();
               throw Error("Tutor voice is unavailable.");
+            }
             const blob = await response.blob();
             cache.current.set(token, blob);
             if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value!);
@@ -239,11 +245,11 @@ export function useTutorVoice() {
         session.index = ticket.chunks.length;
         report(session, "playback_complete", session.began);
         update("complete");
-      } catch {
+      } catch (error) {
         if (!signal.aborted) {
           session.controller.abort();
           report(session, "cancel");
-          update("unavailable");
+          update("unavailable", undefined, undefined, error instanceof MasterReferenceUnavailable);
         }
       }
     },

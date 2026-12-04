@@ -594,6 +594,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                                   current?.phase === "paused" ? "ခဏရပ်ထားပါတယ်" :
                                   current?.phase === "complete" ? "ရှင်းပြပြီးပါပြီ" :
                                   voiceStatus?.reason ? t(`tutor.voiceStatus.${voiceStatus.reason}`) :
+                                  current?.masterReferenceUnavailable ? "အတည်ပြုထားတဲ့ ဆရာ့အသံဖိုင်ကို မရနိုင်သေးပါ။ ရှင်းလင်းချက်ကို ဖတ်နိုင်ပါတယ်။" :
                                   current?.phase === "unavailable" || (!streamingVoice && !ticket) ? "အသံမရသေးပါ။ ရှင်းလင်းချက်ကို ဖတ်နိုင်ပါတယ်။" : ""}
                               </span>
                               {current && ["playing", "buffering", "paused", "tap"].includes(current.phase) && (

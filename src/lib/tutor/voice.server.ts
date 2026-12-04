@@ -3,23 +3,22 @@ import { z } from "zod";
 import { audioDb, rpc, stored, upload } from "@/lib/permanent-audio/store.server";
 import {
   generateVoxCloudAudio,
-  uploadVoxReference,
   VoxCloudError,
   VoxCloudLengthError,
 } from "@/lib/permanent-audio/vox-cloud-api.server";
 import {
   decodeVoxAudio,
   encodeVoxAudio,
-  pitchPreservingSpeed,
-  voxVoiceAnchor,
-  voxVoicedSeconds,
 } from "@/lib/permanent-audio/vox-cloud-audio.server";
 import {
-  readVoxReference,
+  uploadVoxMaster,
+  VoxMasterReferenceError,
+  voxMasterIdentity,
+  voxMasterProfile,
   voxCloudConfigured,
-  voxCloudProfile,
   resolveVoxCloudLimit,
 } from "@/lib/permanent-audio/vox-cloud-profile.server";
+import { masterVoxPart, measureVoxVoice, decodeNewVoxPart, VoxVoiceQualityError } from "@/lib/permanent-audio/vox-master-audio.server";
 import { splitVoxCloudPart } from "@/lib/permanent-audio/vox-cloud-script";
 import {
   parseTutorReply,
@@ -79,13 +78,7 @@ function tutorEnabled(settings: Record<string, unknown>) {
   );
 }
 const profileKey = (settings: unknown) =>
-  sign(JSON.stringify(["tutor-v1", voxCloudProfile(settings)]));
-
-function speechShape(text: string) {
-  const myanmar = (text.match(/[က-အ]/gu) ?? []).length;
-  const units = myanmar + 2 * (text.match(/[A-Za-z0-9]+/g) ?? []).length;
-  return { units, myanmarShare: units ? myanmar / units : 0 };
-}
+  sign(JSON.stringify(voxMasterIdentity(voxMasterProfile(settings))));
 
 function steadyFile(key: string, part: { text: string; sentenceEnd: boolean }, anchor?: string) {
   return sign(JSON.stringify([key, part.text, part.sentenceEnd, "steady-v1", anchor ?? null]));
@@ -114,11 +107,6 @@ export async function issueTutorVoiceTicket(
     )
   )
     return { reason: "textOnly" };
-  const first = chunks[0];
-  const anchor =
-    first && chunks.length > 1
-      ? { file: steadyFile(key, first), ...speechShape(first.text) }
-      : undefined;
   return chunks.length
     ? {
         ticket: {
@@ -134,7 +122,6 @@ export async function issueTutorVoiceTicket(
                 exp,
                 profileKey: key,
                 steady: true,
-                anchor: index ? anchor : undefined,
               }),
             ).toString("base64url");
             const examples = tutorChunkExamples(part.text).filter(
@@ -215,7 +202,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
 
   const begin = Date.now();
   const deadline = AbortSignal.timeout(6 * 60 * 1000);
-  const profile = voxCloudProfile(settings);
+  const profile = voxMasterProfile(settings);
   let cooldown = 0;
   let submissions = 0;
   let completed = 0;
@@ -235,35 +222,17 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
       await voiceEvent(owner, ticket.reply, "cache_hit");
       return audio(duplicate);
     }
-    const saved =
-      profile.referenceEnabled && profile.reference
-        ? await readVoxReference(profile.reference)
-        : null;
-    // The producer renders in order, so later chunks can share the first clip's voice and pace.
-    const anchorBytes = ticket.anchor
-      ? await stored(`tutor/${owner}/${ticket.anchor.file}.mp3`)
-      : null;
-    const anchorAudio = anchorBytes ? decodeVoxAudio(anchorBytes) : null;
-    const derivedVoice =
-      !saved && anchorAudio ? voxVoiceAnchor(anchorAudio.pcm, anchorAudio.rate) : null;
-    const sample = saved ?? (derivedVoice ? { bytes: derivedVoice, format: "wav" as const } : null);
-    const reference = sample
-      ? await uploadVoxReference(
-          sample.bytes,
-          sample.format,
-          AbortSignal.any([deadline, AbortSignal.timeout(30000)]),
-        ).catch((error) => {
-          if (saved) throw error;
-          return null;
-        })
-      : null;
+    const master = await uploadVoxMaster(profile, AbortSignal.any([deadline, AbortSignal.timeout(30000)]));
+    const sample = decodeVoxAudio(master.sample.bytes);
+    const benchmark = measureVoxVoice(sample.pcm, sample.rate);
+    let qualityRetryUsed = false;
     const daily = resolveVoxCloudLimit(settings);
     const perUser =
       settings.unlimitedTesting === true ? null : Number(settings.tutorDailyPerUser ?? 12);
     const render = async (
       part: { text: string; sentenceEnd: boolean },
       depth = 0,
-    ): Promise<{ rate: number; samples: Int16Array; sentenceEnd: boolean }[]> => {
+    ): Promise<{ rate: number; samples: Int16Array; text: string; sentenceEnd: boolean }[]> => {
       for (let attempt = 0; attempt < 3; attempt++) {
         deadline.throwIfAborted();
         if (
@@ -282,15 +251,17 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
           const bytes = await generateVoxCloudAudio(
             part.text,
             profile.instruction,
-            reference,
+            master.reference,
             AbortSignal.any([deadline, AbortSignal.timeout(110000)]),
+            master.transcript,
           );
-          const { rate, pcm } = decodeVoxAudio(bytes);
+          const { rate, pcm } = decodeNewVoxPart(bytes);
           completed++;
           return [
             {
               rate,
               samples: pcm,
+              text: part.text,
               sentenceEnd: part.sentenceEnd,
             },
           ];
@@ -300,6 +271,10 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
             if (!halves) throw error;
             const first = await render(halves[0], depth + 1);
             return first.concat(await render(halves[1], depth + 1));
+          }
+          if (error instanceof VoxVoiceQualityError) {
+            if (qualityRetryUsed) throw error;
+            qualityRetryUsed = true;
           }
           if (!(error instanceof VoxCloudError)) throw error;
           cooldown = Math.max(cooldown, error.backoff);
@@ -318,28 +293,12 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     const parts = await render(ticket);
     const rate = parts[0].rate;
     if (parts.some((part) => part.rate !== rate)) throw Error("Inconsistent VoxCPM2 sample rate.");
-    let speed = profile.speed;
-    if (ticket.anchor && anchorAudio) {
-      const shape = speechShape(ticket.text);
-      if (
-        shape.units >= 12 &&
-        ticket.anchor.units >= 12 &&
-        Math.abs(shape.myanmarShare - ticket.anchor.myanmarShare) <= 0.2
-      ) {
-        const baseline = voxVoicedSeconds(anchorAudio.pcm, anchorAudio.rate);
-        const rendered = parts.reduce((sum, part) => sum + voxVoicedSeconds(part.samples, rate), 0);
-        if (baseline >= 1.75 && rendered >= 1.75) {
-          const desired = ticket.anchor.units / baseline / (shape.units / rendered);
-          const correction = desired / profile.speed;
-          if (Math.abs(correction - 1) >= 0.08)
-            speed *= Math.min(1.15, Math.max(0.85, 1 + (correction - 1) * 0.7));
-        }
-      }
-    }
-    const adjusted = parts.map((part) => ({
-      ...part,
-      samples: pitchPreservingSpeed(part.samples, rate, speed),
-    }));
+    const adjusted = parts.map((part) => {
+      const result = masterVoxPart(part.samples, rate, part.text, profile, benchmark);
+      return { ...part, ...result };
+    });
+    if (adjusted.some((part) => part.flags.length))
+      await voiceEvent(owner, ticket.reply, "voice_review").catch(() => undefined);
     const mp3 = encodeVoxAudio(adjusted, rate, profile.pauseMs, ticket.sentenceEnd);
     await upload(path, mp3, "audio/mpeg");
     if (!(await finish(true))) throw Error("VoxCPM2 lease expired.");
@@ -348,7 +307,10 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     await finish(false, completed === 0 && error instanceof VoxCloudError && error.retryable).catch(
       () => {},
     );
-    return Response.json({ state: "unavailable" }, { status: 503 });
+    return Response.json(
+      { state: error instanceof VoxMasterReferenceError ? "master_reference_unavailable" : "unavailable" },
+      { status: 503 },
+    );
   }
 }
 
