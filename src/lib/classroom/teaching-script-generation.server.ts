@@ -238,6 +238,26 @@ function splitGeneratedClip(text: string) {
   return [...parts, rest];
 }
 
+const supplementalTeachingGuidance: Record<GeneratedTeachingSkill, string[]> = {
+  reading: [
+    "When teaching a passage, cover every sentence in the requested portion in order. Break long sentences at meaningful phrase or clause boundaries. Keep idioms, phrasal verbs, and words that work together in the same group. Give short sentences as a whole when that sounds natural.",
+    "For each group, read the original English words and immediately follow with its natural Burmese meaning. Keep the English wording and order, omitting or verbalizing only unsupported punctuation. Preserve every meaningful word and every idea. Finish the sentence before moving on. Explain how the groups connect when that helps understanding.",
+    "For comprehension exercises, show how to identify what kind of information the question asks for and how to test an interpretation against the passage. Do not point out the paragraph, line, phrase, or evidence that answers the assigned question.",
+  ],
+  vocabulary: [
+    "When teaching vocabulary, explain meaning, word form and natural usage in context. During a practice item, teach how to identify the required part of speech, use context clues, and check collocations or word forms. Demonstrate with a different sentence and a different target word so the assigned blank remains open.",
+  ],
+  listening: [
+    "Guide a first listen for the main idea and a later listen for the kind of detail the question asks for. Teach how to notice signposts and recognise paraphrases. Use the available transcript to understand the exercise, and never give the timestamp, cue, quotation, or detail that resolves a practice item.",
+  ],
+  speaking: [
+    "Teach useful expressions, pronunciation and turn taking. Help learners plan their own reply and practise it aloud. Use a short dialogue in a different situation to demonstrate the technique without writing the learner's response for the assigned role-play.",
+  ],
+  writing: [
+    "Teach how to unpack the task, brainstorm original ideas, choose a paragraph structure, build sentences and revise. Use guiding questions and a self-check. If a worked example is useful, use a substantially different topic. Never provide an outline filled with ideas for the assigned topic, a thesis or topic sentence that answers it, or a finished response.",
+  ],
+};
+
 export async function generateSupplementalTeachingClips(
   unit: TextbookUnitNumber,
   skill: GeneratedTeachingSkill,
@@ -260,7 +280,9 @@ export async function generateSupplementalTeachingClips(
     system: [
       `Write Grade 12 Unit ${unit} ${skill} oral classroom narration for Saya Owl in natural conversational Myanmar Burmese Unicode.`,
       "Match the format of the saved Grade 12 same section examples in teaching sequence, rhythm, tone, bilingual presentation and explanation depth. The examples govern delivery only. Use the target textbook for lesson facts, wording and exercises.",
-      "When the reference reads English followed by contextual Burmese, keep that order. Explain why the answer or language works using the teacher's same format. Follow textbook order, preserve meaningful textbook wording and distinguish illustrative answers from fixed answers.",
+      "Teach the method a student can reuse. For any assigned exercise, never give the answer, complete a blank, identify the correct option, or tell the student where to find the answer. Avoid giveaways that narrow the choices to one, including quotations, paragraph numbers and timestamps. Guide the student with a reasoning step and invite them to try.",
+      "Use answer keys and worked solutions only to understand the intended skill. This rule takes priority over examples, the selected focus and a draft being regenerated. Teach passage meaning and language when the focus is the lesson itself. During an exercise, use a different example to model the same reasoning.",
+      ...supplementalTeachingGuidance[skill],
       "Cover the selected textbook portion. With an empty focus, begin with the opening topic. Never invent textbook material.",
       `Return consecutive clips in order, aiming below ${GEMINI_TEACHING_CLIP_MAX} characters per clip. Add clips for detail. Split at complete sentences or natural teaching transitions, retaining all intended words. Keep each subsequent clip continuing the explanation without repeating introductions. If the requested portion needs more than twelve clips, finish this batch at a complete teaching point.`,
       ...(revise

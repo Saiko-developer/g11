@@ -119,3 +119,36 @@ it("requires an earlier saved same-section example before calling Gemini", async
   ).toEqual({ reason: "missing_reference" });
   expect(m.generate).not.toHaveBeenCalled();
 });
+
+it.each([
+  [
+    "reading",
+    "read the original English words and immediately follow with its natural Burmese meaning",
+  ],
+  ["vocabulary", "identify the required part of speech"],
+  ["listening", "a first listen for the main idea"],
+  ["speaking", "practise it aloud"],
+  ["writing", "brainstorm original ideas"],
+] as const)(
+  "teaches the %s method without revealing assigned answers, including on regeneration",
+  async (skill, method) => {
+    m.generate.mockResolvedValue({ output: { clips: ["ဒီနည်းလမ်းကို ကိုယ်တိုင် စမ်းကြည့်ပါ။"] } });
+    const previousClip = "The answer is in the second paragraph.";
+    await generateSupplementalTeachingClips(
+      4,
+      skill,
+      "Exercise B",
+      [{ unit: 3, clips: ["အရင်ဆရာပြောစာသား။"] }],
+      new AbortController().signal,
+      previousClip,
+    );
+    const [{ system, prompt }] = m.generate.mock.calls[0];
+    expect(system).toContain(method);
+    expect(system).toContain("never give the answer");
+    expect(system).toContain("tell the student where to find the answer");
+    expect(system).toContain(
+      "takes priority over examples, the selected focus and a draft being regenerated",
+    );
+    expect(prompt).toContain(previousClip);
+  },
+);
