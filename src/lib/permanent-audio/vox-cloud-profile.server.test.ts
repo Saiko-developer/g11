@@ -1,15 +1,10 @@
-import { createHash } from "node:crypto";
-import { syntheticWav } from "./test-wav";
 import { afterEach, expect, it, vi } from "vitest";
 import {
-  readVoxMaster,
   saveVoxCloudProfile,
-  voxMasterIdentity,
-  voxMasterTranscript,
   voxCloudConfigured,
   voxCloudDailyRequestLimit,
   voxCloudEnabled,
-  voxMasterProfile,
+  voxCloudProfile,
 } from "./vox-cloud-profile.server";
 
 const mocks = vi.hoisted(() => ({
@@ -19,12 +14,7 @@ const mocks = vi.hoisted(() => ({
   matchEnabled: vi.fn(),
   from: vi.fn(),
 }));
-const master = syntheticWav(3);
-const reference = createHash("sha256").update(master).digest("hex");
-vi.mock("./store.server", () => ({
-  audioDb: () => ({ from: mocks.from }),
-  stored: async () => master,
-}));
+vi.mock("./store.server", () => ({ audioDb: () => ({ from: mocks.from }) }));
 afterEach(() => {
   vi.resetAllMocks();
   vi.unstubAllEnvs();
@@ -56,14 +46,9 @@ it("preserves the stored switch when an admin saves voice settings", async () =>
     select: () => ({ eq: () => ({ maybeSingle: mocks.read }) }),
     update: mocks.update,
   });
-  const next = voxMasterProfile({ instruction: "Teacher", speed: 1.1 });
-  await saveVoxCloudProfile({ ...next, referenceEnabled: true, reference });
-  expect(mocks.update).toHaveBeenCalledWith({
-    vox_cloud_settings: {
-      enabled: true,
-      masterProfile: { ...next, referenceEnabled: true, reference },
-    },
-  });
+  const next = voxCloudProfile({ instruction: "Teacher", speed: 1.1 });
+  await saveVoxCloudProfile(next);
+  expect(mocks.update).toHaveBeenCalledWith({ vox_cloud_settings: { ...next, enabled: true } });
   expect(mocks.matchEnabled).toHaveBeenCalledWith(
     "vox_cloud_settings",
     JSON.stringify({ enabled: true }),
@@ -84,17 +69,4 @@ it("lets the project suspend or restore the daily cap without bypassing request 
   await expect(voxCloudDailyRequestLimit()).resolves.toBe(18);
   await expect(voxCloudDailyRequestLimit()).resolves.toBe(12);
   await expect(voxCloudDailyRequestLimit()).resolves.toBeNull();
-});
-
-it("locks the reference bytes and versions new cache entries when settings change", async () => {
-  const approved = voxMasterProfile({ referenceEnabled: true, reference });
-  await expect(readVoxMaster(approved)).resolves.toMatchObject({ bytes: master, format: "wav" });
-  await expect(readVoxMaster({ ...approved, reference: "a".repeat(64) })).rejects.toThrow(
-    /checksum/,
-  );
-  await expect(readVoxMaster({ ...approved, referenceEnabled: false })).rejects.toThrow(
-    /approved master/,
-  );
-  expect(() => voxMasterTranscript({ ...approved, cloningMode: "ultimate" })).toThrow(/exact/);
-  expect(voxMasterIdentity(approved)).not.toEqual(voxMasterIdentity({ ...approved, speed: 0.95 }));
 });

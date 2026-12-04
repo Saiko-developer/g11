@@ -2,14 +2,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { audioDb, stored, upload } from "./store.server";
 import { inspectMp3, pcm16Wav } from "./codec.server";
-import { readAudioBytes, uploadVoxReference } from "./vox-cloud-api.server";
-import {
-  VOX_CLOUD_DEFAULTS,
-  VOX_CLOUD_LIMIT_BYTES,
-  VOX_REFERENCE_ID,
-  VOX_MASTER_DEFAULTS,
-  VOX_MASTER_VERSION,
-} from "./vox-cloud-settings";
+import { readAudioBytes } from "./vox-cloud-api.server";
+import { VOX_CLOUD_DEFAULTS, VOX_CLOUD_LIMIT_BYTES, VOX_REFERENCE_ID } from "./vox-cloud-settings";
 
 export function voxCloudConfigured(settings: unknown) {
   if (typeof settings !== "object" || settings === null) return false;
@@ -75,75 +69,8 @@ export async function readVoxReference(id: string) {
   return { bytes: new Uint8Array(bytes), format } as const;
 }
 
-export const voxMasterProfileSchema = voxCloudProfileSchema.extend({
-  referenceTranscript: z.string().trim().max(1200).default(""),
-  cloningMode: z.enum(["reference", "ultimate"]).default("reference"),
-  burmesePace: z.number().min(2).max(10).default(VOX_MASTER_DEFAULTS.burmesePace),
-  englishPace: z.number().min(1).max(5).default(VOX_MASTER_DEFAULTS.englishPace),
-});
-
-export const VOX_MASTER_REQUIRED = "VoxCPM2 needs an approved master reference in Audio Manager.";
-export class VoxMasterReferenceError extends Error {}
-
-export function voxMasterProfile(saved: unknown) {
-  const settings = saved as { masterProfile?: unknown } | null;
-  return voxMasterProfileSchema.parse({
-    ...VOX_MASTER_DEFAULTS,
-    ...((settings?.masterProfile ?? saved) as object),
-  });
-}
-
-export type VoxMasterProfile = ReturnType<typeof voxMasterProfile>;
-export function voxMasterIdentity(profile: VoxMasterProfile) {
-  return [VOX_MASTER_VERSION, profile];
-}
-
-export async function loadVoxCloudSettings() {
-  const { data, error } = await audioDb()
-    .from("lesson_mp3_control")
-    .select("vox_cloud_settings")
-    .eq("id", 1)
-    .maybeSingle();
-  if (error || !data) throw Error("VoxCPM2 master settings are unavailable.");
-  return data.vox_cloud_settings;
-}
-
-export async function readVoxMaster(profile: VoxMasterProfile) {
-  if (!profile.referenceEnabled || !profile.reference)
-    throw new VoxMasterReferenceError(VOX_MASTER_REQUIRED);
-  try {
-    const sample = await readVoxReference(profile.reference);
-    if (createHash("sha256").update(sample.bytes).digest("hex") !== profile.reference)
-      throw new VoxMasterReferenceError("The VoxCPM2 master reference checksum does not match.");
-    return sample;
-  } catch (error) {
-    if (error instanceof VoxMasterReferenceError) throw error;
-    throw new VoxMasterReferenceError("The approved VoxCPM2 master reference audio is missing.");
-  }
-}
-
-export function voxMasterTranscript(profile: VoxMasterProfile, mode = profile.cloningMode) {
-  if (mode === "reference") return "";
-  if (!profile.referenceTranscript)
-    throw new VoxMasterReferenceError(
-      "Ultimate Cloning requires the exact master recording transcript.",
-    );
-  return profile.referenceTranscript;
-}
-
-export async function uploadVoxMaster(profile: VoxMasterProfile, signal: AbortSignal) {
-  const transcript = voxMasterTranscript(profile);
-  const sample = await readVoxMaster(profile);
-  return {
-    sample,
-    transcript,
-    reference: await uploadVoxReference(sample.bytes, sample.format, signal),
-  };
-}
-
-export async function saveVoxCloudProfile(profile: VoxMasterProfile) {
-  voxMasterTranscript(profile);
-  await readVoxMaster(profile);
+export async function saveVoxCloudProfile(profile: ReturnType<typeof voxCloudProfile>) {
+  if (profile.reference) await readVoxReference(profile.reference);
   const control = audioDb().from("lesson_mp3_control");
   const { data, error: readError } = await control
     .select("vox_cloud_settings")
@@ -153,7 +80,7 @@ export async function saveVoxCloudProfile(profile: VoxMasterProfile) {
     throw Error("VoxCPM2 Cloud API is disabled or its settings are unavailable.");
   const previous = data.vox_cloud_settings;
   const { data: saved, error } = await control
-    .update({ vox_cloud_settings: { ...previous, masterProfile: profile } })
+    .update({ vox_cloud_settings: { ...previous, ...profile } })
     .eq("id", 1)
     .eq("vox_cloud_settings", JSON.stringify(previous))
     .select("id")

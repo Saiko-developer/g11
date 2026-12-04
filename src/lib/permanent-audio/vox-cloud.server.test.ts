@@ -69,30 +69,6 @@ it("uses all eight Gradio arguments, secure server auth and same-Space audio dow
   ).toBe(true);
 });
 
-it("uses the exact master transcript and approved file for Ultimate Cloning", async () => {
-  const transcript = "မင်္ဂလာပါ။ ကျွန်တော်က ဆရာအောလ်ပါ။";
-  const fetcher = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(Response.json(["/tmp/gradio/test/reference.wav"]))
-    .mockResolvedValueOnce(Response.json({ event_id: "queue_ultimate" }))
-    .mockResolvedValueOnce(
-      new Response(`event: complete\ndata: [{"url":"${base + audioPath}"}]\n\n`),
-    )
-    .mockResolvedValueOnce(new Response("audio"));
-  const reference = await uploadVoxReference(Uint8Array.of(1), "wav", signal());
-  await generateVoxCloudAudio(sample, "Teacher voice", reference, signal(), transcript);
-  expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toMatchObject({
-    reference_wav_path_input: reference,
-    use_prompt_text: true,
-    prompt_text_input: transcript,
-    cfg_value_input: 2,
-  });
-  await expect(
-    generateVoxCloudAudio(sample, "Teacher voice", null, signal(), transcript),
-  ).rejects.toThrow(/requires the master reference/);
-  expect(fetcher).toHaveBeenCalledTimes(4);
-});
-
 it("rejects an unexpected audio origin and distinguishes explicit busy from ambiguous transport failures", async () => {
   const mocked = vi.spyOn(globalThis, "fetch");
   mocked.mockResolvedValueOnce(
