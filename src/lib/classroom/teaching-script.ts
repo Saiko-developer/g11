@@ -9,6 +9,18 @@ export const GENERATED_TEACHING_SKILLS = [
   "writing",
 ] as const;
 export type GeneratedTeachingSkill = (typeof GENERATED_TEACHING_SKILLS)[number];
+export const GEMINI_TEACHING_CLIP_MAX = 2000;
+
+export function canDraftSupplementalTeachingClips(grade: number, unit: number, skill: string) {
+  return (
+    grade === 12 &&
+    Number.isInteger(unit) &&
+    unit >= 2 &&
+    unit <= 12 &&
+    GENERATED_TEACHING_SKILLS.some((item) => item === skill)
+  );
+}
+
 export const TEACHING_SCRIPT_BATCH_SIZE = 20;
 export const TEACHING_CLIP_MAX = MAX_TEACHING_SCRIPT_CHARS;
 

@@ -61,7 +61,7 @@ export async function grade12BoardSection(unit: number, skill: Grade12Skill, rev
   const query = audioDb()
     .from("lesson_mp3_catalog")
     .select(
-      "id,grade,unit,section,lesson_id,segment_id,segment_order,script_hash,script_version,authored_script,script_draft,approved_version,created_at,approved:lesson_mp3_versions!lesson_mp3_approved_fk(id,clip_id,script_hash,script_text,status,storage_path,audio_deleted_at,bytes),latest:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(script_text)",
+      "id,grade,unit,section,lesson_id,segment_id,segment_order,script_hash,script_version,authored_script,script_draft,approved_version,removed_from_lesson,created_at,approved:lesson_mp3_versions!lesson_mp3_approved_fk(id,clip_id,script_hash,script_text,status,storage_path,audio_deleted_at,bytes),latest:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(script_text)",
     )
     .eq("grade", 12)
     .eq("unit", unit)
@@ -220,7 +220,8 @@ export async function grade12BoardAudio(
     return Response.json({ error: "approved_audio_required" }, { status: 409 });
   if (warm) return Response.json({ ok: true }, { headers });
   const bytes = await stored(media.storage_path);
-  if (!bytes?.byteLength) return Response.json({ error: "classroom_audio_unavailable" }, { status: 503, headers });
+  if (!bytes?.byteLength)
+    return Response.json({ error: "classroom_audio_unavailable" }, { status: 503, headers });
   inspectMp3(bytes);
   return new Response(new Uint8Array(bytes).buffer, {
     headers: { ...headers, "Content-Type": "audio/mpeg" },

@@ -4,10 +4,12 @@ import { requireUser } from "@/lib/api-guard.server";
 import { audioDb } from "@/lib/permanent-audio/store.server";
 import { classroomAdmin } from "./db.server";
 import { grade12Draft, grade12Publication, orderedClips } from "./grade12-review.server";
+import type { TextbookUnitNumber } from "@/data/grade12/textbookUnits";
 import { getUnitLesson } from "./unit-course";
 import { lessonClipCount, type ReadingLesson } from "./types";
 import {
   canGenerateTeachingScript,
+  canDraftSupplementalTeachingClips,
   GENERATED_TEACHING_SKILLS,
   isValidTeachingClip,
   TEACHING_CLIP_MAX,
@@ -81,6 +83,64 @@ export async function teachingScriptRequest(request: Request) {
   const skill = z.enum(GENERATED_TEACHING_SKILLS).safeParse(params.get("skill"));
   const grade = Number(params.get("grade"));
   const unit = Number(params.get("unit"));
+  if (params.get("mode") === "supplemental-draft") {
+    if (!skill.success || !canDraftSupplementalTeachingClips(grade, unit, skill.data))
+      return error("Section unavailable.", 404);
+    if (request.method !== "POST") return error("Method unavailable.", 405);
+    const raw = await request.text();
+    if (raw.length > 1500) return error("Draft request too large.", 413);
+    const body = z
+      .object({ focus: z.string().trim().max(240) })
+      .safeParse(await new Response(raw).json().catch(() => null));
+    if (!body.success) return error("Invalid textbook portion.", 400);
+    try {
+      const { grade12BoardSection } = await import("./grade12-board.server");
+      const { generateSupplementalTeachingClips } =
+        await import("./teaching-script-generation.server");
+      const section = skill.data;
+      const priorUnits = Array.from(
+        { length: Math.min(3, unit - 1) },
+        (_, i) => Math.min(3, unit - 1) - i,
+      );
+      const examples = (
+        await Promise.all(
+          priorUnits.map(async (priorUnit) => {
+            const saved = (await grade12BoardSection(priorUnit, section, true)).filter(
+              ({ registered, text }) => registered && /[\u1000-\u109f]/u.test(text),
+            );
+            return {
+              unit: priorUnit,
+              clips: saved.slice(0, 2).map(({ text }) => text.slice(0, 4300)),
+            };
+          }),
+        )
+      ).filter(({ clips }) => clips.length);
+      const result = await generateSupplementalTeachingClips(
+        unit as TextbookUnitNumber,
+        section,
+        body.data.focus,
+        examples,
+        request.signal,
+      );
+      if (result.reason === "missing_reference")
+        return error(
+          "Save a teaching script for this section in an earlier Grade 12 unit first.",
+          409,
+        );
+      if (result.reason === "missing_gemini")
+        return error("The existing GEMINI_API_KEY is required.", 503);
+      if (result.reason === "invalid_output")
+        return error(
+          "Gemini returned incomplete narration or unsupported punctuation. Try a smaller textbook portion.",
+          502,
+        );
+      return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
+    } catch (err) {
+      if ((err as { statusCode?: number })?.statusCode === 429)
+        return error("Gemini is rate limited. Wait before generating again.", 429);
+      return error("Could not prepare the Gemini draft. Try again in a moment.", 502);
+    }
+  }
   if (!skill.success || !canGenerateTeachingScript(grade, unit, skill.data))
     return error("Section unavailable.", 404);
   const lesson = getUnitLesson(grade, unit, skill.data)!;

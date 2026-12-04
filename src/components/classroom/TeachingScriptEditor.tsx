@@ -2,7 +2,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_TEACHING_SCRIPT_CHARS } from "@/lib/permanent-audio/types";
-import { isValidTeachingClip, TEACHING_CLIP_MAX } from "@/lib/classroom/teaching-script";
+import {
+  canDraftSupplementalTeachingClips,
+  GEMINI_TEACHING_CLIP_MAX,
+  isValidTeachingClip,
+  TEACHING_CLIP_MAX,
+} from "@/lib/classroom/teaching-script";
 import type { TeachingGrade, TeachingSkill } from "@/lib/classroom/curriculum-catalog";
 import { lessonClipCount, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
 
@@ -76,6 +81,9 @@ export function TeachingScriptEditor({
   const [showRemoved, setShowRemoved] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newText, setNewText] = useState("");
+  const [focus, setFocus] = useState("");
+  const [geminiDraft, setGeminiDraft] = useState<{ remaining: string[] } | null>(null);
+  const [generatingDraft, setGeneratingDraft] = useState(false);
   const [notice, setNotice] = useState("");
   const target = lesson
     ? { grade: lesson.grade, unit: lesson.unit, section: lesson.section ?? "reading" }
@@ -90,7 +98,9 @@ export function TeachingScriptEditor({
       section,
     });
   const maxLength = review ? TEACHING_CLIP_MAX : MAX_TEACHING_SCRIPT_CHARS;
-  const locked = busy || review?.busy;
+  const locked = busy || generatingDraft || review?.busy;
+  const canDraftWithGemini = canDraftSupplementalTeachingClips(grade, unit, section);
+  const addLimit = geminiDraft ? GEMINI_TEACHING_CLIP_MAX : maxLength;
   const steps = (lesson?.segments ?? []).map(
     () => [] as (ReturnType<typeof spokenStepAt> & { order: number })[],
   );
@@ -224,6 +234,36 @@ export function TeachingScriptEditor({
     if (!loaded) void loadScripts();
   }
 
+  async function generateDraft() {
+    if (locked || newText.trim() || geminiDraft) return;
+    setGeneratingDraft(true);
+    setError("");
+    setNotice("");
+    try {
+      const params = new URLSearchParams({
+        mode: "supplemental-draft",
+        grade: String(grade),
+        unit: String(unit),
+        skill: section,
+      });
+      const response = await fetch(`/api/teaching-script?${params}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ focus }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw Error(data.error ?? "Could not generate a draft.");
+      const [first, ...remaining] = data.clips as string[];
+      setNewText(first);
+      setGeminiDraft({ remaining });
+      setNotice(`${remaining.length + 1} draft clips ready. Review and save them in order.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not generate a draft.");
+    } finally {
+      setGeneratingDraft(false);
+    }
+  }
+
   function toggleSelection(ids: string[], checked: boolean) {
     setSelected((current) => {
       const next = new Set(current);
@@ -267,7 +307,7 @@ export function TeachingScriptEditor({
       }
       if (!response.ok || !data.ok)
         throw Error(data.error ?? "Could not update the selected clips.");
-      setMode(null);
+      if (action !== "add-script" || !geminiDraft?.remaining.length) setMode(null);
       setConfirming([]);
       setNotice(
         action === "add-script"
@@ -277,7 +317,10 @@ export function TeachingScriptEditor({
             : `${updated.size} ${updated.size === 1 ? "clip" : "clips"} removed.`,
       );
       if (action === "add-script") {
-        setNewText("");
+        const [next, ...remaining] = geminiDraft?.remaining ?? [];
+        setNewText(next ?? "");
+        setGeminiDraft(next ? { remaining } : null);
+        if (next) setNotice("Clip saved. Review the next draft clip.");
         await loadScripts(true);
       }
     } catch (err) {
@@ -549,6 +592,10 @@ export function TeachingScriptEditor({
             disabled={locked}
             onClick={() => {
               setMode(null);
+              if (geminiDraft) {
+                setGeminiDraft(null);
+                setNewText("");
+              }
               setConfirming([]);
               setSelected(new Set());
             }}
@@ -578,6 +625,30 @@ export function TeachingScriptEditor({
               </select>
             </label>
           )}
+          {canDraftWithGemini && !geminiDraft && (
+            <div className="space-y-2">
+              <label className="block space-y-1 text-sm">
+                <span>Textbook portion for Gemini</span>
+                <input
+                  className="block w-full rounded-lg border bg-background p-2"
+                  placeholder="For example, Reading paragraphs 1 and 2 or Exercise B"
+                  value={focus}
+                  maxLength={240}
+                  disabled={locked || Boolean(newText.trim())}
+                  onChange={(event) => setFocus(event.target.value)}
+                />
+              </label>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={locked || Boolean(newText.trim())}
+                onClick={() => void generateDraft()}
+              >
+                {generatingDraft ? "Preparing draft clips…" : "Generate with Gemini"}
+              </Button>
+            </div>
+          )}
           <label className="block space-y-1 text-sm">
             <span>New clip narration</span>
             <Textarea
@@ -587,6 +658,12 @@ export function TeachingScriptEditor({
               onChange={(event) => setNewText(event.target.value)}
             />
           </label>
+          {geminiDraft && (
+            <p className="text-sm text-muted-foreground">
+              {newText.trim().length.toLocaleString()} / 2,000 characters ·{" "}
+              {geminiDraft.remaining.length + 1} draft clips left
+            </p>
+          )}
           {grade === 12 && newText.trim() && !isValidTeachingClip(newText.trim()) && (
             <p className="text-sm text-destructive">
               Use plain spoken narration within the character limit.
@@ -598,7 +675,7 @@ export function TeachingScriptEditor({
             disabled={
               locked ||
               !newText.trim() ||
-              newText.trim().length > maxLength ||
+              newText.trim().length > addLimit ||
               (grade === 12 && !isValidTeachingClip(newText.trim()))
             }
             onClick={() => void changeClips("add-script")}

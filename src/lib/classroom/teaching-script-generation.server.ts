@@ -22,11 +22,30 @@ import {
 import * as study from "@/data/grade12/unit1-study-support";
 import { untrusted } from "@/lib/api-guard.server";
 import { getDirectGeminiChatModel } from "@/lib/ai-gateway.server";
-import { isValidTeachingClip, type GeneratedTeachingSkill } from "./teaching-script";
+import { textbookUnits, type TextbookUnitNumber } from "@/data/grade12/textbookUnits";
+import { additionalUnits } from "@/data/grade12/additionalUnits";
+import { grade12SkillTopics } from "@/data/grade12/syllabus";
+import { unit2ReadingMy } from "@/data/grade12/unit2";
+import { unit3ReadingMy } from "@/data/grade12/unit3";
+import { unit4ReadingMy } from "@/data/grade12/unit4-reading-my";
+import { unit2ExercisesMy } from "@/data/grade12/unit2-exercises-my";
+import { unit3ExercisesMy } from "@/data/grade12/unit3-exercises-my";
+import {
+  unit4ExercisesMy,
+  unit4Strategies,
+  unit4EmotionRows,
+  unit4ComprehensionSamples,
+} from "@/data/grade12/unit4";
+import {
+  GEMINI_TEACHING_CLIP_MAX,
+  isValidTeachingClip,
+  type GeneratedTeachingSkill,
+} from "./teaching-script";
 import { activitiesForGrade, getUnitLesson } from "./unit-course";
 import { spokenStepAt } from "./types";
 
-const GENERATED_CLIP_MAX = 1500;
+const speechRules =
+  'Never put any of these characters in spoken narration: : " ( ) { } [ ] / -. Say their relationships naturally in words, preserving meaningful words inside punctuation. Use Burmese sentence endings and natural punctuation. Avoid markdown, labels and stage directions.';
 
 function sources(skill: GeneratedTeachingSkill) {
   const answers = Object.fromEntries(
@@ -122,7 +141,7 @@ export async function generateTeachingClips(
       "Teach naturally in Myanmar Burmese Unicode like the Grade 10 reference, with clear context, grammatical reasoning, vocabulary or realistic examples as appropriate. Keep English for textbook lines, terms and examples. Do not invent textbook material or label a sample as an official answer.",
       "For an English slot pronounce the provided English line faithfully, with meaningful wording preserved. For a translation slot give an accurate contextual Burmese translation. For explanation and reasoning slots teach the point using relevant exercise evidence, examples and why the answer works. Distribute exercise coverage across applicable cards. In Listening guide use of the original audio and explain supported answers. In Speaking scaffold pronunciation and role-play. In Writing guide planning, organization and revision.",
       'Never put any of these characters in a spoken clip: : " ( ) { } [ ] / -. Rewrite their relationships in words and preserve the meaningful text inside them. Use natural punctuation and no markdown. Aim for one to five short spoken sentences per clip.',
-      `Every clip must be at most ${GENERATED_CLIP_MAX} characters.`,
+      `Every clip must be at most ${GEMINI_TEACHING_CLIP_MAX} characters.`,
     ].join("\n"),
     prompt: [
       untrusted("grade12_textbook_and_translations", sources(skill), 150000),
@@ -145,7 +164,7 @@ export async function generateTeachingClips(
     checked.size !== indexes.length ||
     indexes.some((index) => {
       const text = checked.get(index) ?? "";
-      return text.length > GENERATED_CLIP_MAX || !isValidTeachingClip(text);
+      return text.length > GEMINI_TEACHING_CLIP_MAX || !isValidTeachingClip(text);
     })
   ) {
     return { reason: "invalid_output" } as const;
@@ -160,4 +179,104 @@ export async function generateTeachingClips(
           : checked.get(index)!,
     })),
   };
+}
+
+const exercisesMy = { 2: unit2ExercisesMy, 3: unit3ExercisesMy, 4: unit4ExercisesMy };
+const readingMy = { 2: unit2ReadingMy, 3: unit3ReadingMy, 4: unit4ReadingMy };
+
+function sectionSource(unit: TextbookUnitNumber, skill: GeneratedTeachingSkill) {
+  const source = textbookUnits[unit];
+  const early = unit === 2 || unit === 3 || unit === 4 ? unit : null;
+  const later = unit !== 2 && unit !== 3 && unit !== 4 ? additionalUnits[unit] : null;
+  return {
+    topic: grade12SkillTopics[unit][skill],
+    exercises: source.exercises[skill],
+    references: (source.references as Partial<Record<GeneratedTeachingSkill, readonly string[]>>)[
+      skill
+    ],
+    translations: early
+      ? exercisesMy[early][skill]
+      : later?.sections[skill].groups.map(({ translation, reference, structure }) => ({
+          translation,
+          reference,
+          structure,
+        })),
+    ...(skill === "reading" && {
+      passage:
+        later?.passage ??
+        source.reading.map((en, index) => ({
+          en,
+          my: early
+            ? (readingMy[early] as Readonly<Partial<Record<number, string>>>)[index]
+            : undefined,
+        })),
+      ...(unit === 4 && { unit4Strategies, unit4EmotionRows, unit4ComprehensionSamples }),
+    }),
+    ...(skill === "listening" && {
+      transcript: captions[String(unit) as keyof typeof captions]?.cues,
+    }),
+    ...(skill === "speaking" && { shadowing: later?.shadowing }),
+  };
+}
+
+function splitGeneratedClip(text: string) {
+  const parts: string[] = [];
+  let rest = text.trim();
+  while (rest.length > GEMINI_TEACHING_CLIP_MAX) {
+    const window = rest.slice(0, GEMINI_TEACHING_CLIP_MAX);
+    const sentences = [...window.matchAll(/။|[.!?](?=\s)|\n\n/g)];
+    const lastSentence = sentences.at(-1);
+    const sentenceEnd = lastSentence ? lastSentence.index + lastSentence[0].length : 0;
+    const space = [...window.matchAll(/\s+/g)].at(-1)?.index ?? 0;
+    const boundary =
+      sentenceEnd >= GEMINI_TEACHING_CLIP_MAX / 2 ? sentenceEnd : space || sentenceEnd;
+    if (!boundary) return [];
+    parts.push(rest.slice(0, boundary).trim());
+    rest = rest.slice(boundary).trimStart();
+  }
+  return [...parts, rest];
+}
+
+export async function generateSupplementalTeachingClips(
+  unit: TextbookUnitNumber,
+  skill: GeneratedTeachingSkill,
+  focus: string,
+  examples: { unit: number; clips: string[] }[],
+  signal: AbortSignal,
+) {
+  const model = getDirectGeminiChatModel();
+  if (!model) return { reason: "missing_gemini" } as const;
+  if (!examples.length) return { reason: "missing_reference" } as const;
+  const { output } = await generateText({
+    model,
+    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(100000)]),
+    maxRetries: 0,
+    maxOutputTokens: 12000,
+    output: Output.object({
+      schema: z.object({ clips: z.array(z.string()).min(1).max(12) }),
+    }),
+    system: [
+      `Write Grade 12 Unit ${unit} ${skill} oral classroom narration for Saya Owl in natural conversational Myanmar Burmese Unicode.`,
+      "Match the format of the saved Grade 12 same section examples in teaching sequence, rhythm, tone, bilingual presentation and explanation depth. The examples govern delivery only. Use the target textbook for lesson facts, wording and exercises.",
+      "When the reference reads English followed by contextual Burmese, keep that order. Explain why the answer or language works using the teacher's same format. Follow textbook order, preserve meaningful textbook wording and distinguish illustrative answers from fixed answers.",
+      "Cover the selected textbook portion. With an empty focus, begin with the opening topic. Never invent textbook material.",
+      `Return consecutive clips in order, aiming below ${GEMINI_TEACHING_CLIP_MAX} characters per clip. Add clips for detail. Split at complete sentences or natural teaching transitions, retaining all intended words. Keep each subsequent clip continuing the explanation without repeating introductions. If the requested portion needs more than twelve clips, finish this batch at a complete teaching point.`,
+      speechRules,
+    ].join("\n"),
+    prompt: [
+      untrusted("target_grade12_textbook", sectionSource(unit, skill), 150000),
+      untrusted("saved_grade12_same_skill_format", examples, 28000),
+      untrusted("requested_textbook_portion", focus, 240),
+    ].join("\n"),
+  });
+  const parts = output.clips.map(splitGeneratedClip);
+  const clips = parts.flat();
+  if (
+    !parts.length ||
+    parts.some((part) => !part.length) ||
+    new Set(clips).size !== clips.length ||
+    clips.some((clip) => clip.length > GEMINI_TEACHING_CLIP_MAX || !isValidTeachingClip(clip))
+  )
+    return { reason: "invalid_output" } as const;
+  return { clips };
 }

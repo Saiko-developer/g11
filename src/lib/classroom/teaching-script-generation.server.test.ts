@@ -1,5 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { generateTeachingClips } from "./teaching-script-generation.server";
+import {
+  generateSupplementalTeachingClips,
+  generateTeachingClips,
+} from "./teaching-script-generation.server";
 import { GENERATED_TEACHING_SKILLS } from "./teaching-script";
 
 const m = vi.hoisted(() => ({ generate: vi.fn(), model: vi.fn() }));
@@ -69,4 +72,50 @@ it("preserves the textbook's exact Reading line in an English narration slot", a
   expect(result).toEqual({
     clips: [{ index: 0, text: "‘Manner’ refers to the way of doing something." }],
   });
+});
+
+it("grounds a later unit in its own textbook and uses the saved Grade 12 format", async () => {
+  const examples = [{ unit: 3, clips: ["အရင်ဆရာပြောစာသား။"] }];
+  const sentence = "ဒီစာကြောင်းကို အတူတူ လေ့လာကြမယ်။ ";
+  const longClip = sentence.repeat(84).trim();
+  m.generate.mockResolvedValue({ output: { clips: [longClip, "ဒီဥပမာကို မှတ်ထားပါ။"] } });
+  const result = await generateSupplementalTeachingClips(
+    4,
+    "reading",
+    "Paragraph one",
+    examples,
+    new AbortController().signal,
+  );
+  if (!result.clips) throw Error("Draft was rejected");
+  expect(result.clips.length).toBeGreaterThan(2);
+  expect(result.clips.every((clip) => clip.length <= 2000)).toBe(true);
+  expect(result.clips.slice(0, -1).join(" ")).toBe(longClip);
+  expect(result.clips.at(-1)).toBe("ဒီဥပမာကို မှတ်ထားပါ။");
+  const [{ prompt }] = m.generate.mock.calls[0];
+  expect(prompt).toContain("Emotion means a strong human feeling");
+  expect(prompt).toContain("Try to be a peacemaker");
+  expect(prompt).toContain("အရင်ဆရာပြောစာသား။");
+  expect(prompt).toContain("Paragraph one");
+});
+
+it.each([...':"(){}[]-/'])("rejects forbidden character %s in the batch", async (character) => {
+  m.generate.mockResolvedValue({
+    output: { clips: ["ဆရာနဲ့အတူ ကြည့်ပါ။", `English${character}word`] },
+  });
+  expect(
+    await generateSupplementalTeachingClips(
+      12,
+      "writing",
+      "",
+      [{ unit: 3, clips: ["အရင်စာသား။"] }],
+      new AbortController().signal,
+    ),
+  ).toEqual({ reason: "invalid_output" });
+});
+
+it("requires an earlier saved same-section example before calling Gemini", async () => {
+  expect(
+    await generateSupplementalTeachingClips(12, "vocabulary", "", [], new AbortController().signal),
+  ).toEqual({ reason: "missing_reference" });
+  expect(m.generate).not.toHaveBeenCalled();
 });
