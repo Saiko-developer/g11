@@ -13,12 +13,108 @@ type Clip = {
   registered: boolean;
 };
 
-export function Grade12SupportReview({ unit, skill }: { unit: number; skill: Grade12Skill }) {
+type SupportDraft = {
+  narrationHash: string;
+  support: Grade12BoardSupport;
+  revision: number;
+  approved?: boolean;
+};
+
+export function Grade12SupportReview({
+  unit,
+  skill,
+  requestedClips,
+  onRequestFinished,
+  draftOwner,
+}: {
+  unit: number;
+  skill: Grade12Skill;
+  requestedClips?: string[];
+  onRequestFinished?: (id: string) => void;
+  draftOwner?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [clips, setClips] = useState<Clip[] | null>(null);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, SupportDraft>>({});
+  const [draftErrors, setDraftErrors] = useState<Record<string, string>>({});
+  const [manualRequests, setManualRequests] = useState<string[]>([]);
+  const [refresh, setRefresh] = useState(0);
   const url = `/api/teaching-script?mode=board-support&unit=${unit}&skill=${skill}`;
+  const pending = [...(requestedClips ?? []), ...manualRequests];
+  const nextClip = pending[0];
+  const cacheKey = draftOwner ? `teaching-whiteboard-draft:${draftOwner}:${unit}:${skill}` : null;
+  const [activeClip, setActiveClip] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeClip && nextClip) setActiveClip(nextClip);
+  }, [activeClip, nextClip]);
+
+  useEffect(() => {
+    if (!cacheKey) return;
+    try {
+      const saved = sessionStorage.getItem(cacheKey);
+      if (saved) setDrafts(JSON.parse(saved));
+    } catch {
+      // Drafts remain usable in memory if browser storage is unavailable.
+    }
+  }, [cacheKey]);
+
+  useEffect(() => {
+    if (!cacheKey) return;
+    try {
+      const unapproved = Object.entries(drafts).filter(([, draft]) => !draft.approved);
+      if (unapproved.length)
+        sessionStorage.setItem(cacheKey, JSON.stringify(Object.fromEntries(unapproved)));
+      else if (clips) sessionStorage.removeItem(cacheKey);
+    } catch {
+      // Draft review can continue without browser storage.
+    }
+  }, [cacheKey, clips, drafts]);
+
+  useEffect(() => {
+    if (!activeClip) return;
+    const id = activeClip;
+    const controller = new AbortController();
+    setDraftErrors((current) => ({ ...current, [id]: "" }));
+    void fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "generate", clip: id }),
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (!response.ok) throw Error(data.error);
+        const support = boardSupportSchema.parse(data.support);
+        setDrafts((current) => ({
+          ...current,
+          [id]: {
+            narrationHash: data.narrationHash,
+            support,
+            revision: (current[id]?.revision ?? Date.now()) + 1,
+          },
+        }));
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          setDraftErrors((current) => ({
+            ...current,
+            [id]: error instanceof Error ? error.message : "Could not draft support.",
+          }));
+      })
+      .finally(() => {
+        if (controller.signal.aborted) return;
+        onRequestFinished?.(id);
+        setManualRequests((current) => current.filter((clip) => clip !== id));
+        setRefresh((current) => current + 1);
+        setActiveClip(null);
+      });
+    return () => controller.abort();
+  }, [activeClip, onRequestFinished, url]);
+
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
@@ -32,13 +128,15 @@ export function Grade12SupportReview({ unit, skill }: { unit: number; skill: Gra
         if (!abort.signal.aborted) setError("Could not load support notes.");
       });
     return () => abort.abort();
-  }, [open, url, revision]);
+  }, [open, url, revision, refresh]);
   return (
     <details
       className="space-y-3 rounded-xl border p-4"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
-      <summary className="cursor-pointer font-semibold">Review whiteboard support</summary>
+      <summary className="cursor-pointer font-semibold">
+        Review whiteboard support{pending.length > 0 ? " · Preparing draft" : ""}
+      </summary>
       {open && (
         <>
           <p className="text-sm text-muted-foreground">
@@ -56,29 +154,71 @@ export function Grade12SupportReview({ unit, skill }: { unit: number; skill: Gra
           </Button>
           {error && <p role="alert">{error}</p>}
           {clips?.length === 0 && <p>Add your narration in Teaching Setup first.</p>}
-          {clips?.map((clip) => (
-            <ReviewClip
-              key={`${clip.id}:${clip.narrationHash}:${revision}`}
-              clip={clip}
-              url={url}
-              skill={skill}
-            />
-          ))}
+          {clips?.map((clip) => {
+            const candidate = drafts[clip.id];
+            const draft =
+              candidate?.narrationHash === clip.narrationHash && !candidate.approved
+                ? candidate
+                : undefined;
+            return (
+              <ReviewClip
+                key={`${clip.id}:${clip.narrationHash}:${revision}:${candidate?.revision ?? 0}`}
+                clip={clip}
+                url={url}
+                skill={skill}
+                draft={draft?.support}
+                draftError={draftErrors[clip.id]}
+                preparing={pending.includes(clip.id)}
+                onApproved={() => {
+                  if (candidate)
+                    setDrafts((current) => ({
+                      ...current,
+                      [clip.id]: { ...candidate, approved: true },
+                    }));
+                  setRefresh((current) => current + 1);
+                }}
+                onGenerate={() =>
+                  setManualRequests((current) =>
+                    current.includes(clip.id) ? current : [...current, clip.id],
+                  )
+                }
+              />
+            );
+          })}
         </>
       )}
     </details>
   );
 }
 
-function ReviewClip({ clip, url, skill }: { clip: Clip; url: string; skill: Grade12Skill }) {
-  const [title, setTitle] = useState(clip.support?.title ?? "");
-  const [notes, setNotes] = useState(clip.support?.notes.join("\n") ?? "");
-  const [focus, setFocus] = useState(clip.support?.focus.join("\n") ?? "");
-  const [formulas, setFormulas] = useState(clip.support?.formulas.join("\n") ?? "");
-  const [example, setExample] = useState(clip.support?.example ?? "");
-  const [incorrect, setIncorrect] = useState(clip.support?.incorrect ?? "");
-  const [check, setCheck] = useState(clip.support?.check ?? "");
-  const [writingPhase, setWritingPhase] = useState(clip.support?.writingPhase?.toString() ?? "");
+function ReviewClip({
+  clip,
+  url,
+  skill,
+  draft,
+  draftError,
+  preparing,
+  onGenerate,
+  onApproved,
+}: {
+  clip: Clip;
+  url: string;
+  skill: Grade12Skill;
+  draft?: Grade12BoardSupport;
+  draftError?: string;
+  preparing: boolean;
+  onGenerate: () => void;
+  onApproved: () => void;
+}) {
+  const initial = draft ?? clip.support;
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [notes, setNotes] = useState(initial?.notes.join("\n") ?? "");
+  const [focus, setFocus] = useState(initial?.focus.join("\n") ?? "");
+  const [formulas, setFormulas] = useState(initial?.formulas.join("\n") ?? "");
+  const [example, setExample] = useState(initial?.example ?? "");
+  const [incorrect, setIncorrect] = useState(initial?.incorrect ?? "");
+  const [check, setCheck] = useState(initial?.check ?? "");
+  const [writingPhase, setWritingPhase] = useState(initial?.writingPhase?.toString() ?? "");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const lines = (value: string) =>
@@ -96,8 +236,8 @@ function ReviewClip({ clip, url, skill }: { clip: Clip; url: string; skill: Grad
       incorrect,
       check,
       ...(writingPhase && { writingPhase: Number(writingPhase) }),
-      ...(clip.support?.guidanceOnly && { guidanceOnly: true }),
-      ...(example === clip.support?.example && { parts: clip.support?.parts }),
+      ...(initial?.guidanceOnly && { guidanceOnly: true }),
+      ...(example === initial?.example && { parts: initial?.parts }),
     });
     if (!support.success) {
       setMessage("Enter a title and one to six concise notes. Check the field lengths.");
@@ -117,6 +257,7 @@ function ReviewClip({ clip, url, skill }: { clip: Clip; url: string; skill: Grad
       });
       if (!response.ok) throw Error((await response.json()).error);
       setMessage("Support approved for this narration.");
+      onApproved();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not approve support.");
     } finally {
@@ -126,13 +267,27 @@ function ReviewClip({ clip, url, skill }: { clip: Clip; url: string; skill: Grad
   return (
     <details className="space-y-3 rounded-lg border p-3">
       <summary className="cursor-pointer">
-        Clip {clip.order} · {clip.support?.title ?? "Support needed"}
+        Clip {clip.order} · {initial?.title ?? "Support needed"}
         {" · "}
         {clip.audioApproved ? "Audio approved" : "Audio pending"}
       </summary>
       <p className="max-h-48 overflow-auto whitespace-pre-wrap rounded border p-3 text-sm">
         {clip.text}
       </p>
+      {draft && <p className="text-sm text-muted-foreground">Gemini draft ready for review.</p>}
+      {draftError && <p role="alert">{draftError}</p>}
+      <Button
+        type="button"
+        variant="outline"
+        disabled={!clip.registered || busy || preparing}
+        onClick={onGenerate}
+      >
+        {preparing
+          ? "Preparing whiteboard draft…"
+          : draft || draftError
+            ? "Regenerate whiteboard draft"
+            : "Generate whiteboard draft"}
+      </Button>
       <div className="grid gap-2 sm:grid-cols-2">
         {(
           [
@@ -185,7 +340,7 @@ function ReviewClip({ clip, url, skill }: { clip: Clip; url: string; skill: Grad
           Choose Prepare Audio to register this clip for review.
         </p>
       )}
-      <Button disabled={busy || !clip.registered} onClick={() => void approve()}>
+      <Button disabled={busy || !clip.registered || preparing} onClick={() => void approve()}>
         Approve support notes
       </Button>
       {message && <p role="status">{message}</p>}

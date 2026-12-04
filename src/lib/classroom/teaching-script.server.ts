@@ -11,6 +11,7 @@ import {
   canGenerateTeachingScript,
   canDraftSupplementalTeachingClips,
   GENERATED_TEACHING_SKILLS,
+  GEMINI_TEACHING_CLIP_MAX,
   isValidTeachingClip,
   TEACHING_CLIP_MAX,
   TEACHING_SCRIPT_BATCH_SIZE,
@@ -88,9 +89,12 @@ export async function teachingScriptRequest(request: Request) {
       return error("Section unavailable.", 404);
     if (request.method !== "POST") return error("Method unavailable.", 405);
     const raw = await request.text();
-    if (raw.length > 1500) return error("Draft request too large.", 413);
+    if (raw.length > 15000) return error("Draft request too large.", 413);
     const body = z
-      .object({ focus: z.string().trim().max(240) })
+      .object({
+        focus: z.string().trim().max(240),
+        revise: z.string().trim().min(1).max(GEMINI_TEACHING_CLIP_MAX).optional(),
+      })
       .safeParse(await new Response(raw).json().catch(() => null));
     if (!body.success) return error("Invalid textbook portion.", 400);
     try {
@@ -121,6 +125,7 @@ export async function teachingScriptRequest(request: Request) {
         body.data.focus,
         examples,
         request.signal,
+        body.data.revise,
       );
       if (result.reason === "missing_reference")
         return error(

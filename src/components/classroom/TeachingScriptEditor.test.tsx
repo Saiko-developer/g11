@@ -6,6 +6,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it("loads a Gemini batch into the existing add form and saves each clip explicitly in order", async () => {
   const saved: string[] = [];
+  const boardRequested = vi.fn();
   const fetchDraft = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.startsWith("/api/teaching-script")) {
       expect(JSON.parse(String(init?.body))).toEqual({ focus: "Paragraph one" });
@@ -15,12 +16,18 @@ it("loads a Gemini batch into the existing add form and saves each clip explicit
       const body = JSON.parse(String(init.body));
       expect(body.action).toBe("add-script");
       saved.push(body.script);
-      return Response.json({ ok: true });
+      return Response.json({ ok: true, id: `clip-${saved.length}` });
     }
     return Response.json({ clips: [] });
   });
   vi.stubGlobal("fetch", fetchDraft);
-  render(<TeachingScriptEditor editable scope={{ grade: 12, unit: 5, section: "reading" }} />);
+  render(
+    <TeachingScriptEditor
+      editable
+      scope={{ grade: 12, unit: 5, section: "reading" }}
+      onGeminiClipSaved={boardRequested}
+    />,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Add clip" }));
   fireEvent.change(screen.getByLabelText("Textbook portion for Gemini"), {
     target: { value: "Paragraph one" },
@@ -28,10 +35,44 @@ it("loads a Gemini batch into the existing add form and saves each clip explicit
   fireEvent.click(screen.getByRole("button", { name: "Generate with Gemini" }));
   const textarea = await screen.findByDisplayValue("ပထမအပိုင်းပါ။");
   expect(saved).toEqual([]);
+  expect(boardRequested).not.toHaveBeenCalled();
   fireEvent.change(textarea, { target: { value: "ပြင်ထားတဲ့ ပထမအပိုင်းပါ။" } });
   fireEvent.click(screen.getByRole("button", { name: "Save clip" }));
   await screen.findByDisplayValue("ဒုတိယအပိုင်းပါ။");
   await waitFor(() => expect(screen.getByRole("button", { name: "Save clip" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Save clip" }));
   await waitFor(() => expect(saved).toEqual(["ပြင်ထားတဲ့ ပထမအပိုင်းပါ။", "ဒုတိယအပိုင်းပါ။"]));
+  expect(boardRequested.mock.calls).toEqual([["clip-1"], ["clip-2"]]);
+});
+
+it("pauses an active Gemini request, resumes with a fresh request, and regenerates the current draft", async () => {
+  let firstSignal: AbortSignal | undefined;
+  const generations: unknown[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.startsWith("/api/teaching-script")) return Response.json({ clips: [] });
+      generations.push(JSON.parse(String(init?.body)));
+      if (generations.length === 1) {
+        firstSignal = init?.signal ?? undefined;
+        await new Promise<void>((_, reject) =>
+          firstSignal?.addEventListener("abort", () => reject(new Error("Aborted"))),
+        );
+      }
+      return Response.json({
+        clips: generations.length === 2 ? ["First draft", "Second draft"] : ["Regenerated draft"],
+      });
+    }),
+  );
+  render(<TeachingScriptEditor editable scope={{ grade: 12, unit: 5, section: "reading" }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Add clip" }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate with Gemini" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pause generation" }));
+  expect(firstSignal?.aborted).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Resume generation" }));
+  await screen.findByDisplayValue("First draft");
+  fireEvent.click(screen.getByRole("button", { name: "Regenerate draft clip" }));
+  await screen.findByDisplayValue("Regenerated draft");
+  expect(generations).toEqual([{ focus: "" }, { focus: "" }, { focus: "", revise: "First draft" }]);
+  expect(screen.getByText(/2 draft clips left/)).toBeVisible();
 });

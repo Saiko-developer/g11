@@ -4,7 +4,7 @@ import { getReadingLesson } from "@/lib/classroom/lessons";
 import { GeneratedScriptReview } from "./GeneratedScriptReview";
 import { canGenerateTeachingScript } from "@/lib/classroom/teaching-script";
 import { UnitScriptReview } from "./UnitScriptReview";
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/AuthGate";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,17 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
   const [grade, setGrade] = useState<TeachingGrade>(10);
   const [unit, setUnit] = useState(1);
   const [skill, setSkill] = useState<TeachingSkill>("reading");
+  const [boardRequests, setBoardRequests] = useState<Record<string, string[]>>({});
+  const scopeKey = `${grade}:${unit}:${skill}`;
+  const finishBoardRequest = useCallback(
+    (id: string) => {
+      setBoardRequests((current) => ({
+        ...current,
+        [scopeKey]: current[scopeKey]?.filter((clip) => clip !== id) ?? [],
+      }));
+    },
+    [scopeKey],
+  );
   if (!ready) return <p role="status">အကောင့် စစ်ဆေးနေသည်…</p>;
   if (!session)
     return (
@@ -45,9 +56,7 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
     <div className="mx-auto max-w-4xl space-y-6 py-7">
       <header>
         <h1 className="text-2xl font-bold">သင်ခန်းစာ စီမံရန်</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Grades 10–12 · Units 1–12
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Grades 10–12 · Units 1–12</p>
       </header>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="space-y-2 text-sm font-semibold">
@@ -131,7 +140,16 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
           ရှိပြီးသား textbook lesson ကို ကြည့်မယ် →
         </a>
       </section>
-      {grade === 12 && <Grade12SupportReview key={`board:${unit}:${skill}`} unit={unit} skill={skill} />}
+      {grade === 12 && (
+        <Grade12SupportReview
+          key={`${session.user.id}:${scopeKey}`}
+          draftOwner={session.user.id}
+          unit={unit}
+          skill={skill}
+          requestedClips={boardRequests[scopeKey]}
+          onRequestFinished={finishBoardRequest}
+        />
+      )}
       {pilot ? (
         children
       ) : canGenerateTeachingScript(grade, unit, skill) ? (
@@ -155,7 +173,17 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
           {readingLesson?.unit === unit ? (
             <TeachingScriptEditor key={readingLesson.id} lesson={readingLesson} editable />
           ) : (
-            <TeachingScriptEditor key={`${grade}:${unit}:${skill}`} scope={{ grade, unit, section: skill }} editable />
+            <TeachingScriptEditor
+              key={scopeKey}
+              scope={{ grade, unit, section: skill }}
+              editable
+              onGeminiClipSaved={(id) =>
+                setBoardRequests((current) => ({
+                  ...current,
+                  [scopeKey]: [...(current[scopeKey] ?? []), id],
+                }))
+              }
+            />
           )}
           {selected.sourceFormat !== "text" && (
             <p className="mt-3 text-amber-800 dark:text-amber-200">

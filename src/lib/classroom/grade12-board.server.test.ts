@@ -7,6 +7,10 @@ const mock = vi.hoisted(() => ({
   support: vi.fn(),
   admin: vi.fn(),
   write: vi.fn(),
+  generate: vi.fn(),
+}));
+vi.mock("./teaching-script-generation.server", () => ({
+  generateGrade12BoardSupport: mock.generate,
 }));
 vi.mock("./db.server", () => ({ classroomAdmin: mock.admin }));
 vi.mock("@/lib/permanent-audio/catalog.server", () => ({
@@ -122,4 +126,25 @@ it("allows an admin to approve notes for a new script without rewriting narratio
 
   mock.admin.mockResolvedValue(false);
   expect((await submit(draftHash)).status).toBe(403);
+});
+
+it("generates an unapproved whiteboard draft from the current saved clip only", async () => {
+  const saved = "Recently edited classroom narration.";
+  mock.catalog.mockReturnValue({ data: [{ ...row, script_draft: saved }] });
+  mock.generate.mockResolvedValue(support);
+  const req = new Request(
+    "https://test.invalid/api/teaching-script?mode=board-support&unit=12&skill=speaking",
+    {
+      method: "POST",
+      body: JSON.stringify({ action: "generate", clip: id, narration: "Ignored client text" }),
+    },
+  );
+  const response = await grade12SupportReview(req, "teacher");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    narrationHash: createHash("sha256").update(saved).digest("hex"),
+    support,
+  });
+  expect(mock.generate).toHaveBeenCalledExactlyOnceWith(saved, "speaking", req.signal);
+  expect(mock.write).not.toHaveBeenCalled();
 });

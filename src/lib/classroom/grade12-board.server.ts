@@ -232,6 +232,7 @@ const selection = z.object({
   unit: z.coerce.number().int().min(1).max(12),
   skill: z.enum(grade12Skills),
 });
+const generate = z.object({ action: z.literal("generate"), clip: z.string().min(1).max(150) });
 const update = z.object({
   clip: z.string().min(1).max(150),
   narrationHash: z.string().regex(/^[a-f0-9]{64}$/),
@@ -252,7 +253,37 @@ export async function grade12SupportReview(request: Request, userId: string) {
       );
     const raw = await request.text();
     if (raw.length > 16000) return Response.json({ error: "invalid_support" }, { status: 400 });
-    const parsed = update.safeParse(JSON.parse(raw));
+    const input: unknown = await new Response(raw).json().catch(() => null);
+    const draft = generate.safeParse(input);
+    if (draft.success) {
+      const entry = entries.find((item) => item.id === draft.data.clip && item.registered);
+      if (!entry)
+        return Response.json(
+          { error: "Save this clip before generating support." },
+          { status: 409 },
+        );
+      try {
+        const { generateGrade12BoardSupport } = await import("./teaching-script-generation.server");
+        const support = await generateGrade12BoardSupport(entry.text, skill, request.signal);
+        if (!support)
+          return Response.json(
+            { error: "The existing GEMINI_API_KEY is required." },
+            { status: 503 },
+          );
+        return Response.json({ narrationHash: entry.narrationHash, support }, { headers });
+      } catch (error) {
+        const limited = (error as { statusCode?: number })?.statusCode === 429;
+        return Response.json(
+          {
+            error: limited
+              ? "Gemini is rate limited. Try again later."
+              : "Gemini could not draft whiteboard support. Try again.",
+          },
+          { status: limited ? 429 : 502 },
+        );
+      }
+    }
+    const parsed = update.safeParse(input);
     if (!parsed.success) return Response.json({ error: "invalid_support" }, { status: 400 });
     const { clip, narrationHash, support } = parsed.data;
     const entry = entries.find((item) => item.id === clip && item.narrationHash === narrationHash);

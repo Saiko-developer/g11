@@ -49,6 +49,7 @@ export function TeachingScriptEditor({
   editable,
   titleForSegment,
   onSaved,
+  onGeminiClipSaved,
   review,
   scope,
   toolbar,
@@ -64,6 +65,7 @@ export function TeachingScriptEditor({
   };
   editable: boolean;
   onSaved?: () => void;
+  onGeminiClipSaved?: (id: string) => void;
   titleForSegment?: (index: number) => string;
 }) {
   const scriptLengthId = useId();
@@ -83,7 +85,10 @@ export function TeachingScriptEditor({
   const [newText, setNewText] = useState("");
   const [focus, setFocus] = useState("");
   const [geminiDraft, setGeminiDraft] = useState<{ remaining: string[] } | null>(null);
-  const [generatingDraft, setGeneratingDraft] = useState(false);
+  const [generation, setGeneration] = useState<"idle" | "running" | "paused" | "failed">("idle");
+  const generationRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => generationRequest.current?.abort(), []);
+  const generatingDraft = generation === "running";
   const [notice, setNotice] = useState("");
   const target = lesson
     ? { grade: lesson.grade, unit: lesson.unit, section: lesson.section ?? "reading" }
@@ -235,8 +240,10 @@ export function TeachingScriptEditor({
   }
 
   async function generateDraft() {
-    if (locked || newText.trim() || geminiDraft) return;
-    setGeneratingDraft(true);
+    if (locked || generationRequest.current || (!geminiDraft && newText.trim())) return;
+    const controller = new AbortController();
+    generationRequest.current = controller;
+    setGeneration("running");
     setError("");
     setNotice("");
     try {
@@ -249,25 +256,47 @@ export function TeachingScriptEditor({
       const response = await fetch(`/api/teaching-script?${params}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ focus }),
+        signal: controller.signal,
+        body: JSON.stringify({ focus, ...(geminiDraft && { revise: newText.trim() }) }),
       });
       const data = await response.json();
+      if (controller.signal.aborted) return;
       if (!response.ok) throw Error(data.error ?? "Could not generate a draft.");
       const [first, ...remaining] = data.clips as string[];
       setNewText(first);
-      setGeminiDraft({ remaining });
-      setNotice(`${remaining.length + 1} draft clips ready. Review and save them in order.`);
+      setGeminiDraft({
+        remaining: geminiDraft ? [...remaining, ...geminiDraft.remaining] : remaining,
+      });
+      setGeneration("idle");
+      setNotice(
+        geminiDraft
+          ? "Draft clip regenerated. Review it before saving."
+          : `${remaining.length + 1} draft clips ready. Review and save them in order.`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not generate a draft.");
+      if (!controller.signal.aborted) {
+        setGeneration("failed");
+        setError(err instanceof Error ? err.message : "Could not generate a draft.");
+      }
     } finally {
-      setGeneratingDraft(false);
+      if (generationRequest.current === controller) generationRequest.current = null;
     }
+  }
+
+  function pauseGeneration() {
+    generationRequest.current?.abort();
+    generationRequest.current = null;
+    setGeneration("paused");
+    setNotice("Generation paused. Resume will start a fresh Gemini request.");
   }
 
   function toggleSelection(ids: string[], checked: boolean) {
     setSelected((current) => {
       const next = new Set(current);
-      for (const id of ids) checked ? next.add(id) : next.delete(id);
+      for (const id of ids) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
       return next;
     });
     setConfirming([]);
@@ -317,10 +346,18 @@ export function TeachingScriptEditor({
             : `${updated.size} ${updated.size === 1 ? "clip" : "clips"} removed.`,
       );
       if (action === "add-script") {
+        if (geminiDraft && typeof data.id === "string") onGeminiClipSaved?.(data.id);
+        setGeneration("idle");
         const [next, ...remaining] = geminiDraft?.remaining ?? [];
         setNewText(next ?? "");
         setGeminiDraft(next ? { remaining } : null);
-        if (next) setNotice("Clip saved. Review the next draft clip.");
+        if (geminiDraft && onGeminiClipSaved && typeof data.id === "string") {
+          setNotice(
+            next
+              ? "Clip saved. Whiteboard draft requested. Review the next narration clip."
+              : "Clip saved. Look in Review whiteboard support for the Gemini draft.",
+          );
+        } else if (next) setNotice("Clip saved. Review the next draft clip.");
         await loadScripts(true);
       }
     } catch (err) {
@@ -592,6 +629,7 @@ export function TeachingScriptEditor({
             disabled={locked}
             onClick={() => {
               setMode(null);
+              setGeneration("idle");
               if (geminiDraft) {
                 setGeminiDraft(null);
                 setNewText("");
@@ -625,28 +663,45 @@ export function TeachingScriptEditor({
               </select>
             </label>
           )}
-          {canDraftWithGemini && !geminiDraft && (
+          {canDraftWithGemini && (
             <div className="space-y-2">
-              <label className="block space-y-1 text-sm">
-                <span>Textbook portion for Gemini</span>
-                <input
-                  className="block w-full rounded-lg border bg-background p-2"
-                  placeholder="For example, Reading paragraphs 1 and 2 or Exercise B"
-                  value={focus}
-                  maxLength={240}
-                  disabled={locked || Boolean(newText.trim())}
-                  onChange={(event) => setFocus(event.target.value)}
-                />
-              </label>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={locked || Boolean(newText.trim())}
-                onClick={() => void generateDraft()}
-              >
-                {generatingDraft ? "Preparing draft clips…" : "Generate with Gemini"}
-              </Button>
+              {!geminiDraft && (
+                <label className="block space-y-1 text-sm">
+                  <span>Textbook portion for Gemini</span>
+                  <input
+                    className="block w-full rounded-lg border bg-background p-2"
+                    placeholder="For example, Reading paragraphs 1 and 2 or Exercise B"
+                    value={focus}
+                    maxLength={240}
+                    disabled={locked || Boolean(newText.trim())}
+                    onChange={(event) => setFocus(event.target.value)}
+                  />
+                </label>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={locked || (geminiDraft ? !newText.trim() : Boolean(newText.trim()))}
+                  onClick={() => void generateDraft()}
+                >
+                  {generatingDraft
+                    ? "Preparing draft clips…"
+                    : generation === "paused"
+                      ? "Resume generation"
+                      : geminiDraft
+                        ? "Regenerate draft clip"
+                        : generation === "failed"
+                          ? "Regenerate with Gemini"
+                          : "Generate with Gemini"}
+                </Button>
+                {generatingDraft && (
+                  <Button type="button" size="sm" variant="outline" onClick={pauseGeneration}>
+                    Pause generation
+                  </Button>
+                )}
+              </div>
             </div>
           )}
           <label className="block space-y-1 text-sm">
