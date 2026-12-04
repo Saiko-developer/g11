@@ -918,6 +918,45 @@ export type Database = {
         }
         Relationships: []
       }
+      grade12_classroom_board_support: {
+        Row: {
+          clip_id: string
+          narration_hash: string
+          reviewed_at: string
+          reviewed_by: string
+          section: string
+          support: NonNullable<Json>
+          unit: number
+        }
+        ComputedFields: never
+        Insert: {
+          clip_id: string
+          narration_hash: string
+          reviewed_at?: string
+          reviewed_by: string
+          section: string
+          support: NonNullable<Json>
+          unit: number
+        }
+        Update: {
+          clip_id?: string
+          narration_hash?: string
+          reviewed_at?: string
+          reviewed_by?: string
+          section?: string
+          support?: NonNullable<Json>
+          unit?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "grade12_classroom_board_support_clip_id_fkey"
+            columns: ["clip_id"]
+            isOneToOne: false
+            referencedRelation: "lesson_mp3_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       grammar_generated_questions: {
         Row: {
           batch: number

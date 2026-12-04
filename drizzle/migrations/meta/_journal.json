@@ -288,6 +288,13 @@
       "when": 1796299200000,
       "tag": "0040_grade12_whiteboard_support",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796397845908,
+      "tag": "0041_verify_grade12_whiteboard_support",
+      "breakpoints": true
     }
   ]
 }

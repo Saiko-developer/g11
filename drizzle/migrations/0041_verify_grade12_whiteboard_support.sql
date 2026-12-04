@@ -1,0 +1,1 @@
+DO $$ BEGIN IF to_regclass('public.grade12_classroom_board_support') IS NULL THEN RAISE EXCEPTION 'grade12 board support table missing'; END IF; END $$;
