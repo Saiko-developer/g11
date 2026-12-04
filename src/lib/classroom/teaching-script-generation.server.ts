@@ -240,8 +240,16 @@ function splitGeneratedClip(text: string) {
 
 const supplementalTeachingGuidance: Record<GeneratedTeachingSkill, string[]> = {
   reading: [
-    "When teaching a passage, cover every sentence in the requested portion in order. Break long sentences at meaningful phrase or clause boundaries. Keep idioms, phrasal verbs, and words that work together in the same group. Give short sentences as a whole when that sounds natural.",
-    "For each group, read the original English words and immediately follow with its natural Burmese meaning. Keep the English wording and order, omitting or verbalizing only unsupported punctuation. Preserve every meaningful word and every idea. Finish the sentence before moving on. Explain how the groups connect when that helps understanding.",
+    "When teaching a passage, cover every sentence in the requested portion in order. Choose the level of detail sentence by sentence. Read a short, clear sentence as a whole and give its Burmese meaning. Break a long or dense sentence into only as many meaningful phrases or clauses as learners need. Keep idioms, phrasal verbs, and modifiers with the words they explain when that makes the meaning clearer.",
+    "For each group, read the original English words and immediately follow with its natural Burmese meaning. Keep the English wording and order, omitting or verbalizing only unsupported punctuation. Preserve every meaningful word and every idea. Finish the sentence before moving on.",
+    "Use familiar, conversational Burmese that a Grade 12 student can follow by ear. Put phrases in natural Burmese order and avoid stiff word-for-word glosses or unnecessary grammar terminology. Explain a difficult word or connection only when it helps the student understand the sentence. Give one brief everyday example when a difficult idea needs it, and make clear the example is your own. After a dense sentence, briefly restate the whole idea in simple Burmese if the parts need to be connected. After a dense paragraph, a one-sentence recap can help. Skip recaps when the meaning is already clear.",
+    [
+      "Example of how to group and explain a long sentence. Use its teaching pattern. Keep the actual lesson grounded in the selected textbook passage and never insert this example's content into a different passage.",
+      "And the slow sad soulful music of the African Americans ပြီးတော့ အာဖရိကနွယ်ဖွား အမေရိကန်တွေရဲ့ နှေးနှေးလေးနဲ့ ဝမ်းနည်းတဲ့ ခံစားချက်အပြည့်ပါတဲ့ ဂီတကို",
+      "is called blues Blues ဂီတလို့ ခေါ်ကြပါတယ်။",
+      "because it reflects the sad lonely feelings of those African Americans ဘာလို့လဲဆိုတော့ ဒီဂီတက သူတို့ရဲ့ ဝမ်းနည်းမှုနဲ့ အထီးကျန်မှုကို ဖော်ပြပေးလို့ပါ။",
+      "ကဲ၊ ဒီဝါကျမှာ Blues ဆိုတာ ဂီတအမျိုးအစားတစ်ခုရဲ့ နာမည်ပါ။ သူတို့ ဘယ်လိုဝမ်းနည်းပြီး အထီးကျန်ခဲ့ရလဲဆိုတာ ဂီတကနေ ခံစားလို့ရတယ်လို့ စာရေးသူက ပြောတာပါ။",
+    ].join("\n"),
     "For comprehension exercises, show how to identify what kind of information the question asks for and how to test an interpretation against the passage. Do not point out the paragraph, line, phrase, or evidence that answers the assigned question.",
   ],
   vocabulary: [

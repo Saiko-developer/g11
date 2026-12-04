@@ -152,3 +152,25 @@ it.each([
     expect(prompt).toContain(previousClip);
   },
 );
+
+it("uses sentence-dependent explanations and the Blues example only for Reading", async () => {
+  m.generate.mockResolvedValue({ output: { clips: ["အလွယ်ပြောရရင် ဒီလိုပါ။"] } });
+  const examples = [{ unit: 3, clips: ["အရင်ဆရာပြောစာသား။"] }];
+  const signal = new AbortController().signal;
+  await generateSupplementalTeachingClips(4, "reading", "Paragraph one", examples, signal);
+  await generateSupplementalTeachingClips(4, "writing", "Exercise B", examples, signal);
+
+  const [[reading], [writing]] = m.generate.mock.calls;
+  expect(reading.system).toContain("Read a short, clear sentence as a whole");
+  expect(reading.system).toContain("only as many meaningful phrases or clauses as learners need");
+  expect(reading.system).toContain("briefly restate the whole idea in simple Burmese");
+  expect(reading.system).toContain("Skip recaps when the meaning is already clear");
+  expect(reading.system).toContain(
+    "And the slow sad soulful music of the African Americans ပြီးတော့",
+  );
+  expect(reading.system).toContain(
+    "Keep the actual lesson grounded in the selected textbook passage",
+  );
+  expect(reading.prompt).toContain("Emotion means a strong human feeling");
+  expect(writing.system).not.toContain("is called blues");
+});
