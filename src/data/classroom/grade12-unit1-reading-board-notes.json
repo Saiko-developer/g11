@@ -1,0 +1,1155 @@
+[
+  {
+    "versionId": "8b7b5dae-9e04-4b4f-9143-4b8b564cb9a2",
+    "archiveOrder": 1,
+    "narrationHash": "4231b1b3cbc6e2f112ff55a02f2811cc928a39330ad09c85f292b8aa93f76dbf",
+    "audioSha256": "c86edd5204bcb58a733645d8eb5915583e4ffecdc85600d2fd014147b0cfc209",
+    "cues": [
+      {
+        "id": "r01-01",
+        "stage": "intro",
+        "sentenceIds": [],
+        "anchor": "ကဲ သားတို့သမီးတို့ရေ၊ ဒီနေ့ ဆရာတို့ Manners ယဉ်ကျေးမှု အပြုအမူအကြောင်း လေ့လာကြမယ်။",
+        "title": "Good Manners",
+        "notes": [
+          "နှုတ်ဆက်ပုံ၊ စားပွဲဝိုင်းအမူအကျင့်နဲ့ ရိုသေစွာ နားထောင်ပုံတွေကို စဉ်းစားပါ။",
+          "အမူအကျင့်တွေက နိုင်ငံနဲ့ ယဉ်ကျေးမှုအလိုက် ကွာနိုင်သလား။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r01-02",
+        "stage": "english",
+        "sentenceIds": [
+          "p1s1",
+          "p1s2"
+        ],
+        "anchor": "Manner refers to the way of doing something.",
+        "title": "မူရင်း English ဝါကျ",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r01-03",
+        "stage": "translation",
+        "sentenceIds": [
+          "p1s1",
+          "p1s2"
+        ],
+        "anchor": "Manner ဆိုတာ တစ်စုံတစ်ခုကို ပြုလုပ်တဲ့ နည်းလမ်းကို ရည်ညွှန်းပြီး Manners ကတော့",
+        "title": "မြန်မာဘာသာပြန်",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      }
+    ]
+  },
+  {
+    "versionId": "c63cde4e-12a9-402b-b6be-e9792d8212d9",
+    "archiveOrder": 2,
+    "narrationHash": "2942aba5c10bc0d91d27d15ccceb49ed88bcb4fd61e1a70e83b6057e56f31f65",
+    "audioSha256": "eb8703f6e86c2b77ddcab310bdba665b2458f1111b53adfe8b97f5d906812b7d",
+    "cues": [
+      {
+        "id": "r02-01",
+        "stage": "explanation",
+        "sentenceIds": [
+          "p1s1",
+          "p1s2"
+        ],
+        "anchor": "ကဲ၊ ဒီဝါကျနှစ်ကြောင်းမှာ အဓိကပြောချင်တာက စာလုံးပေါင်း s ပါတာနဲ့ မပါတာ အဓိပ္ပာယ်",
+        "title": "Manner နဲ့ manners",
+        "notes": [
+          "Manner က လုပ်ပုံလုပ်နည်း၊ manners က လူမှုအသိုင်းအဝိုင်းထဲက ပြုမူနေထိုင်ပုံ။",
+          "refers to က အဓိပ္ပာယ်ကို ရည်ညွှန်းတဲ့ စကားစုပါ။"
+        ],
+        "focus": [
+          "Manner",
+          "Manners",
+          "refers to"
+        ],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": "The textbook and recording say “Manners refers …” when defining the quoted term. In ordinary usage, plural manners takes a plural verb. Restrict the explanation to this quoted-term construction."
+      },
+      {
+        "id": "r02-02",
+        "stage": "english",
+        "sentenceIds": [
+          "p1s3"
+        ],
+        "anchor": "Thus, manners can be good or bad, polite",
+        "title": "မူရင်း English ဝါကျ",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r02-03",
+        "stage": "translation",
+        "sentenceIds": [
+          "p1s3"
+        ],
+        "anchor": "ဒါကြောင့်မို့လို့ အမူအကျင့်ဆိုတာ ကောင်းတာလည်း ဖြစ်နိုင်သလို ဆိုးတာလည်း ဖြစ်နိုင်တယ်၊ ယဉ်ကျေးတာ ဖြစ်နိုင်သလို",
+        "title": "မြန်မာဘာသာပြန်",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r02-04",
+        "stage": "explanation",
+        "sentenceIds": [
+          "p1s3"
+        ],
+        "anchor": "ဒီဝါကျအစမှာ Thus ဆိုတဲ့ စကားလုံး သုံးထားတယ်။ Thus က ဒါကြောင့်မို့လို့",
+        "title": "Thus · အကျိုးဆက်",
+        "notes": [
+          "Thus က ရှေ့အချက်ကနေ ကောက်ချက် ဆက်ပေးတယ်။",
+          "good / bad နဲ့ polite / impolite က ဆန့်ကျင်ဘက် အတွဲတွေပါ။"
+        ],
+        "focus": [
+          "Thus",
+          "polite or impolite",
+          "can be"
+        ],
+        "formulas": [
+          "can + base verb",
+          "polite → impolite"
+        ],
+        "example": "can be good or bad",
+        "incorrect": "",
+        "reviewFlag": ""
+      }
+    ]
+  },
+  {
+    "versionId": "722d841f-e5e5-46f1-9a0d-62f85be9f1dc",
+    "archiveOrder": 3,
+    "narrationHash": "2e34a75dea0a11508e3df33b59799372337ecd146bc87ea7cc9cc41db71045d1",
+    "audioSha256": "f16021de19fc8485c7b1a5c363d2dc1ca3666685a2258e5d5c8be0c6837ace51",
+    "cues": [
+      {
+        "id": "r03-01",
+        "stage": "english",
+        "sentenceIds": [
+          "p1s4"
+        ],
+        "anchor": "For example, in our Myanmar culture and society,",
+        "title": "မူရင်း English ဝါကျ",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r03-02",
+        "stage": "translation",
+        "sentenceIds": [
+          "p1s4"
+        ],
+        "anchor": "ဥပမာအားဖြင့် ကျွန်ုပ်တို့ မြန်မာ့ယဉ်ကျေးမှုနဲ့ လူ့အဖွဲ့အစည်းမှာဆိုရင် ထမင်းစားချိန်တွေမှာ အငယ်တစ်ယောက်က အကြီးတစ်ယောက်ထက် အရင်ဦးအောင်",
+        "title": "မြန်မာဘာသာပြန်",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r03-03",
+        "stage": "explanation",
+        "sentenceIds": [
+          "p1s4"
+        ],
+        "anchor": "ရှေ့ဝါကျမှာ မယဉ်ကျေးတဲ့ အပြုအမူ ရှိနိုင်တယ်လို့ ပြောခဲ့တော့ ဒီဝါကျမှာ For example",
+        "title": "စားပွဲဝိုင်း အမူအကျင့်",
+        "notes": [
+          "For example က ရှေ့အယူအဆကို မြန်မာ့စားပွဲဝိုင်း နမူနာနဲ့ ဆက်ပြတယ်။",
+          "does က starts eating ကို ထပ်မပြောရအောင် အစားထိုးထားတယ်။"
+        ],
+        "focus": [
+          "For example",
+          "for a junior to start eating",
+          "before a senior does"
+        ],
+        "formulas": [
+          "It is + noun phrase + for + person + to + verb",
+          "start + V-ing"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r03-04",
+        "stage": "english",
+        "sentenceIds": [
+          "p1s5"
+        ],
+        "anchor": "It is always polite for a junior to",
+        "title": "မူရင်း English ဝါကျ",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r03-05",
+        "stage": "translation",
+        "sentenceIds": [
+          "p1s5"
+        ],
+        "anchor": "မိဘ ဒါမှမဟုတ် ဆရာသမားလို လူကြီးသူမ တစ်ယောက်ယောက်က စကားပြောနေတဲ့ အချိန်မှာ အငယ်တစ်ယောက်အနေနဲ့",
+        "title": "မြန်မာဘာသာပြန်",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      }
+    ]
+  },
+  {
+    "versionId": "e204cc8b-0741-40e4-bbb2-56bc04d69536",
+    "archiveOrder": 4,
+    "narrationHash": "64211ebf0f5c608ba4f3fe8dcc931608d87c02ddc9ec79d585f19ba52128e415",
+    "audioSha256": "9deb94fe9ac7e062c7d06238601eb93c270e1423aeccbe142489b3c06518d80d",
+    "cues": [
+      {
+        "id": "r04-01",
+        "stage": "explanation",
+        "sentenceIds": [
+          "p1s5"
+        ],
+        "anchor": "ဒီဝါကျကလည်း ရှေ့ဝါကျလိုပဲ It is always polite for a",
+        "title": "လေးစားစွာ နားထောင်ခြင်း",
+        "notes": [
+          "with arms folded က လက်ပိုက်လျက်။ folded က past participle ပါ။",
+          "is spoken to မှာ အငယ်က စကားပြောခံရသူဖြစ်တယ်။ passive ပြောင်းပြီးနောက် to ကျန်တယ်။",
+          "such as က နမူနာ မိတ်ဆက်ပေးတယ်။"
+        ],
+        "focus": [
+          "with arms folded",
+          "is spoken to",
+          "such as"
+        ],
+        "formulas": [
+          "be + past participle",
+          "speak to someone → be spoken to"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r04-02",
+        "stage": "english",
+        "sentenceIds": [
+          "p1s6"
+        ],
+        "anchor": "One important point to bear in mind is",
+        "title": "မူရင်း English ဝါကျ",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r04-03",
+        "stage": "translation",
+        "sentenceIds": [
+          "p1s6"
+        ],
+        "anchor": "စိတ်ထဲမှာ စွဲမှတ်ထားရမယ့် အရေးကြီးတဲ့ အချက်တစ်ချက်ကတော့ လူ့အဖွဲ့အစည်းတိုင်းနဲ့ ယဉ်ကျေးမှုတိုင်းမှာ သူတို့ရဲ့ ကိုယ်ပိုင်",
+        "title": "မြန်မာဘာသာပြန်",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r04-04",
+        "stage": "explanation",
+        "sentenceIds": [
+          "p1s6"
+        ],
+        "anchor": "ဒီမှာ bear in mind ဆိုတဲ့ စကားစုလေး ပါလာတယ်။ စိတ်ထဲမှာ",
+        "title": "bear in mind",
+        "notes": [
+          "စိတ်ထဲမှာ မှတ်ထားသည်။ that နောက်မှာ မှတ်ထားရမယ့် အချက်ကို ပြည့်စုံစွာ ဖော်ပြတယ်။",
+          "ဝါကျမှာ One important point နဲ့ is ကို၊ every society and culture နဲ့ has / its ကို တွဲသုံးထားတယ်။"
+        ],
+        "focus": [
+          "bear in mind",
+          "is that",
+          "has its"
+        ],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": "Keep the subject agreement explanation specific to this sentence. “Every always makes everything singular” is too broad."
+      }
+    ]
+  },
+  {
+    "versionId": "38726f16-3adb-4f4e-9879-da4c07998a61",
+    "archiveOrder": 5,
+    "narrationHash": "20ef24e66f45f2497a9d2c453a32d65ec159f346a01297960d607bc43c581309",
+    "audioSha256": "91c30fc1285df420cb9c61461c90811848162c26a0b56affee90ec70a6ebd155",
+    "cues": [
+      {
+        "id": "r05-01",
+        "stage": "english",
+        "sentenceIds": [
+          "p1s7"
+        ],
+        "anchor": "Generally speaking, some manners are universal while some",
+        "title": "မူရင်း English ဝါကျ",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r05-02",
+        "stage": "translation",
+        "sentenceIds": [
+          "p1s7"
+        ],
+        "anchor": "ယေဘုယျအားဖြင့် ပြောရမယ်ဆိုရင် တချို့ အမူအကျင့်တွေက တစ်ကမ္ဘာလုံးနဲ့ဆိုင်ပြီး တချို့ကတော့ သက်ဆိုင်ရာ ယဉ်ကျေးမှုအလိုက်",
+        "title": "မြန်မာဘာသာပြန်",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r05-03",
+        "stage": "explanation",
+        "sentenceIds": [
+          "p1s7"
+        ],
+        "anchor": "Generally speaking ဆိုတာ စကားစပ်အနေနဲ့ သုံးတာပါ။ ယေဘုယျအားဖြင့် ပြောရရင် လို့",
+        "title": "Universal နှင့် culture-specific",
+        "notes": [
+          "Generally speaking က ယေဘုယျအားဖြင့် လို့ ဆိုလိုတယ်။",
+          "universal က နေရာမရွေး၊ culture-specific က ယဉ်ကျေးမှုတစ်ခုအလိုက်။ while က ဒီနေရာမှာ အချက်နှစ်ခုကို ယှဉ်ပေးတယ်။"
+        ],
+        "focus": [
+          "Generally speaking",
+          "universal",
+          "while",
+          "culture-specific"
+        ],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r05-04",
+        "stage": "english",
+        "sentenceIds": [
+          "p1s8"
+        ],
+        "anchor": "This means that a manner which is acceptable",
+        "title": "မူရင်း English ဝါကျ",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r05-05",
+        "stage": "translation",
+        "sentenceIds": [
+          "p1s8"
+        ],
+        "anchor": "ဒါရဲ့ ဆိုလိုရင်းကတော့ လူ့အဖွဲ့အစည်းတစ်ခုမှာ လက်ခံနိုင်စရာ ဖြစ်တဲ့ အပြုအမူတစ်ခုဟာ တခြား လူ့အဖွဲ့အစည်းတစ်ခုမှာ",
+        "title": "မြန်မာဘာသာပြန်",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r05-06",
+        "stage": "explanation",
+        "sentenceIds": [
+          "p1s8"
+        ],
+        "anchor": "This means that ဆိုတာ ရှေ့ဝါကျရဲ့ အဓိပ္ပာယ်ကို ထပ်ပြီး ရှင်းလင်းပြောပြတာပါ။",
+        "title": "လက်ခံနိုင်မှုက နေရာအလိုက်ကွာတယ်",
+        "notes": [
+          "which အပိုင်းက a manner ကို အထူးပြုတယ်။",
+          "may not be tolerated က သည်းခံလက်ခံခြင်း မခံရနိုင်တဲ့ ဖြစ်နိုင်ခြေကို ဖော်ပြတယ်။ another က another society ကို ညွှန်းတယ်။"
+        ],
+        "focus": [
+          "which is acceptable",
+          "may not be tolerated",
+          "another"
+        ],
+        "formulas": [
+          "may not + be + past participle"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      }
+    ]
+  },
+  {
+    "versionId": "51972900-258a-484a-be00-17edd8139a00",
+    "archiveOrder": 6,
+    "narrationHash": "788d48a78ef959c83b1ad42ea30dab2edf2cb8399acee4850bebd97ba647733b",
+    "audioSha256": "154a24fb32c588d065ee8672d3b97ba7a0fa1040fe6363a1b460679e67e4cd03",
+    "cues": [
+      {
+        "id": "r06-01",
+        "stage": "english",
+        "sentenceIds": [
+          "p1s9"
+        ],
+        "anchor": "For instance, belching or breaking wind in company",
+        "title": "မူရင်း English ဝါကျ",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r06-02",
+        "stage": "translation",
+        "sentenceIds": [
+          "p1s9"
+        ],
+        "anchor": "ဥပမာအားဖြင့် လူအများရှေ့မှာ လေတက်တာ ဒါမှမဟုတ် လေလည်တာဟာ လူ့အဖွဲ့အစည်းတစ်ခုမှာ တော်တော်လေး လက်ခံနိုင်စရာ",
+        "title": "မြန်မာဘာသာပြန်",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r06-03",
+        "stage": "explanation",
+        "sentenceIds": [
+          "p1s9"
+        ],
+        "anchor": "နောက်ဆုံးဝါကျမှာ For instance ဆိုပြီး ဥပမာ ထပ်ပေးထားတယ်။ For example",
+        "title": "in company · လူအများကြားမှာ",
+        "notes": [
+          "belching က လေတက်ခြင်း၊ breaking wind က လေလည်ခြင်း။",
+          "နှစ်ခုလုံးက subject နေရာမှာ သုံးတဲ့ -ing ပုံစံတွေပါ။",
+          "but not tolerated မှာ အရှေ့က may be ကို ထပ်မရေးထားဘူး။"
+        ],
+        "focus": [
+          "belching or breaking wind",
+          "in company",
+          "but not tolerated"
+        ],
+        "formulas": [
+          "may be … but [may be] not tolerated"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r06-04",
+        "stage": "recap",
+        "sentenceIds": [],
+        "anchor": "ကဲ၊ ဒီပထမစာပိုဒ်မှာ ယဉ်ကျေးမှု အမူအကျင့်ဆိုတာ ဘာလဲ၊ မြန်မာ့ယဉ်ကျေးမှုနဲ့ တခြားလူ့အဖွဲ့အစည်းတွေကြား ဘယ်လို",
+        "title": "စာပိုဒ် ၁ အနှစ်ချုပ်",
+        "notes": [
+          "အမူအကျင့်ကောင်း၊ ဆိုး သတ်မှတ်ပုံဟာ လူမှုအသိုင်းအဝိုင်းနဲ့ ယဉ်ကျေးမှုအလိုက် ကွာနိုင်ပါတယ်။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      }
+    ]
+  },
+  {
+    "versionId": "f996bbdf-1ff9-4e53-b214-165494674249",
+    "archiveOrder": 17,
+    "narrationHash": "69775a0c0ce577993cc75bea8e36a4f097078421c323ae7ea2536daec14d116e",
+    "audioSha256": "0886fb2a1704fc7faab86e643b2cace9813327e1dd2455ca6e31f05c8710e60f",
+    "cues": [
+      {
+        "id": "r17-01",
+        "stage": "english",
+        "sentenceIds": [
+          "p6s4"
+        ],
+        "anchor": "The quality of the next generation is in",
+        "title": "မူရင်း English ဝါကျ",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r17-02",
+        "stage": "translation",
+        "sentenceIds": [
+          "p6s4"
+        ],
+        "anchor": "နောက်မျိုးဆက်သစ်ရဲ့ အရည်အသွေးဟာ လက်ရှိ မျိုးဆက်ရဲ့ လက်ထဲမှာပဲ ရှိနေပါတယ်။",
+        "title": "မြန်မာဘာသာပြန်",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r17-03",
+        "stage": "explanation",
+        "sentenceIds": [
+          "p6s4"
+        ],
+        "anchor": "in the hands of someone ဆိုတာ တစ်စုံတစ်ယောက်ရဲ့ လက်ထဲမှာ",
+        "title": "in the hands of · တာဝန်ရှိသူ",
+        "notes": [
+          "နောက်မျိုးဆက်ရဲ့ အရည်အသွေးက လက်ရှိမျိုးဆက်ရဲ့ သင်ကြားပြသမှုအပေါ် မူတည်တယ်။",
+          "The quality က ကတ္တားဖြစ်လို့ is သုံးတယ်။"
+        ],
+        "focus": [
+          "The quality",
+          "in the hands of",
+          "present generation"
+        ],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r17-04",
+        "stage": "english",
+        "sentenceIds": [
+          "p6s5"
+        ],
+        "anchor": "As a matter of fact, we are mutually",
+        "title": "မူရင်း English ဝါကျ",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r17-05",
+        "stage": "translation",
+        "sentenceIds": [
+          "p6s5"
+        ],
+        "anchor": "အမှန်တကယ်တော့ ယဉ်ကျေးသိမ်မွေ့တဲ့ လူ့အဖွဲ့အစည်းတစ်ခု တည်ဆောက်ဖို့အတွက် ကျွန်ုပ်တို့အားလုံးမှာ အပြန်အလှန် တာဝန်ရှိကြပါတယ်။",
+        "title": "မြန်မာဘာသာပြန်",
+        "notes": [],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r17-06",
+        "stage": "explanation",
+        "sentenceIds": [
+          "p6s5"
+        ],
+        "anchor": "နောက်ဆုံးဝါကျအစမှာ As a matter of fact ဆိုတဲ့ စကားစုလေး",
+        "title": "အပြန်အလှန် တာဝန်ရှိတယ်",
+        "notes": [
+          "As a matter of fact က အမှန်တကယ်တော့။ mutually က အပြန်အလှန်။",
+          "well-mannered က society ကို အထူးပြုတဲ့ နာမဝိသေသန။"
+        ],
+        "focus": [
+          "As a matter of fact",
+          "mutually",
+          "responsible for building",
+          "well-mannered"
+        ],
+        "formulas": [
+          "be responsible for + noun or V-ing"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r17-07",
+        "stage": "recap",
+        "sentenceIds": [],
+        "anchor": "ကဲ သားတို့သမီးတို့ရေ၊ ဒီနေ့ သင်ကြားခဲ့တဲ့ Manners ဆိုတဲ့ ဖတ်စာတစ်ပုဒ်လုံး ပြီးဆုံးသွားပြီနော်။",
+        "title": "Good Manners · အနှစ်ချုပ်",
+        "notes": [
+          "အမူအကျင့်ကို ဘယ်နေရာတွေက သင်ယူရသလဲ ပြန်စဉ်းစားပါ။",
+          "ယဉ်ကျေးတဲ့ လူ့အဖွဲ့အစည်းတည်ဆောက်ရာမှာ လက်ရှိမျိုးဆက်မှာ တာဝန်ရှိပါတယ်။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      }
+    ]
+  },
+  {
+    "versionId": "683db672-1edc-4f37-a831-1de522817722",
+    "archiveOrder": 18,
+    "narrationHash": "6139bfbd8a26139cd5f63ff17cb8281f3f6c9d07268a5f28883c1fdffac24ae2",
+    "audioSha256": "f647ec34287df2abcc7da24e59c519131e03d9556b3ad774f01e3c1d36fd54ec",
+    "cues": [
+      {
+        "id": "r18-01",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "ကဲ သားတို့သမီးတို့ရေ၊ ဒီဖတ်စာတစ်ပုဒ်လုံးကို သေချာ နားလည်သဘောပေါက်သွားပြီလို့ ဆရာ ထင်ပါတယ်။ အခု",
+        "title": "ဖတ်စာမှ လေ့ကျင့်ခန်းသို့",
+        "notes": [
+          "အဆင်သင့်မဖြစ်သေးရင် ရှေ့က ရှင်းလင်းချက်ကို ပြန်နားထောင်ပါ။",
+          "အဆင်သင့်ဖြစ်ရင် စာအုပ်ထဲက Reading လေ့ကျင့်ခန်းကို ဖွင့်ပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      }
+    ]
+  },
+  {
+    "versionId": "9fba66a2-ec72-4591-8734-65d8224be146",
+    "archiveOrder": 19,
+    "narrationHash": "5ab274f17915e50b58a8ba72eaadea285e1d738211d076d7d2af045a3437413b",
+    "audioSha256": "8579ccaf49ab9e54088d9b45a4768b0a646c0eb414bbebb29de03c7fa4bc1a5b",
+    "cues": [
+      {
+        "id": "r19-01",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "ဆရာတို့ Unit 1 ရဲ့ Comprehension လေ့ကျင့်ခန်း A B",
+        "title": "ဖတ်စာ နားလည်မှု A၊ B၊ C",
+        "notes": [
+          "မေးခွန်းက ဘာမေးလဲ အရင်စစ်ပါ။ ပြီးရင် ကိုက်ညီတဲ့ စကားလုံးပုံစံကို ရှာပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r19-02",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "အရင်ဆုံး Exercise A ကို ကြည့်ရအောင်။ Exercise A မှာ",
+        "title": "Exercise A · အဓိပ္ပာယ်ကိုက်ညီမှု",
+        "notes": [
+          "စာလုံးမည်း ၉ လုံးထဲမှ မေးခွန်း ၇ ခုနဲ့ ကိုက်တာ ရွေးပါ။",
+          "အဓိပ္ပာယ်နဲ့ Part of Speech နှစ်ခုလုံး စစ်ပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r19-03",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် တစ် က good enough to be considered",
+        "title": "Exercise A · 1",
+        "notes": [
+          "ကျေနပ်လောက်စရာ ကောင်းမွန်တာကို ဖော်ပြတဲ့ adjective ရှာပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "good enough to be considered satisfactory",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r19-04",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် နှစ် က film stars or pop stars",
+        "title": "Exercise A · 2",
+        "notes": [
+          "လူသိများတဲ့ အနုပညာရှင်တွေကို ညွှန်းတဲ့ plural noun ရှာပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "film stars or pop stars",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r19-05",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် သုံး က extremely important တဲ့။ extremely ဆိုတာ",
+        "title": "Exercise A · 3",
+        "notes": [
+          "အလွန်အရေးကြီးတာကို ပြတဲ့ adjective ရှာပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "extremely important",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r19-06",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် လေး က people that we admire and",
+        "title": "Exercise A · 4",
+        "notes": [
+          "လေးစားပြီး အတုယူချင်တဲ့ လူတွေကို ညွှန်းတဲ့ plural noun phrase လိုတယ်။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "people that we admire and try to copy",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r19-07",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် ငါး က true or suitable in every",
+        "title": "Exercise A · 5",
+        "notes": [
+          "အခြေအနေတိုင်းမှာ ကိုက်ညီတာကို ဖော်ပြတဲ့ adjective ရှာပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "true or suitable in every situation",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r19-08",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် ခြောက် က got or obtained something တဲ့။",
+        "title": "Exercise A · 6",
+        "notes": [
+          "ရရှိခြင်းကို ဖော်ပြတဲ့ verb ကို စာပိုဒ်ထဲက ပုံစံနဲ့ တိုက်စစ်ပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "got or obtained something",
+        "incorrect": "",
+        "reviewFlag": "The recording calls acquired a past-tense form. In “manners are acquired,” it is a past participle."
+      },
+      {
+        "id": "r19-09",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် ခုနစ် က give information, knowledge and wisdom",
+        "title": "Exercise A · 7",
+        "notes": [
+          "အသိပညာ ပေးဝေခြင်းကို ဖော်ပြတဲ့ base verb ရှာပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "give information, knowledge and wisdom to someone",
+        "incorrect": "",
+        "reviewFlag": ""
+      }
+    ]
+  },
+  {
+    "versionId": "104c8ac4-72df-47fa-9f31-5c48e153f904",
+    "archiveOrder": 20,
+    "narrationHash": "78bebb281feb899ca941aef1874ae1126162e833f6e6d666bfc557562abab86e",
+    "audioSha256": "60dbe43bc36689d4b72ee23521c3df6ad01a0d83af19570f1fed55dcf440fe01",
+    "cues": [
+      {
+        "id": "r20-01",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "အခု Exercise B ကို ဆက်ကြည့်ရအောင်။ Exercise B မှာတော့",
+        "title": "Exercise B · ကွက်လပ်ဖြည့်နည်း",
+        "notes": [
+          "Exercise A က စကားလုံးတွေကို အဓိပ္ပာယ်နဲ့ ဝါကျပုံစံ နှစ်ခုလုံးအရ ရွေးပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r20-02",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် တစ် မှာ နိုင်ငံတိုင်းမှာ စားပွဲဝိုင်း ယဉ်ကျေးမှုကို ကျင့်သုံးကြတယ်လို့ ဥပမာ",
+        "title": "Exercise B · 1",
+        "notes": [
+          "နိုင်ငံအနှံ့ သက်ဆိုင်တဲ့ အမူအကျင့်ကို ဖော်ပြတဲ့ adjective ကို ရှာပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r20-03",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် နှစ် မှာ ကျေးဇူးတင်ပါတယ်လို့ ပြောတာဟာ ကျွန်ုပ်တို့ ယဉ်ကျေးမှုမှာ လူမှုရေးအရ",
+        "title": "Exercise B · 2",
+        "notes": [
+          "socially နဲ့ manner ကြားမှာ adjective လိုပါတယ်။"
+        ],
+        "focus": [],
+        "formulas": [
+          "socially + adjective + manner"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r20-04",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် သုံး မှာ မိဘနဲ့ ဆရာသမားတွေဟာ ကလေးတွေရဲ့ စိတ်နေသဘောထားကို ပုံဖော်ရာမှာ",
+        "title": "Exercise B · 3",
+        "notes": [
+          "role ရဲ့ ရှေ့မှာ အရေးပါမှုကို ဖော်ပြတဲ့ adjective လိုပါတယ်။"
+        ],
+        "focus": [],
+        "formulas": [
+          "a + adjective + role"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r20-05",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် လေး မှာ ကျောင်းသားတွေကို အသိပညာ ပေးဝေသင်ကြားဖို့ဆိုတာ ဆရာတစ်ယောက်ရဲ့ အဓိက",
+        "title": "Exercise B · 4",
+        "notes": [
+          "To နောက်မှာ base verb လိုပါတယ်။"
+        ],
+        "focus": [],
+        "formulas": [
+          "to + base verb"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r20-06",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် ငါး မှာ ဆယ်ကျော်သက်တွေရဲ့ ဝတ်စားဆင်ယင်ပုံနဲ့ ပြုမူနေထိုင်ပုံတွေ အပေါ် လွှမ်းမိုးနိုင်တာ",
+        "title": "Exercise B · 5",
+        "notes": [
+          "ကွက်လပ်က လူပုဂ္ဂိုလ် plural noun ဖြစ်ပြီး sentence အစမှာ ရှိတယ်။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r20-07",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် ခြောက် မှာ တချို့ ကျောင်းသားတွေအတွက် သူတို့ရဲ့ ဆရာ ဆရာမတွေဟာ",
+        "title": "Exercise B · 6",
+        "notes": [
+          "their teachers နဲ့ ကိုက်ညီတဲ့ plural noun phrase ရွေးပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r20-08",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "နံပါတ် ခုနစ် မှာ ကျွန်ုပ်တို့ ကုမ္ပဏီဟာ အရည်အသွေးနဲ့ ဝန်ဆောင်မှုအတွက် နာမည်ကောင်း",
+        "title": "Exercise B · 7",
+        "notes": [
+          "reputation က ဂုဏ်သတင်း။ has နောက်က verb ပုံစံကို စစ်ပါ။"
+        ],
+        "focus": [],
+        "formulas": [
+          "has + past participle"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      }
+    ]
+  },
+  {
+    "versionId": "c65485ce-70d4-40f5-849f-ad2e3bebb2dc",
+    "archiveOrder": 21,
+    "narrationHash": "a5a18be972fe981d730b01badbd760474892859d18d27dabc00abfd9f31c7b60",
+    "audioSha256": "8ed2ca11dc9df0734190c9b9475fa37f1692357b446f53a17fdab7180828dfb5",
+    "cues": [
+      {
+        "id": "r21-01",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "အခု Exercise C ကို ဆက်ကြည့်ရအောင်။ Exercise C မှာတော့",
+        "title": "Exercise C · ဝါကျပြည့်ဖြေဆိုခြင်း",
+        "notes": [
+          "မေးခွန်းစကားလုံးကို အရင်ကြည့်ပါ။ အဖြေကို ဝါကျအပြည့်နဲ့ ပြန်ဖွဲ့ပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r21-02",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "မေးခွန်း တစ် က manner နဲ့ manners ဘာကွာခြားသလဲလို့ မေးတာပါ။",
+        "title": "Exercise C · 1",
+        "notes": [
+          "manner နဲ့ manners ကို တူညီတဲ့ ဝါကျပုံစံနဲ့ ယှဉ်ပြပါ။"
+        ],
+        "focus": [],
+        "formulas": [
+          "… whereas …"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r21-03",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "မေးခွန်း နှစ် က မတော်တဆ တစ်စုံတစ်ယောက်ကို ထိခိုက်နာကျင်အောင် လုပ်မိရင် ဘာပြောသင့်သလဲလို့",
+        "title": "Exercise C · 2",
+        "notes": [
+          "မတော်တဆ အခြေအနေနဲ့ ပြောသင့်တဲ့ စကားကို ချိတ်ပါ။"
+        ],
+        "focus": [],
+        "formulas": [
+          "If …, we should say …"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r21-04",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "မေးခွန်း သုံး က ကလေးတွေရဲ့ အမူအကျင့်တွေ ဘယ်နေရာက စတင်ဖြစ်ပေါ်လာသလဲလို့ မေးတာပါ။",
+        "title": "Exercise C · 3",
+        "notes": [
+          "originate ဆိုတာ စတင်ဖြစ်ပေါ်သည်။ မေးထားတဲ့ နေရာကို ဖော်ပြပါ။"
+        ],
+        "focus": [],
+        "formulas": [
+          "Children’s manners originate …"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": "The plural subject children’s manners takes originate. The do in the question is not the reason the answer uses the base form."
+      },
+      {
+        "id": "r21-05",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "မေးခွန်း လေး က ကလေးတွေဟာ သူတို့ရဲ့ လူကြီးတွေဆီကနေ အမူအကျင့်တွေကို ဘယ်လို",
+        "title": "Exercise C · 4",
+        "notes": [
+          "How ဆိုရင် သင်ယူတဲ့နည်းလမ်းကို ဖြေပါ။"
+        ],
+        "focus": [],
+        "formulas": [
+          "by + V-ing"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r21-06",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "မေးခွန်း ငါး က အိမ်အပြင် တခြား ဘယ်နေရာတွေကနေ ကလေးတွေ အမူအကျင့်တွေ",
+        "title": "Exercise C · 5",
+        "notes": [
+          "Apart from ဆိုတာ အပြင်။ နောက်ထပ် သင်ယူရာနေရာတွေကို ဖြေပါ။"
+        ],
+        "focus": [],
+        "formulas": [
+          "Apart from home, …"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r21-07",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "မေးခွန်း ခြောက် က အလုပ်ခွင် နယ်ပယ်ကို အမူအကျင့်တွေ သင်ကြားပေးတဲ့ အဖွဲ့အစည်းတစ်ခုလို့",
+        "title": "Exercise C · 6",
+        "notes": [
+          "Why ဆိုရင် သက်ဆိုင်တဲ့ အကြောင်းရင်းနဲ့ ဖြေပါ။"
+        ],
+        "focus": [],
+        "formulas": [
+          "… because …"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r21-08",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "မေးခွန်း ခုနစ် က ဒီနေ့ခေတ် ကလေးတွေနဲ့ ဆယ်ကျော်သက်တွေ အပေါ် ဘယ်သူတွေက",
+        "title": "Exercise C · 7",
+        "notes": [
+          "Who ဆိုတဲ့ မေးခွန်းအတွက် သက်ဆိုင်ရာ လူအုပ်စုကို ဖော်ပြပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r21-09",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "မေးခွန်း ရှစ် က ကလေးတွေကို ကောင်းမွန်တဲ့ အမူအကျင့်တွေ သင်ကြားပေးဖို့ တာဝန်အရှိဆုံး",
+        "title": "Exercise C · 8",
+        "notes": [
+          "ဘယ်သူတွေ တာဝန်ရှိလဲဆိုတာ ဝါကျအပြည့်နဲ့ ဖော်ပြပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r21-10",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "မေးခွန်း ကိုး က ယဉ်ကျေးသိမ်မွေ့တဲ့ လူ့အဖွဲ့အစည်းတစ်ခု တည်ဆောက်ဖို့ လက်ရှိမျိုးဆက် လူကြီးတွေအနေနဲ့",
+        "title": "Exercise C · 9",
+        "notes": [
+          "လူကြီးတွေ ဘာလုပ်သင့်လဲဆိုတဲ့ လုပ်ဆောင်ချက်တွေကို ပြည့်ပြည့်စုံစုံ ရေးပါ။"
+        ],
+        "focus": [],
+        "formulas": [
+          "should + base verb"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r21-11",
+        "stage": "exercise",
+        "sentenceIds": [],
+        "anchor": "မေးခွန်း ဆယ် ကတော့ ကောင်းမွန်တဲ့ အမူအကျင့်တွေဟာ ဘဝအောင်မြင်မှုအတွက် သော့ချက် ဖြစ်တယ်လို့",
+        "title": "Exercise C · 10",
+        "notes": [
+          "သဘောတူ၊ မတူ ပြောပြီး ဖတ်စာနဲ့ ဆက်စပ်တဲ့ ကိုယ်ပိုင်အကြောင်းရင်း ပေးပါ။"
+        ],
+        "focus": [],
+        "formulas": [
+          "Yes, I think … / No, I do not think …"
+        ],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      },
+      {
+        "id": "r21-12",
+        "stage": "recap",
+        "sentenceIds": [],
+        "anchor": "ကဲ သားတို့သမီးတို့ရေ၊ ဆရာ အသေးစိတ် ရှင်းပြ လမ်းညွှန်ပေးတဲ့အတိုင်း စာပိုဒ်တွေကို သေချာ",
+        "title": "ကိုယ်တိုင် စမ်းဖြေပါ",
+        "notes": [
+          "ဖတ်စာကို ပြန်ကြည့်ပြီး A၊ B၊ C ကို ကိုယ်တိုင် စမ်းဖြေပါ။"
+        ],
+        "focus": [],
+        "formulas": [],
+        "example": "",
+        "incorrect": "",
+        "reviewFlag": ""
+      }
+    ]
+  }
+]
