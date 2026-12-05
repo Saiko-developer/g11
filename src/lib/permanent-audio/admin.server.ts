@@ -438,6 +438,8 @@ const actionSchema = z.object({
     "remove-script",
     "restore-script",
     "delete-audio",
+    "list-section-audio-deletion",
+    "delete-section-audio",
   ]),
   lesson: scriptSelection.optional(),
   parent: z.object({ lessonId: z.string().min(1).max(120), segmentId: z.string().min(1).max(120) }).optional(),
@@ -454,6 +456,23 @@ const actionSchema = z.object({
   engine: z.enum(["gemini", "voxcpm2", VOX_CLOUD_PROVIDER]).default("gemini"),
   voxCloudProfile: voxCloudProfileSchema.optional(),
 });
+async function generatedSectionVersions(scope: z.infer<typeof scriptSelection>, ids?: string[]) {
+  const result: string[] = [];
+  for (let offset = 0; ; offset += 500) {
+    const query = audioDb().from("lesson_mp3_versions")
+      .select("id,lesson_mp3_catalog!lesson_mp3_versions_clip_id_fkey!inner(grade,unit,section)")
+      .eq("lesson_mp3_catalog.grade", scope.grade)
+      .eq("lesson_mp3_catalog.unit", scope.unit)
+      .eq("lesson_mp3_catalog.section", scope.section)
+      .in("status", ["pending", "approved", "rejected"])
+      .or("storage_path.not.is.null,raw_path.not.is.null");
+    if (ids) query.in("id", ids);
+    const { data, error } = await query.order("id").range(offset, offset + 499);
+    if (error || !data) throw Error("Could not read generated audio for this section.");
+    result.push(...data.map(({ id }) => String(id)));
+    if (data.length < 500) return result;
+  }
+}
 async function requireClassroomPublication(clip: AudioClip, requiresPublication = true) {
   if (usesTeachingScriptReview(clip)) {
     const { data, error } = await audioDb().from("classroom_script_drafts")
@@ -540,7 +559,7 @@ export async function audioManagerPost(request: Request) {
     return Response.json({ error: "VoxCPM2 Cloud API is disabled." }, { status: 503 });
   if (local && !localAudioEnabled())
     return Response.json({ error: "Local companion is not configured" }, { status: 503 });
-  if (!confirmed && action !== "work")
+  if (!confirmed && action !== "work" && action !== "list-section-audio-deletion")
     return Response.json({ error: "Please confirm this audio management action" }, { status: 400 });
   try {
     if (action === "work")
@@ -581,6 +600,33 @@ export async function audioManagerPost(request: Request) {
       });
     }
 
+    if (action === "list-section-audio-deletion" || action === "delete-section-audio") {
+      const scope = parsed.data.lesson;
+      if (!scope) return Response.json({ error: "Select one grade, unit and section." }, { status: 400 });
+      if (action === "list-section-audio-deletion") {
+        if (ids.length) return Response.json({ error: "Select a section only." }, { status: 400 });
+        return Response.json({ ids: await generatedSectionVersions(scope) });
+      }
+      const selection = z.array(z.uuid()).min(1).max(8).safeParse(ids);
+      if (!selection.success || new Set(ids).size !== ids.length)
+        return Response.json({ error: "Select up to eight distinct audio versions per batch." }, { status: 400 });
+      const targets = await generatedSectionVersions(scope, ids);
+      if (targets.length !== ids.length || ids.some((id) => !targets.includes(id)))
+        return Response.json({ error: "The section changed or the recordings are out of scope. Refresh before retrying." }, { status: 409 });
+
+      let deleted = 0;
+      const failures: { id: string; error: string }[] = [];
+      for (const id of ids) {
+        try {
+          await deleteAudioVersion(id, access.userId);
+          deleted++;
+        } catch (error) {
+          if (error instanceof AudioDeletionUnavailableError) throw error;
+          failures.push({ id, error: error instanceof Error ? error.message : "Audio deletion failed." });
+        }
+      }
+      return Response.json({ deleted, failures });
+    }
     if (action === "delete-audio") {
       if (ids.length !== 1 || !z.string().uuid().safeParse(ids[0]).success)
         throw Error("Select one generated audio version");

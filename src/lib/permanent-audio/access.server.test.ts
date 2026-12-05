@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   rows: vi.fn(),
   deleteAudioVersion: vi.fn(),
+  sectionVersions: vi.fn(),
   save: vi.fn(),
   register: vi.fn(),
   insert: vi.fn(),
@@ -31,6 +32,17 @@ vi.mock("./store.server", () => ({
       upsert: mocks.register,
       insert: mocks.insert,
       select: (columns: string) => {
+        if (table === "lesson_mp3_versions" && columns === "id,lesson_mp3_catalog!lesson_mp3_versions_clip_id_fkey!inner(grade,unit,section)") {
+          const filters: Record<string, unknown> = {};
+          const query = {
+            eq: (field: string, value: unknown) => { filters[field] = value; return query; },
+            in: (field: string, value: unknown) => { filters[field] = value; return query; },
+            or: () => query,
+            order: () => query,
+            range: () => mocks.sectionVersions(filters),
+          };
+          return query;
+        }
         if (table === "lesson_mp3_control" && columns === "vox_cloud_settings") {
           const read = async () => ({
             data: { vox_cloud_settings: { enabled: true } },
@@ -527,4 +539,37 @@ it("reports only rows the database actually returned for a removal batch", async
   expect(response.status).toBe(503);
   expect(await response.json()).toMatchObject({ updated: [ids[0]] });
   expect(mocks.updateSelection).toHaveBeenCalledWith(ids.slice(0, 2), { removed_from_lesson: true });
+});
+
+it("previews and deletes only confirmed, saved audio versions from the exact section", async () => {
+  const ids = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"];
+  const lesson = { grade: 12, unit: 1, section: "reading" };
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  mocks.sectionVersions.mockResolvedValue({ data: ids.map((id) => ({ id })), error: null });
+  mocks.deleteAudioVersion.mockResolvedValue(undefined);
+  const list = await post({ action: "list-section-audio-deletion", lesson });
+  expect(await list.json()).toEqual({ ids });
+  expect(mocks.sectionVersions).toHaveBeenCalledWith({
+    "lesson_mp3_catalog.grade": 12,
+    "lesson_mp3_catalog.unit": 1,
+    "lesson_mp3_catalog.section": "reading",
+    status: ["pending", "approved", "rejected"],
+  });
+  expect(mocks.deleteAudioVersion).not.toHaveBeenCalled();
+  expect((await post({ action: "delete-section-audio", lesson, ids })).status).toBe(400);
+  mocks.admin.mockResolvedValue(false);
+  expect((await post({ action: "delete-section-audio", lesson, ids, confirmed: true })).status).toBe(403);
+  mocks.admin.mockResolvedValue(true);
+  mocks.sectionVersions.mockResolvedValueOnce({ data: [{ id: ids[0] }], error: null });
+  expect((await post({ action: "delete-section-audio", lesson, ids, confirmed: true })).status).toBe(409);
+  expect(mocks.deleteAudioVersion).not.toHaveBeenCalled();
+
+  mocks.deleteAudioVersion.mockRejectedValueOnce(new Error("Retry storage deletion."));
+  const result = await post({ action: "delete-section-audio", lesson, ids, confirmed: true });
+  expect(await result.json()).toEqual({
+    deleted: 1,
+    failures: [{ id: ids[0], error: "Retry storage deletion." }],
+  });
+  expect(mocks.deleteAudioVersion.mock.calls).toEqual([[ids[0], "admin"], [ids[1], "admin"]]);
 });

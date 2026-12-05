@@ -738,3 +738,33 @@ it("skips a failed Cloud clip and processes the next clip after a provider coold
     request.action === "process-selection" && request.engine === "voxcpm2_cloud"
   )).toBe(true);
 });
+
+it("confirms deletion of all saved versions in an exact section and processes bounded batches", async () => {
+  const ids = Array.from({ length: 9 }, (_, i) => `version-${i}`);
+  const lesson = { grade: 11, unit: 1, section: "grammar" };
+  const posts: unknown[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method !== "POST") return Response.json(data);
+    const request = JSON.parse(String(init.body));
+    posts.push(request);
+    return Response.json(request.action === "list-section-audio-deletion"
+      ? { ids }
+      : { deleted: request.ids.length, failures: [] });
+  });
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  render(<AudioManager />);
+  const button = await screen.findByRole("button", { name: "Delete all generated audio in section" });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+  await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("9 saved audio versions in Grade 11, Unit 1, grammar")));
+  expect(posts).toEqual([{ action: "list-section-audio-deletion", lesson }]);
+  confirm.mockReturnValue(true);
+  fireEvent.click(button);
+  expect(await screen.findByText("Deleted 9 saved audio versions.")).toBeVisible();
+  expect(posts.slice(2)).toEqual([
+    { action: "delete-section-audio", lesson, ids: ids.slice(0, 8), confirmed: true },
+    { action: "delete-section-audio", lesson, ids: ids.slice(8), confirmed: true },
+  ]);
+  fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "" } });
+  expect(button).toBeDisabled();
+});

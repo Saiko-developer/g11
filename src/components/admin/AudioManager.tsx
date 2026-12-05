@@ -112,7 +112,9 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
     [busy, setBusy] = useState(false),
     [grade, setGrade] = useState(teachingSkill ? "12" : "11"),
     [unit, setUnit] = useState("1"),
-    [lesson, setLesson] = useState(teachingSkill ? `g12-u1-${teachingSkill}` : "g11-u1-grammar-walkthrough"),
+    [lesson, setLesson] = useState(teachingSkill === "reading"
+      ? "g12-u1-reading-split"
+      : teachingSkill ? `g12-u1-${teachingSkill}` : "g11-u1-grammar-walkthrough"),
     [section, setSection] = useState(teachingSkill ?? "grammar"),
     [status, setStatus] = useState(teachingSkill ? "" : "pending"),
     [selected, setSelected] = useState<string[]>([]),
@@ -228,7 +230,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
         const prefix = !grade || !unit ? `Grade ${c.grade} · Unit ${c.unit} · ` : "";
         const skill = !section || section === "classroom" ? `${c.section} · ` : "";
         const id = c.displayLessonId ?? c.lesson_id;
-        const label = prefix + skill + (id === c.lesson_id ? kind : "AI classroom");
+        const label = prefix + skill + (c.lessonTitle || id === c.lesson_id ? kind : "AI classroom");
         return [id, { value: id, label }] as const;
       }),
     ).values(),
@@ -544,6 +546,51 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       if (action === "delete-audio" || action === "move-queue") await refresh();
       setError((e as Error).message);
     } finally {
+      setBusy(false);
+    }
+  };
+  const deleteSectionAudio = async () => {
+    const scope = { grade: Number(grade), unit: Number(unit), section };
+    if (busy || !grade || !unit || !section || section === "classroom") return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    let deleted = 0;
+    const failures: string[] = [];
+    const request = (action: string, ids?: string[]) => requestJson("/api/audio-manager", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, lesson: scope, ...(ids && { ids, confirmed: true }) }),
+    });
+    try {
+      const { ids } = (await request("list-section-audio-deletion")) as { ids: string[] };
+      if (!ids.length) {
+        setMessage("This section has no generated audio files to delete.");
+        return;
+      }
+      if (!window.confirm(
+        `Permanently delete ${ids.length} saved audio versions in Grade ${grade}, Unit ${unit}, ${section}? This includes approved recordings across all lessons in the section. Students will lose access to these recordings. Scripts and whiteboard notes are kept.`,
+      )) return;
+      if (ids.includes(previewVersion)) {
+        setPreview("");
+        setPreviewVersion("");
+      }
+      for (let offset = 0; offset < ids.length; offset += 8) {
+        const result = await request("delete-section-audio", ids.slice(offset, offset + 8));
+        deleted += result.deleted;
+        failures.push(...result.failures.map((failure: { error: string }) => failure.error));
+      }
+    } catch (failure) {
+      failures.push(failure instanceof Error ? failure.message : "Section audio deletion failed.");
+    } finally {
+      if (deleted || failures.length) await refresh();
+      if (deleted) {
+        setSelected([]);
+        setReview([]);
+        setPage(0);
+        setMessage(`Deleted ${deleted} saved audio version${deleted === 1 ? "" : "s"}.`);
+      }
+      if (failures.length) setError(failures[0]);
       setBusy(false);
     }
   };
@@ -912,6 +959,16 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
           }
         >
           Register / update catalog
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          disabled={busy || !data || !grade || !unit || !section || section === "classroom" ||
+            data.audioDeletionAvailable === false}
+          title="Choose one grade, unit and section"
+          onClick={() => void deleteSectionAudio()}
+        >
+          Delete all generated audio in section
         </Button>
         <Button
           disabled={busy || !unit || !missingIds.length}
