@@ -1000,6 +1000,7 @@ export type Database = {
           section: string
           segment_id: string
           segment_order: number
+          split_source: boolean
           unit: number
         }
         ComputedFields: never
@@ -1017,6 +1018,7 @@ export type Database = {
           section: string
           segment_id: string
           segment_order: number
+          split_source?: boolean
           unit: number
         }
         Update: {
@@ -1033,6 +1035,7 @@ export type Database = {
           section?: string
           segment_id?: string
           segment_order?: number
+          split_source?: boolean
           unit?: number
         }
         Relationships: [
@@ -2303,6 +2306,10 @@ export type Database = {
       lesson_mp3_review: {
         Args: { p_action: string; p_user: string; p_version: string }
         Returns: undefined
+      }
+      lesson_mp3_split_teaching_clip: {
+        Args: { p_clip: string; p_first: string; p_second: string }
+        Returns: string
       }
       lesson_mp3_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       lesson_mp3_vox_cloud_claim: {

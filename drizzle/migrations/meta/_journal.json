@@ -302,6 +302,13 @@
       "when": 1796484995234,
       "tag": "0042_split_supplemental_teaching_clips",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796486581062,
+      "tag": "0043_verify_split_supplemental_teaching_clips",
+      "breakpoints": true
     }
   ]
 }
