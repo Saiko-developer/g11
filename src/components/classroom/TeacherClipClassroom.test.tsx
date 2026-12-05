@@ -15,7 +15,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it.each([1, 12])("updates the approved board during Unit %i playback and hides an unfinished section", async (unit) => {
+it.each([[1, false], [1, true], [12, false]])("updates the Unit %i board during playback with reduced motion %s", async (unit, reducedMotion) => {
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: reducedMotion })));
   const support = [
     {
       title: "First topic",
@@ -82,6 +83,10 @@ it.each([1, 12])("updates the approved board during Unit %i playback and hides a
   });
   const { container } = render(<TeacherClipClassroom unit={unit} autoStart />);
   expect(await screen.findByText("First brief note")).toBeVisible();
+  const animate = vi.fn(() => ({ cancel: vi.fn() }));
+  const board = screen.getByLabelText("Classroom whiteboard");
+  Object.assign(board.parentElement!, { animate });
+  expect(animate).not.toHaveBeenCalled();
   expect(screen.queryByText("Second brief note")).toBeNull();
   expect(container.querySelector('p[lang="en"]')).toHaveTextContent("This is the first sentence.");
   expect(container.querySelector('p[lang="en"] mark')).toHaveTextContent("the first");
@@ -92,6 +97,7 @@ it.each([1, 12])("updates the approved board during Unit %i playback and hides a
   if (unit === 1) {
     expect(screen.getByText("First brief note")).toBeVisible();
     expect(screen.queryByText("Second brief note")).toBeNull();
+    expect(animate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(screen.getByText("First brief note")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "သင်ကြားမှု ဆက်မယ်" }));
@@ -112,6 +118,21 @@ it.each([1, 12])("updates the approved board during Unit %i playback and hides a
       completed: [0],
     }),
   );
+
+  if (unit === 1 && !reducedMotion) {
+    expect(animate).toHaveBeenCalledExactlyOnceWith(
+      [expect.objectContaining({ transform: "translate3d(14px, 4px, 0)" }), expect.anything()],
+      expect.objectContaining({ duration: 260 }),
+    );
+    expect(screen.getByLabelText("Classroom whiteboard")).toBe(board);
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(animate).toHaveBeenLastCalledWith(
+      [expect.objectContaining({ transform: "translate3d(-14px, 4px, 0)" }), expect.anything()],
+      expect.objectContaining({ duration: 260 }),
+    );
+  } else {
+    expect(animate).not.toHaveBeenCalled();
+  }
 
   fireEvent.click(screen.getByRole("button", { name: "Grammar" }));
   expect(

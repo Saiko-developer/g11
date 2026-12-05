@@ -1,9 +1,9 @@
 import { activeReadingCue } from "@/lib/classroom/reading-cues";
-import { classroomBoardVersion, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
+import { classroomBoardVersion, grade12BoardId, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { sampleReply } from "@/data/grade12/unit1-support";
 import { lazy, Suspense } from "react";
 import { AudioPreparation } from "./AudioPreparation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthGate";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { Button } from "@/components/ui/button";
@@ -416,6 +416,32 @@ export function UnitTeachingBlock({
   originalRecording?: string;
 }) {
   const engine = useClassroom(lesson, userId, { start, end }, false, true);
+  const slideWhiteboard = lesson.id === grade12BoardId(1, "reading");
+  const slideRef = useRef<HTMLDivElement>(null);
+  const previousBoardCursor = useRef<number | null>(null);
+  const { boardCursor, published } = engine;
+  useLayoutEffect(() => {
+    const board = slideRef.current;
+    if (!slideWhiteboard || !board) return;
+    const previous = previousBoardCursor.current;
+    previousBoardCursor.current = boardCursor;
+    if (
+      previous === null ||
+      previous === boardCursor ||
+      typeof board.animate !== "function" ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) return;
+
+    const distance = boardCursor > previous ? 14 : -14;
+    const animation = board.animate(
+      [
+        { opacity: 0.35, transform: `translate3d(${distance}px, 4px, 0)` },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" },
+      ],
+      { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+    return () => animation.cancel();
+  }, [boardCursor, published, slideWhiteboard]);
   const { narration } = spokenStepAt(lesson, engine.boardCursor);
   const approvedNarration = engine.approvedNarration[engine.boardCursor];
   const started = useRef(false);
@@ -493,6 +519,17 @@ export function UnitTeachingBlock({
       if (!abort.signal.aborted) setBusy(false);
     }
   };
+  const whiteboard = (
+    <ReadingWhiteboard
+      lesson={lesson}
+      cursor={engine.boardCursor}
+      completed={engine.progress.completed.length}
+      total={lessonClipCount(lesson)}
+      transcript={approvedNarration ?? narration}
+      readingCue={activeReadingCue(lesson.readingBoards?.[engine.boardCursor], engine.boardSeconds)}
+      support={engine.approvedSupport?.[engine.boardCursor] ?? boardSupport?.[engine.boardCursor]}
+    />
+  );
   return (
     <div className="space-y-4">
       {!engine.published && (
@@ -503,17 +540,8 @@ export function UnitTeachingBlock({
           ဆရာစစ်ဆေးအတည်ပြုပြီးမှ အသံအတန်း စနိုင်ပါမယ်။ Self-study ကို ဆက်လေ့လာနိုင်ပါတယ်။
         </p>
       )}
-      {(lesson.grade !== 12 || engine.published) && (
-        <ReadingWhiteboard
-          lesson={lesson}
-          cursor={engine.boardCursor}
-          completed={engine.progress.completed.length}
-          total={lessonClipCount(lesson)}
-          transcript={approvedNarration ?? narration}
-          readingCue={activeReadingCue(lesson.readingBoards?.[engine.boardCursor], engine.boardSeconds)}
-          support={engine.approvedSupport?.[engine.boardCursor] ?? boardSupport?.[engine.boardCursor]}
-        />
-      )}
+      {(lesson.grade !== 12 || published) &&
+        (slideWhiteboard ? <div ref={slideRef}>{whiteboard}</div> : whiteboard)}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
