@@ -92,7 +92,9 @@ it("retries a definite busy response, uses the latest script and writes one pend
     p_token: "fence",
     p_daily: null,
   });
-  expect(mock.generate.mock.calls[0][0]).toContain("သိမ်းထားသော စာသား။ Verb plus I N G");
+  expect(mock.generate.mock.calls[0][0]).toContain(
+    "သိမ်းထားသော စာသား။ Verb plus I N G, ကို ဖတ်ပါ။",
+  );
   expect(mock.upload.mock.calls.filter(([, , type]) => type === "audio/mpeg")).toHaveLength(1);
   expect(
     mock.rpc.mock.calls

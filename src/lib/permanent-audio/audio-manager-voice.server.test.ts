@@ -1,5 +1,8 @@
 import { expect, it } from "vitest";
-import { balanceAudioManagerVoice } from "./audio-manager-voice.server";
+import {
+  balanceAudioManagerVoice,
+  cueAudioManagerLanguagePauses,
+} from "./audio-manager-voice.server";
 
 const rate = 24000;
 const tone = (length: number, level: number) =>
@@ -24,7 +27,9 @@ it("balances independent levels with constant gain while keeping silence and pit
     a.samples[1201] / quiet.samples[1201],
     1,
   );
-  expect(Math.abs(20 * Math.log10(rms(a.samples.subarray(1000)) / rms(b.samples)))).toBeLessThan(0.2);
+  expect(Math.abs(20 * Math.log10(rms(a.samples.subarray(1000)) / rms(b.samples)))).toBeLessThan(
+    0.2,
+  );
   expect(Math.max(...b.samples)).toBeLessThan(24000);
 });
 
@@ -37,4 +42,17 @@ it("gently narrows the pace gap between takes of the same mixed-language script"
   expect(fast.samples.length / rate).toBeLessThan(3.22);
   expect(slow.samples.length / rate).toBeLessThan(7);
   expect(slow.samples.length / rate).toBeGreaterThan(6.5);
+});
+
+it("adds short pause cues at language switches and preserves spoken text", () => {
+  const mixed = "ဒီနေ့ Present Simple ကို လေ့လာမယ်။ She reads every morning. နောက်ဝါကျကို ကြည့်ပါ။";
+  expect(cueAudioManagerLanguagePauses(mixed)).toBe(
+    "ဒီနေ့, Present Simple, ကို လေ့လာမယ်။ She reads every morning. နောက်ဝါကျကို ကြည့်ပါ။",
+  );
+  const marked = "ဒီနေ့၊ English စာရေးနည်း\nRead this.\nEnglishစာ";
+  expect(cueAudioManagerLanguagePauses(marked)).toBe(
+    "ဒီနေ့၊ English, စာရေးနည်း\nRead this.\nEnglishစာ",
+  );
+  expect(cueAudioManagerLanguagePauses("Only English words.")).toBe("Only English words.");
+  expect(cueAudioManagerLanguagePauses("မြန်မာစာ သီးသန့်ပါ။")).toBe("မြန်မာစာ သီးသန့်ပါ။");
 });

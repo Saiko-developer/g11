@@ -10,7 +10,7 @@ import {
   VoxCloudLengthError,
 } from "./vox-cloud-api.server";
 import { decodeVoxAudio, encodeVoxAudio } from "./vox-cloud-audio.server";
-import { balanceAudioManagerVoice } from "./audio-manager-voice.server";
+import { balanceAudioManagerVoice, cueAudioManagerLanguagePauses } from "./audio-manager-voice.server";
 import {
   readVoxReference,
   voxCloudDailyRequestLimit,
@@ -164,6 +164,7 @@ export async function workOneVoxCloudJob(clips?: string[]) {
           }
           stage = "submitting a script part to Hugging Face";
           if (dailyLimit === undefined) dailyLimit = await voxCloudDailyRequestLimit();
+          const spokenText = cueAudioManagerLanguagePauses(part.text);
           let rejectedForLength = false;
           for (let attempt = 0; ; attempt++) {
             if (
@@ -180,7 +181,7 @@ export async function workOneVoxCloudJob(clips?: string[]) {
             if (attempt) await monitor("vox_cloud_retry");
             try {
               bytes = await generateVoxCloudAudio(
-                part.text,
+                spokenText,
                 profile.instruction,
                 reference,
                 AbortSignal.any([deadline, AbortSignal.timeout(110000)]),

@@ -3,6 +3,15 @@ import { pitchPreservingSpeed, voxPaceFactors, voxVoicedSeconds } from "./vox-cl
 const burmeseLetters = new Intl.Segmenter("my", { granularity: "grapheme" });
 const englishWords = /[\p{Script=Latin}0-9]+(?:['’][\p{Script=Latin}]+)*/gu;
 
+// A comma cues a short pause within one provider request. Existing punctuation
+// and line breaks already mark a boundary, and joined words stay together.
+export function cueAudioManagerLanguagePauses(text: string) {
+  return text.replace(
+    /(?<=[က-ဪါ-ှဿ])[\t ]+(?=\p{Script=Latin})|(?<=\p{Script=Latin})[\t ]+(?=[က-ဪါ-ှဿ])/gu,
+    ", ",
+  );
+}
+
 function paceForScript(text: string, activeSeconds: number) {
   let burmese = 0;
   for (const { segment } of burmeseLetters.segment(text)) {
