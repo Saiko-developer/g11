@@ -1,3 +1,5 @@
+import { Grade12ReadingTiming } from "./Grade12ReadingTiming";
+import type { ReadingTiming } from "@/lib/classroom/reading-cues";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { boardSupportSchema, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
@@ -11,6 +13,7 @@ type Clip = {
   support: Grade12BoardSupport | null;
   audioApproved: boolean;
   registered: boolean;
+  readingTiming?: ReadingTiming;
 };
 
 type SupportDraft = {
@@ -42,7 +45,8 @@ export function Grade12SupportReview({
   const [manualRequests, setManualRequests] = useState<string[]>([]);
   const [refresh, setRefresh] = useState(0);
   const url = `/api/teaching-script?mode=board-support&unit=${unit}&skill=${skill}`;
-  const pending = [...(requestedClips ?? []), ...manualRequests];
+  const manualTiming = unit === 1 && skill === "reading";
+  const pending = manualTiming ? [] : [...(requestedClips ?? []), ...manualRequests];
   const nextClip = pending[0];
   const cacheKey = draftOwner ? `teaching-whiteboard-draft:${draftOwner}:${unit}:${skill}` : null;
   const [activeClip, setActiveClip] = useState<string | null>(null);
@@ -74,7 +78,7 @@ export function Grade12SupportReview({
   }, [cacheKey, clips, drafts]);
 
   useEffect(() => {
-    if (!activeClip) return;
+    if (!activeClip || manualTiming) return;
     const id = activeClip;
     const controller = new AbortController();
     setDraftErrors((current) => ({ ...current, [id]: "" }));
@@ -113,7 +117,7 @@ export function Grade12SupportReview({
         setActiveClip(null);
       });
     return () => controller.abort();
-  }, [activeClip, onRequestFinished, url]);
+  }, [activeClip, manualTiming, onRequestFinished, url]);
 
   useEffect(() => {
     if (!open) return;
@@ -140,8 +144,9 @@ export function Grade12SupportReview({
       {open && (
         <>
           <p className="text-sm text-muted-foreground">
-            Review notes against the saved narration. Once every clip has reviewed notes and
-            approved audio for the same script, the section can open to students.
+            {manualTiming
+              ? "Play the approved MP3 and mark when each narration anchor begins. Save a draft to continue later. Approved timings take effect when the section meets the existing publishing requirements."
+              : "Review notes against the saved narration. Once every clip has reviewed notes and approved audio for the same script, the section can open to students."}
           </p>
           <Button
             variant="outline"
@@ -155,7 +160,19 @@ export function Grade12SupportReview({
           {error && <p role="alert">{error}</p>}
           {clips?.length === 0 && <p>Add your narration in Teaching Setup first.</p>}
           {clips?.map((clip) => {
-            const candidate = drafts[clip.id];
+            if (manualTiming && clip.readingTiming)
+              return (
+                <Grade12ReadingTiming
+                  key={`${clip.id}:${clip.readingTiming.versionId}:${clip.readingTiming.cueVersion}:${revision}`}
+                  timing={clip.readingTiming}
+                  id={clip.id}
+                  narrationHash={clip.narrationHash}
+                  order={clip.order}
+                  text={clip.text}
+                  url={url}
+                />
+              );
+            const candidate = manualTiming ? undefined : drafts[clip.id];
             const draft =
               candidate?.narrationHash === clip.narrationHash && !candidate.approved
                 ? candidate
@@ -164,6 +181,7 @@ export function Grade12SupportReview({
               <ReviewClip
                 key={`${clip.id}:${clip.narrationHash}:${revision}:${candidate?.revision ?? 0}`}
                 clip={clip}
+                allowGenerate={!manualTiming}
                 url={url}
                 skill={skill}
                 draft={draft?.support}
@@ -193,6 +211,7 @@ export function Grade12SupportReview({
 
 function ReviewClip({
   clip,
+  allowGenerate,
   url,
   skill,
   draft,
@@ -202,6 +221,7 @@ function ReviewClip({
   onApproved,
 }: {
   clip: Clip;
+  allowGenerate: boolean;
   url: string;
   skill: Grade12Skill;
   draft?: Grade12BoardSupport;
@@ -276,18 +296,26 @@ function ReviewClip({
       </p>
       {draft && <p className="text-sm text-muted-foreground">Gemini draft ready for review.</p>}
       {draftError && <p role="alert">{draftError}</p>}
-      <Button
-        type="button"
-        variant="outline"
-        disabled={!clip.registered || busy || preparing}
-        onClick={onGenerate}
-      >
-        {preparing
-          ? "Preparing whiteboard draft…"
-          : draft || draftError
-            ? "Regenerate whiteboard draft"
-            : "Generate whiteboard draft"}
-      </Button>
+      {!allowGenerate && (
+        <p className="text-sm text-muted-foreground">
+          Timed cues are available for the matching approved recordings in the Unit 1 archive. You
+          can still review static support for this clip.
+        </p>
+      )}
+      {allowGenerate && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!clip.registered || busy || preparing}
+          onClick={onGenerate}
+        >
+          {preparing
+            ? "Preparing whiteboard draft…"
+            : draft || draftError
+              ? "Regenerate whiteboard draft"
+              : "Generate whiteboard draft"}
+        </Button>
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
         {(
           [

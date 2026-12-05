@@ -15,7 +15,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("advances the shared whiteboard on audio end and hides an unfinished section", async () => {
+it.each([1, 12])("updates the approved board during Unit %i playback and hides an unfinished section", async (unit) => {
   const support = [
     {
       title: "First topic",
@@ -37,8 +37,10 @@ it("advances the shared whiteboard on audio end and hides an unfinished section"
     text: `Oral narration ${index}`,
     support: cue,
   }));
-  const lesson = buildGrade12BoardLesson(12, "reading", "Reading", "a".repeat(64), entries);
+  const lesson = buildGrade12BoardLesson(unit, "reading", "Reading", "a".repeat(64), entries);
   const audio: FakeAudio[] = [];
+  let startSecondClip!: () => void;
+  const secondClipPlaying = new Promise<void>((resolve) => { startSecondClip = resolve; });
   class FakeAudio {
     onended: (() => void) | null = null;
     src = "";
@@ -47,6 +49,7 @@ it("advances the shared whiteboard on audio end and hides an unfinished section"
     play = vi.fn().mockResolvedValue(undefined);
     pause = vi.fn();
     constructor() {
+      if (unit === 1 && audio.length === 1) this.play.mockReturnValue(secondClipPlaying);
       audio.push(this);
     }
   }
@@ -77,7 +80,7 @@ it("advances the shared whiteboard on audio end and hides an unfinished section"
       narration: entries.map((entry) => entry.text),
     });
   });
-  const { container } = render(<TeacherClipClassroom unit={12} autoStart />);
+  const { container } = render(<TeacherClipClassroom unit={unit} autoStart />);
   expect(await screen.findByText("First brief note")).toBeVisible();
   expect(screen.queryByText("Second brief note")).toBeNull();
   expect(container.querySelector('p[lang="en"]')).toHaveTextContent("This is the first sentence.");
@@ -85,6 +88,17 @@ it("advances the shared whiteboard on audio end and hides an unfinished section"
   expect(screen.getByRole("heading", { name: "အဓိကအချက်" })).toBeVisible();
   await waitFor(() => expect(audio[0]?.play).toHaveBeenCalled());
   act(() => audio[0].onended?.());
+  await waitFor(() => expect(audio[1]?.play).toHaveBeenCalled());
+  if (unit === 1) {
+    expect(screen.getByText("First brief note")).toBeVisible();
+    expect(screen.queryByText("Second brief note")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(screen.getByText("First brief note")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "သင်ကြားမှု ဆက်မယ်" }));
+    expect(audio[1].play).toHaveBeenCalledTimes(2);
+    await act(async () => startSecondClip());
+    expect(audio[1].pause).toHaveBeenCalledTimes(1);
+  }
   expect(await screen.findByText("Second brief note")).toBeVisible();
   expect(container.querySelector('p[lang="en"]')).toHaveTextContent("This is the second sentence.");
   expect(container.querySelector('p[lang="en"] mark')).toHaveTextContent("the second");
@@ -104,4 +118,63 @@ it("advances the shared whiteboard on audio end and hides an unfinished section"
     await screen.findByText(/ဘုတ်မှတ်စုနဲ့ သင်ကြားအသံကို ဆရာ စစ်ဆေးပြင်ဆင်နေဆဲ/),
   ).toBeVisible();
   expect(screen.queryByLabelText("Classroom whiteboard")).toBeNull();
+});
+
+it("keeps two sentences together until the playhead crosses the teacher's cue", async () => {
+  const { default: sheets } = await import("@/data/classroom/grade12-unit1-reading-board-notes.json");
+  const [first, second] = sheets;
+  const lesson = buildGrade12BoardLesson(1, "reading", "Good Manners", "b".repeat(64),
+    [first, second].map((sheet, index) => ({
+      id: String(index), text: "Fixture narration",
+      support: { title: sheet.cues[0].title, notes: ["Reviewed fallback"], focus: [], formulas: [] },
+    })));
+  lesson.readingBoards = Object.fromEntries([first, second].map((sheet, index) => [
+    index, sheet.cues.map((cue, order) => ({ ...cue, startSeconds: order * 4 })),
+  ]));
+  const players: FixtureAudio[] = [];
+  class FixtureAudio {
+    currentTime = 0;
+    ended = false;
+    onended?: () => void;
+    ontimeupdate?: () => void;
+    onseeked?: () => void;
+    play = vi.fn(async () => {});
+    pause = vi.fn();
+    constructor() { players.push(this); }
+  }
+  vi.stubGlobal("Audio", FixtureAudio);
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = () => "blob:fixture";
+    static revokeObjectURL = () => {};
+  });
+  const saves: { completed: number[] }[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (!init?.body) return Response.json({ lesson, published: true, progress: emptyProgress() });
+    const body = JSON.parse(String(init.body));
+    if (body.action === "audio") return new Response("fixture");
+    if (body.action === "save") saves.push(body);
+    return Response.json({ ok: true, revision: saves.length });
+  });
+  render(<TeacherClipClassroom unit={1} autoStart />);
+  await waitFor(() => expect(players[0]?.play).toHaveBeenCalled());
+  act(() => { players[0].currentTime = 8.5; players[0].ontimeupdate?.(); });
+  const board = screen.getByLabelText("Classroom whiteboard");
+  expect(board).toHaveTextContent("behaves in society");
+  expect(saves).toHaveLength(0);
+  act(() => { players[0].ended = true; players[0].onended?.(); });
+  await waitFor(() => expect(players[1]?.play).toHaveBeenCalled());
+  expect(board).toHaveTextContent("behaves in society");
+  act(() => { players[1].currentTime = 3.999; players[1].ontimeupdate?.(); });
+  expect(board).toHaveTextContent("behaves in society");
+  act(() => { players[1].currentTime = 4; players[1].ontimeupdate?.(); });
+  expect(board).toHaveTextContent("Thus, manners can be good or bad");
+  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  act(() => { players[1].currentTime = 1; players[1].onseeked?.(); });
+  expect(board).toHaveTextContent("behaves in society");
+  fireEvent.click(screen.getByRole("button", { name: "သင်ကြားမှု ဆက်မယ်" }));
+  await waitFor(() => expect(players[1].play).toHaveBeenCalledTimes(2));
+  fireEvent.click(screen.getByRole("button", { name: "Repeat" }));
+  await waitFor(() => expect(players[2]?.play).toHaveBeenCalled());
+  expect(board).toHaveTextContent("behaves in society");
+  expect(saves.every(({ completed }) => completed.join() === "0")).toBe(true);
 });

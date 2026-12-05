@@ -1,3 +1,4 @@
+import type { TimedReadingCue } from "./reading-cues";
 import { grade12SpokenText } from "./grade12-narration";
 export const CLASSROOM_STEPS = ["english", "translation", "explanation", "reasoning"] as const;
 export type ClassroomStep = (typeof CLASSROOM_STEPS)[number];
@@ -26,6 +27,7 @@ export type ReadingLesson = {
   teachingMethod?: "rule-first" | "point-first";
   segments: ReadingSegment[];
   splitAudio?: { originalVersion: string; parts: Record<number, string[]> };
+  readingBoards?: Record<number, TimedReadingCue[]>;
   existingAudio?: { segmentIndex: number; lessonId: string; index: number; text: string }[];
   questions: { id: string; question: string; answer: string }[];
 };

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
+import { boardSupportSchema } from "./grade12-board";
 import { grade12PublishedBoard, grade12SupportReview } from "./grade12-board.server";
 
 const mock = vi.hoisted(() => ({
@@ -8,6 +9,11 @@ const mock = vi.hoisted(() => ({
   admin: vi.fn(),
   write: vi.fn(),
   generate: vi.fn(),
+  syntheticMp3: Uint8Array.from(
+    { length: 417 * 160 },
+    (_, offset) => [0xff, 0xfb, 0x90, 0x00][offset % 417] ?? 0,
+  ),
+  stored: vi.fn(),
 }));
 vi.mock("./teaching-script-generation.server", () => ({
   generateGrade12BoardSupport: mock.generate,
@@ -34,12 +40,46 @@ vi.mock("@/lib/permanent-audio/store.server", () => ({
       return query;
     },
   }),
-  stored: vi.fn(),
+  stored: mock.stored,
 }));
 
 const id = "teaching-extra-test";
 const script = "Exact saved oral text.";
 const narrationHash = createHash("sha256").update(script).digest("hex");
+const readingVersion = "d942f10f-b6fa-4d36-a712-d0e8360332ea";
+vi.mock("@/data/classroom/grade12-unit1-reading-board-notes.json", async () => {
+  const { createHash } = await import("node:crypto");
+  return {
+    default: [
+      {
+        versionId: "d942f10f-b6fa-4d36-a712-d0e8360332ea",
+        narrationHash: createHash("sha256").update("Exact saved oral text.").digest("hex"),
+        archiveOrder: 2,
+        audioSha256: createHash("sha256").update(mock.syntheticMp3).digest("hex"),
+        cues: [
+          {
+            id: "first",
+            stage: "explanation",
+            title: "Two sentences",
+            sentenceIds: ["p1s1", "p1s2"],
+            notes: ["Combined explanation"],
+            focus: [],
+            formulas: [],
+          },
+          {
+            id: "third",
+            stage: "english",
+            title: "Third sentence",
+            sentenceIds: ["p1s3"],
+            notes: [],
+            focus: [],
+            formulas: [],
+          },
+        ],
+      },
+    ],
+  };
+});
 const support = { title: "Teaching cue", notes: ["Short support"], focus: [], formulas: [] };
 const row = {
   id,
@@ -147,4 +187,88 @@ it("generates an unapproved whiteboard draft from the current saved clip only", 
   });
   expect(mock.generate).toHaveBeenCalledExactlyOnceWith(saved, "speaking", req.signal, 12);
   expect(mock.write).not.toHaveBeenCalled();
+});
+
+it("keeps timing drafts private and reloads approved timings only for the matching recording", async () => {
+  const mp3 = mock.syntheticMp3;
+  const approved = {
+    ...row.approved,
+    id: readingVersion,
+    duration: 4,
+    bytes: mp3.byteLength,
+  };
+  const readingRow = {
+    ...row,
+    unit: 1,
+    section: "reading",
+    lesson_id: "g12-u1-reading",
+    approved_version: readingVersion,
+    approved,
+  };
+  mock.catalog.mockReturnValue({ data: [readingRow] });
+  mock.stored.mockResolvedValue(mp3);
+  const rows = [{ clip_id: id, narration_hash: narrationHash, support }];
+  mock.support.mockImplementation(() => ({ data: rows }));
+  mock.write.mockImplementation(async (records: typeof rows) => {
+    for (const record of records) {
+      const index = rows.findIndex((item) => item.narration_hash === record.narration_hash);
+      if (index < 0) rows.push(record);
+      else rows[index] = record;
+    }
+    return { error: null };
+  });
+  const url = "https://test.invalid/api/teaching-script?mode=board-support&unit=1&skill=reading";
+  const get = async () =>
+    (await (await grade12SupportReview(new Request(url), "teacher")).json()).clips[0];
+  const entry = await get();
+  const submit = (action: string, fields: object) =>
+    grade12SupportReview(
+      new Request(url, {
+        method: "POST",
+        body: JSON.stringify({
+          action,
+          clip: id,
+          narrationHash,
+          versionId: readingVersion,
+          cueVersion: entry.readingTiming.cueVersion,
+          ...fields,
+        }),
+      }),
+      "teacher",
+    );
+  const before = await grade12PublishedBoard(1, "reading");
+  expect(before?.lesson.readingBoards).toBeUndefined();
+  expect((await submit("generate", {})).status).toBe(409);
+  expect(mock.generate).not.toHaveBeenCalled();
+  expect((await submit("save-timing", { times: [0, null] })).status).toBe(200);
+  expect((await get()).readingTiming.draft).toEqual([0, null]);
+  expect(rows.every((item) => boardSupportSchema.safeParse(item.support).success)).toBe(true);
+  expect((await grade12PublishedBoard(1, "reading"))?.lesson.readingBoards).toBeUndefined();
+  for (const times of [[0, null], [0, -1], [0, 0], [0, 4], [0]]) {
+    expect((await submit("approve-timing", { times })).status).toBe(400);
+  }
+  expect(
+    (await submit("approve-timing", { times: [0, 1.123], cueVersion: "b".repeat(64) })).status,
+  ).toBe(409);
+  const changed = mp3.slice();
+  changed[10] = 0x12;
+  mock.stored.mockResolvedValueOnce(changed);
+  expect((await submit("approve-timing", { times: [0, 1.123] })).status).toBe(409);
+  expect((await submit("approve-timing", { times: [0, 1.123] })).status).toBe(200);
+  expect((await submit("save-timing", { times: [0, null] })).status).toBe(200);
+  expect((await get()).readingTiming.draft).toEqual([0, null]);
+  const after = await grade12PublishedBoard(1, "reading");
+  expect(after?.lesson.version).toBe(before?.lesson.version);
+  expect(after?.lesson.existingAudio).toEqual(before?.lesson.existingAudio);
+  expect(after?.lesson.readingBoards?.[0].map((cue) => cue.startSeconds)).toEqual([0, 1.123]);
+  mock.catalog.mockReturnValue({
+    data: [
+      {
+        ...readingRow,
+        approved_version: "replacement",
+        approved: { ...approved, id: "replacement" },
+      },
+    ],
+  });
+  expect((await grade12PublishedBoard(1, "reading"))?.lesson.readingBoards).toBeUndefined();
 });

@@ -1,4 +1,4 @@
-import { classroomBoardVersion, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
+import { classroomBoardVersion, grade12BoardId, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isClassroomCancellation, CLASSROOM_PAUSED_NOTICE } from "@/lib/classroom/cancellation";
 import { createClassAudioBuffer } from "./class-audio-buffer";
@@ -77,6 +77,9 @@ export function useClassroom(
   const endCursor = range?.end ?? lessonClipCount(lesson);
   const [progress, setProgress] = useState(() => ({ ...emptyProgress(), cursor: startCursor }));
   const current = useRef(progress);
+  const waitForBoardAudio = lesson.id === grade12BoardId(1, "reading");
+  const [boardClock, setBoardClock] = useState<{ cursor: number; seconds: number } | null>(null);
+  const [heldBoardCursor, setHeldBoardCursor] = useState<number | null>(null);
   const revision = useRef(0);
   const [playing, setPlaying] = useState(false);
   const [passCompleted, setPassCompleted] = useState(false);
@@ -190,6 +193,7 @@ export function useClassroom(
   }, []);
   useEffect(() => {
     active.current = true;
+    setHeldBoardCursor(null);
     loadingRef.current = false;
     setLoading(false);
     setPreparing(false);
@@ -300,11 +304,15 @@ export function useClassroom(
       const p = current.current;
       const completed = [...new Set([...p.completed, cursor])].sort((a, b) => a - b);
       const next = { ...p, completed, cursor: Math.min(maxCursor, cursor + 1), offset: 0 };
+      if (waitForBoardAudio && !manualRef.current && next.cursor !== cursor) {
+        // Progress advances at audio end. The board follows the next recording when it plays.
+        setHeldBoardCursor((held) => held ?? cursor);
+      }
       update(next);
       persist(next);
       return next;
     },
-    [maxCursor, update, persist],
+    [maxCursor, update, persist, waitForBoardAudio],
   );
   const playAt = useCallback(
     async (cursor: number, offset: number) => {
@@ -360,9 +368,15 @@ export function useClassroom(
           if (Number.isFinite(a.duration))
             a.currentTime = Math.min(offset, Math.max(0, a.duration - 0.05));
         };
-        a.ontimeupdate = () => {
-          if (audio.current === a) current.current = { ...current.current, offset: a.currentTime };
+        let started = false;
+        const syncClock = () => {
+          if (audio.current !== a) return;
+          current.current = { ...current.current, offset: a.currentTime };
+          if (started && lesson.readingBoards?.[cursor]) setBoardClock({ cursor, seconds: a.currentTime });
         };
+        a.ontimeupdate = syncClock;
+        if (lesson.readingBoards?.[cursor]) a.onseeked = syncClock;
+        if (lesson.readingBoards?.[cursor]) a.onplaying = () => { started = true; };
         a.onended = () => {
           if (token !== generation.current) return;
           if (teacherDialogueRef.current && endsCard(cursor)) {
@@ -383,8 +397,14 @@ export function useClassroom(
           }
         };
         await a.play();
-        if (token === generation.current) setPlaying(true);
-        else a.pause();
+        if (token === generation.current) {
+          started = true;
+          if (lesson.readingBoards?.[cursor]) setBoardClock({ cursor, seconds: a.currentTime });
+          setHeldBoardCursor(null);
+          setPlaying(true);
+        } else if (!waitForBoardAudio || a !== audio.current) {
+          a.pause();
+        }
       } catch (err) {
         if (token === generation.current && active.current && !abort.signal.aborted) {
           setPlaying(false);
@@ -421,6 +441,7 @@ export function useClassroom(
       maxCursor,
       releaseAudio,
       complete,
+      waitForBoardAudio,
     ],
   );
   playRef.current = playAt;
@@ -447,7 +468,13 @@ export function useClassroom(
       void audio.current
         .play()
         .then(() => {
-          if (generation.current === token && active.current) setPlaying(true);
+          if (generation.current === token && active.current) {
+            if (lesson.readingBoards?.[cursor] && audio.current) {
+              setBoardClock({ cursor, seconds: audio.current.currentTime });
+            }
+            setHeldBoardCursor(null);
+            setPlaying(true);
+          }
         })
         .catch((err) => {
           if (generation.current !== token || !active.current) return;
@@ -459,6 +486,8 @@ export function useClassroom(
   };
   const move = (delta: number, markRead = false) => {
     setWaitingAt(null);
+    setHeldBoardCursor(null);
+    setBoardClock(null);
     pause();
     releaseAudio();
     if (markRead) complete(current.current.cursor);
@@ -493,6 +522,10 @@ export function useClassroom(
   }, [pause, persist]);
   return {
     progress,
+    boardCursor: heldBoardCursor ?? progress.cursor,
+    boardSeconds: boardClock?.cursor === (heldBoardCursor ?? progress.cursor)
+      ? boardClock.seconds
+      : heldBoardCursor === null ? progress.offset : 0,
     waitingAt,
     passCompleted,
     continueTeaching: () => {
@@ -505,6 +538,8 @@ export function useClassroom(
     },
     restart: () => {
       setPassCompleted(false);
+      setHeldBoardCursor(null);
+      setBoardClock(null);
       pause();
       releaseAudio();
       setWaitingAt(null);
@@ -541,6 +576,7 @@ export function useClassroom(
     },
     toggleManual: () => {
       bookmark();
+      setHeldBoardCursor(null);
       setManual((v) => !v);
     },
   };

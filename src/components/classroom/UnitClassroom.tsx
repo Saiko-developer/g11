@@ -1,3 +1,4 @@
+import { activeReadingCue } from "@/lib/classroom/reading-cues";
 import { classroomBoardVersion, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { sampleReply } from "@/data/grade12/unit1-support";
 import { lazy, Suspense } from "react";
@@ -415,8 +416,8 @@ export function UnitTeachingBlock({
   originalRecording?: string;
 }) {
   const engine = useClassroom(lesson, userId, { start, end }, false, true);
-  const { narration } = spokenStepAt(lesson, engine.progress.cursor);
-  const approvedNarration = engine.approvedNarration[engine.progress.cursor];
+  const { narration } = spokenStepAt(lesson, engine.boardCursor);
+  const approvedNarration = engine.approvedNarration[engine.boardCursor];
   const started = useRef(false);
   const done = useRef(false);
   const [question, setQuestion] = useState("");
@@ -481,7 +482,7 @@ export function UnitTeachingBlock({
     try {
       const response = await classroomRequest(
         lesson.grade,
-        { action: "ask", lessonId: lesson.id, cursor: engine.progress.cursor, question, ...classroomBoardVersion(lesson) },
+        { action: "ask", lessonId: lesson.id, cursor: engine.boardCursor, question, ...classroomBoardVersion(lesson) },
         abort.signal,
       );
       setAnswer((await response.json()).answer);
@@ -505,11 +506,12 @@ export function UnitTeachingBlock({
       {(lesson.grade !== 12 || engine.published) && (
         <ReadingWhiteboard
           lesson={lesson}
-          cursor={engine.progress.cursor}
+          cursor={engine.boardCursor}
           completed={engine.progress.completed.length}
           total={lessonClipCount(lesson)}
           transcript={approvedNarration ?? narration}
-          support={engine.approvedSupport?.[engine.progress.cursor] ?? boardSupport?.[engine.progress.cursor]}
+          readingCue={activeReadingCue(lesson.readingBoards?.[engine.boardCursor], engine.boardSeconds)}
+          support={engine.approvedSupport?.[engine.boardCursor] ?? boardSupport?.[engine.boardCursor]}
         />
       )}
       <div className="flex flex-wrap gap-2">

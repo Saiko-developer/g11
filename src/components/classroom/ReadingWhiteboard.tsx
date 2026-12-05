@@ -1,7 +1,8 @@
 import type { Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { WritingWhiteboard } from "./WritingWhiteboard";
 import { GrammarWhiteboard } from "./GrammarWhiteboard";
-import notes from "@/data/classroom/grade10-unit1-board-notes.json";
+import { readingCueSentences, type ReadingCue } from "@/lib/classroom/reading-cues";
+import grade10Notes from "@/data/classroom/grade10-unit1-board-notes.json";
 import { stepAt, type ReadingLesson } from "@/lib/classroom/types";
 
 function HighlightedSentence({ text, phrases }: { text: string; phrases: string[] }) {
@@ -44,6 +45,7 @@ export function ReadingWhiteboard({
   total,
   transcript,
   support,
+  readingCue,
 }: {
   lesson: ReadingLesson;
   cursor: number;
@@ -51,6 +53,7 @@ export function ReadingWhiteboard({
   total: number;
   transcript: string;
   support?: Grade12BoardSupport;
+  readingCue?: ReadingCue;
 }) {
   if (lesson.section === "writing" && lesson.teachingMethod === "point-first")
     return (
@@ -76,15 +79,21 @@ export function ReadingWhiteboard({
     );
   const { segment } = stepAt(lesson, cursor);
   const stage = support ? 2 : cursor % 4;
-  const entry = notes.find((item) => item.id === segment.id);
-  const cue = support ?? (
-    (stage === 2 ? entry?.meaning : stage === 3 ? entry?.grammar : undefined) ??
-    ((stage === 2 || stage === 3 || !!lesson.teachingMethod) && lesson.section && segment.notes
-      ? { focus: segment.focus ?? [], notes: segment.notes, example: "", incorrect: undefined }
-      : undefined));
+  const entry = grade10Notes.find((item) => item.id === segment.id);
+  const cue = readingCue
+    ? readingCue.notes.length
+      ? readingCue
+      : undefined
+    : (support ??
+      (stage === 2 ? entry?.meaning : stage === 3 ? entry?.grammar : undefined) ??
+      ((stage === 2 || stage === 3 || !!lesson.teachingMethod) && lesson.section && segment.notes
+        ? { focus: segment.focus ?? [], notes: segment.notes, example: "", incorrect: undefined }
+        : undefined));
+  const group = readingCue ? readingCueSentences(readingCue) : [];
   const sentence = !lesson.section ? support?.example : undefined;
-  const remainingFocus = support?.focus.filter((phrase) =>
-    !(sentence ?? segment.english).includes(phrase) && !support.example?.includes(phrase),
+  const remainingFocus = support?.focus.filter(
+    (phrase) =>
+      !(sentence ?? segment.english).includes(phrase) && !support.example?.includes(phrase),
   );
   return (
     <article
@@ -93,25 +102,62 @@ export function ReadingWhiteboard({
     >
       <div className="mb-5 flex items-center justify-between gap-3 border-b border-emerald-700/50 pb-3 text-xs text-emerald-200">
         <span>
-          ဒီနေ့မှတ်စု · {lesson.section ? "Teaching point" : "Sentence"}{" "}
-          {support ? cursor + 1 : Math.floor(cursor / 4) + 1}
+          ဒီနေ့မှတ်စု ·{" "}
+          {readingCue ? (
+            readingCue.title
+          ) : (
+            <>
+              {lesson.section ? "Teaching point" : "Sentence"}{" "}
+              {support ? cursor + 1 : Math.floor(cursor / 4) + 1}
+            </>
+          )}
           {sentence && support?.title !== sentence && ` · ${support?.title}`}
         </span>
         <span>
           {completed} / {total}
         </span>
       </div>
-      <p lang="en" className="text-xl font-semibold leading-loose md:text-2xl">
-        <HighlightedSentence text={sentence ?? segment.english} phrases={cue?.focus ?? segment.focus ?? []} />
-      </p>
-      {!support && stage === 1 && !lesson.teachingMethod && (
-        <p
-          aria-label="Burmese translation"
-          lang="my"
-          className="mt-5 text-base leading-loose text-emerald-100"
-        >
-          {segment.translation}
-        </p>
+      {readingCue ? (
+        <div key={readingCue.id} className="space-y-3" aria-live="polite">
+          {group.length ? (
+            group.map((item) => (
+              <div key={item.id}>
+                <p lang="en" className="text-xl font-semibold leading-loose md:text-2xl">
+                  <HighlightedSentence text={item.english} phrases={readingCue.focus} />
+                </p>
+                {readingCue.stage === "translation" && (
+                  <p
+                    aria-label="Burmese translation"
+                    lang="my"
+                    className="mt-5 text-base leading-loose text-emerald-100"
+                  >
+                    {item.translation}
+                  </p>
+                )}
+              </div>
+            ))
+          ) : (
+            <p className="text-xl font-semibold leading-loose md:text-2xl">{readingCue.title}</p>
+          )}
+        </div>
+      ) : (
+        <>
+          <p lang="en" className="text-xl font-semibold leading-loose md:text-2xl">
+            <HighlightedSentence
+              text={sentence ?? segment.english}
+              phrases={cue?.focus ?? segment.focus ?? []}
+            />
+          </p>
+          {!support && stage === 1 && !lesson.teachingMethod && (
+            <p
+              aria-label="Burmese translation"
+              lang="my"
+              className="mt-5 text-base leading-loose text-emerald-100"
+            >
+              {segment.translation}
+            </p>
+          )}
+        </>
       )}
       {cue && (
         <section
@@ -120,30 +166,46 @@ export function ReadingWhiteboard({
           className="mt-6 space-y-4 rounded-xl border-l-4 border-amber-300 bg-emerald-900/60 p-4"
         >
           <h2 className="text-sm font-semibold text-amber-200">
-            {lesson.teachingMethod === "point-first"
-              ? "စဉ်းစားပြီး ရေးမယ်"
-              : stage === 2
-                ? "အဓိကအချက်"
-                : "Grammar · မှတ်ထားမယ်"}
+            {readingCue
+              ? readingCue.formulas.length
+                ? "Grammar · မှတ်ထားမယ်"
+                : "အဓိကအချက်"
+              : lesson.teachingMethod === "point-first"
+                ? "စဉ်းစားပြီး ရေးမယ်"
+                : stage === 2
+                  ? "အဓိကအချက်"
+                  : "Grammar · မှတ်ထားမယ်"}
           </h2>
-          {remainingFocus?.length ? <ul className="flex flex-wrap gap-2" aria-label="Highlighted phrases">
-            {remainingFocus.map(phrase => <li key={phrase}>
-              <mark className="rounded bg-amber-200 px-1 text-emerald-950">{phrase}</mark>
-            </li>)}
-          </ul> : null}
+          {!readingCue && remainingFocus?.length ? (
+            <ul className="flex flex-wrap gap-2" aria-label="Highlighted phrases">
+              {remainingFocus.map((phrase) => (
+                <li key={phrase}>
+                  <mark className="rounded bg-amber-200 px-1 text-emerald-950">{phrase}</mark>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <ul className="list-disc space-y-2 pl-5 text-base leading-loose">
             {cue.notes.map((note) => (
               <li key={note}>{note}</li>
             ))}
           </ul>
-          {support?.formulas.map(formula => <p key={formula} className="font-mono text-emerald-100">{formula}</p>)}
+          {(readingCue?.formulas ?? support?.formulas)?.map((formula) => (
+            <p key={formula} className="font-mono text-emerald-100">
+              {formula}
+            </p>
+          ))}
           {cue.example && (!sentence || cue.incorrect) && (
             <div className="space-y-2 border-t border-emerald-700/60 pt-3 text-sm leading-loose">
               <p>
                 <span className="mr-2 font-semibold text-emerald-200">
                   {cue.incorrect ? "မှန်" : "ဥပမာ"}
                 </span>
-                {support ? <HighlightedSentence text={cue.example} phrases={cue.focus} /> : cue.example}
+                {support ? (
+                  <HighlightedSentence text={cue.example} phrases={cue.focus} />
+                ) : (
+                  cue.example
+                )}
               </p>
               {cue.incorrect && (
                 <p>
@@ -153,7 +215,9 @@ export function ReadingWhiteboard({
               )}
             </div>
           )}
-          {support?.check && <p className="border-t border-emerald-700/60 pt-3 text-emerald-200">{support.check}</p>}
+          {!readingCue && support?.check && (
+            <p className="border-t border-emerald-700/60 pt-3 text-emerald-200">{support.check}</p>
+          )}
         </section>
       )}
       <details className="mt-6 border-t border-emerald-700/50 pt-4 text-sm text-emerald-200">

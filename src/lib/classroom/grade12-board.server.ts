@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { grade12Skills, grade12Units, type Grade12Skill } from "@/data/grade12/syllabus";
+import readingSheets from "@/data/classroom/grade12-unit1-reading-board-notes.json";
+import { readingCueSentences, validReadingTimes, type ReadingTiming } from "./reading-cues";
 import authored from "@/data/classroom/grade12-board-notes.json";
 import { orderedClips } from "./grade12-review.server";
 import type { ReadingLesson } from "./types";
@@ -23,12 +25,50 @@ type Approved = Pick<
   | "storage_path"
   | "audio_deleted_at"
   | "bytes"
+  | "duration"
 >;
 type CatalogRow = AudioCatalogRow & {
   approved: Approved | Approved[] | null;
   latest: { script_text: string | null }[];
 };
 const digest = (input: string) => createHash("sha256").update(input).digest("hex");
+const sheetsByVersion = new Map(
+  readingSheets.map((sheet) => [
+    sheet.versionId,
+    {
+      ...sheet,
+      cueVersion: digest(
+        JSON.stringify([
+          sheet.audioSha256,
+          sheet.cues,
+          sheet.cues.map((cue) =>
+            readingCueSentences(cue).map(({ english, translation }) => [english, translation]),
+          ),
+        ]),
+      ),
+    },
+  ]),
+);
+const timingHash = (
+  clipId: string,
+  narrationHash: string,
+  timing: ReadingTiming,
+  approved: boolean,
+) =>
+  digest(
+    JSON.stringify([
+      "g12-u1-reading-timing",
+      approved,
+      clipId,
+      timing.versionId,
+      narrationHash,
+      timing.cueVersion,
+    ]),
+  );
+const timingRecord = z.object({
+  kind: z.literal("reading-timing"),
+  times: z.array(z.number().finite().nullable()),
+});
 const headers = { "Cache-Control": "private, no-store" };
 const bundled: Record<string, unknown> = authored;
 
@@ -61,7 +101,7 @@ export async function grade12BoardSection(unit: number, skill: Grade12Skill, rev
   const query = audioDb()
     .from("lesson_mp3_catalog")
     .select(
-      "id,grade,unit,section,lesson_id,segment_id,segment_order,script_hash,script_version,authored_script,script_draft,approved_version,removed_from_lesson,created_at,approved:lesson_mp3_versions!lesson_mp3_approved_fk(id,clip_id,script_hash,script_text,status,storage_path,audio_deleted_at,bytes),latest:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(script_text)",
+      "id,grade,unit,section,lesson_id,segment_id,segment_order,script_hash,script_version,authored_script,script_draft,approved_version,removed_from_lesson,created_at,approved:lesson_mp3_versions!lesson_mp3_approved_fk(id,clip_id,script_hash,script_text,status,storage_path,audio_deleted_at,bytes,duration),latest:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(script_text)",
     )
     .eq("grade", 12)
     .eq("unit", unit)
@@ -132,12 +172,14 @@ export async function grade12BoardSection(unit: number, skill: Grade12Skill, rev
       throw Error("Could not read the reviewed classroom support.");
     if (!review) return [];
   }
-  const notes = new Map(
-    (reviewed ?? []).map((row) => [
-      grade12BoardSupportKey(row.clip_id, row.narration_hash),
-      boardSupportSchema.parse(row.support),
-    ]),
-  );
+  const notes = new Map<string, z.infer<typeof boardSupportSchema>>();
+  const marks = new Map<string, (number | null)[]>();
+  for (const row of reviewed ?? []) {
+    const key = grade12BoardSupportKey(row.clip_id, row.narration_hash);
+    const timing = timingRecord.safeParse(row.support);
+    if (timing.success) marks.set(key, timing.data.times);
+    else notes.set(key, boardSupportSchema.parse(row.support));
+  }
   return ordered.map(([id], index) => {
     const row = rows.get(id);
     const base = clipById.get(id)!;
@@ -165,12 +207,53 @@ export async function grade12BoardSection(unit: number, skill: Grade12Skill, rev
     const text = version && !review ? (version.script_text ?? base.text) : saved;
     const narrationHash = digest(text);
     const key = grade12BoardSupportKey(id, narrationHash);
-    const support = notes.get(key) ?? bundledSupport(base, narrationHash);
+    const sheet =
+      unit === 1 && skill === "reading" && version ? sheetsByVersion.get(version.id) : undefined;
+    let readingTiming: ReadingTiming | undefined;
+    if (
+      sheet &&
+      version?.duration &&
+      version.script_text === text &&
+      sheet.narrationHash === narrationHash
+    ) {
+      const timing: ReadingTiming = {
+        versionId: version.id,
+        cueVersion: sheet.cueVersion,
+        duration: version.duration,
+        cues: sheet.cues,
+        draft: null,
+        approved: null,
+      };
+      const savedTimes = (approved: boolean) => {
+        const times = marks.get(
+          grade12BoardSupportKey(id, timingHash(id, narrationHash, timing, approved)),
+        );
+        return times && validReadingTimes(times, timing.cues.length, timing.duration, approved)
+          ? times
+          : null;
+      };
+      timing.approved = savedTimes(true);
+      if (review) timing.draft = savedTimes(false);
+      readingTiming = timing;
+    }
+    const initial = readingTiming?.approved && readingTiming.cues[0];
+    const support =
+      notes.get(key) ??
+      bundledSupport(base, narrationHash) ??
+      (initial
+        ? boardSupportSchema.parse({
+            title: initial.title,
+            notes: initial.notes.length ? initial.notes : [initial.title],
+            focus: initial.focus,
+            formulas: initial.formulas,
+          })
+        : null);
     return {
       id,
       text,
       narrationHash,
       support,
+      readingTiming,
       version,
       title: base.lessonTitle,
       order: index + 1,
@@ -202,6 +285,17 @@ export async function grade12PublishedBoard(unit: number, skill: Grade12Skill) {
       support: e.support!,
     })),
   );
+  const boards = entries.flatMap(({ readingTiming: timing }, index) =>
+    timing?.approved
+      ? [
+          [
+            index,
+            timing.cues.map((cue, i) => ({ ...cue, startSeconds: timing.approved![i] })),
+          ] as const,
+        ]
+      : [],
+  );
+  if (boards.length) lesson.readingBoards = Object.fromEntries(boards);
   return {
     lesson,
     entries,
@@ -232,6 +326,14 @@ const selection = z.object({
   unit: z.coerce.number().int().min(1).max(12),
   skill: z.enum(grade12Skills),
 });
+const timingUpdate = z.object({
+  action: z.enum(["save-timing", "approve-timing"]),
+  clip: z.string().min(1).max(150),
+  narrationHash: z.string().regex(/^[a-f0-9]{64}$/),
+  versionId: z.string().uuid(),
+  cueVersion: z.string().regex(/^[a-f0-9]{64}$/),
+  times: z.array(z.number().finite().nullable()).max(100),
+});
 const generate = z.object({ action: z.literal("generate"), clip: z.string().min(1).max(150) });
 const update = z.object({
   clip: z.string().min(1).max(150),
@@ -254,8 +356,80 @@ export async function grade12SupportReview(request: Request, userId: string) {
     const raw = await request.text();
     if (raw.length > 16000) return Response.json({ error: "invalid_support" }, { status: 400 });
     const input: unknown = await new Response(raw).json().catch(() => null);
+    const timingRequest = timingUpdate.safeParse(input);
+    if (timingRequest.success) {
+      const { clip, narrationHash, versionId, cueVersion, times, action } = timingRequest.data;
+      const entry = entries.find(
+        (item) => item.id === clip && item.narrationHash === narrationHash,
+      );
+      const timing = entry?.readingTiming;
+      if (
+        !entry?.version?.storage_path ||
+        !timing ||
+        timing.versionId !== versionId ||
+        timing.cueVersion !== cueVersion
+      )
+        return Response.json(
+          { error: "The recording or board changed. Reload saved narration." },
+          { status: 409 },
+        );
+      const approved = action === "approve-timing";
+      let duration = timing.duration;
+      if (approved && validReadingTimes(times, timing.cues.length, duration, true)) {
+        const bytes = await stored(entry.version.storage_path);
+        if (
+          !bytes ||
+          bytes.byteLength !== entry.version.bytes ||
+          createHash("sha256").update(bytes).digest("hex") !==
+            sheetsByVersion.get(versionId)?.audioSha256
+        )
+          return Response.json(
+            { error: "The approved MP3 could not be verified." },
+            { status: 409 },
+          );
+        duration = Math.min(duration, inspectMp3(bytes).duration);
+      }
+      if (
+        !validReadingTimes(times, timing.cues.length, duration, approved) ||
+        new Set(timing.cues.map((cue) => cue.id)).size !== timing.cues.length
+      )
+        return Response.json(
+          {
+            error:
+              "Enter times in narration order within the recording. Complete every cue before approval.",
+          },
+          { status: 400 },
+        );
+      const { error } = await audioDb()
+        .from("grade12_classroom_board_support")
+        .upsert(
+          (approved ? [true, false] : [false]).map((published) => ({
+            clip_id: clip,
+            unit,
+            section: skill,
+            narration_hash: timingHash(clip, narrationHash, timing, published),
+            // Older readers parse every row as board support before checking its key.
+            support: {
+              title: "Reading timing",
+              notes: ["Reading timing record"],
+              kind: "reading-timing",
+              times,
+            },
+            reviewed_by: userId,
+            reviewed_at: new Date().toISOString(),
+          })),
+          { onConflict: "clip_id,narration_hash" },
+        );
+      if (error) throw Error("The timing could not be saved.");
+      return Response.json({ ok: true }, { headers });
+    }
     const draft = generate.safeParse(input);
     if (draft.success) {
+      if (unit === 1 && skill === "reading")
+        return Response.json(
+          { error: "Use the prepared Reading cues in Teacher Setup." },
+          { status: 409 },
+        );
       const entry = entries.find((item) => item.id === draft.data.clip && item.registered);
       if (!entry)
         return Response.json(
