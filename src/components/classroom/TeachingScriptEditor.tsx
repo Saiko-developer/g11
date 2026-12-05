@@ -101,6 +101,7 @@ export function TeachingScriptEditor({
       grade: String(grade),
       unit: String(unit),
       section,
+      ...(lesson?.authoredNarration && { layout: "split" }),
     });
   const maxLength = review ? TEACHING_CLIP_MAX : MAX_TEACHING_SCRIPT_CHARS;
   const locked = busy || generatingDraft || review?.busy;
@@ -134,7 +135,7 @@ export function TeachingScriptEditor({
         if (clip) used.add(clip.id);
         return {
           order,
-          label: reference
+          label: lesson?.authoredNarration ? "Clip " + order : reference
             ? "Existing Grammar Clip " + order
             : stepLabels[step] +
               " · Clip " +
@@ -585,6 +586,7 @@ export function TeachingScriptEditor({
           review?.narration.flatMap((_, i) => (classroom.get(i + 1)?.removed ? [] : [i])) ?? [],
           Boolean(locked || editing || mode || !loaded),
         )}
+        {!lesson?.authoredNarration && <>
         <Button
           type="button"
           variant="outline"
@@ -601,7 +603,8 @@ export function TeachingScriptEditor({
         >
           Remove clips
         </Button>
-        {!mode && clips.some((clip) => clip.removed) && (
+        </>}
+        {!lesson?.authoredNarration && !mode && clips.some((clip) => clip.removed) && (
           <Button
             type="button"
             variant="ghost"

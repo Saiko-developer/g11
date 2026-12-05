@@ -1,3 +1,4 @@
+import { hasPreparedTeachingAudio } from "../classroom/grade12-reading-split";
 import { createHash, randomUUID } from "node:crypto";
 import { findAudioClip, usesTeachingScriptReview } from "./catalog.server";
 import { inspectMp3 } from "./codec.server";
@@ -22,8 +23,8 @@ export async function importLessonMp3(request: Request, clipId: string | null, u
 
   if (usesTeachingScriptReview(clip)) {
     const { data, error } = await audioDb().from("classroom_script_drafts")
-      .select("prepared_revision").eq("lesson_id", clip.lesson_id).maybeSingle();
-    if (error || !data?.prepared_revision)
+      .select("prepared_revision,revision,narration").eq("lesson_id", clip.lesson_id).maybeSingle();
+    if (error || !hasPreparedTeachingAudio(clip, data))
       return errorResponse("Approve the script and choose Prepare Audio in Teaching Setup first.", 409);
   }
 

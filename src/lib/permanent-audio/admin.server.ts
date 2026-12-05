@@ -1,3 +1,4 @@
+import { hasPreparedTeachingAudio, isGrade12ReadingSplitClip } from "@/lib/classroom/grade12-reading-split";
 import { createHash, randomUUID } from "node:crypto";
 import { forbiddenGrade12Speech } from "@/lib/classroom/grade12-narration";
 import { requireUser } from "../api-guard.server";
@@ -138,7 +139,10 @@ async function teachingScriptList(url: URL) {
   const saved = new Map(rows.map((row) => [row.id, row]));
   const authored = (await audioCatalog())
     .filter((clip) => clip.grade === grade && clip.unit === unit && clip.section === section);
-  const clips = [...authored, ...rows.flatMap(supplementalClip)];
+  const split = url.searchParams.get("layout") === "split" && grade === 12 && unit === 1 && section === "reading";
+  const clips = split
+    ? authored.filter(isGrade12ReadingSplitClip)
+    : [...authored.filter((clip) => !isGrade12ReadingSplitClip(clip)), ...rows.flatMap(supplementalClip)];
   const positions = clipDisplayPositions(clips, new Map(rows.map((row) => [row.id, row.created_at])));
   const byId = new Map(clips.map((clip) => [clip.id, clip]));
 
@@ -301,10 +305,10 @@ export async function audioManagerGet(request: Request) {
     const [{ data: legacy }, { data: classroom }, { data: prepared }] = await Promise.all([
       audioDb().from("grade11_grammar_audio").select("hash,status"),
       audioDb().from("classroom_audio").select("hash,state"),
-      audioDb().from("classroom_script_drafts").select("lesson_id,prepared_revision"),
+      audioDb().from("classroom_script_drafts").select("lesson_id,prepared_revision,revision,narration"),
 
     ]);
-    const preparedLessons = new Set((prepared ?? []).filter((row) => row.prepared_revision).map((row) => row.lesson_id));
+    const preparedLessons = new Map((prepared ?? []).map((row) => [row.lesson_id, row]));
     const cached = new Set([
       ...(legacy ?? []).filter((r) => r.status === "ready").map((r) => `walkthrough-${r.hash}`),
       ...(classroom ?? []).filter((r) => r.state === "ready").map((r) => `classroom-${r.hash}`),
@@ -347,7 +351,7 @@ export async function audioManagerGet(request: Request) {
                   part: authored.part,
                   editable: canEditAudioScript(authored),
                   ...(usesTeachingScriptReview(authored) && {
-                    teachingAudioPrepared: preparedLessons.has(authored.lesson_id),
+                    teachingAudioPrepared: hasPreparedTeachingAudio(authored, preparedLessons.get(authored.lesson_id)),
                   }),
                   legacyReady: cached.has(c.id),
                   versions: versions
@@ -453,8 +457,8 @@ const actionSchema = z.object({
 async function requireClassroomPublication(clip: AudioClip, requiresPublication = true) {
   if (usesTeachingScriptReview(clip)) {
     const { data, error } = await audioDb().from("classroom_script_drafts")
-      .select("prepared_revision").eq("lesson_id", clip.lesson_id).maybeSingle();
-    if (error || !data?.prepared_revision)
+      .select("prepared_revision,revision,narration").eq("lesson_id", clip.lesson_id).maybeSingle();
+    if (error || !hasPreparedTeachingAudio(clip, data))
       throw Error("Approve the script and choose Prepare Audio in Teaching Setup first.");
     return;
   }
@@ -622,14 +626,15 @@ export async function audioManagerPost(request: Request) {
     }
     const catalog = [...(await audioCatalog()), ...await supplementalClips(ids)];
     if (action === "register") {
-      for (let offset = 0; offset < catalog.length; offset += 200) {
-        const batch = catalog.slice(offset, offset + 200).map(catalogEntry);
+      const clips = catalog.filter((clip) => !isGrade12ReadingSplitClip(clip));
+      for (let offset = 0; offset < clips.length; offset += 200) {
+        const batch = clips.slice(offset, offset + 200).map(catalogEntry);
         const { error } = await audioDb()
           .from("lesson_mp3_catalog")
           .upsert(batch, { onConflict: "id" });
         if (error) throw Error("Catalog registration failed");
       }
-      return Response.json({ registered: catalog.length });
+      return Response.json({ registered: clips.length });
     }
     if (!ids.length) throw Error("Select at least one clip or version");
     if (action === "move-queue") {

@@ -44,7 +44,8 @@ export function Grade12SupportReview({
   const [draftErrors, setDraftErrors] = useState<Record<string, string>>({});
   const [manualRequests, setManualRequests] = useState<string[]>([]);
   const [refresh, setRefresh] = useState(0);
-  const url = `/api/teaching-script?mode=board-support&unit=${unit}&skill=${skill}`;
+  const [splitReading, setSplitReading] = useState(false);
+  const url = `/api/teaching-script?mode=board-support&unit=${unit}&skill=${skill}${splitReading ? "&layout=split" : ""}`;
   const manualTiming = unit === 1 && skill === "reading";
   const pending = manualTiming ? [] : [...(requestedClips ?? []), ...manualRequests];
   const nextClip = pending[0];
@@ -144,7 +145,7 @@ export function Grade12SupportReview({
       {open && (
         <>
           <p className="text-sm text-muted-foreground">
-            {manualTiming
+            {manualTiming && !splitReading
               ? "Play the approved MP3 and mark when each narration anchor begins. Save a draft to continue later. Approved timings take effect when the section meets the existing publishing requirements."
               : "Review notes against the saved narration. Once every clip has reviewed notes and approved audio for the same script, the section can open to students."}
           </p>
@@ -157,6 +158,15 @@ export function Grade12SupportReview({
           >
             Reload saved narration
           </Button>
+          {manualTiming && (
+            <Button variant="outline" className="ml-2" onClick={() => {
+              setClips(null);
+              setError("");
+              setSplitReading(!splitReading);
+            }}>
+              {splitReading ? "View original clip timings" : "Review split clips"}
+            </Button>
+          )}
           {error && <p role="alert">{error}</p>}
           {clips?.length === 0 && <p>Add your narration in Teaching Setup first.</p>}
           {clips?.map((clip) => {

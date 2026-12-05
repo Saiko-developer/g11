@@ -1,3 +1,4 @@
+import { grade12ReadingSplitLesson } from "./grade12-reading-split";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireUser } from "@/lib/api-guard.server";
@@ -59,13 +60,15 @@ const fingerprint = (lesson: ReadingLesson, narration: string[]) =>
     .update(JSON.stringify([lesson, narration]))
     .digest("hex");
 async function state(lesson: ReadingLesson, draft: WorkingCopy | null, narration: string[]) {
+  const awaitingSplitSave = lesson === grade12ReadingSplitLesson && draft?.narration.length !== narration.length;
   const publication = await grade12Publication(lesson);
   return Response.json(
     {
       revision: draft?.revision ?? null,
       narration,
-      reviewed: Boolean(draft?.reviewed_by && draft.reviewed_revision === draft.revision),
-      prepared: Boolean(draft?.revision && draft.prepared_revision === draft.revision),
+      reviewed: !awaitingSplitSave && Boolean(draft?.reviewed_by && draft.reviewed_revision === draft.revision),
+      prepared: !awaitingSplitSave && Boolean(draft?.revision && draft.prepared_revision === draft.revision),
+      ...(awaitingSplitSave && { awaitingSplitSave: true }),
       published: publication?.hash === fingerprint(lesson, narration),
     } satisfies TeachingScriptState,
     { headers: { "Cache-Control": "private, no-store" } },
@@ -148,7 +151,7 @@ export async function teachingScriptRequest(request: Request) {
   }
   if (!skill.success || !canGenerateTeachingScript(grade, unit, skill.data))
     return error("Section unavailable.", 404);
-  const lesson = getUnitLesson(grade, unit, skill.data)!;
+  const lesson = skill.data === "reading" ? grade12ReadingSplitLesson : getUnitLesson(grade, unit, skill.data)!;
   const db = audioDb();
   const drafts = () => db.from("classroom_script_drafts");
   try {
@@ -158,7 +161,8 @@ export async function teachingScriptRequest(request: Request) {
       .maybeSingle();
     if (readError) return unavailable();
     const draft = data as WorkingCopy | null;
-    const narration = draft?.narration ?? (await grade12Draft(lesson)).narration;
+    const splitDraftPending = lesson === grade12ReadingSplitLesson && draft?.narration.length !== lessonClipCount(lesson);
+    const narration = splitDraftPending ? lesson.authoredNarration! : draft?.narration ?? (await grade12Draft(lesson)).narration;
     if (narration.length !== lessonClipCount(lesson)) return unavailable();
     if (request.method === "GET") return await state(lesson, draft, narration);
 
@@ -212,8 +216,11 @@ export async function teachingScriptRequest(request: Request) {
           "Enter complete narration without colons, quotes, brackets, slashes or hyphens.",
           400,
         );
-      const next = narration.map((text, index) => edits.get(index) ?? text);
-      if (draft && next.every((text, i) => text === narration[i]))
+      const next = narration.map((text, index) => {
+        const edited = edits.get(index);
+        return edited === undefined || edited === text.trim() ? text : edited;
+      });
+      if (draft && !splitDraftPending && next.every((text, i) => text === narration[i]))
         return await state(lesson, draft, narration);
       const values = {
         revision: randomUUID(),
@@ -230,7 +237,7 @@ export async function teachingScriptRequest(request: Request) {
       return await state(lesson, saved as WorkingCopy, next);
     }
 
-    if (!draft || !narration.every(isValidTeachingClip))
+    if (!draft || splitDraftPending || !narration.every(isValidTeachingClip))
       return error("Save and check every narration clip first.", 409);
     if (body.action === "approve") {
       const { data: approved, error: approveError } = await drafts()
@@ -281,6 +288,13 @@ export async function teachingScriptRequest(request: Request) {
         { onConflict: "id", ignoreDuplicates: true },
       );
       if (registerError) return unavailable();
+    }
+    if (body.action === "publish" && lesson === grade12ReadingSplitLesson) {
+      const { grade12BoardSection } = await import("./grade12-board.server");
+      const reviewed = await grade12BoardSection(1, "reading", true, true);
+      if (reviewed.length !== narration.length || reviewed.some((entry, index) =>
+        !entry.support || entry.text !== narration[index] || entry.id !== clips[index].id
+      )) return error("Review the whiteboard support for all split clips before publishing.", 409);
     }
     const { data: result, error: syncError } = await db.rpc("classroom_teaching_audio", {
       p_lesson: lesson.id,

@@ -40,6 +40,7 @@ export function isValidTeachingClip(text: string) {
 
 export type TeachingScriptState = {
   revision: string | null;
+  awaitingSplitSave?: boolean;
   narration: string[];
   reviewed: boolean;
   prepared: boolean;

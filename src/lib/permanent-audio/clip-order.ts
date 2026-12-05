@@ -1,9 +1,12 @@
+import { grade12ReadingSplitScriptVersion } from "../classroom/grade12-reading-split";
+
 type ClipPosition = {
   id: string;
   lesson_id: string;
   segment_order: number;
   source: string;
   teachingTitle?: string;
+  script_version?: string;
 };
 export type ClipDisplayPosition = { displayLessonId: string; displayOrder: number };
 
@@ -28,7 +31,9 @@ export function clipDisplayPositions(
         : undefined,
   }));
   const lessonId = (item: (typeof positioned)[number]) =>
-    item.anchor?.lesson_id ?? item.clip.lesson_id;
+    item.clip.script_version === grade12ReadingSplitScriptVersion
+      ? "g12-u1-reading-split"
+      : item.anchor?.lesson_id ?? item.clip.lesson_id;
   positioned.sort(
     (a, b) =>
       lessonId(a).localeCompare(lessonId(b), undefined, { numeric: true }) ||

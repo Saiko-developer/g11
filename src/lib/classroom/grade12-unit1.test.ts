@@ -3,6 +3,7 @@ import core from "@/data/grade12/unit1-core.json";
 import { unit1Grammar } from "@/data/grade12/unit1-grammar";
 import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
 import { audioCatalog } from "@/lib/permanent-audio/catalog.server";
+import { isGrade12ReadingSplitClip } from "./grade12-reading-split";
 import { forbiddenGrade12Speech } from "./grade12-narration";
 import {
   activitiesForGrade,
@@ -58,7 +59,7 @@ it("registers every new clip once, preserves its order and validates all spoken 
         ).toBe(true);
       continue;
     }
-    const clips = catalog.filter((clip) => clip.lesson_id === lesson.id);
+    const clips = catalog.filter((clip) => clip.lesson_id === lesson.id && !isGrade12ReadingSplitClip(clip));
     expect(clips).toHaveLength(counts[index]);
     expect(new Set(clips.map((clip) => clip.id)).size).toBe(counts[index]);
     for (const [cursor, clip] of clips.entries()) {

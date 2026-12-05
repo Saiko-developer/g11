@@ -1,3 +1,7 @@
+import {
+  grade12ReadingSplitLesson,
+  grade12ReadingSplitScriptVersion,
+} from "./grade12-reading-split";
 import { createHash } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
 import { boardSupportSchema } from "./grade12-board";
@@ -5,6 +9,8 @@ import { grade12PublishedBoard, grade12SupportReview } from "./grade12-board.ser
 
 const mock = vi.hoisted(() => ({
   catalog: vi.fn(),
+  authored: vi.fn(),
+  publications: vi.fn(),
   support: vi.fn(),
   admin: vi.fn(),
   write: vi.fn(),
@@ -20,7 +26,7 @@ vi.mock("./teaching-script-generation.server", () => ({
 }));
 vi.mock("./db.server", () => ({ classroomAdmin: mock.admin }));
 vi.mock("@/lib/permanent-audio/catalog.server", () => ({
-  audioCatalog: async () => [],
+  audioCatalog: async () => mock.authored(),
   supplementalClip: (row: { authored_script?: string }) =>
     row.authored_script ? [{ ...row, source: "supplemental" }] : [],
 }));
@@ -34,6 +40,10 @@ vi.mock("@/lib/permanent-audio/store.server", () => ({
         not: () => query,
         order: () => query,
         limit: () => query,
+        maybeSingle: () =>
+          Promise.resolve(
+            table === "classroom_publications" ? mock.publications() : { data: null, error: null },
+          ),
         then: (resolve: (value: unknown) => void) => Promise.resolve(read()).then(resolve),
         upsert: mock.write,
       };
@@ -103,6 +113,8 @@ const row = {
 };
 beforeEach(() => {
   vi.resetAllMocks();
+  mock.authored.mockReturnValue([]);
+  mock.publications.mockReturnValue({ data: null, error: null });
   mock.catalog.mockReturnValue({ data: [row] });
   mock.support.mockReturnValue({ data: [{ clip_id: id, narration_hash: narrationHash, support }] });
   mock.write.mockResolvedValue({ error: null });
@@ -271,4 +283,44 @@ it("keeps timing drafts private and reloads approved timings only for the matchi
     ],
   });
   expect((await grade12PublishedBoard(1, "reading"))?.lesson.readingBoards).toBeUndefined();
+});
+
+it("keeps the original Reading board until every split clip has reviewed notes and its published audio", async () => {
+  const texts = grade12ReadingSplitLesson.authoredNarration!;
+  const original = { ...row, unit: 1, section: "reading", lesson_id: "g12-u1-reading" };
+  const replacements = texts.map((text, index) => {
+    const clipId = `classroom-split-${index}`;
+    const versionId = `audio-split-${index}`;
+    return {
+      ...original,
+      id: clipId,
+      authored_script: undefined,
+      segment_order: index + 1,
+      script_version: grade12ReadingSplitScriptVersion,
+      approved_version: versionId,
+      approved: { ...original.approved, id: versionId, clip_id: clipId, script_text: text },
+      text,
+      source: "classroom",
+    };
+  });
+  mock.authored.mockReturnValue(replacements);
+  mock.catalog.mockReturnValue({ data: [original, ...replacements] });
+  const originalSupport = { clip_id: id, narration_hash: narrationHash, support };
+  const newSupport = replacements.map(({ id: clip_id, text }) => ({
+    clip_id,
+    narration_hash: createHash("sha256").update(text).digest("hex"),
+    support,
+  }));
+  mock.support.mockReturnValue({ data: [originalSupport, ...newSupport] });
+  expect((await grade12PublishedBoard(1, "reading"))?.narration).toEqual([script]);
+  mock.publications.mockReturnValue({
+    data: {
+      narration: texts,
+      audio_versions: replacements.map((clip) => clip.approved_version),
+    },
+  });
+  mock.support.mockReturnValue({ data: [originalSupport, ...newSupport.slice(1)] });
+  expect((await grade12PublishedBoard(1, "reading"))?.narration).toEqual([script]);
+  mock.support.mockReturnValue({ data: [originalSupport, ...newSupport] });
+  expect((await grade12PublishedBoard(1, "reading"))?.narration).toEqual(texts);
 });

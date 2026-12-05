@@ -1,3 +1,4 @@
+import { grade12ReadingSplitLesson } from "../classroom/grade12-reading-split";
 import { canGenerateTeachingScript } from "../classroom/teaching-script";
 import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
 import { grade11AuthoredClips, grade11AudioHash } from "../grade11GrammarAudioCache.server";
@@ -77,6 +78,7 @@ export function audioCatalog(): Promise<AudioClip[]> {
     for (const lesson of [
       ...methodLessons,
       ...readingLessons,
+      grade12ReadingSplitLesson,
       ...Object.values(grade12Unit1Lessons).filter(
         (lesson) => lesson.section && lesson.section !== "grammar",
       ),
@@ -96,6 +98,7 @@ export function audioCatalog(): Promise<AudioClip[]> {
           script_version: `${item.version}:${lesson.teachingRevision ?? "legacy"}`,
           text: item.text,
           source: "classroom",
+          ...(lesson === grade12ReadingSplitLesson && { lessonTitle: "Good Manners · Split script" }),
           teachingTitle: `${lesson.id}:${segment.id}`,
           ...(parts
             ? { part: { clip: originalCursor + 1, number: partIndex + 1, total: parts.length } }

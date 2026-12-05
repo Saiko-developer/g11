@@ -1,10 +1,11 @@
+import { grade12ReadingSplitLesson, isGrade12ReadingSplitClip } from "./grade12-reading-split";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { grade12Skills, grade12Units, type Grade12Skill } from "@/data/grade12/syllabus";
 import readingSheets from "@/data/classroom/grade12-unit1-reading-board-notes.json";
 import { readingCueSentences, validReadingTimes, type ReadingTiming } from "./reading-cues";
 import authored from "@/data/classroom/grade12-board-notes.json";
-import { orderedClips } from "./grade12-review.server";
+import { grade12Publication, orderedClips } from "./grade12-review.server";
 import type { ReadingLesson } from "./types";
 import { buildGrade12BoardLesson } from "./grade12-board-lesson";
 import { boardSupportSchema, grade12BoardSupportKey } from "./grade12-board";
@@ -97,7 +98,9 @@ export async function unit1PublishedSupport(lesson: ReadingLesson, narration: st
   });
 }
 
-export async function grade12BoardSection(unit: number, skill: Grade12Skill, review = false) {
+export async function grade12BoardSection(
+  unit: number, skill: Grade12Skill, review = false, splitReading = false,
+) {
   const query = audioDb()
     .from("lesson_mp3_catalog")
     .select(
@@ -134,13 +137,14 @@ export async function grade12BoardSection(unit: number, skill: Grade12Skill, rev
       : [];
   const canonical = new Map(
     catalog
-      .filter((c) => c.grade === 12 && c.unit === unit && c.section === skill)
+      .filter((c) => c.grade === 12 && c.unit === unit && c.section === skill &&
+        isGrade12ReadingSplitClip(c) === splitReading)
       .map((c) => [c.id, c]),
   );
   const rows = new Map(((data ?? []) as unknown as CatalogRow[]).map((row) => [row.id, row]));
   const clips = [...rows.values()].flatMap((row) => {
     if (row.removed_from_lesson) return [];
-    const supplemental = supplementalClip(row);
+    const supplemental = splitReading ? [] : supplementalClip(row);
     const compiled = canonical.get(row.id);
     return supplemental.length ? supplemental : compiled ? [compiled] : [];
   });
@@ -264,12 +268,24 @@ export async function grade12BoardSection(unit: number, skill: Grade12Skill, rev
 }
 
 export async function grade12PublishedBoard(unit: number, skill: Grade12Skill) {
-  const entries = await grade12BoardSection(unit, skill);
-  const ready =
+  const ready = (entries: Awaited<ReturnType<typeof grade12BoardSection>>) =>
     entries.length > 0 &&
     entries.every((clip) => clip.support && clip.version) &&
     entries.some((clip) => !clip.support?.guidanceOnly);
-  if (!ready) return null;
+  let entries: Awaited<ReturnType<typeof grade12BoardSection>> | undefined;
+  if (unit === 1 && skill === "reading") {
+    const publication = await grade12Publication(grade12ReadingSplitLesson);
+    if (publication?.audioVersions) {
+      const split = await grade12BoardSection(unit, skill, false, true);
+      if (split.length === publication.narration.length && ready(split) &&
+          split.every((clip, index) => clip.version?.id === publication.audioVersions?.[index] &&
+            clip.text === publication.narration[index])) {
+        entries = split;
+      }
+    }
+  }
+  entries ??= await grade12BoardSection(unit, skill);
+  if (!ready(entries)) return null;
   const title = grade12Units[unit - 1].title;
   const version = digest(
     JSON.stringify(entries.map((e) => [e.id, e.version!.id, e.narrationHash])),
@@ -325,6 +341,7 @@ export async function grade12BoardAudio(
 const selection = z.object({
   unit: z.coerce.number().int().min(1).max(12),
   skill: z.enum(grade12Skills),
+  layout: z.literal("split").optional(),
 });
 const timingUpdate = z.object({
   action: z.enum(["save-timing", "approve-timing"]),
@@ -347,7 +364,8 @@ export async function grade12SupportReview(request: Request, userId: string) {
   if (!scope.success) return Response.json({ error: "invalid_section" }, { status: 400 });
   const { unit, skill } = scope.data;
   try {
-    const entries = await grade12BoardSection(unit, skill, true);
+    const splitReading = unit === 1 && skill === "reading" && scope.data.layout === "split";
+    const entries = await grade12BoardSection(unit, skill, true, splitReading);
     if (request.method === "GET")
       return Response.json(
         { clips: entries.map(({ version: _version, ...entry }) => entry) },

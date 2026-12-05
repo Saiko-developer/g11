@@ -1,3 +1,4 @@
+import { grade12ReadingSplitLesson } from "@/lib/classroom/grade12-reading-split";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TeachingSetup } from "./TeachingSetup";
@@ -342,8 +343,8 @@ it("adds, removes and restores narration in a section with no classroom manifest
   ]);
 });
 
-it("adds to an existing Reading title and preserves a child deselected before removal", async () => {
-  const lesson = getUnitLesson(12, 1, "reading")!;
+it("adds to an existing Vocabulary title and preserves a child deselected before removal", async () => {
+  const lesson = getUnitLesson(12, 1, "vocabulary")!;
   const clipRows = Array.from({ length: lessonClipCount(lesson) }, (_, i) => ({
     id: "clip-" + (i + 1),
     order: i + 1,
@@ -395,6 +396,7 @@ it("adds to an existing Reading title and preserves a child deselected before re
   });
   render(<TeachingSetup />);
   fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "12" } });
+  fireEvent.click(screen.getByRole("button", { name: "Vocabulary" }));
   const review = within(await screen.findByRole("region", { name: "Teaching script review" }));
   const toolbar = (await review.findByRole("button", { name: "Regenerate section script" }))
     .parentElement!;
@@ -446,4 +448,37 @@ it("adds to an existing Reading title and preserves a child deselected before re
     .map(({ id }) => id);
   const secondId = clipRows.find((_, i) => spokenStepAt(lesson, i).segmentIndex === 1)?.id;
   expect(remove.ids).toEqual([...expected.filter((_, index) => index !== 1), "new-clip", secondId]);
+});
+
+it("loads and saves the 24 Reading clips as a draft without requesting audio or generated text", async () => {
+  const narration = grade12ReadingSplitLesson.authoredNarration!;
+  const oldRevision = "5096d5bf-5a14-4332-8613-16487e63e788";
+  const calls: unknown[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (String(url).includes("scripts=1")) {
+      expect(String(url)).toContain("layout=split");
+      return Response.json({ clips: [] });
+    }
+    if (init?.body) calls.push(JSON.parse(String(init.body)));
+    return Response.json({
+      narration,
+      revision: init?.body ? "new-split-revision" : oldRevision,
+      awaitingSplitSave: !init?.body,
+      reviewed: false,
+      prepared: false,
+      published: false,
+    });
+  });
+  render(<TeachingSetup />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "12" } });
+  const save = await screen.findByRole("button", { name: "Save split scripts as draft" });
+  await waitFor(() => expect(save).toBeEnabled());
+  expect(screen.getByText("24. Reading exercise", { selector: "summary" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Approve script" })).toBeDisabled();
+  fireEvent.click(save);
+  await waitFor(() => expect(calls).toEqual([{
+    action: "save", revision: oldRevision, clips: narration.map((text, index) => ({ index, text })),
+  }]));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Save split scripts as draft" })).toBeNull());
+  expect(screen.queryByRole("button", { name: "Prepare Audio" })).toBeNull();
 });

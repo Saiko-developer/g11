@@ -1,3 +1,4 @@
+import { grade12ReadingSplitLesson, isGrade12ReadingSplitClip } from "./grade12-reading-split";
 import { createHash } from "node:crypto";
 import { audioDb, stored } from "@/lib/permanent-audio/store.server";
 import { inspectMp3 } from "@/lib/permanent-audio/codec.server";
@@ -20,7 +21,10 @@ export async function orderedClips(lesson: ReadingLesson) {
       return clip;
     });
   return catalog
-    .filter((c) => c.grade === 12 && c.lesson_id === lesson.id)
+    .filter((c) =>
+      c.grade === 12 && c.lesson_id === lesson.id &&
+      isGrade12ReadingSplitClip(c) === (lesson === grade12ReadingSplitLesson),
+    )
     .sort((a, b) => a.segment_order - b.segment_order);
 }
 

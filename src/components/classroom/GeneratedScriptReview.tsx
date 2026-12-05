@@ -1,3 +1,4 @@
+import { grade12ReadingSplitLesson } from "@/lib/classroom/grade12-reading-split";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +29,7 @@ async function requestScript<T>(url: string, body?: object, signal?: AbortSignal
 }
 
 export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill }) {
-  const lesson = getUnitLesson(12, 1, skill)!;
+  const lesson = skill === "reading" ? grade12ReadingSplitLesson : getUnitLesson(12, 1, skill)!;
   const url = `/api/teaching-script?grade=12&unit=1&skill=${skill}`;
   const [state, setState] = useState<TeachingScriptState | null>(null);
   const [work, setWork] = useState("");
@@ -132,6 +133,9 @@ export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill
   return (
     <section className="space-y-4 rounded-xl border p-5" aria-label="Teaching script review">
       <h2 className="text-xl font-bold">{skillLabels[skill]} teaching script</h2>
+      {skill === "reading" && <p className="text-sm text-muted-foreground">
+        The 24 split scripts use the original narration. Each split clip needs matching approved audio before classroom publication.
+      </p>}
       {state ? (
         <>
           <p className="text-sm text-muted-foreground" role="status">
@@ -153,7 +157,7 @@ export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill
                 <Button disabled={disabled || !indexes.length} onClick={() => generate(indexes)}>
                   {state.revision ? "Regenerate section script" : "Generate Teaching Script"}
                 </Button>
-                {!state.revision && (
+                {(!state.revision || state.awaitingSplitSave) && (
                   <Button
                     variant="outline"
                     disabled={disabled}
@@ -163,7 +167,7 @@ export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill
                       )
                     }
                   >
-                    Use current script as draft
+                    {state.awaitingSplitSave ? "Save split scripts as draft" : "Use current script as draft"}
                   </Button>
                 )}
               </>
@@ -190,7 +194,7 @@ export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill
                 <input
                   type="checkbox"
                   checked={reviewed}
-                  disabled={Boolean(work) || !state.revision}
+                  disabled={Boolean(work) || !state.revision || state.awaitingSplitSave}
                   onChange={(event) => setReviewed(event.target.checked)}
                 />
                 I checked every clip against the textbook and reviewed the spoken wording.

@@ -27,6 +27,7 @@ export type ReadingLesson = {
   teachingMethod?: "rule-first" | "point-first";
   segments: ReadingSegment[];
   splitAudio?: { originalVersion: string; parts: Record<number, string[]> };
+  authoredNarration?: string[];
   readingBoards?: Record<number, TimedReadingCue[]>;
   existingAudio?: { segmentIndex: number; lessonId: string; index: number; text: string }[];
   questions: { id: string; question: string; answer: string }[];
@@ -44,6 +45,7 @@ export const emptyProgress = (): ClassroomProgress => ({
   revision: 0,
 });
 export function lessonClipCount(lesson: ReadingLesson) {
+  if (lesson.authoredNarration) return lesson.authoredNarration.length;
   if (lesson.existingAudio) return lesson.existingAudio.length;
   return (
     lesson.segments.length * CLASSROOM_STEPS.length +
@@ -55,6 +57,19 @@ export function lessonClipCount(lesson: ReadingLesson) {
 }
 
 export function stepAt(lesson: ReadingLesson, cursor: number) {
+  if (lesson.authoredNarration) {
+    const index = Math.max(0, Math.min(lesson.authoredNarration.length - 1, cursor));
+    return {
+      segment: lesson.segments[index],
+      segmentIndex: index,
+      step: "explanation" as ClassroomStep,
+      stage: 2,
+      text: lesson.authoredNarration[index],
+      originalCursor: index,
+      partIndex: 0,
+      parts: undefined,
+    };
+  }
   if (lesson.existingAudio) {
     const originalCursor = Math.max(0, Math.min(lesson.existingAudio.length - 1, cursor));
     const audio = lesson.existingAudio[originalCursor];
@@ -119,7 +134,7 @@ export function spokenStepAt(lesson: ReadingLesson, cursor: number) {
     result.parts?.[result.partIndex] ?? segmentNarration(result.segment, result.step);
   return {
     ...result,
-    narration: lesson.existingAudio
+    narration: lesson.authoredNarration || lesson.existingAudio
       ? result.text
       : lesson.grade === 12
         ? grade12SpokenText(narration)
