@@ -482,3 +482,72 @@ it("loads and saves the 24 Reading clips as a draft without requesting audio or 
   await waitFor(() => expect(screen.queryByRole("button", { name: "Save split scripts as draft" })).toBeNull());
   expect(screen.queryByRole("button", { name: "Prepare Audio" })).toBeNull();
 });
+
+it("splits supplemental narration at the cursor and refreshes whiteboard clip numbering", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  const first = "First sentence။\r\n";
+  const second = "Second sentence။";
+  let rows = [
+    { id: "teaching-extra-first", text: first + second },
+    { id: "teaching-extra-next", text: "Next clip။" },
+  ];
+  const splits: unknown[] = [];
+  try {
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).includes("scripts=1")) {
+        return Response.json({
+          clips: rows.map((row, index) => ({
+            ...row, source: "supplemental", lessonId: "g12-u2-reading-supplemental",
+            lessonTitle: "Supplemental narration",
+            order: index + 1, displayOrder: index + 1, editable: true,
+          })),
+        });
+      }
+      if (String(url).includes("mode=board-support")) {
+        return Response.json({
+          clips: rows.map((row, index) => ({
+            ...row, order: index + 1, narrationHash: row.text, support: null,
+            audioApproved: false, registered: true,
+          })),
+        });
+      }
+      if (init?.method === "POST") {
+        splits.push(JSON.parse(String(init.body)));
+        rows = [
+          { ...rows[0], text: first },
+          { id: "teaching-extra-second", text: second },
+          rows[1],
+        ];
+        return Response.json({ ok: true, id: rows[1].id });
+      }
+      return Response.json({});
+    });
+    render(<TeachingSetup />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "12" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Unit" }), { target: { value: "2" } });
+    const supplemental = (await screen.findByText("Supplemental narration", { selector: "summary" }))
+      .closest("details")!;
+    supplemental.open = true;
+    const review = screen.getByText("Review whiteboard support", { selector: "summary" })
+      .closest("details")!;
+    review.open = true;
+    fireEvent(review, new Event("toggle"));
+    await screen.findByText("Clip 2 · Support needed · Audio pending", { selector: "summary" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Split Added clip 1" }));
+    const source = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Split point for Added clip 1" });
+    source.focus();
+    source.setSelectionRange(first.length - 1, first.length - 1);
+    fireEvent.select(source);
+    fireEvent.click(screen.getByRole("button", { name: "Split here" }));
+
+    expect(await screen.findByText("Clip 3 · Support needed · Audio pending", { selector: "summary" }))
+      .toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Split Added clip 3" })).toBeEnabled();
+    expect(splits).toEqual([{
+      action: "split-script", ids: ["teaching-extra-first"], split: [first, second], confirmed: true,
+    }]);
+  } finally {
+    confirm.mockRestore();
+  }
+});

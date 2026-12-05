@@ -24,6 +24,8 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
   const [unit, setUnit] = useState(1);
   const [skill, setSkill] = useState<TeachingSkill>("reading");
   const [boardRequests, setBoardRequests] = useState<Record<string, string[]>>({});
+  const [splitRevision, setSplitRevision] = useState(0);
+  const onSplit = () => setSplitRevision((value) => value + 1);
   const scopeKey = `${grade}:${unit}:${skill}`;
   const finishBoardRequest = useCallback(
     (id: string) => {
@@ -147,13 +149,14 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
           unit={unit}
           skill={skill}
           requestedClips={boardRequests[scopeKey]}
+          splitRevision={splitRevision}
           onRequestFinished={finishBoardRequest}
         />
       )}
       {pilot ? (
         children
       ) : canGenerateTeachingScript(grade, unit, skill) ? (
-        <GeneratedScriptReview key={skill} skill={skill} />
+        <GeneratedScriptReview key={skill} skill={skill} onSplit={onSplit} />
       ) : (grade !== 12 && (skill === "grammar" || skill === "writing")) ||
         ((grade === 10 || grade === 12) && unit === 1) ? (
         <UnitScriptReview
@@ -161,6 +164,7 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
           grade={grade}
           unit={unit}
           skill={skill}
+          onSplit={onSplit}
         />
       ) : (
         <section className="rounded-2xl border p-5 text-sm leading-loose">
@@ -171,12 +175,13 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
               : "ဒီ section အတွက် automatic classroom ကို မဖွင့်ရသေးပါ။ မူရင်းစာကို တိုက်စစ်ပြီး ဆရာရှင်းပြချက်၊ ဘုတ်မှတ်စု၊ assessment နှင့် အသံကို စစ်ဆေးပြီးမှ ချိတ်ဆက်ပါမယ်။"}
           </p>
           {readingLesson?.unit === unit ? (
-            <TeachingScriptEditor key={readingLesson.id} lesson={readingLesson} editable />
+            <TeachingScriptEditor key={readingLesson.id} lesson={readingLesson} onSplit={onSplit} editable />
           ) : (
             <TeachingScriptEditor
               key={scopeKey}
               scope={{ grade, unit, section: skill }}
               editable
+              onSplit={onSplit}
               onGeminiClipSaved={(id) =>
                 setBoardRequests((current) => ({
                   ...current,

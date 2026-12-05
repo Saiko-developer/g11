@@ -150,6 +150,34 @@ it("opens a later section only for approved audio and exactly matching reviewed 
   await expect(grade12PublishedBoard(12, "speaking")).resolves.toBeNull();
 });
 
+it("keeps the full approved recording out of a split lesson until the shortened clip is approved", async () => {
+  const firstPart = "Exact saved";
+  const secondPart = " oral text.";
+  const nextId = "teaching-extra-continuation";
+  const firstRow = { ...row, split_source: true, script_draft: firstPart };
+  const nextRow = {
+    ...row, id: nextId, segment_order: 2, authored_script: secondPart,
+    approved_version: "continuation-audio",
+    approved: { ...row.approved, id: "continuation-audio", clip_id: nextId, script_text: secondPart },
+  };
+  const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+  mock.support.mockReturnValue({
+    data: [
+      { clip_id: id, narration_hash: narrationHash, support },
+      { clip_id: id, narration_hash: hash(firstPart), support },
+      { clip_id: nextId, narration_hash: hash(secondPart), support },
+    ],
+  });
+  mock.catalog.mockReturnValue({ data: [firstRow, nextRow] });
+  await expect(grade12PublishedBoard(12, "speaking")).resolves.toBeNull();
+
+  mock.catalog.mockReturnValue({
+    data: [{ ...firstRow, approved: { ...row.approved, script_text: firstPart } }, nextRow],
+  });
+  expect((await grade12PublishedBoard(12, "speaking"))?.narration)
+    .toEqual([firstPart, secondPart]);
+});
+
 it("allows an admin to approve notes for a new script without rewriting narration or requiring audio", async () => {
   const draft = "A newer saved oral script.";
   const draftHash = createHash("sha256").update(draft).digest("hex");

@@ -28,7 +28,7 @@ async function requestScript<T>(url: string, body?: object, signal?: AbortSignal
   return data;
 }
 
-export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill }) {
+export function GeneratedScriptReview({ skill, onSplit }: { skill: GeneratedTeachingSkill; onSplit?: () => void }) {
   const lesson = skill === "reading" ? grade12ReadingSplitLesson : getUnitLesson(12, 1, skill)!;
   const url = `/api/teaching-script?grade=12&unit=1&skill=${skill}`;
   const [state, setState] = useState<TeachingScriptState | null>(null);
@@ -151,6 +151,7 @@ export function GeneratedScriptReview({ skill }: { skill: GeneratedTeachingSkill
           </p>
           <TeachingScriptEditor
             lesson={lesson}
+            onSplit={onSplit}
             editable
             toolbar={(indexes, disabled) => (
               <>

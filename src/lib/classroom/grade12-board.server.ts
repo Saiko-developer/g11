@@ -30,6 +30,7 @@ type Approved = Pick<
   | "duration"
 >;
 type CatalogRow = AudioCatalogRow & {
+  split_source?: boolean;
   approved: Approved | Approved[] | null;
   latest: { script_text: string | null }[];
 };
@@ -107,7 +108,7 @@ export async function grade12BoardSection(
   const query = audioDb()
     .from("lesson_mp3_catalog")
     .select(
-      "id,grade,unit,section,lesson_id,segment_id,segment_order,script_hash,script_version,authored_script,script_draft,approved_version,removed_from_lesson,created_at,approved:lesson_mp3_versions!lesson_mp3_approved_fk(id,clip_id,script_hash,script_text,status,storage_path,audio_deleted_at,bytes,duration),latest:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(script_text)",
+      "*,approved:lesson_mp3_versions!lesson_mp3_approved_fk(id,clip_id,script_hash,script_text,status,storage_path,audio_deleted_at,bytes,duration),latest:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(script_text)",
     )
     .eq("grade", 12)
     .eq("unit", unit)
@@ -220,7 +221,11 @@ export async function grade12BoardSection(
       (base.source === "classroom" ? reviewedNarration[base.segment_order - 1] : undefined) ??
       row?.authored_script ??
       base.text;
-    const text = version && !review ? (version.script_text ?? base.text) : saved;
+    // The original full recording would repeat the new continuation in class.
+    const playbackVersion = row?.split_source && (version?.script_text ?? base.text) !== saved
+      ? null
+      : version;
+    const text = playbackVersion && !review ? (playbackVersion.script_text ?? base.text) : saved;
     const narrationHash = digest(text);
     const key = grade12BoardSupportKey(id, narrationHash);
     const sheet =
@@ -282,7 +287,7 @@ export async function grade12BoardSection(
         : { preparedDraftOutdated: true as const })),
 
       readingTiming,
-      version,
+      version: playbackVersion,
       title: base.lessonTitle,
       order: splitReading ? base.segment_order : index + 1,
       registered: Boolean(row),

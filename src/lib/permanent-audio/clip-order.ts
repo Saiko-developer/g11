@@ -40,6 +40,7 @@ export function clipDisplayPositions(
       (a.anchor?.segment_order ?? a.clip.segment_order) -
         (b.anchor?.segment_order ?? b.clip.segment_order) ||
       Number(Boolean(a.anchor)) - Number(Boolean(b.anchor)) ||
+      a.clip.segment_order - b.clip.segment_order ||
       (createdAt.get(a.clip.id) ?? "").localeCompare(createdAt.get(b.clip.id) ?? "") ||
       a.clip.id.localeCompare(b.clip.id),
   );

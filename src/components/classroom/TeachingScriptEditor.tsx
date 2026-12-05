@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,6 +50,7 @@ export function TeachingScriptEditor({
   editable,
   titleForSegment,
   onSaved,
+  onSplit,
   onGeminiClipSaved,
   review,
   scope,
@@ -65,6 +67,7 @@ export function TeachingScriptEditor({
   };
   editable: boolean;
   onSaved?: () => void;
+  onSplit?: () => void;
   onGeminiClipSaved?: (id: string) => void;
   titleForSegment?: (index: number) => string;
 }) {
@@ -73,6 +76,8 @@ export function TeachingScriptEditor({
   const request = useRef<Promise<ScriptClip[]> | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [splitting, setSplitting] = useState<string | null>(null);
+  const [splitPosition, setSplitPosition] = useState(0);
   const [openedClip, setOpenedClip] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState("");
@@ -187,7 +192,7 @@ export function TeachingScriptEditor({
       order: clip.order,
       label:
         clip.source === "supplemental"
-          ? "Added clip " + (group.rows.filter((row) => row.source === "supplemental").length + 1)
+          ? "Added clip " + (clip.displayOrder ?? group.rows.filter((row) => row.source === "supplemental").length + 1)
           : "Clip " + clip.order,
       text: clip.text,
       source: clip.source,
@@ -369,8 +374,43 @@ export function TeachingScriptEditor({
     }
   }
 
+  async function splitClip(clip: ScriptClip) {
+    if (locked) return;
+    let offset = 0;
+    for (let visible = 0; visible < splitPosition; visible++) {
+      if (clip.text[offset] === "\r" && clip.text[offset + 1] === "\n") offset++;
+      offset++;
+    }
+    const parts = [clip.text.slice(0, offset), clip.text.slice(offset)];
+    if (parts.some((part) => !part.trim())) {
+      setError("Place the cursor between the two parts of the narration.");
+      return;
+    }
+    if (!window.confirm("Split this script into two clips? Audio files stay in the library. The classroom may need matching approved recordings and whiteboard notes for both parts.")) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/audio-manager", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "split-script", ids: [clip.id], split: parts, confirmed: true }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw Error(data.error ?? "Could not split this clip.");
+      await loadScripts(true);
+      setSplitting(null);
+      setNotice("Clip split. Review whiteboard notes for both parts and prepare matching audio.");
+      onSplit?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not split this clip.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function startEdit(source: ScriptClip["source"], order: number, selectedClip?: ScriptClip) {
-    if (editing || openedClip || locked) return;
+    if (editing || splitting || openedClip || locked) return;
     setSavedId("");
     if (review && source === "classroom") {
       setEditing({ id: String(order), text: review.narration[order - 1] });
@@ -441,6 +481,7 @@ export function TeachingScriptEditor({
     const selecting = mode === "remove";
     const active = editing && clip && editing.id === clip.id;
     const draft = active ? editing.text.trim() : "";
+    const splitActive = catalogClip?.id === splitting;
     return (
       <div key={catalogClip?.id ?? order} className="space-y-2 border-t py-3 text-sm leading-loose">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -481,6 +522,7 @@ export function TeachingScriptEditor({
                 locked ||
                 !!editing ||
                 !!openedClip ||
+                !!splitting ||
                 (Boolean(review) && !loaded) ||
                 (loaded && !clip)
               }
@@ -489,12 +531,29 @@ export function TeachingScriptEditor({
               {openedClip === source + ":" + order ? "Loading…" : "Edit script"}
             </Button>
           )}
+          {editable && catalogClip?.source === "supplemental" && !removed && !mode && !splitActive && (
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              title="Split script"
+              aria-label={`Split ${label}`}
+              disabled={locked || Boolean(editing || splitting || openedClip)}
+              onClick={() => {
+                setError("");
+                setSplitPosition(0);
+                setSplitting(catalogClip.id);
+              }}
+            >
+              <Plus className="size-4" aria-hidden />
+            </Button>
+          )}
           {review && source === "classroom" && !active && !removed && !selecting && (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={locked || !!editing || !loaded}
+              disabled={locked || !!editing || !!splitting || !loaded}
               onClick={() => {
                 setSavedId("");
                 review.regenerate(order - 1);
@@ -504,7 +563,29 @@ export function TeachingScriptEditor({
             </Button>
           )}
         </div>
-        {active && clip ? (
+        {splitActive && catalogClip ? (
+          <div className="space-y-2">
+            <p className="text-muted-foreground">Place the cursor where the next clip should start.</p>
+            <Textarea
+              aria-label={`Split point for ${label}`}
+              rows={8}
+              readOnly
+              value={catalogClip.text}
+              onSelect={(event) => setSplitPosition(event.currentTarget.selectionStart)}
+            />
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" disabled={locked || splitPosition === 0}
+                onClick={() => void splitClip(catalogClip)}>
+                Split here
+              </Button>
+              <Button type="button" size="sm" variant="ghost" disabled={locked}
+                onClick={() => { setSplitting(null); setError(""); }}>
+                Cancel
+              </Button>
+            </div>
+            {error && <p role="alert" className="text-destructive">{error}</p>}
+          </div>
+        ) : active && clip ? (
           <>
             <Textarea
               aria-label={label + " narration text"}
@@ -584,13 +665,13 @@ export function TeachingScriptEditor({
       <div className="flex flex-wrap gap-2">
         {toolbar?.(
           review?.narration.flatMap((_, i) => (classroom.get(i + 1)?.removed ? [] : [i])) ?? [],
-          Boolean(locked || editing || mode || !loaded),
+          Boolean(locked || editing || splitting || mode || !loaded),
         )}
         {!lesson?.authoredNarration && <>
         <Button
           type="button"
           variant="outline"
-          disabled={locked || Boolean(editing) || mode !== null}
+          disabled={locked || Boolean(editing || splitting) || mode !== null}
           onClick={() => startMode("add")}
         >
           Add clip
@@ -598,7 +679,7 @@ export function TeachingScriptEditor({
         <Button
           type="button"
           variant="outline"
-          disabled={locked || Boolean(editing) || mode !== null}
+          disabled={locked || Boolean(editing || splitting) || mode !== null}
           onClick={() => startMode("remove")}
         >
           Remove clips

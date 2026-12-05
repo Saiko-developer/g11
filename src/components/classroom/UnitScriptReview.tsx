@@ -9,10 +9,12 @@ export function UnitScriptReview({
   skill,
   grade = 10,
   unit = 1,
+  onSplit,
 }: {
   skill: UnitSkill;
   grade?: 10 | 11 | 12;
   unit?: number;
+  onSplit?: () => void;
 }) {
   const lesson = getUnitLesson(grade, unit, skill)!;
   const [hash, setHash] = useState("");
@@ -76,6 +78,7 @@ export function UnitScriptReview({
       </p>
       <TeachingScriptEditor
         lesson={lesson}
+        onSplit={onSplit}
         referenceNarration={grade === 12 && skill === "grammar" ? grammarNarration : undefined}
         editable={grade === 12 ? skill !== "grammar" : skill === "grammar" || skill === "writing"}
         onSaved={

@@ -29,12 +29,14 @@ export function Grade12SupportReview({
   unit,
   skill,
   requestedClips,
+  splitRevision,
   onRequestFinished,
   draftOwner,
 }: {
   unit: number;
   skill: Grade12Skill;
   requestedClips?: string[];
+  splitRevision?: number;
   onRequestFinished?: (id: string) => void;
   draftOwner?: string;
 }) {
@@ -140,7 +142,7 @@ export function Grade12SupportReview({
         if (!abort.signal.aborted) setError("Could not load support notes.");
       });
     return () => abort.abort();
-  }, [open, url, revision, refresh]);
+  }, [open, url, revision, refresh, splitRevision]);
   return (
     <details
       className="space-y-3 rounded-xl border p-4"

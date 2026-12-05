@@ -144,6 +144,10 @@ async function teachingScriptList(url: URL) {
     ? authored.filter(isGrade12ReadingSplitClip)
     : [...authored.filter((clip) => !isGrade12ReadingSplitClip(clip)), ...rows.flatMap(supplementalClip)];
   const positions = clipDisplayPositions(clips, new Map(rows.map((row) => [row.id, row.created_at])));
+  const activePositions = clipDisplayPositions(
+    clips.filter((clip) => !saved.get(clip.id)?.removed_from_lesson),
+    new Map(rows.map((row) => [row.id, row.created_at])),
+  );
   const byId = new Map(clips.map((clip) => [clip.id, clip]));
 
   return Response.json(
@@ -156,7 +160,7 @@ async function teachingScriptList(url: URL) {
           source: clip.source,
           lessonId: clip.lesson_id,
           parent: clip.source === "supplemental" ? clip.teachingTitle : undefined,
-          ...position,
+          ...(activePositions.get(id) ?? position),
           createdAt: row?.created_at,
           order: clip.segment_order,
           part: clip.part,
@@ -435,6 +439,7 @@ const actionSchema = z.object({
     "move-queue",
     "set-mac-queue-scope",
     "add-script",
+    "split-script",
     "remove-script",
     "restore-script",
     "delete-audio",
@@ -452,6 +457,10 @@ const actionSchema = z.object({
     .optional(),
   ids: z.array(z.string().min(1).max(150)).max(1000).default([]),
   script: z.string().trim().min(1).max(MAX_TEACHING_SCRIPT_CHARS).optional(),
+  split: z.tuple([
+    z.string().min(1).max(MAX_TEACHING_SCRIPT_CHARS),
+    z.string().min(1).max(MAX_TEACHING_SCRIPT_CHARS),
+  ]).optional(),
   confirmed: z.boolean().default(false),
   engine: z.enum(["gemini", "voxcpm2", VOX_CLOUD_PROVIDER]).default("gemini"),
   voxCloudProfile: voxCloudProfileSchema.optional(),
@@ -636,6 +645,20 @@ export async function audioManagerPost(request: Request) {
         action,
         message: "Audio files permanently deleted. The saved script is available for regeneration.",
       });
+    }
+    if (action === "split-script") {
+      const parts = parsed.data.split;
+      if (ids.length !== 1 || !ids[0].startsWith("teaching-extra-") || !parts ||
+          !parts.every((part) => part.trim()) || parts.join("").length > MAX_TEACHING_SCRIPT_CHARS)
+        return Response.json({ error: "Choose a supplemental clip and a split point inside its narration." }, { status: 400 });
+      const { data, error } = await audioDb().rpc("lesson_mp3_split_teaching_clip", {
+        p_clip: ids[0], p_first: parts[0], p_second: parts[1],
+      });
+      if (error && ["PGRST202", "42883"].includes(error.code))
+        return Response.json({ error: "Splitting clips requires migration 0042." }, { status: 503 });
+      if (error || typeof data !== "string")
+        throw Error(error?.code === "PT409" ? error.message : "Could not split this clip.");
+      return Response.json({ ok: true, id: data });
     }
     if (action === "add-script") {
       const { lesson, script, parent } = parsed.data;
