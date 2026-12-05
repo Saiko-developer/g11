@@ -316,6 +316,13 @@
       "when": 1796487809776,
       "tag": "0044_split_teaching_clip_at_multiple_points",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796488767241,
+      "tag": "0045_migration",
+      "breakpoints": true
     }
   ]
 }

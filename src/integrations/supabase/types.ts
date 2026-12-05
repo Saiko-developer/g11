@@ -2311,6 +2311,10 @@ export type Database = {
         Args: { p_clip: string; p_first: string; p_second: string }
         Returns: string
       }
+      lesson_mp3_split_teaching_clip_parts: {
+        Args: { p_clip: string; p_parts: string[] }
+        Returns: string
+      }
       lesson_mp3_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       lesson_mp3_vox_cloud_claim: {
         Args: { p_clips?: string[] }
