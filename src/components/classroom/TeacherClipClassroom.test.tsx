@@ -9,7 +9,11 @@ vi.mock("@/components/AuthGate", () => ({
 }));
 vi.mock("@/components/SayaOwlAvatar", () => ({ SayaOwlAvatar: () => null }));
 
+const originalAnimate = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
+
 afterEach(() => {
+  if (originalAnimate) Object.defineProperty(Element.prototype, "animate", originalAnimate);
+  else Reflect.deleteProperty(Element.prototype, "animate");
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -85,7 +89,7 @@ it.each([[1, false], [1, true], [12, false]])("updates the Unit %i board during 
   expect(await screen.findByText("First brief note")).toBeVisible();
   const animate = vi.fn(() => ({ cancel: vi.fn() }));
   const board = screen.getByLabelText("Classroom whiteboard");
-  Object.assign(board.parentElement!, { animate });
+  Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animate });
   expect(animate).not.toHaveBeenCalled();
   expect(screen.queryByText("Second brief note")).toBeNull();
   expect(container.querySelector('p[lang="en"]')).toHaveTextContent("This is the first sentence.");
@@ -120,15 +124,19 @@ it.each([[1, false], [1, true], [12, false]])("updates the Unit %i board during 
   );
 
   if (unit === 1 && !reducedMotion) {
-    expect(animate).toHaveBeenCalledExactlyOnceWith(
-      [expect.objectContaining({ transform: "translate3d(14px, 4px, 0)" }), expect.anything()],
-      expect.objectContaining({ duration: 260 }),
+    expect(animate).toHaveBeenNthCalledWith(
+      1, [{ opacity: 1 }, { opacity: 0 }], expect.objectContaining({ duration: 130 }),
     );
+    expect(animate).toHaveBeenNthCalledWith(
+      2, [{ opacity: 0 }, { opacity: 1 }], expect.objectContaining({ duration: 240 }),
+    );
+    expect(animate.mock.contexts).not.toContain(board);
     expect(screen.getByLabelText("Classroom whiteboard")).toBe(board);
+    expect(board.querySelector("[inert]")).toHaveTextContent("First brief note");
     fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(animate).toHaveBeenCalledTimes(4);
     expect(animate).toHaveBeenLastCalledWith(
-      [expect.objectContaining({ transform: "translate3d(-14px, 4px, 0)" }), expect.anything()],
-      expect.objectContaining({ duration: 260 }),
+      [{ opacity: 0 }, { opacity: 1 }], expect.objectContaining({ duration: 240 }),
     );
   } else {
     expect(animate).not.toHaveBeenCalled();

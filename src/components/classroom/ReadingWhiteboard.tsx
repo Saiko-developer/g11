@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { WritingWhiteboard } from "./WritingWhiteboard";
 import { GrammarWhiteboard } from "./GrammarWhiteboard";
@@ -38,6 +39,61 @@ function HighlightedSentence({ text, phrases }: { text: string; phrases: string[
   );
 }
 
+function ClipContentFade({ cursor, children }: { cursor: number; children: ReactNode }) {
+  const currentRef = useRef<HTMLDivElement>(null);
+  const outgoingRef = useRef<HTMLDivElement>(null);
+  const previous = useRef<{ cursor: number; content: ReactNode } | null>(null);
+  const [outgoing, setOutgoing] = useState<{ cursor: number; content: ReactNode } | null>(null);
+
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { cursor, content: children };
+    if (!last || last.cursor === cursor) return;
+    if (
+      typeof currentRef.current?.animate !== "function" ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setOutgoing(null);
+      return;
+    }
+    setOutgoing(last);
+  }, [children, cursor]);
+
+  useLayoutEffect(() => {
+    if (!outgoing || !currentRef.current || !outgoingRef.current) return;
+    const exit = outgoingRef.current.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 130,
+      easing: "ease-out",
+      fill: "forwards",
+    });
+    const enter = currentRef.current.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 240,
+      easing: "ease-out",
+    });
+    enter.onfinish = () => setOutgoing((current) => (current === outgoing ? null : current));
+    return () => {
+      enter.cancel();
+      exit.cancel();
+    };
+  }, [outgoing]);
+
+  return (
+    <div className="relative overflow-hidden">
+      <div ref={currentRef}>{children}</div>
+      {outgoing && (
+        <div
+          ref={outgoingRef}
+          className="pointer-events-none absolute inset-x-0 top-0"
+          aria-hidden
+          inert
+        >
+          {outgoing.content}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ReadingWhiteboard({
   lesson,
   cursor,
@@ -46,6 +102,7 @@ export function ReadingWhiteboard({
   transcript,
   support,
   readingCue,
+  fadeClipChanges = false,
 }: {
   lesson: ReadingLesson;
   cursor: number;
@@ -54,6 +111,7 @@ export function ReadingWhiteboard({
   transcript: string;
   support?: Grade12BoardSupport;
   readingCue?: ReadingCue;
+  fadeClipChanges?: boolean;
 }) {
   if (lesson.section === "writing" && lesson.teachingMethod === "point-first")
     return (
@@ -95,11 +153,8 @@ export function ReadingWhiteboard({
     (phrase) =>
       !(sentence ?? segment.english).includes(phrase) && !support.example?.includes(phrase),
   );
-  return (
-    <article
-      aria-label="Classroom whiteboard"
-      className="min-w-0 rounded-3xl border-8 border-stone-700 bg-emerald-950 p-5 text-emerald-50 shadow-xl md:p-8"
-    >
+  const content = (
+    <>
       <div className="mb-5 flex items-center justify-between gap-3 border-b border-emerald-700/50 pb-3 text-xs text-emerald-200">
         <span>
           ဒီနေ့မှတ်စု ·{" "}
@@ -220,6 +275,14 @@ export function ReadingWhiteboard({
           )}
         </section>
       )}
+    </>
+  );
+  return (
+    <article
+      aria-label="Classroom whiteboard"
+      className="min-w-0 rounded-3xl border-8 border-stone-700 bg-emerald-950 p-5 text-emerald-50 shadow-xl md:p-8"
+    >
+      {fadeClipChanges ? <ClipContentFade cursor={cursor}>{content}</ClipContentFade> : content}
       <details className="mt-6 border-t border-emerald-700/50 pt-4 text-sm text-emerald-200">
         <summary className="cursor-pointer">ဆရာပြောစာသား ကြည့်မယ်</summary>
         <p lang="my" className="mt-3 whitespace-pre-wrap leading-loose">
