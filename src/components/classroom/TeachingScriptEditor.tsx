@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { MAX_TEACHING_SCRIPT_CHARS } from "@/lib/permanent-audio/types";
+import { MAX_TEACHING_SCRIPT_CHARS, MAX_TEACHING_SPLIT_PARTS } from "@/lib/permanent-audio/types";
 import {
   canDraftSupplementalTeachingClips,
   GEMINI_TEACHING_CLIP_MAX,
@@ -77,7 +77,8 @@ export function TeachingScriptEditor({
   const [loaded, setLoaded] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [splitting, setSplitting] = useState<string | null>(null);
-  const [splitPosition, setSplitPosition] = useState(0);
+  const [splitPoints, setSplitPoints] = useState<number[]>([]);
+  const splitSource = useRef<HTMLTextAreaElement>(null);
   const [openedClip, setOpenedClip] = useState("");
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState("");
@@ -374,19 +375,35 @@ export function TeachingScriptEditor({
     }
   }
 
-  async function splitClip(clip: ScriptClip) {
-    if (locked) return;
+  function splitParts(text: string, points: number[]) {
+    const ends = [0, ...points, text.length];
+    return ends.slice(1).map((end, index) => text.slice(ends[index], end));
+  }
+
+  function markSplit(text: string) {
+    const source = splitSource.current;
+    if (locked || !source || splitPoints.length >= MAX_TEACHING_SPLIT_PARTS - 1) return;
+    // A textarea counts each CRLF as one character. Store offsets into the exact saved text.
     let offset = 0;
-    for (let visible = 0; visible < splitPosition; visible++) {
-      if (clip.text[offset] === "\r" && clip.text[offset + 1] === "\n") offset++;
+    for (let visible = 0; visible < source.selectionStart; visible++) {
+      if (text[offset] === "\r" && text[offset + 1] === "\n") offset++;
       offset++;
     }
-    const parts = [clip.text.slice(0, offset), clip.text.slice(offset)];
-    if (parts.some((part) => !part.trim())) {
-      setError("Place the cursor between the two parts of the narration.");
+    const points = [...splitPoints, offset].sort((a, b) => a - b);
+    if (splitParts(text, points).some((part) => !part.trim())) {
+      setError("Choose an unmarked position that leaves narration on both sides.");
       return;
     }
-    if (!window.confirm("Split this script into two clips? Audio files stay in the library. The classroom may need matching approved recordings and whiteboard notes for both parts.")) return;
+    setSplitPoints(points);
+    setError("");
+  }
+
+  async function splitClip(clip: ScriptClip) {
+    if (locked || !splitPoints.length) return;
+    const parts = splitParts(clip.text, splitPoints);
+    if (!window.confirm(
+      `Split this script into ${parts.length} clips? Audio files stay in the library. Each part needs matching approved audio and whiteboard notes.`,
+    )) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -400,7 +417,7 @@ export function TeachingScriptEditor({
       if (!response.ok || !data.ok) throw Error(data.error ?? "Could not split this clip.");
       await loadScripts(true);
       setSplitting(null);
-      setNotice("Clip split. Review whiteboard notes for both parts and prepare matching audio.");
+      setNotice(`Script split into ${parts.length} clips. Review their whiteboard notes and prepare matching audio.`);
       onSplit?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not split this clip.");
@@ -541,7 +558,7 @@ export function TeachingScriptEditor({
               disabled={locked || Boolean(editing || splitting || openedClip)}
               onClick={() => {
                 setError("");
-                setSplitPosition(0);
+                setSplitPoints([]);
                 setSplitting(catalogClip.id);
               }}
             >
@@ -565,18 +582,48 @@ export function TeachingScriptEditor({
         </div>
         {splitActive && catalogClip ? (
           <div className="space-y-2">
-            <p className="text-muted-foreground">Place the cursor where the next clip should start.</p>
+            <p className="text-muted-foreground">
+              Place the cursor where a new clip should start and click Mark split. Repeat for each split.
+            </p>
             <Textarea
               aria-label={`Split point for ${label}`}
               rows={8}
               readOnly
               value={catalogClip.text}
-              onSelect={(event) => setSplitPosition(event.currentTarget.selectionStart)}
+              ref={splitSource}
             />
+            <Button type="button" size="sm" variant="outline"
+              disabled={locked || splitPoints.length >= MAX_TEACHING_SPLIT_PARTS - 1}
+              onClick={() => markSplit(catalogClip.text)}>
+              Mark split
+            </Button>
+            {splitPoints.length > 0 && (
+              <ol className="space-y-2" aria-label="Resulting clips">
+                {splitParts(catalogClip.text, splitPoints).map((part, index) => (
+                  <li key={index === 0 ? 0 : splitPoints[index - 1]}
+                    className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+                    <div className="min-w-0">
+                      <span className="font-semibold">Part {index + 1}</span>
+                      <p className="truncate text-muted-foreground">{part.trim()}</p>
+                    </div>
+                    {index > 0 && (
+                      <Button type="button" size="sm" variant="ghost" disabled={locked}
+                        aria-label={`Remove split before part ${index + 1}`}
+                        onClick={() => {
+                          setSplitPoints((points) => points.filter((_, point) => point !== index - 1));
+                          setError("");
+                        }}>
+                        Remove split
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
             <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" disabled={locked || splitPosition === 0}
+              <Button type="button" size="sm" disabled={locked || !splitPoints.length}
                 onClick={() => void splitClip(catalogClip)}>
-                Split here
+                {splitPoints.length ? `Split into ${splitPoints.length + 1} clips` : "Split script"}
               </Button>
               <Button type="button" size="sm" variant="ghost" disabled={locked}
                 onClick={() => { setSplitting(null); setError(""); }}>

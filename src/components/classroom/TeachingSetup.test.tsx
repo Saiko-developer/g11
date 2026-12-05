@@ -483,12 +483,13 @@ it("loads and saves the 24 Reading clips as a draft without requesting audio or 
   expect(screen.queryByRole("button", { name: "Prepare Audio" })).toBeNull();
 });
 
-it("splits supplemental narration at the cursor and refreshes whiteboard clip numbering", async () => {
+it("marks several cursor splits and refreshes whiteboard clip numbering in one save", async () => {
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   const first = "First sentence။\r\n";
-  const second = "Second sentence။";
+  const second = "Second sentence။\n";
+  const third = "Third sentence။";
   let rows = [
-    { id: "teaching-extra-first", text: first + second },
+    { id: "teaching-extra-first", text: first + second + third },
     { id: "teaching-extra-next", text: "Next clip။" },
   ];
   const splits: unknown[] = [];
@@ -516,6 +517,7 @@ it("splits supplemental narration at the cursor and refreshes whiteboard clip nu
         rows = [
           { ...rows[0], text: first },
           { id: "teaching-extra-second", text: second },
+          { id: "teaching-extra-third", text: third },
           rows[1],
         ];
         return Response.json({ ok: true, id: rows[1].id });
@@ -536,16 +538,27 @@ it("splits supplemental narration at the cursor and refreshes whiteboard clip nu
 
     fireEvent.click(await screen.findByRole("button", { name: "Split Added clip 1" }));
     const source = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Split point for Added clip 1" });
-    source.focus();
-    source.setSelectionRange(first.length - 1, first.length - 1);
-    fireEvent.select(source);
-    fireEvent.click(screen.getByRole("button", { name: "Split here" }));
+    const markAt = (offset: number) => {
+      source.focus();
+      source.setSelectionRange(offset, offset);
+      fireEvent.click(screen.getByRole("button", { name: "Mark split" }));
+    };
+    const firstEnd = first.length - 1;
+    markAt(firstEnd + second.length);
+    markAt(firstEnd + "Second ".length);
+    markAt(firstEnd);
+    fireEvent.click(screen.getByRole("button", { name: "Remove split before part 3" }));
+    expect(within(screen.getByRole("list", { name: "Resulting clips" }))
+      .getAllByRole("listitem")).toHaveLength(3);
 
-    expect(await screen.findByText("Clip 3 · Support needed · Audio pending", { selector: "summary" }))
+    expect(splits).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Split into 3 clips" }));
+
+    expect(await screen.findByText("Clip 4 · Support needed · Audio pending", { selector: "summary" }))
       .toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Split Added clip 3" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Split Added clip 4" })).toBeEnabled();
     expect(splits).toEqual([{
-      action: "split-script", ids: ["teaching-extra-first"], split: [first, second], confirmed: true,
+      action: "split-script", ids: ["teaching-extra-first"], split: [first, second, third], confirmed: true,
     }]);
   } finally {
     confirm.mockRestore();

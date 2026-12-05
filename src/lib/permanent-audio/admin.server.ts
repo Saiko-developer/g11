@@ -26,6 +26,7 @@ import { workOneAudioJob } from "./worker.server";
 import {
   MAC_QUEUE_MIGRATION_MESSAGE,
   MAX_TEACHING_SCRIPT_CHARS,
+  MAX_TEACHING_SPLIT_PARTS,
   MAX_LEGACY_NARRATION_CHARS,
   AudioDeletionUnavailableError,
   type AudioCatalogRow,
@@ -457,10 +458,8 @@ const actionSchema = z.object({
     .optional(),
   ids: z.array(z.string().min(1).max(150)).max(1000).default([]),
   script: z.string().trim().min(1).max(MAX_TEACHING_SCRIPT_CHARS).optional(),
-  split: z.tuple([
-    z.string().min(1).max(MAX_TEACHING_SCRIPT_CHARS),
-    z.string().min(1).max(MAX_TEACHING_SCRIPT_CHARS),
-  ]).optional(),
+  split: z.array(z.string().min(1).max(MAX_TEACHING_SCRIPT_CHARS))
+    .min(2).max(MAX_TEACHING_SPLIT_PARTS).optional(),
   confirmed: z.boolean().default(false),
   engine: z.enum(["gemini", "voxcpm2", VOX_CLOUD_PROVIDER]).default("gemini"),
   voxCloudProfile: voxCloudProfileSchema.optional(),
@@ -650,12 +649,17 @@ export async function audioManagerPost(request: Request) {
       const parts = parsed.data.split;
       if (ids.length !== 1 || !ids[0].startsWith("teaching-extra-") || !parts ||
           !parts.every((part) => part.trim()) || parts.join("").length > MAX_TEACHING_SCRIPT_CHARS)
-        return Response.json({ error: "Choose a supplemental clip and a split point inside its narration." }, { status: 400 });
-      const { data, error } = await audioDb().rpc("lesson_mp3_split_teaching_clip", {
-        p_clip: ids[0], p_first: parts[0], p_second: parts[1],
-      });
+        return Response.json({ error: "Choose a supplemental clip and mark split points with narration between them." }, { status: 400 });
+      const multiple = parts.length > 2;
+      const { data, error } = multiple
+        ? await audioDb().rpc("lesson_mp3_split_teaching_clip_parts", { p_clip: ids[0], p_parts: parts })
+        : await audioDb().rpc("lesson_mp3_split_teaching_clip", {
+            p_clip: ids[0], p_first: parts[0], p_second: parts[1],
+          });
       if (error && ["PGRST202", "42883"].includes(error.code))
-        return Response.json({ error: "Splitting clips requires migration 0042." }, { status: 503 });
+        return Response.json({
+          error: multiple ? "Splitting at multiple points requires migration 0044." : "Splitting clips requires migration 0042.",
+        }, { status: 503 });
       if (error || typeof data !== "string")
         throw Error(error?.code === "PT409" ? error.message : "Could not split this clip.");
       return Response.json({ ok: true, id: data });
