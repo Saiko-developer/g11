@@ -145,6 +145,6 @@ it("generates an unapproved whiteboard draft from the current saved clip only", 
     narrationHash: createHash("sha256").update(saved).digest("hex"),
     support,
   });
-  expect(mock.generate).toHaveBeenCalledExactlyOnceWith(saved, "speaking", req.signal);
+  expect(mock.generate).toHaveBeenCalledExactlyOnceWith(saved, "speaking", req.signal, 12);
   expect(mock.write).not.toHaveBeenCalled();
 });

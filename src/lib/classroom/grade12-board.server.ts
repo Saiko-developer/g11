@@ -264,7 +264,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
         );
       try {
         const { generateGrade12BoardSupport } = await import("./teaching-script-generation.server");
-        const support = await generateGrade12BoardSupport(entry.text, skill, request.signal);
+        const support = await generateGrade12BoardSupport(entry.text, skill, request.signal, unit);
         if (!support)
           return Response.json(
             { error: "The existing GEMINI_API_KEY is required." },

@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import {
+  generateGrade12BoardSupport,
   generateSupplementalTeachingClips,
   generateTeachingClips,
 } from "./teaching-script-generation.server";
@@ -187,4 +188,48 @@ it("uses sentence-dependent explanations and the Blues example only for Reading"
   );
   expect(reading.prompt).toContain("Emotion means a strong human feeling");
   expect(writing.system).not.toContain("is called blues");
+});
+
+it("grounds the Unit 1 Reading whiteboard in the current spoken textbook lines", async () => {
+  const first = "Manner refers to the way of doing something.";
+  const second = "Manners refers to the way a person behaves in society.";
+  m.generate.mockResolvedValue({
+    output: {
+      title: "Manner and manners",
+      notes: ["Manner က လုပ်ပုံလုပ်နည်းပါ။", "Manners က လူမှုအမူအကျင့်ပါ။"],
+      focus: ["Manner", "Manners", "the way", "etiquette"],
+      example: first,
+    },
+  });
+  const support = await generateGrade12BoardSupport(
+    `ဒီနေ့ သင်ခန်းစာ စပါမယ်။ ${first} ${second}`, "reading", new AbortController().signal, 1,
+  );
+  expect(support?.example).toBe("‘Manner’ refers to the way of doing something.");
+  expect(support?.focus).toEqual(["Manner", "Manners", "the way"]);
+  const [{ prompt, system }] = m.generate.mock.calls[0];
+  expect(prompt).toContain('label="textbook_lines_already_spoken_in_this_clip"');
+  expect(prompt).toContain(support?.example);
+  expect(prompt).not.toContain("at mealtimes");
+  expect(system).toContain("Never merge two sentences");
+  expect(system).toContain("in the order the teacher explains them");
+});
+
+it("keeps one spoken sentence and drops invented examples only in the Unit 1 Reading draft", async () => {
+  for (const [example, expected] of [
+    ["Manner refers to a way. Manners describe behaviour.", "Manner refers to a way."],
+    ["This line was invented.", undefined],
+  ] as const) {
+    m.generate.mockResolvedValue({
+      output: {
+        title: "Manner and manners", notes: ["မှတ်စု တစ်"], focus: ["invented"],
+        example, incorrect: "This is also invented.",
+      },
+    });
+    const signal = new AbortController().signal;
+    const narration = "Manner refers to a way. Manners describe behaviour.";
+    await expect(generateGrade12BoardSupport(narration, "reading", signal, 1))
+      .resolves.toMatchObject({ example: expected, incorrect: undefined, focus: [] });
+    await expect(generateGrade12BoardSupport(narration, "reading", signal, 2))
+      .resolves.toMatchObject({ example, focus: ["invented"] });
+  }
 });
