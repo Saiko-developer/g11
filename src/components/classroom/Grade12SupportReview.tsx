@@ -46,11 +46,15 @@ export function Grade12SupportReview({
   const [refresh, setRefresh] = useState(0);
   const [splitReading, setSplitReading] = useState(false);
   const url = `/api/teaching-script?mode=board-support&unit=${unit}&skill=${skill}${splitReading ? "&layout=split" : ""}`;
-  const manualTiming = unit === 1 && skill === "reading";
-  const pending = manualTiming ? [] : [...(requestedClips ?? []), ...manualRequests];
+  const unitOneReading = unit === 1 && skill === "reading";
+  const manualTiming = unitOneReading && !splitReading;
+  const pending = manualTiming
+    ? []
+    : [...(unitOneReading ? [] : (requestedClips ?? [])), ...manualRequests];
   const nextClip = pending[0];
   const cacheKey = draftOwner ? `teaching-whiteboard-draft:${draftOwner}:${unit}:${skill}` : null;
   const [activeClip, setActiveClip] = useState<string | null>(null);
+  const [lastGeneratedClip, setLastGeneratedClip] = useState<string | null>(null);
 
   useEffect(() => {
     if (!activeClip && nextClip) setActiveClip(nextClip);
@@ -94,6 +98,7 @@ export function Grade12SupportReview({
         if (controller.signal.aborted) return;
         if (!response.ok) throw Error(data.error);
         const support = boardSupportSchema.parse(data.support);
+        if (splitReading) setLastGeneratedClip(id);
         setDrafts((current) => ({
           ...current,
           [id]: {
@@ -118,7 +123,7 @@ export function Grade12SupportReview({
         setActiveClip(null);
       });
     return () => controller.abort();
-  }, [activeClip, manualTiming, onRequestFinished, url]);
+  }, [activeClip, manualTiming, onRequestFinished, splitReading, url]);
 
   useEffect(() => {
     if (!open) return;
@@ -145,7 +150,7 @@ export function Grade12SupportReview({
       {open && (
         <>
           <p className="text-sm text-muted-foreground">
-            {manualTiming && !splitReading
+            {manualTiming
               ? "Play the approved MP3 and mark when each narration anchor begins. Save a draft to continue later. Approved timings take effect when the section meets the existing publishing requirements."
               : "Review notes against the saved narration. Once every clip has reviewed notes and approved audio for the same script, the section can open to students."}
           </p>
@@ -158,12 +163,19 @@ export function Grade12SupportReview({
           >
             Reload saved narration
           </Button>
-          {manualTiming && (
-            <Button variant="outline" className="ml-2" onClick={() => {
-              setClips(null);
-              setError("");
-              setSplitReading(!splitReading);
-            }}>
+          {unitOneReading && (
+            <Button
+              variant="outline"
+              className="ml-2"
+              onClick={() => {
+                setClips(null);
+                setError("");
+                setManualRequests([]);
+                setActiveClip(null);
+                setLastGeneratedClip(null);
+                setSplitReading(!splitReading);
+              }}
+            >
               {splitReading ? "View original clip timings" : "Review split clips"}
             </Button>
           )}
@@ -192,6 +204,7 @@ export function Grade12SupportReview({
                 key={`${clip.id}:${clip.narrationHash}:${revision}:${candidate?.revision ?? 0}`}
                 clip={clip}
                 allowGenerate={!manualTiming}
+                openDraft={Boolean(draft && lastGeneratedClip === clip.id)}
                 url={url}
                 skill={skill}
                 draft={draft?.support}
@@ -222,6 +235,7 @@ export function Grade12SupportReview({
 function ReviewClip({
   clip,
   allowGenerate,
+  openDraft,
   url,
   skill,
   draft,
@@ -232,6 +246,7 @@ function ReviewClip({
 }: {
   clip: Clip;
   allowGenerate: boolean;
+  openDraft: boolean;
   url: string;
   skill: Grade12Skill;
   draft?: Grade12BoardSupport;
@@ -295,7 +310,7 @@ function ReviewClip({
     }
   }
   return (
-    <details className="space-y-3 rounded-lg border p-3">
+    <details className="space-y-3 rounded-lg border p-3" open={openDraft || undefined}>
       <summary className="cursor-pointer">
         Clip {clip.order} · {initial?.title ?? "Support needed"}
         {" · "}

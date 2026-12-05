@@ -443,7 +443,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
     }
     const draft = generate.safeParse(input);
     if (draft.success) {
-      if (unit === 1 && skill === "reading")
+      if (unit === 1 && skill === "reading" && !splitReading)
         return Response.json(
           { error: "Use the prepared Reading cues in Teacher Setup." },
           { status: 409 },

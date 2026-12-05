@@ -57,3 +57,51 @@ it("automatically drafts notes from submitted clips and leaves approval to the t
   await screen.findByText("Support approved for this narration.");
   expect(submissions).toHaveLength(2);
 });
+
+it("offers manual Gemini whiteboard drafts only in the split Unit 1 Reading view", async () => {
+  const support = {
+    title: "Manner and manners",
+    notes: ["Burmese review notes"],
+    focus: [],
+    formulas: [],
+  };
+  const posts: unknown[] = [];
+  const clip = {
+    id: "split-2",
+    order: 2,
+    text: "Exact saved explanation",
+    narrationHash: "hash",
+    support: null,
+    audioApproved: false,
+    registered: true,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, options?: RequestInit) => {
+      const split = url.includes("layout=split");
+      if (options?.method === "POST") {
+        expect(split).toBe(true);
+        posts.push(JSON.parse(String(options.body)));
+        return Response.json({ support, narrationHash: "hash" });
+      }
+      return Response.json({ clips: [{ ...clip, id: split ? clip.id : "original-2" }] });
+    }),
+  );
+  render(<Grade12SupportReview unit={1} skill="reading" requestedClips={[clip.id]} />);
+  const details = screen.getByText("Review whiteboard support").closest("details")!;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+  await screen.findByText(/Clip 2.*Support needed/);
+  expect(
+    screen.queryByRole("button", { name: "Generate whiteboard draft", hidden: true }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Review split clips" }));
+  const clipDetails = (await screen.findByText(/Clip 2.*Support needed/)).closest("details")!;
+  clipDetails.open = true;
+  fireEvent(clipDetails, new Event("toggle"));
+  expect(posts).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Generate whiteboard draft" }));
+  expect(await screen.findByDisplayValue(support.title)).toBeVisible();
+  expect(screen.getByDisplayValue(support.notes[0])).toBeInTheDocument();
+  expect(posts).toEqual([{ action: "generate", clip: clip.id }]);
+});

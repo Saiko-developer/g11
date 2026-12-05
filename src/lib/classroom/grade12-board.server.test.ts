@@ -305,6 +305,32 @@ it("keeps the original Reading board until every split clip has reviewed notes a
   });
   mock.authored.mockReturnValue(replacements);
   mock.catalog.mockReturnValue({ data: [original, ...replacements] });
+  mock.generate.mockResolvedValue(support);
+  const generate = (clip: string, split = false) =>
+    grade12SupportReview(
+      new Request(
+        `https://test.invalid/api/teaching-script?mode=board-support&unit=1&skill=reading${split ? "&layout=split" : ""}`,
+        { method: "POST", body: JSON.stringify({ action: "generate", clip }) },
+      ),
+      "teacher",
+    );
+  expect((await generate(original.id)).status).toBe(409);
+  expect((await generate(original.id, true)).status).toBe(409);
+  expect(mock.generate).not.toHaveBeenCalled();
+  const generated = await generate(replacements[1].id, true);
+  expect(generated.status).toBe(200);
+  expect(await generated.json()).toEqual({
+    support,
+    narrationHash: createHash("sha256").update(texts[1]).digest("hex"),
+  });
+  expect(mock.generate).toHaveBeenCalledExactlyOnceWith(
+    texts[1],
+    "reading",
+    expect.any(AbortSignal),
+    1,
+  );
+  expect(mock.write).not.toHaveBeenCalled();
+
   const originalSupport = { clip_id: id, narration_hash: narrationHash, support };
   const newSupport = replacements.map(({ id: clip_id, text }) => ({
     clip_id,
