@@ -3,6 +3,13 @@ import profiles from "@/data/classroom/writing-teaching-profiles.json";
 import narration from "@/data/classroom/writing-teacher-narration.json";
 import { spokenStepAt, type ReadingLesson } from "./types";
 
+export function writingBoardItems(notes: string[], terms: string[]) {
+  return notes.map((note) => ({
+    note,
+    active: terms.some((term) => note.toLowerCase().includes(term.toLowerCase())),
+  }));
+}
+
 export function writingBoardCue(lesson: ReadingLesson, cursor: number) {
   const p = profiles.find((p) => p.grade === lesson.grade && p.unit === lesson.unit)!;
   const t = narration.find((p) => p.grade === lesson.grade && p.unit === lesson.unit)!;
@@ -45,10 +52,7 @@ export function writingBoardCue(lesson: ReadingLesson, cursor: number) {
       "ကိုယ့်အတွေးနဲ့ရေး → ပြန်ဖတ် → လိုအပ်တဲ့နေရာကို ပြင်",
     ][part],
     terms,
-    items: items.map((note) => ({
-      note,
-      active: terms.some((term) => note.toLowerCase().includes(term.toLowerCase())),
-    })),
+    items: writingBoardItems(items, terms),
     question: t.question,
     // Short vocabulary/grammar anchors come from actual narration, never a model essay.
     text,

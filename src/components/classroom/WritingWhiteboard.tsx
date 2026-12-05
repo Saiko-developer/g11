@@ -1,6 +1,6 @@
 import type { Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { Lightbulb, PenLine } from "lucide-react";
-import { writingBoardCue } from "@/lib/classroom/writing-board";
+import { writingBoardCue, writingBoardItems } from "@/lib/classroom/writing-board";
 import type { ReadingLesson } from "@/lib/classroom/types";
 
 function Marked({ text, terms }: { text: string; terms: string[] }) {
@@ -45,7 +45,7 @@ export function WritingWhiteboard({
     label: support.title,
     focus: support.formulas.join(" · "),
     terms: support.focus,
-    items: support.notes.map(note => ({ note, active: false })),
+    items: writingBoardItems(support.notes, support.focus),
     question: support.check ?? "",
   } : writingBoardCue(lesson, cursor);
   return (

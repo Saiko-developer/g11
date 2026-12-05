@@ -17,8 +17,20 @@ afterEach(() => {
 
 it("advances the shared whiteboard on audio end and hides an unfinished section", async () => {
   const support = [
-    { title: "First phrase", notes: ["First brief note"], focus: [], formulas: [] },
-    { title: "Second phrase", notes: ["Second brief note"], focus: [], formulas: [] },
+    {
+      title: "First topic",
+      example: "This is the first sentence.",
+      notes: ["First brief note"],
+      focus: ["the first"],
+      formulas: [],
+    },
+    {
+      title: "Second topic",
+      example: "This is the second sentence.",
+      notes: ["Second brief note"],
+      focus: ["the second"],
+      formulas: [],
+    },
   ];
   const entries = support.map((cue, index) => ({
     id: `clip-${index}`,
@@ -65,12 +77,18 @@ it("advances the shared whiteboard on audio end and hides an unfinished section"
       narration: entries.map((entry) => entry.text),
     });
   });
-  render(<TeacherClipClassroom unit={12} autoStart />);
+  const { container } = render(<TeacherClipClassroom unit={12} autoStart />);
   expect(await screen.findByText("First brief note")).toBeVisible();
   expect(screen.queryByText("Second brief note")).toBeNull();
+  expect(container.querySelector('p[lang="en"]')).toHaveTextContent("This is the first sentence.");
+  expect(container.querySelector('p[lang="en"] mark')).toHaveTextContent("the first");
+  expect(screen.getByRole("heading", { name: "အဓိကအချက်" })).toBeVisible();
   await waitFor(() => expect(audio[0]?.play).toHaveBeenCalled());
   act(() => audio[0].onended?.());
   expect(await screen.findByText("Second brief note")).toBeVisible();
+  expect(container.querySelector('p[lang="en"]')).toHaveTextContent("This is the second sentence.");
+  expect(container.querySelector('p[lang="en"] mark')).toHaveTextContent("the second");
+  expect(screen.getByRole("heading", { name: "အဓိကအချက်" })).toBeVisible();
   await waitFor(() => expect(audio[1]?.play).toHaveBeenCalled());
   expect(actions).toHaveBeenCalledWith(
     expect.objectContaining({

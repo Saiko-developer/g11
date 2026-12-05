@@ -75,13 +75,17 @@ export function ReadingWhiteboard({
       />
     );
   const { segment } = stepAt(lesson, cursor);
-  const stage = cursor % 4;
+  const stage = support ? 2 : cursor % 4;
   const entry = notes.find((item) => item.id === segment.id);
   const cue = support ?? (
     (stage === 2 ? entry?.meaning : stage === 3 ? entry?.grammar : undefined) ??
     ((stage === 2 || stage === 3 || !!lesson.teachingMethod) && lesson.section && segment.notes
       ? { focus: segment.focus ?? [], notes: segment.notes, example: "", incorrect: undefined }
       : undefined));
+  const sentence = !lesson.section ? support?.example : undefined;
+  const remainingFocus = support?.focus.filter((phrase) =>
+    !(sentence ?? segment.english).includes(phrase) && !support.example?.includes(phrase),
+  );
   return (
     <article
       aria-label="Classroom whiteboard"
@@ -91,13 +95,14 @@ export function ReadingWhiteboard({
         <span>
           ဒီနေ့မှတ်စု · {lesson.section ? "Teaching point" : "Sentence"}{" "}
           {support ? cursor + 1 : Math.floor(cursor / 4) + 1}
+          {sentence && support?.title !== sentence && ` · ${support?.title}`}
         </span>
         <span>
           {completed} / {total}
         </span>
       </div>
       <p lang="en" className="text-xl font-semibold leading-loose md:text-2xl">
-        <HighlightedSentence text={segment.english} phrases={cue?.focus ?? segment.focus ?? []} />
+        <HighlightedSentence text={sentence ?? segment.english} phrases={cue?.focus ?? segment.focus ?? []} />
       </p>
       {!support && stage === 1 && !lesson.teachingMethod && (
         <p
@@ -121,8 +126,8 @@ export function ReadingWhiteboard({
                 ? "အဓိကအချက်"
                 : "Grammar · မှတ်ထားမယ်"}
           </h2>
-          {support?.focus.length ? <ul className="flex flex-wrap gap-2" aria-label="Highlighted phrases">
-            {support.focus.map(phrase => <li key={phrase}>
+          {remainingFocus?.length ? <ul className="flex flex-wrap gap-2" aria-label="Highlighted phrases">
+            {remainingFocus.map(phrase => <li key={phrase}>
               <mark className="rounded bg-amber-200 px-1 text-emerald-950">{phrase}</mark>
             </li>)}
           </ul> : null}
@@ -132,7 +137,7 @@ export function ReadingWhiteboard({
             ))}
           </ul>
           {support?.formulas.map(formula => <p key={formula} className="font-mono text-emerald-100">{formula}</p>)}
-          {cue.example && (
+          {cue.example && (!sentence || cue.incorrect) && (
             <div className="space-y-2 border-t border-emerald-700/60 pt-3 text-sm leading-loose">
               <p>
                 <span className="mr-2 font-semibold text-emerald-200">

@@ -5,10 +5,14 @@ import { stepAt, type ReadingLesson } from "@/lib/classroom/types";
 
 const terms =
   /\b(noun phrase|noun|appositive phrase|appositive|apposition|referent|subject|main verb|verb|singular|plural|identifying|extra information|comma|V-ing|V1|V2|V3|gerund|infinitive|auxiliary|tense|active|passive|relative pronoun|clause|My son|a musician|Aye Aye|U Tun Tun|our English teacher)\b/gi;
-function FocusText({ text }: { text: string }) {
+function FocusText({ text, phrases }: { text: string; phrases?: string[] }) {
+  const pattern = phrases?.length
+    ? new RegExp(`(${[...phrases].sort((a, b) => b.length - a.length)
+        .map((phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g")
+    : terms;
   return (
     <>
-      {text.split(terms).map((part, i) =>
+      {text.split(pattern).map((part, i) =>
         i % 2 ? (
           <mark
             key={i}
@@ -126,13 +130,13 @@ export function GrammarWhiteboard({
           </span>
         </div>
         <ol aria-label="Teaching audio stages" className="mt-5 flex flex-wrap items-center gap-2">
-          {[0, 1, 2, 3].map((i) => (
+          {(support ? [stage] : [0, 1, 2, 3]).map((i) => (
             <li
               key={i}
               aria-current={stage === i ? "step" : undefined}
               className={`flex min-h-7 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] ${stage === i ? "bg-amber-200 font-semibold text-emerald-950" : "bg-white/5 text-emerald-200/60"}`}
             >
-              <span className="tabular-nums">{i + 1}</span>
+              {!support && <span className="tabular-nums">{i + 1}</span>}
               {stage === i ? (
                 cue.stage
               ) : i < stage ? (
@@ -145,7 +149,7 @@ export function GrammarWhiteboard({
           {cue.title}
         </h2>
         <p className="mt-3 max-w-3xl text-sm leading-loose text-emerald-100/80">
-          <FocusText text={cue.focus} />
+          <FocusText text={cue.focus} phrases={support?.focus} />
         </p>
       </header>
       <div
@@ -191,7 +195,7 @@ export function GrammarWhiteboard({
                   <p
                     className={`break-words rounded-lg border px-2 py-2 text-lg font-medium leading-relaxed ${partColors[part.role ?? "neutral"]}`}
                   >
-                    {part.text}
+                    {support ? <FocusText text={part.text} phrases={support.focus} /> : part.text}
                   </p>
                   {part.label && (
                     <p className="mt-2 max-w-48 text-xs leading-relaxed text-emerald-200/75">
@@ -216,7 +220,7 @@ export function GrammarWhiteboard({
                   {item.title}
                 </h3>
                 <p className="mt-3 break-words text-lg font-semibold leading-loose">
-                  <FocusText text={item.pattern} />
+                  <FocusText text={item.pattern} phrases={support?.focus} />
                 </p>
                 <p className="mt-3 text-sm leading-loose text-emerald-100/80">
                   <FocusText text={item.reason} />
@@ -237,19 +241,19 @@ export function GrammarWhiteboard({
                   <details className="mt-2 text-sm leading-loose">
                     <summary className="cursor-pointer">
                       <span className="line-clamp-3">
-                        <FocusText text={note.text} />
+                        <FocusText text={note.text} phrases={support?.focus} />
                       </span>
                       <span className="mt-2 block text-xs text-emerald-300">
                         မှတ်စုအပြည့် ဖွင့်ကြည့်မယ်
                       </span>
                     </summary>
                     <p className="mt-3 whitespace-pre-wrap border-t border-white/10 pt-3">
-                      <FocusText text={note.text} />
+                      <FocusText text={note.text} phrases={support?.focus} />
                     </p>
                   </details>
                 ) : (
                   <p className="mt-2 text-sm leading-loose">
-                    <FocusText text={note.text} />
+                    <FocusText text={note.text} phrases={support?.focus} />
                   </p>
                 )}
               </div>

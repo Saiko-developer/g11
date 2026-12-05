@@ -61,3 +61,27 @@ it("renders actual formula slots for another grade without changing the lesson t
   expect(screen.getByRole("region", { name: "Rule structure" })).toHaveTextContent("ကြိယာပုံစံ");
   expect(screen.getAllByText("အငြင်းပြ").length).toBeGreaterThan(0);
 });
+
+it("uses the shared formula and highlight styles for one reviewed Grade 12 recording", () => {
+  const { container } = render(
+    <ReadingWhiteboard
+      lesson={{ ...lesson, grade: 12 }}
+      cursor={0}
+      completed={0}
+      total={1}
+      transcript="You should read the question."
+      support={{
+        title: "Should",
+        notes: ["Use should to give advice."],
+        focus: ["should", "read the question"],
+        formulas: ["Subject + should + Verb"],
+        example: "You should read the question.",
+      }}
+    />,
+  );
+  expect(screen.getByLabelText("Teaching audio stages").querySelectorAll("li")).toHaveLength(1);
+  expect(screen.getByRole("region", { name: "Rule structure" })).toHaveTextContent("Subject");
+  expect([...container.querySelectorAll('[aria-label="Sentence structure"] mark')].map(
+    (mark) => mark.textContent,
+  )).toEqual(["should", "read the question"]);
+});
