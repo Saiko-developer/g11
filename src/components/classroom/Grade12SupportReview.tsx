@@ -12,6 +12,7 @@ type Clip = {
   narrationHash: string;
   support: Grade12BoardSupport | null;
   preparedDraft?: Grade12BoardSupport;
+  preparedDraftOutdated?: boolean;
   audioApproved: boolean;
   registered: boolean;
   readingTiming?: ReadingTiming;
@@ -45,9 +46,9 @@ export function Grade12SupportReview({
   const [draftErrors, setDraftErrors] = useState<Record<string, string>>({});
   const [manualRequests, setManualRequests] = useState<string[]>([]);
   const [refresh, setRefresh] = useState(0);
-  const [splitReading, setSplitReading] = useState(false);
-  const url = `/api/teaching-script?mode=board-support&unit=${unit}&skill=${skill}${splitReading ? "&layout=split" : ""}`;
   const unitOneReading = unit === 1 && skill === "reading";
+  const [splitReading, setSplitReading] = useState(unitOneReading);
+  const url = `/api/teaching-script?mode=board-support&unit=${unit}&skill=${skill}${splitReading ? "&layout=split" : ""}`;
   const manualTiming = unitOneReading && !splitReading;
   const pending = manualTiming
     ? []
@@ -323,6 +324,11 @@ function ReviewClip({
       {draft && <p className="text-sm text-muted-foreground">Gemini draft ready for review.</p>}
       {!draft && !clip.support && clip.preparedDraft && (
         <p className="text-sm text-muted-foreground">Prepared draft ready for review.</p>
+      )}
+      {!draft && clip.preparedDraftOutdated && (
+        <p className="text-sm text-muted-foreground">
+          This narration has changed. Review the current script before writing or generating new notes.
+        </p>
       )}
       {draftError && <p role="alert">{draftError}</p>}
       {!allowGenerate && (

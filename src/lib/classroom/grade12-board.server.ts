@@ -34,6 +34,7 @@ type CatalogRow = AudioCatalogRow & {
   latest: { script_text: string | null }[];
 };
 const digest = (input: string) => createHash("sha256").update(input).digest("hex");
+const narrationWords = (text: string) => text.trim().replace(/\s+/gu, " ");
 const sheetsByVersion = new Map(
   readingSheets.map((sheet) => [
     sheet.versionId,
@@ -116,10 +117,11 @@ export async function grade12BoardSection(
     .order("id", { referencedTable: "latest", ascending: false })
     .limit(1, { referencedTable: "latest" });
   const reviewedUnitOne = unit === 1 && (skill === "listening" || skill === "speaking");
-  const draftQuery = reviewedUnitOne
+  const reviewSplitScripts = splitReading && review;
+  const draftQuery = reviewedUnitOne || reviewSplitScripts
     ? audioDb()
         .from("classroom_script_drafts")
-        .select("revision,reviewed_revision,reviewed_narration")
+        .select("revision,reviewed_revision,reviewed_narration,narration")
         .eq("lesson_id", `g12-u1-${skill}`)
         .maybeSingle()
     : Promise.resolve({ data: null, error: null });
@@ -137,6 +139,12 @@ export async function grade12BoardSection(
     draft.reviewed_narration.every((text) => typeof text === "string")
       ? draft.reviewed_narration
       : [];
+  const splitNarration: string[] =
+    reviewSplitScripts && Array.isArray(draft?.narration) &&
+    draft.narration.length === grade12ReadingSplitLesson.authoredNarration?.length &&
+    draft.narration.every((text) => typeof text === "string")
+      ? draft.narration
+      : [];
   const canonical = new Map(
     catalog
       .filter((c) => c.grade === 12 && c.unit === unit && c.section === skill &&
@@ -151,7 +159,8 @@ export async function grade12BoardSection(
     return supplemental.length ? supplemental : compiled ? [compiled] : [];
   });
   for (const clip of canonical.values()) {
-    if (reviewedNarration[clip.segment_order - 1] && !rows.has(clip.id)) clips.push(clip);
+    if (!rows.has(clip.id) && (reviewSplitScripts || reviewedNarration[clip.segment_order - 1]))
+      clips.push(clip);
   }
   const positions = clipDisplayPositions(
     clips,
@@ -205,6 +214,7 @@ export async function grade12BoardSection(
         ? candidate
         : null;
     const saved =
+      splitNarration[base.segment_order - 1] ??
       row?.script_draft ??
       row?.latest?.[0]?.script_text ??
       (base.source === "classroom" ? reviewedNarration[base.segment_order - 1] : undefined) ??
@@ -254,21 +264,27 @@ export async function grade12BoardSection(
             formulas: initial.formulas,
           })
         : null);
-    const prepared = review && splitReading && !support
+    const prepared = reviewSplitScripts && !support
       ? preparedSplitDrafts[base.segment_order]
       : undefined;
+    // Only the draft lookup ignores layout whitespace. Approval still uses the exact saved hash.
+    const matchingDraft = prepared &&
+      (prepared.narrationHash === narrationHash ||
+        (prepared.narrationHash === digest(base.text) &&
+          narrationWords(base.text) === narrationWords(text)));
     return {
       id,
       text,
       narrationHash,
       support,
-      ...(prepared?.narrationHash === narrationHash && {
-        preparedDraft: boardSupportSchema.parse(prepared.support),
-      }),
+      ...(prepared && (matchingDraft
+        ? { preparedDraft: boardSupportSchema.parse(prepared.support) }
+        : { preparedDraftOutdated: true as const })),
+
       readingTiming,
       version,
       title: base.lessonTitle,
-      order: index + 1,
+      order: splitReading ? base.segment_order : index + 1,
       registered: Boolean(row),
       audioApproved: !!version && (version.script_text ?? base.text) === text,
     };

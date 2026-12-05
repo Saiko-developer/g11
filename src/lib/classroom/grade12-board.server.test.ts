@@ -11,6 +11,7 @@ const mock = vi.hoisted(() => ({
   catalog: vi.fn(),
   authored: vi.fn(),
   publications: vi.fn(),
+  drafts: vi.fn(),
   support: vi.fn(),
   admin: vi.fn(),
   write: vi.fn(),
@@ -42,7 +43,11 @@ vi.mock("@/lib/permanent-audio/store.server", () => ({
         limit: () => query,
         maybeSingle: () =>
           Promise.resolve(
-            table === "classroom_publications" ? mock.publications() : { data: null, error: null },
+            table === "classroom_publications"
+              ? mock.publications()
+              : table === "classroom_script_drafts"
+                ? mock.drafts()
+                : { data: null, error: null },
           ),
         then: (resolve: (value: unknown) => void) => Promise.resolve(read()).then(resolve),
         upsert: mock.write,
@@ -115,6 +120,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mock.authored.mockReturnValue([]);
   mock.publications.mockReturnValue({ data: null, error: null });
+  mock.drafts.mockReturnValue({ data: null, error: null });
   mock.catalog.mockReturnValue({ data: [row] });
   mock.support.mockReturnValue({ data: [{ clip_id: id, narration_hash: narrationHash, support }] });
   mock.write.mockResolvedValue({ error: null });
@@ -370,6 +376,22 @@ it("keeps the original Reading board until every split clip has reviewed notes a
   });
   const edited = await getSplitReview();
   expect(edited[15].preparedDraft).toBeUndefined();
+  expect(edited[15].preparedDraftOutdated).toBe(true);
+
+  const reformatted = texts.map((text) => text.trim().replace(/\n/g, "\r\n"));
+  mock.catalog.mockReturnValue({ data: [original] });
+  mock.drafts.mockReturnValue({ data: { narration: reformatted } });
+  const beforePreparation = await getSplitReview();
+  expect(beforePreparation).toHaveLength(24);
+  expect(beforePreparation[15]).toMatchObject({
+    order: 16,
+    registered: false,
+    text: reformatted[15],
+    narrationHash: createHash("sha256").update(reformatted[15]).digest("hex"),
+  });
+  expect(beforePreparation[15].preparedDraft).toEqual(review[15].preparedDraft);
+  expect((await grade12PublishedBoard(1, "reading"))?.narration).toEqual([script]);
+  mock.drafts.mockReturnValue({ data: null, error: null });
   mock.catalog.mockReturnValue({ data: [original, ...replacements] });
   mock.support.mockReturnValue({ data: [originalSupport, ...newSupport] });
   const approved = await getSplitReview();

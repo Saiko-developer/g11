@@ -91,6 +91,7 @@ it("offers manual Gemini whiteboard drafts only in the split Unit 1 Reading view
   const details = screen.getByText("Review whiteboard support").closest("details")!;
   details.open = true;
   fireEvent(details, new Event("toggle"));
+  fireEvent.click(screen.getByRole("button", { name: "View original clip timings" }));
   await screen.findByText(/Clip 2.*Support needed/);
   expect(
     screen.queryByRole("button", { name: "Generate whiteboard draft", hidden: true }),
@@ -143,7 +144,6 @@ it("prefills a prepared draft and requires manual approval to save it", async ()
   const details = screen.getByText("Review whiteboard support").closest("details")!;
   details.open = true;
   fireEvent(details, new Event("toggle"));
-  fireEvent.click(screen.getByRole("button", { name: "Review split clips" }));
   const row = (await screen.findByText(/Clip 22.*Exercise A/)).closest("details")!;
   row.open = true;
   fireEvent(row, new Event("toggle"));
