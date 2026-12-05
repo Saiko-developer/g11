@@ -11,6 +11,7 @@ type Clip = {
   text: string;
   narrationHash: string;
   support: Grade12BoardSupport | null;
+  preparedDraft?: Grade12BoardSupport;
   audioApproved: boolean;
   registered: boolean;
   readingTiming?: ReadingTiming;
@@ -255,7 +256,7 @@ function ReviewClip({
   onGenerate: () => void;
   onApproved: () => void;
 }) {
-  const initial = draft ?? clip.support;
+  const initial = draft ?? clip.support ?? clip.preparedDraft;
   const [title, setTitle] = useState(initial?.title ?? "");
   const [notes, setNotes] = useState(initial?.notes.join("\n") ?? "");
   const [focus, setFocus] = useState(initial?.focus.join("\n") ?? "");
@@ -320,6 +321,9 @@ function ReviewClip({
         {clip.text}
       </p>
       {draft && <p className="text-sm text-muted-foreground">Gemini draft ready for review.</p>}
+      {!draft && !clip.support && clip.preparedDraft && (
+        <p className="text-sm text-muted-foreground">Prepared draft ready for review.</p>
+      )}
       {draftError && <p role="alert">{draftError}</p>}
       {!allowGenerate && (
         <p className="text-sm text-muted-foreground">

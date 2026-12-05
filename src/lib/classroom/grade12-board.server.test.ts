@@ -337,7 +337,44 @@ it("keeps the original Reading board until every split clip has reviewed notes a
     narration_hash: createHash("sha256").update(text).digest("hex"),
     support,
   }));
+  const getSplitReview = async () => {
+    const response = await grade12SupportReview(
+      new Request(
+        "https://test.invalid/api/teaching-script?mode=board-support&unit=1&skill=reading&layout=split",
+      ),
+      "teacher",
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()).clips;
+  };
+  mock.support.mockReturnValue({ data: [originalSupport] });
+  const review = await getSplitReview();
+  expect(
+    review.slice(0, 15).every((clip: { preparedDraft?: unknown }) => !clip.preparedDraft),
+  ).toBe(true);
+  expect(
+    review.slice(15).map((clip: { order: number; support: unknown; preparedDraft?: unknown }) => {
+      expect(clip.support).toBeNull();
+      expect(boardSupportSchema.safeParse(clip.preparedDraft).success).toBe(true);
+      return clip.order;
+    }),
+  ).toEqual([16, 17, 18, 19, 20, 21, 22, 23, 24]);
+
+  mock.catalog.mockReturnValue({
+    data: [
+      original,
+      ...replacements.map((clip, index) =>
+        index === 15 ? { ...clip, script_draft: "New narration awaiting notes" } : clip,
+      ),
+    ],
+  });
+  const edited = await getSplitReview();
+  expect(edited[15].preparedDraft).toBeUndefined();
+  mock.catalog.mockReturnValue({ data: [original, ...replacements] });
   mock.support.mockReturnValue({ data: [originalSupport, ...newSupport] });
+  const approved = await getSplitReview();
+  expect(approved[15].preparedDraft).toBeUndefined();
+  expect(approved[15].support).toEqual(support);
   expect((await grade12PublishedBoard(1, "reading"))?.narration).toEqual([script]);
   mock.publications.mockReturnValue({
     data: {

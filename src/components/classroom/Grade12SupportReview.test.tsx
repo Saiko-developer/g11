@@ -105,3 +105,56 @@ it("offers manual Gemini whiteboard drafts only in the split Unit 1 Reading view
   expect(screen.getByDisplayValue(support.notes[0])).toBeInTheDocument();
   expect(posts).toEqual([{ action: "generate", clip: clip.id }]);
 });
+
+it("prefills a prepared draft and requires manual approval to save it", async () => {
+  const preparedDraft = {
+    title: "Exercise A",
+    notes: ["Match meaning and part of speech"],
+    focus: [],
+    formulas: [],
+  };
+  const posts: unknown[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, options?: RequestInit) => {
+      if (options?.method === "POST") {
+        posts.push(JSON.parse(String(options.body)));
+        return Response.json({ ok: true });
+      }
+      return Response.json({
+        clips: url.includes("layout=split")
+          ? [
+              {
+                id: "split-22",
+                order: 22,
+                text: "Saved exercise narration",
+                narrationHash: "hash",
+                support: null,
+                preparedDraft,
+                registered: true,
+                audioApproved: false,
+              },
+            ]
+          : [],
+      });
+    }),
+  );
+  render(<Grade12SupportReview unit={1} skill="reading" />);
+  const details = screen.getByText("Review whiteboard support").closest("details")!;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+  fireEvent.click(screen.getByRole("button", { name: "Review split clips" }));
+  const row = (await screen.findByText(/Clip 22.*Exercise A/)).closest("details")!;
+  row.open = true;
+  fireEvent(row, new Event("toggle"));
+  expect(screen.getByText("Prepared draft ready for review.")).toBeVisible();
+  expect(screen.getByDisplayValue(preparedDraft.notes[0])).toBeVisible();
+  expect(posts).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Approve support notes" }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({
+    clip: "split-22",
+    narrationHash: "hash",
+    support: preparedDraft,
+  });
+});

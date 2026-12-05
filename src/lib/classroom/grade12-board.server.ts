@@ -1,3 +1,4 @@
+import splitBoardDrafts from "@/data/classroom/grade12-unit1-reading-split-board-drafts.json";
 import { grade12ReadingSplitLesson, isGrade12ReadingSplitClip } from "./grade12-reading-split";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -72,6 +73,7 @@ const timingRecord = z.object({
 });
 const headers = { "Cache-Control": "private, no-store" };
 const bundled: Record<string, unknown> = authored;
+const preparedSplitDrafts: Record<string, { narrationHash: string; support: unknown }> = splitBoardDrafts;
 
 function bundledSupport(
   clip: { id: string; lesson_id: string; segment_order: number; source: string },
@@ -252,11 +254,17 @@ export async function grade12BoardSection(
             formulas: initial.formulas,
           })
         : null);
+    const prepared = review && splitReading && !support
+      ? preparedSplitDrafts[base.segment_order]
+      : undefined;
     return {
       id,
       text,
       narrationHash,
       support,
+      ...(prepared?.narrationHash === narrationHash && {
+        preparedDraft: boardSupportSchema.parse(prepared.support),
+      }),
       readingTiming,
       version,
       title: base.lessonTitle,
