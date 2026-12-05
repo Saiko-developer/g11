@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { workOneVoxCloudJob } from "./vox-cloud-worker.server";
 import { VoxCloudError, VoxCloudLengthError } from "./vox-cloud-api.server";
@@ -13,7 +14,14 @@ const mock = vi.hoisted(() => ({
   splitRows: vi.fn(),
 }));
 vi.mock("./catalog.server", () => ({
-  findAudioClip: async () => ({ id: "clip", script_hash: "hash", text: "Compiled", grade: 10, unit: 1, section: "grammar" }),
+  findAudioClip: async () => ({
+    id: "clip",
+    script_hash: "hash",
+    text: "Compiled",
+    grade: 10,
+    unit: 1,
+    section: "grammar",
+  }),
 }));
 vi.mock("./store.server", () => ({
   rpc: mock.rpc,
@@ -42,9 +50,16 @@ vi.mock(import("./vox-cloud-api.server"), async (original) => ({
   generateVoxCloudAudio: mock.generate,
   uploadVoxReference: mock.referenceUpload,
 }));
+const approved = syntheticWav(3);
+const referenceId = createHash("sha256").update(approved).digest("hex");
+const approvedPath = "voice-references/voxcpm2/" + referenceId;
+const approvedSettings = { reference: referenceId, referenceEnabled: true };
+const remoteReference = { path: "/tmp/gradio/reference.wav", meta: { _type: "gradio.FileData" } };
 beforeEach(() => {
   vi.resetAllMocks();
   mock.event.mockResolvedValue(undefined);
+  mock.stored.mockImplementation(async (path) => (path === approvedPath ? approved : null));
+  mock.referenceUpload.mockResolvedValue(remoteReference);
   mock.splitRows.mockResolvedValue({ data: [] });
   mock.rpc.mockImplementation(async (name) =>
     name === "lesson_mp3_vox_cloud_claim"
@@ -55,6 +70,7 @@ beforeEach(() => {
             version_id: "version",
             token: "fence",
             allow_generation: true,
+            vox_cloud_settings: approvedSettings,
           },
         ]
       : true,
@@ -138,12 +154,15 @@ it("splits a provider-rejected part, remembers that split, and reuses saved chil
             token: "fence",
             attempts,
             allow_generation: true,
+            vox_cloud_settings: approvedSettings,
           },
         ]
       : true,
   );
   const cached = new Map<string, Uint8Array>();
-  mock.stored.mockImplementation(async (path) => cached.get(path));
+  mock.stored.mockImplementation(async (path) =>
+    path === approvedPath ? approved : cached.get(path),
+  );
   mock.upload.mockImplementation(async (path, bytes) => {
     cached.set(path, bytes);
   });
@@ -164,18 +183,15 @@ it("splits a provider-rejected part, remembers that split, and reuses saved chil
   expect(mock.generate.mock.calls[0][0]).toContain("Verb plus I N G");
 });
 
-it("guides the next script part with speech from the first part", async () => {
-  const reference = { path: "/tmp/gradio/synthetic.wav", meta: { _type: "gradio.FileData" } };
-  mock.referenceUpload.mockResolvedValue(reference);
+it("passes the same approved recording on every request for the clip", async () => {
   mock.generate
     .mockRejectedValueOnce(new VoxCloudLengthError("too long"))
     .mockResolvedValueOnce(syntheticWav(3))
     .mockResolvedValueOnce(syntheticWav(3));
   await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "pending" });
   expect(mock.referenceUpload).toHaveBeenCalledTimes(1);
-  expect(mock.referenceUpload.mock.calls[0][1]).toBe("wav");
-  expect(mock.generate.mock.calls[1][2]).toBeNull();
-  expect(mock.generate.mock.calls[2][2]).toEqual(reference);
+  expect(mock.referenceUpload).toHaveBeenCalledWith(approved, "wav", expect.any(AbortSignal));
+  expect(mock.generate.mock.calls.map((call) => call[2])).toEqual(Array(3).fill(remoteReference));
 });
 
 it("keeps saved parts and skips final MP3 upload when the lease expires during encoding", async () => {
@@ -188,4 +204,24 @@ it("keeps saved parts and skips final MP3 upload when the lease expires during e
   mock.generate.mockResolvedValueOnce(syntheticWav());
   await expect(workOneVoxCloudJob()).resolves.toMatchObject({ state: "failed" });
   expect(mock.upload.mock.calls.map(([, , mime]) => mime)).toEqual(["audio/wav"]);
+});
+
+it("reports a missing recording before making a generation request", async () => {
+  mock.stored.mockResolvedValue(null);
+  await expect(workOneVoxCloudJob()).resolves.toMatchObject({
+    state: "failed",
+    message: expect.stringMatching(/reference audio is missing/),
+  });
+  expect(mock.generate).not.toHaveBeenCalled();
+  expect(mock.referenceUpload).not.toHaveBeenCalled();
+});
+
+it("reports a mismatched recording before uploading it", async () => {
+  mock.stored.mockImplementation(async (path) => (path === approvedPath ? syntheticWav(2) : null));
+  await expect(workOneVoxCloudJob()).resolves.toMatchObject({
+    state: "failed",
+    message: expect.stringMatching(/could not verify/),
+  });
+  expect(mock.generate).not.toHaveBeenCalled();
+  expect(mock.referenceUpload).not.toHaveBeenCalled();
 });

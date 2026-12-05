@@ -103,7 +103,7 @@ export function VoxCloudSettings({
               setProfile({ ...profile, referenceEnabled: e.target.value === "saved" })
             }
           >
-            <option value="none">Match voice within each clip</option>
+            <option value="none">No approved reference</option>
             <option value="saved" disabled={!profile.reference && !file}>
               Use the same reference across clips
             </option>
@@ -126,9 +126,8 @@ export function VoxCloudSettings({
         </label>
         {file && <p className="break-all">{file.name}</p>}
         <p className="text-muted-foreground">
-          A saved reference helps match the voice across clips. Otherwise, longer clips use their
-          own generated speech as a guide. Use reference audio you have permission to send to
-          Hugging Face.
+          New Audio Manager generation requires a saved reference. The same recording guides each
+          clip and each part of a long script. Use audio you have permission to send to Hugging Face.
         </p>
         <Button
           className="w-fit"
