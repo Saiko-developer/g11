@@ -273,7 +273,7 @@ export async function grade12BoardSection(
             formulas: initial.formulas,
           })
         : null);
-    const prepared = !review || support ? undefined
+    const prepared = !review || (support && !(unit === 3 && skill === "reading")) ? undefined
       : reviewSplitScripts ? preparedSplitDrafts[base.segment_order]
       : unit === 2 && skill === "reading" ? preparedUnit2Drafts[id]
       : unit === 3 && skill === "reading" ? preparedUnit3Drafts[id]
