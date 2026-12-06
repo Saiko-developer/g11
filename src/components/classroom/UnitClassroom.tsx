@@ -1,5 +1,5 @@
 import { activeReadingCue } from "@/lib/classroom/reading-cues";
-import { classroomBoardVersion, grade12BoardId, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
+import { classroomBoardVersion, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { sampleReply } from "@/data/grade12/unit1-support";
 import { lazy, Suspense } from "react";
 import { AudioPreparation } from "./AudioPreparation";
