@@ -211,6 +211,7 @@ export function Grade12SupportReview({
                 openDraft={Boolean(draft && lastGeneratedClip === clip.id)}
                 url={url}
                 skill={skill}
+                bilingualReading={unit === 2 && skill === "reading"}
                 draft={draft?.support}
                 draftError={draftErrors[clip.id]}
                 preparing={pending.includes(clip.id)}
@@ -242,6 +243,7 @@ function ReviewClip({
   openDraft,
   url,
   skill,
+  bilingualReading,
   draft,
   draftError,
   preparing,
@@ -253,6 +255,7 @@ function ReviewClip({
   openDraft: boolean;
   url: string;
   skill: Grade12Skill;
+  bilingualReading: boolean;
   draft?: Grade12BoardSupport;
   draftError?: string;
   preparing: boolean;
@@ -265,6 +268,8 @@ function ReviewClip({
   const [focus, setFocus] = useState(initial?.focus.join("\n") ?? "");
   const [formulas, setFormulas] = useState(initial?.formulas.join("\n") ?? "");
   const [example, setExample] = useState(initial?.example ?? "");
+  const [currentEnglish, setCurrentEnglish] = useState(initial?.currentSentence?.english ?? initial?.example ?? "");
+  const [currentBurmese, setCurrentBurmese] = useState(initial?.currentSentence?.burmese ?? "");
   const [incorrect, setIncorrect] = useState(initial?.incorrect ?? "");
   const [check, setCheck] = useState(initial?.check ?? "");
   const [writingPhase, setWritingPhase] = useState(initial?.writingPhase?.toString() ?? "");
@@ -276,12 +281,18 @@ function ReviewClip({
       .map((line) => line.trim())
       .filter(Boolean);
   async function approve() {
+    const keepLegacyExample = bilingualReading && !currentBurmese.trim() && currentEnglish === initial?.example;
+    const currentSentence =
+      bilingualReading && !keepLegacyExample && (currentEnglish.trim() || currentBurmese.trim())
+        ? { english: currentEnglish, burmese: currentBurmese }
+        : undefined;
     const support = boardSupportSchema.safeParse({
       title,
       notes: lines(notes),
       focus: lines(focus),
       formulas: lines(formulas),
-      example,
+      example: !bilingualReading || keepLegacyExample ? example : undefined,
+      currentSentence,
       incorrect,
       check,
       ...(writingPhase && { writingPhase: Number(writingPhase) }),
@@ -289,7 +300,9 @@ function ReviewClip({
       ...(example === initial?.example && { parts: initial?.parts }),
     });
     if (!support.success) {
-      setMessage("Enter a title and one to six concise notes. Check the field lengths.");
+      setMessage(support.error.issues.some((issue) => issue.path[0] === "currentSentence")
+        ? "Enter the current sentence in both English and Burmese. Each field allows up to 1,000 characters."
+        : "Enter a title and one to six concise notes. Check the field lengths.");
       return;
     }
     setBusy(true);
@@ -360,7 +373,10 @@ function ReviewClip({
             ["Notes, one per line", notes, setNotes],
             ["Highlights, one per line", focus, setFocus],
             ["Formulas, one per line", formulas, setFormulas],
-            ["Example", example, setExample],
+            ...(bilingualReading ? [
+              ["Current sentence (English)", currentEnglish, setCurrentEnglish],
+              ["Current sentence (Burmese)", currentBurmese, setCurrentBurmese],
+            ] as const : [["Example", example, setExample]] as const),
             ["Incorrect example", incorrect, setIncorrect],
             ["Understanding check", check, setCheck],
           ] as const

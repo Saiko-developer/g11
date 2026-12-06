@@ -5,7 +5,7 @@ import {
 import { createHash } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
 import { boardSupportSchema } from "./grade12-board";
-import { grade12PublishedBoard, grade12SupportReview } from "./grade12-board.server";
+import { grade12BoardSection, grade12PublishedBoard, grade12SupportReview } from "./grade12-board.server";
 
 const mock = vi.hoisted(() => ({
   catalog: vi.fn(),
@@ -436,4 +436,31 @@ it("keeps the original Reading board until every split clip has reviewed notes a
   expect((await grade12PublishedBoard(1, "reading"))?.narration).toEqual([script]);
   mock.support.mockReturnValue({ data: [originalSupport, ...newSupport] });
   expect((await grade12PublishedBoard(1, "reading"))?.narration).toEqual(texts);
+});
+
+it("loads prepared Unit 2 Reading notes only for the exact saved narration in admin review", async () => {
+  const unit2Clip = {
+    ...row,
+    id: "teaching-extra-efa38644-3d38-41d8-917d-ba13b715edaf",
+    approved: null,
+    approved_version: null,
+    unit: 2,
+    section: "reading",
+    lesson_id: "g12-u2-reading-supplemental",
+    authored_script: "Thus,ထို့ကြောင့်၊ happinessပျော်ရွှင်ခြင်း ဆိုတာဟာ is a difficult concept to measure,တိုင်းတာဖို့ ခက်ခဲတဲ့ သဘောတရား တစ်ခု ဖြစ်ပါတယ်၊ because it is not constant.ဘာလို့လဲဆိုတော့ အဲဒီပျော်ရွှင်ခြင်းဟာ အမြဲတမ်း တည်ငြိမ်နေတဲ့ အရာ မဟုတ်လို့ပဲ ဖြစ်ပါတယ်။\nဒီဝါကျအစမှာ ရလဒ်ပြ Adverb ဖြစ်တဲ့ Thus ကို ကော်မာခံ သုံးထားပြီး a difficult concept နောက်မှာ Adjective ကို အထူးပြုတဲ့ Infinitive ဖြစ်တဲ့ to measure ကို တွဲသုံးထားကာ ဝါကျအဆုံးမှာ because clause ကို ချိတ်ဆက်ထားပါတယ်။\n",
+  };
+  mock.catalog.mockReturnValue({ data: [unit2Clip] });
+  const [adminClip] = await grade12BoardSection(2, "reading", true);
+  expect(adminClip.support).toBeNull();
+  expect(adminClip).toMatchObject({
+    preparedDraft: {
+      currentSentence: { english: "Thus, happiness is a difficult concept to measure, because it is not constant." },
+    },
+  });
+  expect((await grade12BoardSection(2, "reading"))[0]).not.toHaveProperty("preparedDraft");
+
+  mock.catalog.mockReturnValue({ data: [{ ...unit2Clip, script_draft: "Changed narration" }] });
+  const [changed] = await grade12BoardSection(2, "reading", true);
+  expect(changed).toHaveProperty("preparedDraftOutdated", true);
+  expect(changed).not.toHaveProperty("preparedDraft");
 });

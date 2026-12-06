@@ -6,6 +6,10 @@ export const boardSupportSchema = z.object({
   notes: z.array(z.string().trim().min(1).max(220)).min(1).max(6),
   focus: z.array(z.string().trim().min(1).max(120)).max(8).default([]),
   formulas: z.array(z.string().trim().min(1).max(160)).max(6).default([]),
+  currentSentence: z.object({
+    english: z.string().trim().min(1).max(1000),
+    burmese: z.string().trim().min(1).max(1000),
+  }).optional(),
   example: z.string().trim().max(260).optional(),
   incorrect: z.string().trim().max(260).optional(),
   check: z.string().trim().max(220).optional(),

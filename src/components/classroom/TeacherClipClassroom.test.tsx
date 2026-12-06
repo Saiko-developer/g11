@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { ReadingWhiteboard } from "./ReadingWhiteboard";
 import { TeacherClipClassroom } from "./TeacherClipClassroom";
 import { buildGrade12BoardLesson } from "@/lib/classroom/grade12-board-lesson";
 import { emptyProgress } from "@/lib/classroom/types";
@@ -206,4 +207,24 @@ it("keeps two sentences together until the playhead crosses the teacher's cue", 
   await waitFor(() => expect(players[2]?.play).toHaveBeenCalled());
   expect(board).toHaveTextContent("behaves in society");
   expect(saves.every(({ completed }) => completed.join() === "0")).toBe(true);
+});
+
+it("renders the highlighted English sentence and Burmese translation together", () => {
+  const support = {
+    title: "Happiness",
+    currentSentence: { english: "Happiness is difficult to measure.", burmese: "ပျော်ရွှင်မှုကို တိုင်းတာရခက်ပါတယ်။" },
+    notes: ["Meaning"],
+    focus: ["difficult to measure"],
+    formulas: [],
+  };
+  const lesson = buildGrade12BoardLesson(2, "reading", "Reading", "version", [
+    { id: "clip-6", text: "Narration", support },
+  ]);
+  const { container } = render(<ReadingWhiteboard
+    lesson={lesson} cursor={0} completed={0} total={1} transcript="" support={support}
+  />);
+  expect(screen.getByRole("heading", { name: "Current sentence" })).toBeVisible();
+  expect(container.querySelector('p[lang="en"]')).toHaveTextContent(support.currentSentence.english);
+  expect(container.querySelector('p[lang="en"] mark')).toHaveTextContent("difficult to measure");
+  expect(container.querySelector('p[lang="my"]')).toHaveTextContent(support.currentSentence.burmese);
 });

@@ -148,7 +148,8 @@ export function ReadingWhiteboard({
         ? { focus: segment.focus ?? [], notes: segment.notes, example: "", incorrect: undefined }
         : undefined));
   const group = readingCue ? readingCueSentences(readingCue) : [];
-  const sentence = !lesson.section ? support?.example : undefined;
+  const currentSentence = !lesson.section ? support?.currentSentence : undefined;
+  const sentence = !lesson.section ? (currentSentence?.english ?? support?.example) : undefined;
   const remainingFocus = support?.focus.filter(
     (phrase) =>
       !(sentence ?? segment.english).includes(phrase) && !support.example?.includes(phrase),
@@ -195,6 +196,16 @@ export function ReadingWhiteboard({
             <p className="text-xl font-semibold leading-loose md:text-2xl">{readingCue.title}</p>
           )}
         </div>
+      ) : currentSentence ? (
+        <section aria-label="Current sentence" className="space-y-3" aria-live="polite">
+          <h2 className="text-sm font-semibold text-emerald-200">Current sentence</h2>
+          <p lang="en" className="text-xl font-semibold leading-loose md:text-2xl">
+            <HighlightedSentence text={currentSentence.english} phrases={support?.focus ?? []} />
+          </p>
+          <p lang="my" className="text-base leading-loose text-emerald-100">
+            {currentSentence.burmese}
+          </p>
+        </section>
       ) : (
         <>
           <p lang="en" className="text-xl font-semibold leading-loose md:text-2xl">

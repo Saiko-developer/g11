@@ -158,3 +158,37 @@ it("prefills a prepared draft and requires manual approval to save it", async ()
     support: preparedDraft,
   });
 });
+
+it("prefills the two current sentence fields and preserves both on approval", async () => {
+  const currentSentence = {
+    english: "Happiness means a state of well-being and contentment.",
+    burmese: "ပျော်ရွှင်မှုဆိုတာ ကိုယ်စိတ်ချမ်းသာပြီး ရောင့်ရဲကျေနပ်နေတဲ့ အခြေအနေပါ။",
+  };
+  const preparedDraft = {
+    title: "Happiness", notes: ["Definition"], focus: ["Happiness"], formulas: [], currentSentence,
+  };
+  const post = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+    if (init?.method === "POST") {
+      post(JSON.parse(init.body));
+      return Response.json({ ok: true });
+    }
+    return Response.json({ clips: [{
+      id: "unit-2-clip", order: 7, text: "Narration", narrationHash: "hash",
+      support: null, preparedDraft, audioApproved: false, registered: true,
+    }] });
+  }));
+  render(<Grade12SupportReview unit={2} skill="reading" />);
+  const panel = screen.getByText("Review whiteboard support").closest("details")!;
+  panel.open = true;
+  fireEvent(panel, new Event("toggle"));
+  const clip = (await screen.findByText(/Clip 7 · Happiness/)).closest("details")!;
+  clip.open = true;
+  expect(screen.getByLabelText("Current sentence (English)")).toHaveValue(currentSentence.english);
+  expect(screen.getByLabelText("Current sentence (Burmese)")).toHaveValue(currentSentence.burmese);
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Approve support notes" }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({
+    support: expect.objectContaining({ currentSentence }),
+  })));
+});
