@@ -212,6 +212,7 @@ export function Grade12SupportReview({
                 url={url}
                 skill={skill}
                 bilingualReading={(unit === 2 || unit === 3) && skill === "reading"}
+                allowPreparedReplacement={unit === 3 && skill === "reading"}
                 draft={draft?.support}
                 draftError={draftErrors[clip.id]}
                 preparing={pending.includes(clip.id)}
@@ -244,6 +245,7 @@ function ReviewClip({
   url,
   skill,
   bilingualReading,
+  allowPreparedReplacement,
   draft,
   draftError,
   preparing,
@@ -256,13 +258,15 @@ function ReviewClip({
   url: string;
   skill: Grade12Skill;
   bilingualReading: boolean;
+  allowPreparedReplacement: boolean;
   draft?: Grade12BoardSupport;
   draftError?: string;
   preparing: boolean;
   onGenerate: () => void;
   onApproved: () => void;
 }) {
-  const initial = draft ?? clip.support ?? clip.preparedDraft;
+  const [selectedPrepared, setSelectedPrepared] = useState<Grade12BoardSupport | undefined>();
+  const initial = selectedPrepared ?? draft ?? clip.support ?? clip.preparedDraft;
   const [title, setTitle] = useState(initial?.title ?? "");
   const [notes, setNotes] = useState(initial?.notes.join("\n") ?? "");
   const [focus, setFocus] = useState(initial?.focus.join("\n") ?? "");
@@ -280,6 +284,22 @@ function ReviewClip({
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean);
+  function usePreparedWhiteboard() {
+    const prepared = clip.preparedDraft;
+    if (!prepared) return;
+    setSelectedPrepared(prepared);
+    setTitle(prepared.title);
+    setNotes(prepared.notes.join("\n"));
+    setFocus(prepared.focus.join("\n"));
+    setFormulas(prepared.formulas.join("\n"));
+    setExample(prepared.example ?? "");
+    setCurrentEnglish(prepared.currentSentence?.english ?? prepared.example ?? "");
+    setCurrentBurmese(prepared.currentSentence?.burmese ?? "");
+    setIncorrect(prepared.incorrect ?? "");
+    setCheck(prepared.check ?? "");
+    setWritingPhase(prepared.writingPhase?.toString() ?? "");
+    setMessage("Prepared whiteboard loaded. Review and approve to replace the saved support.");
+  }
   async function approve() {
     const keepLegacyExample = bilingualReading && !currentBurmese.trim() && currentEnglish === initial?.example;
     const currentSentence =
@@ -336,7 +356,22 @@ function ReviewClip({
       <p className="max-h-48 overflow-auto whitespace-pre-wrap rounded border p-3 text-sm">
         {clip.text}
       </p>
-      {draft && <p className="text-sm text-muted-foreground">Gemini draft ready for review.</p>}
+      {draft && !selectedPrepared && <p className="text-sm text-muted-foreground">Gemini draft ready for review.</p>}
+      {clip.preparedDraft && allowPreparedReplacement && (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!clip.registered || busy || preparing}
+          onClick={usePreparedWhiteboard}
+        >
+          Use Prepared Whiteboard
+        </Button>
+      )}
+      {selectedPrepared && (
+        <p className="text-sm text-muted-foreground">
+          Prepared whiteboard selected. The approved support stays unchanged until you approve.
+        </p>
+      )}
       {!draft && !clip.support && clip.preparedDraft && (
         <p className="text-sm text-muted-foreground">Prepared draft ready for review.</p>
       )}
