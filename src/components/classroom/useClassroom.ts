@@ -115,6 +115,34 @@ export function useClassroom(
   const [contentHash, setContentHash] = useState("");
   const [ready, setReady] = useState(!userId);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const [mediaTime, setMediaTime] = useState({ cursor: -1, elapsed: 0, duration: 0, buffered: 0 });
+  const mediaCursor = useRef(-1);
+  const syncMediaTime = useCallback((a: HTMLAudioElement, cursor: number) => {
+    if (audio.current !== a) return;
+    const duration = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : 0;
+    const elapsed = Number.isFinite(a.currentTime) ? Math.max(0, a.currentTime) : 0;
+    let buffered = 0;
+    for (let i = 0; i < (a.buffered?.length ?? 0); i++) {
+      if (a.buffered.start(i) <= elapsed + 0.1 && a.buffered.end(i) >= elapsed) {
+        buffered = a.buffered.end(i);
+        break;
+      }
+    }
+    setMediaTime({ cursor, elapsed, duration, buffered: Math.min(duration, buffered) });
+  }, []);
+  const seekAudio = (seconds: number) => {
+    const a = audio.current;
+    if (!a || loadingRef.current || mediaCursor.current !== current.current.cursor ||
+        !Number.isFinite(seconds) || !Number.isFinite(a.duration) || a.duration <= 0 || a.ended) return;
+    const next = Math.max(0, Math.min(seconds, Math.max(0, a.duration - 0.05)));
+    try {
+      a.currentTime = next;
+      current.current = { ...current.current, offset: next };
+      syncMediaTime(a, mediaCursor.current);
+      if (lesson.readingBoards?.[mediaCursor.current])
+        setBoardClock({ cursor: mediaCursor.current, seconds: next });
+    } catch { /* Media is not seekable yet. */ }
+  };
   const [volume, setVolumeState] = useState(1);
   const [playbackRate, setPlaybackRateState] = useState(1);
   const volumeRef = useRef(1);
@@ -181,8 +209,15 @@ export function useClassroom(
     if (audio.current) {
       audio.current.pause();
       audio.current.onended = null;
+      audio.current.onprogress = null;
+      audio.current.ontimeupdate = null;
+      audio.current.onseeked = null;
+      audio.current.onloadedmetadata = null;
+      audio.current.ondurationchange = null;
       audio.current.src = "";
       audio.current = null;
+      mediaCursor.current = -1;
+      setMediaTime({ cursor: -1, elapsed: 0, duration: 0, buffered: 0 });
     }
     if (objectUrl.current) {
       URL.revokeObjectURL(objectUrl.current);
@@ -399,21 +434,26 @@ export function useClassroom(
         objectUrl.current = URL.createObjectURL(blob);
         const a = new Audio(objectUrl.current);
         audio.current = a;
+        mediaCursor.current = cursor;
         a.volume = volumeRef.current;
         a.defaultPlaybackRate = rateRef.current;
         a.playbackRate = rateRef.current;
         a.onloadedmetadata = () => {
           if (Number.isFinite(a.duration))
             a.currentTime = Math.min(offset, Math.max(0, a.duration - 0.05));
+          syncMediaTime(a, cursor);
         };
+        a.onprogress = () => syncMediaTime(a, cursor);
+        a.ondurationchange = () => syncMediaTime(a, cursor);
         let started = false;
         const syncClock = () => {
           if (audio.current !== a) return;
           current.current = { ...current.current, offset: a.currentTime };
+          syncMediaTime(a, cursor);
           if (started && lesson.readingBoards?.[cursor]) setBoardClock({ cursor, seconds: a.currentTime });
         };
         a.ontimeupdate = syncClock;
-        if (lesson.readingBoards?.[cursor]) a.onseeked = syncClock;
+        a.onseeked = syncClock;
         if (lesson.readingBoards?.[cursor]) a.onplaying = () => { started = true; };
         a.onended = () => {
           if (token !== generation.current) return;
@@ -437,6 +477,7 @@ export function useClassroom(
         await a.play();
         if (token === generation.current) {
           started = true;
+          syncMediaTime(a, cursor);
           if (lesson.readingBoards?.[cursor]) setBoardClock({ cursor, seconds: a.currentTime });
           setHeldBoardCursor(null);
           setPlaying(true);
@@ -480,6 +521,7 @@ export function useClassroom(
       releaseAudio,
       complete,
       waitForBoardAudio,
+      syncMediaTime,
     ],
   );
   playRef.current = playAt;
@@ -560,6 +602,8 @@ export function useClassroom(
   }, [pause, persist]);
   return {
     progress,
+    mediaTime,
+    seekAudio,
     volume,
     setVolume,
     playbackRate,
