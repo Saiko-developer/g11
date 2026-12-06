@@ -1,0 +1,1884 @@
+{
+  "1": {
+    "narrationHash": "1ca943782003b6e2a57bcc801ae4ce3ba643e19f7bc4ac7b9099135591af2728",
+    "support": {
+      "title": "Diet and Nutrition · သင်ခန်းစာမိတ်ဆက်",
+      "notes": [
+        "အစားအသောက်၊ အာဟာရဓာတ်နှင့် ကျန်းမာရေး ဆက်နွှယ်ပုံကို လေ့လာမယ်။",
+        "ပထမပိုင်းမှာ စာပိုဒ် ၁ မှ ၅ အထိ ဝါကျလိုက် လေ့လာပါ။"
+      ],
+      "focus": [
+        "Diet and Nutrition",
+        "Reading",
+        "nutrients"
+      ],
+      "formulas": [],
+      "guidanceOnly": true
+    }
+  },
+  "2": {
+    "narrationHash": "9537e5063e4afee850b4e431f5ccc77a044ce9e3acb3405bf5ca5121e15db479",
+    "support": {
+      "title": "Diet · ပုံမှန်စားသုံးသောအစားအစာ",
+      "notes": [
+        "consume က စားသုံးသည်၊ regularly က ပုံမှန်အားဖြင့် ဖြစ်ပါတယ်။",
+        "food နောက်က we consume regularly ဟာ relative clause ဖြစ်ပြီး which သို့မဟုတ် that ကို ချန်ထားပါတယ်။"
+      ],
+      "focus": [
+        "Diet",
+        "consume",
+        "regularly"
+      ],
+      "formulas": [
+        "noun + (that/which) + subject + verb"
+      ],
+      "currentSentence": {
+        "english": "Diet is the food we consume regularly.",
+        "burmese": "အစားအသောက်ဆိုတာ ကျွန်ုပ်တို့ ပုံမှန် စားသုံးနေတဲ့ အစားအစာဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "3": {
+    "narrationHash": "d0497b141cfa472a684b75c08ec81f0cf25af52ff421a553d60d9d0a9976c3e3",
+    "support": {
+      "title": "Nutrition · အာဟာရဖြစ်စဉ်",
+      "notes": [
+        "by which က the process ကို ပြန်ညွှန်းပါတယ်။",
+        "necessary နောက်မှာ for လိုက်တာကို မှတ်ပါ။"
+      ],
+      "focus": [
+        "refers to",
+        "by which",
+        "necessary for",
+        "healthy"
+      ],
+      "formulas": [
+        "process + by which + clause",
+        "necessary for + noun/pronoun"
+      ],
+      "currentSentence": {
+        "english": "Nutrition refers to ‘the process by which all living things receive the food necessary for them to grow and be healthy’.",
+        "burmese": "အာဟာရဆိုတာ သက်ရှိအားလုံး ကြီးထွားကျန်းမာဖို့ လိုအပ်တဲ့ အစားအစာ ရရှိတဲ့ ဖြစ်စဉ်ကို ဆိုလိုပါတယ်။"
+      }
+    }
+  },
+  "4": {
+    "narrationHash": "50148d13a623235441e882acadc2919db225daaa85c15db636e373a1a69da8e5",
+    "support": {
+      "title": "Fundamental human needs",
+      "notes": [
+        "fundamental က အခြေခံကျသော၊ essential က မရှိမဖြစ်လိုအပ်သော ဖြစ်ပါတယ်။"
+      ],
+      "focus": [
+        "fundamental",
+        "essential for",
+        "health",
+        "energy",
+        "growth"
+      ],
+      "formulas": [
+        "be essential for + noun"
+      ],
+      "currentSentence": {
+        "english": "Diet and nutrition are the most fundamental of human needs — they are essential for our health, energy and growth.",
+        "burmese": "အစားအသောက်နဲ့ အာဟာရဟာ လူသားတွေရဲ့ အခြေခံအကျဆုံး လိုအပ်ချက်တွေဖြစ်ပြီး ကျန်းမာရေး၊ စွမ်းအင်နဲ့ ကြီးထွားမှုအတွက် မရှိမဖြစ် လိုအပ်ပါတယ်။"
+      }
+    }
+  },
+  "5": {
+    "narrationHash": "4e02e518126431ecea11fff81475211701eb6f126e804e4e42393dcdf779b2e9",
+    "support": {
+      "title": "Just as · နှိုင်းယှဉ်ဖော်ပြခြင်း",
+      "notes": [
+        "Just as က အပင်နဲ့ လူသားတို့ရဲ့ အာဟာရရယူပုံကို နှိုင်းယှဉ်ပြပါတယ်။",
+        "in which က မြေဆီလွှာကို ပြန်ညွှန်းပြီး where နဲ့ အဓိပ္ပာယ်နီးစပ်ပါတယ်။"
+      ],
+      "focus": [
+        "Just as",
+        "obtain nutrients",
+        "in which"
+      ],
+      "formulas": [
+        "Just as + clause, clause",
+        "place + in which + clause"
+      ],
+      "currentSentence": {
+        "english": "Just as plants obtain nutrients from the soil in which they grow, we get nutrients from the diet we eat.",
+        "burmese": "အပင်တွေ မြေဆီလွှာကနေ အာဟာရဓာတ်ရယူသလို ကျွန်ုပ်တို့လည်း စားသုံးတဲ့ အစားအသောက်ကနေ အာဟာရဓာတ် ရရှိပါတယ်။"
+      }
+    }
+  },
+  "6": {
+    "narrationHash": "90da59b0eb21392e48ec6b0f454e20c14583d8cc16c32742abdb2516bd748dc2",
+    "support": {
+      "title": "Nutritious diet · အာဟာရပြည့်ဝသော အစားအသောက်",
+      "notes": [
+        "nutritious ဆိုတာ အာဟာရပြည့်ဝသော ဖြစ်ပါတယ်။",
+        "a mixture of all the nutrients က nutritious diet ကို ထပ်ရှင်းပြပါတယ်။"
+      ],
+      "focus": [
+        "Therefore",
+        "nutritious",
+        "mixture",
+        "survive"
+      ],
+      "formulas": [
+        "need to + verb"
+      ],
+      "currentSentence": {
+        "english": "Therefore, we need to have a nutritious diet — a mixture of all the nutrients that our body needs to survive.",
+        "burmese": "ဒါကြောင့် ခန္ဓာကိုယ် အသက်ရှင်ဖို့ လိုအပ်တဲ့ အာဟာရဓာတ်အားလုံး ပါဝင်သော အစားအသောက်ကို စားသုံးဖို့ လိုပါတယ်။"
+      }
+    }
+  },
+  "7": {
+    "narrationHash": "0ad9ead601c1f46319dc298c7aa49ea8589d1f00f502a86f1c8546ec62913cd9",
+    "support": {
+      "title": "Linked to the environment",
+      "notes": [
+        "be linked to ဆိုတာ တစ်စုံတစ်ခုနဲ့ ဆက်နွှယ်နေသည်လို့ ဆိုလိုပါတယ်။"
+      ],
+      "focus": [
+        "Moreover",
+        "linked to",
+        "environmental factors"
+      ],
+      "formulas": [
+        "be linked to + noun"
+      ],
+      "currentSentence": {
+        "english": "Moreover, diet and nutrition are strongly linked to environmental factors.",
+        "burmese": "ထို့အပြင် အစားအသောက်နဲ့ အာဟာရဟာ ပတ်ဝန်းကျင်ဆိုင်ရာ အချက်တွေနဲ့ ခိုင်မာစွာ ဆက်နွှယ်နေပါတယ်။"
+      }
+    }
+  },
+  "8": {
+    "narrationHash": "58432c58e49c3fa78089f853205733d4c1d7ff7c925a2c852869b5a01359668d",
+    "support": {
+      "title": "Not only … but also …",
+      "notes": [
+        "not only … but also … က အချက်နှစ်ချက်ကို တွဲဖော်ပြပါတယ်။",
+        "them က diet and nutrition ကို ပြန်ညွှန်းပါတယ်။"
+      ],
+      "focus": [
+        "Thus",
+        "not only",
+        "but also",
+        "them"
+      ],
+      "formulas": [
+        "not only + noun phrase + but also + noun phrase"
+      ],
+      "currentSentence": {
+        "english": "Thus, it is important to consider not only the relationship between diet and nutrition but also the influence of environmental factors on them.",
+        "burmese": "ဒါကြောင့် အစားအသောက်နဲ့ အာဟာရ ဆက်နွှယ်မှုသာမက ၎င်းတို့အပေါ် ပတ်ဝန်းကျင်အချက်တွေရဲ့ လွှမ်းမိုးမှုကိုပါ စဉ်းစားဖို့ အရေးကြီးပါတယ်။"
+      }
+    }
+  },
+  "9": {
+    "narrationHash": "a96fa96da38e62b668f5d7d74f601df4d2af78d7b941c309d1f6c825f5a39405",
+    "support": {
+      "title": "Essential nutrients · Paragraph 2",
+      "notes": [
+        "nutrients နောက်မှာ which are ကို ချန်ထားပါတယ်။",
+        "can be found က modal passive ပုံစံပါ။"
+      ],
+      "focus": [
+        "essential for",
+        "can be found"
+      ],
+      "formulas": [
+        "can + be + past participle"
+      ],
+      "currentSentence": {
+        "english": "The nutrients essential for our body can be found in the food we eat.",
+        "burmese": "ခန္ဓာကိုယ်အတွက် မရှိမဖြစ် လိုအပ်တဲ့ အာဟာရဓာတ်တွေကို ကျွန်ုပ်တို့စားတဲ့ အစားအစာထဲမှာ တွေ့ရှိနိုင်ပါတယ်။"
+      }
+    }
+  },
+  "10": {
+    "narrationHash": "7a5c627ec6b84b92d7b7be37a158fab810cca6326a222c1d4f28e0484b9e398f",
+    "support": {
+      "title": "Food groups · အစားအစာအုပ်စုများ",
+      "notes": [
+        "classify into က အုပ်စုအလိုက် ခွဲခြားသတ်မှတ်သည်လို့ ဆိုလိုပါတယ်။"
+      ],
+      "focus": [
+        "classified into",
+        "grains",
+        "milk products",
+        "oily foods"
+      ],
+      "formulas": [
+        "be classified into + groups"
+      ],
+      "currentSentence": {
+        "english": "Foods can be classified into different groups: grains, fruits, vegetables, milk products, animal products and beans, and oily foods.",
+        "burmese": "အစားအစာတွေကို ကောက်ပဲသီးနှံ၊ သစ်သီး၊ ဟင်းသီးဟင်းရွက်၊ နို့ထွက်ပစ္စည်း၊ တိရစ္ဆာန်ထွက်ပစ္စည်းနှင့် ပဲ၊ ဆီပါအစားအစာ စတဲ့ အုပ်စုတွေ ခွဲနိုင်ပါတယ်။"
+      }
+    }
+  },
+  "11": {
+    "narrationHash": "9227cd249cbcd216d88d0949232d5b3a1244cbfdd0f9ef5419b5ade0e174c903",
+    "support": {
+      "title": "Six kinds of nutrients",
+      "notes": [
+        "အစားအစာအုပ်စုနဲ့ ၎င်းတို့မှာ ပါဝင်တဲ့ အာဟာရဓာတ်ကို ခွဲခြားမှတ်သားပါ။"
+      ],
+      "focus": [
+        "carbohydrates",
+        "vitamins",
+        "minerals",
+        "dietary fibre",
+        "proteins",
+        "lipids"
+      ],
+      "formulas": [],
+      "currentSentence": {
+        "english": "These foods carry six kinds of nutrients: carbohydrates, vitamins, minerals, dietary fibre, proteins and lipids.",
+        "burmese": "ဒီအစားအစာတွေမှာ ကစီဓာတ်၊ ဗီတာမင်၊ သတ္တုဓာတ်၊ အမျှင်ဓာတ်၊ အသားဓာတ်နဲ့ အဆီဓာတ်ဆိုတဲ့ အာဟာရဓာတ် ခြောက်မျိုး ပါဝင်ပါတယ်။"
+      }
+    }
+  },
+  "12": {
+    "narrationHash": "ca4f8da5d520325b4c710a99fac45a6deb825f24d9f484da1e1a3cb89f38c1da",
+    "support": {
+      "title": "A major role in health",
+      "notes": [
+        "play a major role in က အဓိက အခန်းကဏ္ဍက ပါဝင်သည်။",
+        "in နောက်မှာ maintaining ဆိုတဲ့ ing ပုံစံ သုံးထားပါတယ်။"
+      ],
+      "focus": [
+        "major role",
+        "maintaining"
+      ],
+      "formulas": [
+        "play a major role in + verb-ing"
+      ],
+      "currentSentence": {
+        "english": "These nutrients play a major role in maintaining good health.",
+        "burmese": "ဒီအာဟာရဓာတ်တွေဟာ ကျန်းမာရေး ကောင်းမွန်အောင် ထိန်းသိမ်းရာမှာ အဓိက အခန်းကဏ္ဍက ပါဝင်ပါတယ်။"
+      }
+    }
+  },
+  "13": {
+    "narrationHash": "7898acfee56742ef35d714dc375ae4f8383f21997eccbd2e40544dbb0ee711fe",
+    "support": {
+      "title": "Grains and carbohydrates · Paragraph 3",
+      "notes": [
+        "such as က ဥပမာပေးပါတယ်။",
+        "that provide carbohydrates က energy-giving foods ကို အထူးပြုပါတယ်။"
+      ],
+      "focus": [
+        "Grains",
+        "such as",
+        "energy-giving",
+        "carbohydrates"
+      ],
+      "formulas": [
+        "noun + that + verb"
+      ],
+      "currentSentence": {
+        "english": "Grains such as rice, wheat, maize, millet, barley, and corn are energy-giving foods that provide carbohydrates.",
+        "burmese": "ဆန်၊ ဂျုံ၊ ပြောင်း၊ လူး၊ ဆပ်နှင့် မုယောစပါး စတဲ့ ကောက်ပဲသီးနှံတွေက ကစီဓာတ်ပေးတဲ့ စွမ်းအင်ရ အစားအစာတွေ ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "14": {
+    "narrationHash": "d7653a95b6bde0c916911e91d53ebcea8bcbd33e25475ad2ab5d5511a903d630",
+    "support": {
+      "title": "Fruits, vegetables and proteins",
+      "notes": [
+        "a rich source of ဆိုတာ တစ်စုံတစ်ခု ကြွယ်ဝစွာ ရရှိနိုင်တဲ့ အရင်းအမြစ်ပါ။"
+      ],
+      "focus": [
+        "minerals",
+        "vitamins",
+        "fibre",
+        "a rich source of",
+        "proteins"
+      ],
+      "formulas": [
+        "a rich source of + noun"
+      ],
+      "currentSentence": {
+        "english": "Fresh fruits and vegetables give us minerals, vitamins and fibre. Beans, milk products, and animal products such as meat, fish and eggs are a rich source of proteins.",
+        "burmese": "လတ်ဆတ်တဲ့ သစ်သီးနဲ့ ဟင်းသီးဟင်းရွက်တွေက သတ္တုဓာတ်၊ ဗီတာမင်နဲ့ အမျှင်ဓာတ် ပေးပါတယ်။ ပဲ၊ နို့ထွက်ပစ္စည်းနဲ့ အသား၊ ငါး၊ ဥတို့က အသားဓာတ် ရင်းမြစ်တွေ ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "15": {
+    "narrationHash": "d202dc318b6867040eef04509073ecc4fb54a7fa7177a42c3ed7810ed929683b",
+    "support": {
+      "title": "Energy-giving foods · Blank 1",
+      "notes": [
+        "such as နောက်မှာ ဖော်ပြထားတဲ့ အစားအစာဥပမာတွေကို ကြည့်ပါ။",
+        "ကွက်လပ် ၁ မှာ အစားအစာကို အထူးပြုမယ့် စကားစု လိုပါတယ်။"
+      ],
+      "focus": [
+        "such as",
+        "energy-giving foods",
+        "blank 1"
+      ],
+      "formulas": [],
+      "currentSentence": {
+        "english": "Foods such as vegetable oil, fish and other seafood, nuts and seeds, eggs, yogurt, milk, etc. are energy-giving foods (1) ______.",
+        "burmese": "ဟင်းသီးဟင်းရွက်ဆီ၊ ပင်လယ်စာ၊ အခွံမာသီး၊ အစေ့အဆန်၊ ဥ၊ ဒိန်ချဉ်နဲ့ နွားနို့တို့ဟာ စွမ်းအင်ပေးတဲ့ အစားအစာတွေ ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "16": {
+    "narrationHash": "58fa522f531ed27de627dff16161302569b4d1ed643cb2e81cf3c450a3022233",
+    "support": {
+      "title": "Blank 1 · Fatty acids",
+      "notes": [
+        "ဆရာရှင်းပြတဲ့ that clause က energy-giving foods ကို အထူးပြုပါတယ်။",
+        "အဆီဓာတ်ပါဝင်တဲ့ အစားအစာတွေနဲ့ ဆက်စပ်စဉ်းစားပါ။"
+      ],
+      "focus": [
+        "that provide",
+        "fatty acids"
+      ],
+      "formulas": [
+        "noun + that + verb"
+      ],
+      "currentSentence": {
+        "english": "that provide fatty acids",
+        "burmese": "အဆီအက်စစ်ဓာတ်တွေကို ထောက်ပံ့ပေးသော။"
+      }
+    }
+  },
+  "17": {
+    "narrationHash": "3603c01a90882eafaa46dfed0203f592e475965f83758ad4dd24e84951d537d9",
+    "support": {
+      "title": "Balanced diet · Paragraph 4",
+      "notes": [
+        "recommend နောက်က that clause က အကြံပြုချက်ကို ဖော်ပြပါတယ်။",
+        "a variety of foods က အစားအစာမျိုးစုံကို ဆိုလိုပါတယ်။"
+      ],
+      "focus": [
+        "recommend",
+        "balanced diet",
+        "consists of",
+        "a variety of"
+      ],
+      "formulas": [
+        "recommend that + subject + should + verb"
+      ],
+      "currentSentence": {
+        "english": "Physicians and nutritionists recommend that we should have a balanced diet that consists of a variety of foods in order to stay healthy.",
+        "burmese": "ကျန်းမာစွာ နေထိုင်နိုင်ဖို့ အစားအစာအမျိုးမျိုး ပါဝင်တဲ့ မျှတသော အစားအသောက်ကို စားသုံးသင့်ကြောင်း ဆရာဝန်နဲ့ အာဟာရပညာရှင်တွေ အကြံပြုပါတယ်။"
+      }
+    }
+  },
+  "18": {
+    "narrationHash": "be1adefdad430f176baa5dfbc63a1f2b70375b9566358dba59589bc451750ffd",
+    "support": {
+      "title": "Eating more and consuming less",
+      "notes": [
+        "food high in fat မှာ which is ကို ချန်ထားပါတယ်။",
+        "eating more နဲ့ consuming less ကို ယှဉ်မှတ်ပါ။"
+      ],
+      "focus": [
+        "eating more",
+        "consuming less",
+        "high in"
+      ],
+      "formulas": [
+        "noun + (which is) + adjective phrase"
+      ],
+      "currentSentence": {
+        "english": "A balanced diet simply means eating more fruits, vegetables and grains, and consuming less food high in fat, sugar and cholesterol.",
+        "burmese": "မျှတတဲ့ အစားအသောက်ဆိုတာ သစ်သီး၊ ဟင်းသီးဟင်းရွက်နဲ့ ကောက်ပဲသီးနှံ ပိုစားပြီး အဆီ၊ သကြားနဲ့ ကိုလက်စထရောများတဲ့ အစားအစာ လျှော့စားခြင်းပါ။"
+      }
+    }
+  },
+  "19": {
+    "narrationHash": "9f96b19f517ee1c475547035add5949b94f4b679f5108547227fa134557949e0",
+    "support": {
+      "title": "First conditional · Blank 2",
+      "notes": [
+        "If clause က အခြေအနေကို ပြပြီး will clause က ရလဒ်ကို ပြပါတယ်။"
+      ],
+      "focus": [
+        "If",
+        "balanced diet",
+        "will get",
+        "essential nutrients"
+      ],
+      "formulas": [
+        "If + present simple, subject + will + verb"
+      ],
+      "currentSentence": {
+        "english": "If we have a balanced diet, we will get all our essential nutrients.",
+        "burmese": "မျှတတဲ့ အစားအသောက် စားသုံးမယ်ဆိုရင် မရှိမဖြစ်လိုအပ်တဲ့ အာဟာရဓာတ်တွေ အားလုံး ရရှိပါလိမ့်မယ်။"
+      }
+    }
+  },
+  "20": {
+    "narrationHash": "4961caeff9a37139a9ac2a85f909cb8db3c505ce1befa05900d291726b725bed",
+    "support": {
+      "title": "Lack of essential nutrients",
+      "notes": [
+        "Lack of က ချို့တဲ့ခြင်းကို ဆိုလိုပါတယ်။",
+        "ကတ္တားရဲ့ အဓိကနာမ် lack က အနည်းကိန်းဖြစ်လို့ is သုံးထားပါတယ်။"
+      ],
+      "focus": [
+        "Lack of",
+        "major cause",
+        "ill health"
+      ],
+      "formulas": [
+        "Lack of + noun + is …"
+      ],
+      "currentSentence": {
+        "english": "Lack of essential nutrients is a major cause of ill health.",
+        "burmese": "မရှိမဖြစ် လိုအပ်တဲ့ အာဟာရဓာတ် ချို့တဲ့ခြင်းဟာ ကျန်းမာရေးချို့ယွင်းမှုရဲ့ အဓိကအကြောင်းရင်း တစ်ခု ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "21": {
+    "narrationHash": "20081e9db5c1f58d680c990c53e32070a9f128f9e4c0ac895c37b00fae4d02ef",
+    "support": {
+      "title": "Cleft sentence · ကိုယ်ခံအားစနစ်",
+      "notes": [
+        "It is … that … က balanced diet ကို အထူးအလေးပေးပါတယ်။",
+        "strengthen က သန်မာစေသည်၊ immune system က ကိုယ်ခံအားစနစ် ဖြစ်ပါတယ်။"
+      ],
+      "focus": [
+        "balanced diet",
+        "strengthen",
+        "immune system",
+        "protect against"
+      ],
+      "formulas": [
+        "It is + emphasised phrase + that + clause"
+      ],
+      "currentSentence": {
+        "english": "It is a balanced diet that can strengthen our immune system and protect us against illness.",
+        "burmese": "ကျွန်ုပ်တို့ရဲ့ ကိုယ်ခံအားစနစ်ကို သန်မာစေပြီး ရောဂါတွေကနေ ကာကွယ်ပေးနိုင်တာက မျှတတဲ့ အစားအသောက်ပဲ ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "22": {
+    "narrationHash": "f5b8ff9e2a369ea6a125c6a5bd6b2ef26cabc90d50da6e1fb0a14d4c8c95a14d",
+    "support": {
+      "title": "Preventive medicine · Paragraph 5",
+      "notes": [
+        "one of နောက်မှာ အများကိန်း factors လိုက်ပါတယ်။",
+        "အဓိက ကတ္တား one က အနည်းကိန်းဖြစ်လို့ is သုံးပါတယ်။"
+      ],
+      "focus": [
+        "Moreover",
+        "one of",
+        "remaining healthy",
+        "preventive medicine"
+      ],
+      "formulas": [
+        "one of + plural noun + singular verb"
+      ],
+      "currentSentence": {
+        "english": "Moreover, one of the most important factors in remaining healthy is taking preventive medicine.",
+        "burmese": "ထို့အပြင် ကျန်းမာစွာ ဆက်လက်နေထိုင်ရေးအတွက် အရေးကြီးဆုံးအချက်တွေထဲက တစ်ခုက ကြိုတင်ကာကွယ်တဲ့ ဆေးဝါးတွေ သုံးစွဲခြင်း ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "23": {
+    "narrationHash": "33a7e680790045ed7332b6dcacb0e06532987c27a4b2625150b29348784f6707",
+    "support": {
+      "title": "Advances in nutrition",
+      "notes": [
+        "စာပိုဒ်မှာ ဗီတာမင်နဲ့ အာဟာရဖြည့်စွက်စာအကြောင်း ဖော်ပြထားပါတယ်။"
+      ],
+      "focus": [
+        "advise",
+        "combat illness",
+        "nutritional supplements"
+      ],
+      "formulas": [
+        "advise + person + to + verb",
+        "by + verb-ing"
+      ],
+      "currentSentence": {
+        "english": "Recent advances in nutrition advise people to combat illness by taking vitamins or other nutritional supplements.",
+        "burmese": "အာဟာရဗေဒဆိုင်ရာ လတ်တလော တိုးတက်မှုတွေက ဗီတာမင် သို့မဟုတ် အာဟာရဖြည့်စွက်စာ သုံးစွဲခြင်းအားဖြင့် ရောဂါကို တိုက်ဖျက်ဖို့ အကြံပြုထားပါတယ်။"
+      }
+    }
+  },
+  "24": {
+    "narrationHash": "f4904634d16c40a418d85b9b928d92ee694f202022048eae4928810d7f0ec911",
+    "support": {
+      "title": "Foods versus nutrients",
+      "notes": [
+        "စာရေးသူက အစားအစာနဲ့ ၎င်းထဲမှာ ပါဝင်တဲ့ အာဟာရဓာတ်ကို ယှဉ်ပြထားပါတယ်။"
+      ],
+      "focus": [
+        "In fact",
+        "carbohydrates",
+        "vitamins",
+        "minerals"
+      ],
+      "formulas": [
+        "need + noun, not + noun"
+      ],
+      "currentSentence": {
+        "english": "In fact, we need carbohydrates, not bread, and we need vitamins and minerals, not fruits and vegetables.",
+        "burmese": "အမှန်တကယ်တော့ ပေါင်မုန့် သက်သက်မဟုတ်ဘဲ ကစီဓာတ်ကို လိုအပ်ပြီး သစ်သီးနဲ့ ဟင်းသီးဟင်းရွက် သက်သက်မဟုတ်ဘဲ ဗီတာမင်နဲ့ သတ္တုဓာတ်တွေကို လိုအပ်ပါတယ်။"
+      }
+    }
+  },
+  "25": {
+    "narrationHash": "2315f2199c3428e0006e552ce38e0b7d14db03efab20f7d6e5ef61db10302e66",
+    "support": {
+      "title": "Help us stay healthy",
+      "notes": [
+        "help နောက်က object ပြီးရင် stay လို ကြိယာအခြေခံပုံစံ သုံးနိုင်ပါတယ်။"
+      ],
+      "focus": [
+        "Thus",
+        "reasonably assume",
+        "helps us stay healthy"
+      ],
+      "formulas": [
+        "help + object + base verb"
+      ],
+      "currentSentence": {
+        "english": "Thus, we can reasonably assume that preventive medicine helps us stay healthy in some way.",
+        "burmese": "ဒါကြောင့် ကြိုတင်ကာကွယ်တဲ့ ဆေးဝါးတွေက တစ်နည်းတစ်ဖုံ ကျန်းမာနေအောင် ကူညီတယ်လို့ ကျိုးကြောင်းဆီလျော်စွာ ယူဆနိုင်ပါတယ်။"
+      }
+    }
+  },
+  "26": {
+    "narrationHash": "5f300d199085bb2071dee01655849a84f95b26f6d0ec19b08e2b9074acb84f33",
+    "support": {
+      "title": "Reading · ပထမပိုင်း အနှစ်ချုပ်",
+      "notes": [
+        "စာပိုဒ် ၁ မှ ၅ အထိ လေ့လာပြီးပါပြီ။",
+        "နောက်ပိုင်းမှာ ရှောင်ကြဉ်သင့်တဲ့ အစားအစာနဲ့ ပတ်ဝန်းကျင်ဆက်နွှယ်မှုကို ဆက်လေ့လာမယ်။"
+      ],
+      "focus": [
+        "Diet and Nutrition",
+        "Paragraphs 1–5"
+      ],
+      "formulas": [],
+      "guidanceOnly": true
+    }
+  },
+  "27": {
+    "narrationHash": "7f9fad3edf63ad2da7c0bdc8356d77f8a0af7fe88fc2c592f90f7b7fee4a9f49",
+    "support": {
+      "title": "Reading · ဒုတိယပိုင်း မိတ်ဆက်",
+      "notes": [
+        "ရှေ့ပိုင်းက ကျန်းမာရေးနဲ့ ညီညွတ်တဲ့ အစားအသောက်အကြောင်း ပြန်သတိရပါ။",
+        "အခု ရှောင်သင့်တဲ့ အစားအစာနဲ့ သဘာဝပတ်ဝန်းကျင် ဆက်နွှယ်ပုံကို ဆက်ကြည့်ပါ။"
+      ],
+      "focus": [
+        "Paragraphs 6–10",
+        "environment"
+      ],
+      "formulas": [],
+      "guidanceOnly": true
+    }
+  },
+  "28": {
+    "narrationHash": "5b9bb3a19e797694641f8e1851b784ae09e2675ad99c1a902acf3802768411d2",
+    "support": {
+      "title": "Foods to limit · Paragraph 6",
+      "notes": [
+        "On the other hand က ဆန့်ကျင်ဘက်အချက်ကို မိတ်ဆက်ပါတယ်။",
+        "processed foods နဲ့ refined foods ကို ခွဲခြားကြည့်ပါ။"
+      ],
+      "focus": [
+        "On the other hand",
+        "processed foods",
+        "refined foods",
+        "high-cholesterol foods"
+      ],
+      "formulas": [
+        "noun + which + clause"
+      ],
+      "currentSentence": {
+        "english": "On the other hand, there are certain kinds of food which are not good for us: processed foods, refined foods and high-cholesterol foods.",
+        "burmese": "တစ်ဖက်မှာ ကျွန်ုပ်တို့အတွက် မကောင်းတဲ့ ပြုပြင်ထားသော၊ သန့်စင်ထားသောနဲ့ ကိုလက်စထရောများတဲ့ အစားအစာတွေ ရှိပါတယ်။"
+      }
+    }
+  },
+  "29": {
+    "narrationHash": "c2b1eb79cf1aa8843e3583de5a754ba426a468cfdbaa820bb2c424e9e333e93b",
+    "support": {
+      "title": "Processed foods",
+      "notes": [
+        "advisable က အကြံပြုသင့်တော်သော ဖြစ်ပါတယ်။",
+        "not advisable က မသင့်တော်ကြောင်း ပြပါတယ်။"
+      ],
+      "focus": [
+        "processed foods",
+        "such as",
+        "advisable"
+      ],
+      "formulas": [
+        "be + not + adjective"
+      ],
+      "currentSentence": {
+        "english": "Many processed foods such as corned beef, canned meat and fish are not advisable.",
+        "burmese": "အမဲသားဗူး၊ စည်သွတ်အသားနဲ့ ငါးဗူးစတဲ့ ပြုပြင်ထားတဲ့ အစားအစာအများအပြားကို စားသုံးဖို့ မသင့်တော်ပါဘူး။"
+      }
+    }
+  },
+  "30": {
+    "narrationHash": "1b8d0163fb3ee90fdd77c7dff91e3e87b954517d329e1e195162e219c036437a",
+    "support": {
+      "title": "Sodium and blood pressure",
+      "notes": [
+        "be associated with က ဆက်နွှယ်နေသည်လို့ ဆိုလိုပါတယ်။",
+        "because က အကြောင်းရင်းကို ရှင်းပြပါတယ်။"
+      ],
+      "focus": [
+        "consumption",
+        "associated with",
+        "high blood pressure",
+        "sodium"
+      ],
+      "formulas": [
+        "be associated with + noun",
+        "because + clause"
+      ],
+      "currentSentence": {
+        "english": "The consumption of these foods is associated with high blood pressure because they contain a lot of sodium.",
+        "burmese": "ဒီအစားအစာတွေကို စားသုံးခြင်းဟာ သွေးတိုးရောဂါနဲ့ ဆက်နွှယ်ပါတယ်။ အကြောင်းက ဆိုဒီယမ် အများကြီး ပါဝင်လို့ ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "31": {
+    "narrationHash": "ee635795b3d75d68da7a26696eda9338a038b355f51461da7c3a010c52cf5cb4",
+    "support": {
+      "title": "Artificial colourings · Blank 3",
+      "notes": [
+        "artificial က သဘာဝမဟုတ်ဘဲ လူလုပ်အတုဖြစ်သော လို့ ဆိုလိုပါတယ်။",
+        "that can be harmful က chemicals ကို အထူးပြုပါတယ်။"
+      ],
+      "focus": [
+        "In addition",
+        "artificial",
+        "chemicals",
+        "harmful"
+      ],
+      "formulas": [
+        "noun + that + can + verb"
+      ],
+      "currentSentence": {
+        "english": "In addition, the artificial colourings and flavourings in processed foods are chemicals that can be harmful to our health.",
+        "burmese": "ပြုပြင်ထားတဲ့ အစားအစာထဲက ဆိုးဆေးနဲ့ အနံ့အရသာအတုတွေဟာ ကျန်းမာရေးကို အန္တရာယ်ဖြစ်စေနိုင်တဲ့ ဓာတုပစ္စည်းတွေ ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "32": {
+    "narrationHash": "0ea9a6ccf927b584532bc15c768ff64b98d84717ba3cc4fb7b545dd3c0e04e0a",
+    "support": {
+      "title": "Refined foods · Paragraph 7",
+      "notes": [
+        "strip of က ဖယ်ထုတ်ပစ်သည်လို့ ဆိုလိုပါတယ်။",
+        "have been stripped က present perfect passive ပုံစံပါ။"
+      ],
+      "focus": [
+        "refined foods",
+        "highly processed",
+        "stripped of",
+        "fibre"
+      ],
+      "formulas": [
+        "have been + past participle"
+      ],
+      "currentSentence": {
+        "english": "Refined foods are highly processed foods — foods that have been stripped of their original nutrient content and fibre.",
+        "burmese": "သန့်စင်ထားတဲ့ အစားအစာတွေဟာ မူလအာဟာရဓာတ်နဲ့ အမျှင်ဓာတ် ဖယ်ထုတ်ခံထားရတဲ့ အလွန်အမင်း ပြုပြင်ထားတဲ့ အစားအစာတွေ ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "33": {
+    "narrationHash": "75a662398be6272c1c311ab6238ffdf52961d2d5b727b0b39e80b2ea20d81379",
+    "support": {
+      "title": "Examples of refined foods",
+      "notes": [
+        "ဆရာဖော်ပြထားတဲ့ သန့်စင်ထားသော အစားအစာ ဥပမာတွေကို မှတ်သားပါ။"
+      ],
+      "focus": [
+        "white flour",
+        "white rice",
+        "table sugar",
+        "corn syrup"
+      ],
+      "formulas": [],
+      "currentSentence": {
+        "english": "Examples of these foods include white flour, white rice, table sugar and high fructose corn syrup.",
+        "burmese": "ဥပမာတွေက ဂျုံမှုန့်အဖြူ၊ ဆန်ဖြူ၊ အိမ်သုံးသကြားနဲ့ ဖရပ်တိုစ်ဓာတ်များတဲ့ ပြောင်းဖူးရည်တို့ ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "34": {
+    "narrationHash": "ca8b66c505102336d98af66914242cdc96ee2115cf859021955a607f6529a433",
+    "support": {
+      "title": "Nutrients lost in processing",
+      "notes": [
+        "They က refined foods ကို ပြန်ညွှန်းပါတယ်။",
+        "because က အကြောင်းရင်းကို ပြပါတယ်။"
+      ],
+      "focus": [
+        "essential nutrients",
+        "are lost",
+        "food processing"
+      ],
+      "formulas": [
+        "because + clause"
+      ],
+      "currentSentence": {
+        "english": "They are not good for our health because essential nutrients are lost in food processing.",
+        "burmese": "အစားအစာ ပြုပြင်ထုတ်လုပ်ရာမှာ မရှိမဖြစ်လိုအပ်တဲ့ အာဟာရဓာတ်တွေ ဆုံးရှုံးသွားလို့ ကျန်းမာရေးအတွက် မကောင်းပါဘူး။"
+      }
+    }
+  },
+  "35": {
+    "narrationHash": "33b71e58108802b425713c861f4512fc802b64b95a8e3af939d8dc75cb662706",
+    "support": {
+      "title": "Heart disease risk · Paragraph 8",
+      "notes": [
+        "red meat ဆိုတာ အနီရောင်အသားတွေ ဖြစ်ပါတယ်။",
+        "risk of heart disease က နှလုံးရောဂါဖြစ်နိုင်ခြေကို ဆိုလိုပါတယ်။"
+      ],
+      "focus": [
+        "high-cholesterol",
+        "full-fat",
+        "red meat",
+        "risk"
+      ],
+      "formulas": [
+        "be linked to + noun"
+      ],
+      "currentSentence": {
+        "english": "Also, high-cholesterol foods such as fried foods, full-fat dairy products and red meat are linked to a higher risk of heart disease.",
+        "burmese": "ဆီကြော်အစားအစာ၊ အဆီအပြည့် နို့ထွက်ပစ္စည်းနဲ့ အနီရောင်အသားတွေဟာ နှလုံးရောဂါဖြစ်နိုင်ခြေ ပိုမြင့်မားမှုနဲ့ ဆက်နွှယ်နေပါတယ်။"
+      }
+    }
+  },
+  "36": {
+    "narrationHash": "55cd4b3409bfbb86c62677982a434cff72f4e49c1d8b862cced4583ce5ba19dd",
+    "support": {
+      "title": "Saturated fat",
+      "notes": [
+        "saturated fat က ပြည့်ဝဆီ ဖြစ်ပါတယ်။",
+        "because နောက်မှာ အကြောင်းရင်း ပါပါတယ်။"
+      ],
+      "focus": [
+        "saturated fat",
+        "because"
+      ],
+      "formulas": [
+        "because + subject + verb"
+      ],
+      "currentSentence": {
+        "english": "These foods are bad for us because they contain saturated fat.",
+        "burmese": "ဒီအစားအစာတွေဟာ ပြည့်ဝဆီတွေ ပါဝင်နေလို့ ကျွန်ုပ်တို့အတွက် မကောင်းပါဘူး။"
+      }
+    }
+  },
+  "37": {
+    "narrationHash": "a9b063fb0516f200aca72aeb93bb10a0b3d04bd51c3cfbff122ff4f2ecbed124",
+    "support": {
+      "title": "Avoid consuming",
+      "notes": [
+        "avoid နောက်မှာ consuming ဆိုတဲ့ ing ပုံစံ သုံးထားပါတယ်။"
+      ],
+      "focus": [
+        "Therefore",
+        "avoid consuming",
+        "high in"
+      ],
+      "formulas": [
+        "avoid + verb-ing"
+      ],
+      "currentSentence": {
+        "english": "Therefore, we must be careful to avoid consuming foods high in sodium, fat, sugar, and cholesterol.",
+        "burmese": "ဒါကြောင့် ဆိုဒီယမ်၊ အဆီ၊ သကြားနဲ့ ကိုလက်စထရောများတဲ့ အစားအစာတွေကို ရှောင်ကြဉ်ဖို့ ဂရုစိုက်ရပါမယ်။"
+      }
+    }
+  },
+  "38": {
+    "narrationHash": "93c0d1e9d52d4c27b69d461ceecac8099587495469e4a688016ed90626cfd592",
+    "support": {
+      "title": "Nutrition and environment · Paragraph 9",
+      "notes": [
+        "အာဟာရနဲ့ သဘာဝပတ်ဝန်းကျင် ဆက်နွှယ်ပုံကို စာပိုဒ် ၉ မှာ လေ့လာပါ။"
+      ],
+      "focus": [
+        "Nutrition",
+        "closely related to",
+        "environment"
+      ],
+      "formulas": [
+        "be related to + noun"
+      ],
+      "currentSentence": {
+        "english": "Nutrition is closely related to the environment.",
+        "burmese": "အာဟာရဟာ သဘာဝပတ်ဝန်းကျင်နဲ့ အနီးကပ် ဆက်နွှယ်နေပါတယ်။"
+      }
+    }
+  },
+  "39": {
+    "narrationHash": "59ea419cc3058ae53adf3c289b4531baa631a09af444ecaa2c2ee402cfd36453",
+    "support": {
+      "title": "Protect the environment · Blank 4",
+      "notes": [
+        "If clause က အခြေအနေကို ဖော်ပြပါတယ်။",
+        "ကွက်လပ်မှာ အဲဒီအခြေအနေရဲ့ အကျိုးဆက် လိုပါတယ်။"
+      ],
+      "focus": [
+        "If",
+        "local communities",
+        "fail to protect"
+      ],
+      "formulas": [
+        "If + clause, result"
+      ],
+      "currentSentence": {
+        "english": "If national institutions and local communities fail to protect the environments around them, (4) ______.",
+        "burmese": "နိုင်ငံတော်အဖွဲ့အစည်းတွေနဲ့ ဒေသခံလူမှုအသိုင်းအဝိုင်းတွေက ပတ်ဝန်းကျင်ကို ကာကွယ်ဖို့ ပျက်ကွက်မယ်ဆိုရင် …။"
+      }
+    }
+  },
+  "40": {
+    "narrationHash": "d99a99d35479f52430ceb12bf7da4be3fe4ee2ecf8dce4addc623f0070a27483",
+    "support": {
+      "title": "Hopes of thriving · Blank 4",
+      "notes": [
+        "thrive က ရှင်သန်ကြီးထွားသည်။",
+        "will be dashed က မျှော်လင့်ချက် ပျက်စီးသွားမယ့် ရလဒ်ကို ပြပါတယ်။"
+      ],
+      "focus": [
+        "thriving",
+        "in the long run",
+        "will be dashed"
+      ],
+      "formulas": [
+        "will + be + past participle"
+      ],
+      "currentSentence": {
+        "english": "their hopes of thriving in the long run will be dashed",
+        "burmese": "ရေရှည်မှာ ရှင်သန်ဖွံ့ဖြိုးတိုးတက်မယ့် သူတို့ရဲ့ မျှော်လင့်ချက်တွေ ပျက်စီးဆုံးရှုံးသွားပါလိမ့်မယ်။"
+      }
+    }
+  },
+  "41": {
+    "narrationHash": "1e135162b7a31d8b84529687c1ab9870bf9185c9eaad4af3877c49359031aa9a",
+    "support": {
+      "title": "Food insecurity",
+      "notes": [
+        "food insecurity က စားနပ်ရိက္ခာ မဖူလုံခြင်း ဖြစ်ပါတယ်။"
+      ],
+      "focus": [
+        "suffer from",
+        "food insecurity"
+      ],
+      "formulas": [
+        "suffer from + noun"
+      ],
+      "currentSentence": {
+        "english": "Also, the human world will suffer from food insecurity.",
+        "burmese": "ဒါ့အပြင် လူသားကမ္ဘာကြီးလည်း စားနပ်ရိက္ခာ မဖူလုံမှုကို ခံစားရပါလိမ့်မယ်။"
+      }
+    }
+  },
+  "42": {
+    "narrationHash": "064f97113034374569066547efe06dab10bf895aa6b6d82730bf2a95caf2f1bc",
+    "support": {
+      "title": "Benefits of forests",
+      "notes": [
+        "သစ်တောတွေရဲ့ အကျိုးကျေးဇူးအကြောင်း ဆရာ ဆက်လက်ရှင်းပြပါမယ်။"
+      ],
+      "focus": [
+        "Forests",
+        "benefits"
+      ],
+      "formulas": [],
+      "currentSentence": {
+        "english": "Forests bring many benefits to the human world.",
+        "burmese": "သစ်တောတွေဟာ လူသားကမ္ဘာကြီးအတွက် အကျိုးကျေးဇူးများစွာ ပေးပါတယ်။"
+      }
+    }
+  },
+  "43": {
+    "narrationHash": "06423ca5b4317d52174b77e90bbd668e4868d6bff3d3b39b9b07389e1d1895ef",
+    "support": {
+      "title": "Forests and food sources",
+      "notes": [
+        "သစ်တောတွေဟာ အစားအစာမျိုးစုံ ရရှိနိုင်တဲ့ အရင်းအမြစ် ဖြစ်ပါတယ်။"
+      ],
+      "focus": [
+        "haven of biodiversity",
+        "source of foods",
+        "such as"
+      ],
+      "formulas": [],
+      "currentSentence": {
+        "english": "Being a haven of biodiversity, forests are an excellent source of foods such as mushrooms, bamboo shoots, nuts, berries, leaves, and tubers.",
+        "burmese": "ဇီဝမျိုးစုံမျိုးကွဲ ခိုလှုံရာဖြစ်တဲ့ သစ်တောတွေက မှို၊ မျှစ်၊ အခွံမာသီး၊ ဘယ်ရီသီး၊ အရွက်နဲ့ သစ်ဥသစ်ဖုတို့ရဲ့ ကောင်းမွန်တဲ့ အရင်းအမြစ် ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "44": {
+    "narrationHash": "997f824b4fa6ce96251d0321edcb89a33fd8944f6c13085f8b46fd7fc95a4810",
+    "support": {
+      "title": "Being · Present participle phrase",
+      "notes": [
+        "Being a haven of biodiversity က Present Participle Phrase ပါ။",
+        "haven က ခိုလှုံရာ၊ biodiversity က ဇီဝမျိုးစုံမျိုးကွဲ ဖြစ်ပါတယ်။"
+      ],
+      "focus": [
+        "Being",
+        "haven",
+        "biodiversity"
+      ],
+      "formulas": [
+        "Being + noun phrase, subject + verb"
+      ],
+      "currentSentence": {
+        "english": "Being a haven of biodiversity",
+        "burmese": "ဇီဝမျိုးစုံမျိုးကွဲတို့ရဲ့ ခိုလှုံရာနေရာ ဖြစ်တာကြောင့်။"
+      }
+    }
+  },
+  "45": {
+    "narrationHash": "45be77c384bd54ae7f7b2e3982c56026df41a1fd2d90a949e0490700ce2c6444",
+    "support": {
+      "title": "Deforestation and nutrition",
+      "notes": [
+        "lead to နောက်က အကျိုးဆက်နှစ်ခုကို ခွဲမှတ်ပါ။"
+      ],
+      "focus": [
+        "Deforestation",
+        "lead to",
+        "loss of biodiversity",
+        "loss of nutrition"
+      ],
+      "formulas": [
+        "lead to + noun"
+      ],
+      "currentSentence": {
+        "english": "Deforestation will lead to loss of biodiversity and loss of nutrition for many local communities.",
+        "burmese": "သစ်တောပြုန်းတီးမှုကြောင့် ဒေသခံလူမှုအသိုင်းအဝိုင်းများစွာမှာ ဇီဝမျိုးစုံမျိုးကွဲနဲ့ အာဟာရ ဆုံးရှုံးမှု ဖြစ်လာပါလိမ့်မယ်။"
+      }
+    }
+  },
+  "46": {
+    "narrationHash": "a7c70518cc8ee712976f9ded591eb03079923b8fba254751a03b1241a5e4ca80",
+    "support": {
+      "title": "Pollution · Paragraph 10",
+      "notes": [
+        "root cause ဆိုတာ အရင်းခံ အကြောင်းရင်းပါ။"
+      ],
+      "focus": [
+        "root cause",
+        "environmental damage",
+        "pollution"
+      ],
+      "formulas": [],
+      "currentSentence": {
+        "english": "The root cause of environmental damage is pollution.",
+        "burmese": "သဘာဝပတ်ဝန်းကျင် ပျက်စီးမှုရဲ့ အဓိကအရင်းခံ အကြောင်းရင်းက ပတ်ဝန်းကျင်ညစ်ညမ်းမှု ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "47": {
+    "narrationHash": "e94d2ef2c7d7b83200c0b9adc23abe706c028d84b50592a759115f2c4e2991a7",
+    "support": {
+      "title": "Adverse effects of pollutants",
+      "notes": [
+        "pollutants က ညစ်ညမ်းစေတဲ့ အရာတွေ ဖြစ်ပါတယ်။",
+        "adverse effects က ဆိုးရွားတဲ့ အကျိုးသက်ရောက်မှုတွေ ဖြစ်ပါတယ်။"
+      ],
+      "focus": [
+        "pollutants",
+        "adverse effects",
+        "as well"
+      ],
+      "formulas": [],
+      "currentSentence": {
+        "english": "Air, water and soil pollutants are causing adverse effects on plants, animals and humans as well.",
+        "burmese": "လေ၊ ရေနဲ့ မြေဆီလွှာ ညစ်ညမ်းစေတဲ့ အရာတွေက အပင်၊ တိရစ္ဆာန်နဲ့ လူသားတွေကိုပါ ဆိုးရွားစွာ သက်ရောက်နေပါတယ်။"
+      }
+    }
+  },
+  "48": {
+    "narrationHash": "ae6a916d2e492833465289b63fa6e0676edbcb6a8382c25d31e581fba51899ee",
+    "support": {
+      "title": "Environmental damage and health",
+      "notes": [
+        "adversely affect က ဆိုးရွားစွာ ထိခိုက်စေသည်လို့ ဆိုလိုပါတယ်။"
+      ],
+      "focus": [
+        "Moreover",
+        "loss of biodiversity",
+        "adversely affect",
+        "nutritional value"
+      ],
+      "formulas": [],
+      "currentSentence": {
+        "english": "Moreover, environmental damage and loss of biodiversity adversely affect diet, nutritional value and health.",
+        "burmese": "ထို့အပြင် ပတ်ဝန်းကျင်ပျက်စီးမှုနဲ့ ဇီဝမျိုးစုံမျိုးကွဲ ဆုံးရှုံးမှုက အစားအသောက်၊ အာဟာရတန်ဖိုးနဲ့ ကျန်းမာရေးကို ဆိုးရွားစွာ ထိခိုက်စေပါတယ်။"
+      }
+    }
+  },
+  "49": {
+    "narrationHash": "df70f6d13c7080c02623919f8920a5fb3513c2a14f493175648cf955be4d4482",
+    "support": {
+      "title": "Nutrition-related health problems",
+      "notes": [
+        "Thanks to က ကျေးဇူးကြောင့်၊ deterioration က ယိုယွင်းပျက်စီးခြင်းပါ။",
+        "malnutrition က အာဟာရချို့တဲ့ခြင်း ဖြစ်ပါတယ်။"
+      ],
+      "focus": [
+        "Thanks to",
+        "deterioration",
+        "malnutrition",
+        "infectious diseases"
+      ],
+      "formulas": [
+        "Thanks to + noun phrase, clause"
+      ],
+      "currentSentence": {
+        "english": "Thanks to recent research on nutrition, we come to know that environmental deterioration can cause nutrition-related health problems such as malnutrition and infectious diseases.",
+        "burmese": "အာဟာရဆိုင်ရာ သုတေသနတွေကြောင့် ပတ်ဝန်းကျင်ယိုယွင်းမှုက အာဟာရချို့တဲ့ခြင်းနဲ့ ကူးစက်ရောဂါလို ကျန်းမာရေးပြဿနာတွေ ဖြစ်စေနိုင်တာကို သိလာရပါတယ်။"
+      }
+    }
+  },
+  "50": {
+    "narrationHash": "619ca4a951c4e976fd951cb036abff0e6954bcdac41572b25605b9bdb9ae1efb",
+    "support": {
+      "title": "Conclusion · Diet and Nutrition",
+      "notes": [
+        "life-sustaining forces က အသက်ရှင်သန်စေတဲ့ စွမ်းအားတွေပါ။",
+        "keystone က အဓိက အခြေခံအုတ်မြစ်ကို ဆိုလိုပါတယ်။"
+      ],
+      "focus": [
+        "In conclusion",
+        "life-sustaining",
+        "keystone"
+      ],
+      "formulas": [],
+      "currentSentence": {
+        "english": "In conclusion, diet and nutrition are the very basic life-sustaining forces of all living things and the keystone of good health.",
+        "burmese": "နိဂုံးချုပ်ရရင် အစားအသောက်နဲ့ အာဟာရဟာ သက်ရှိအားလုံး အသက်ရှင်သန်ရေးရဲ့ အခြေခံစွမ်းအားနဲ့ ကျန်းမာရေးရဲ့ အဓိကအုတ်မြစ် ဖြစ်ပါတယ်။"
+      }
+    }
+  },
+  "51": {
+    "narrationHash": "c8cb3c925768d766b36911c367fe53c8b69c45c92c68f9318fef6fcbafc53da2",
+    "support": {
+      "title": "Taken into consideration",
+      "notes": [
+        "take into consideration က ထည့်သွင်းစဉ်းစားသည် ဖြစ်ပါတယ်။",
+        "must be taken က modal passive ဖြစ်ပါတယ်။"
+      ],
+      "focus": [
+        "must be taken",
+        "consideration",
+        "environmental context"
+      ],
+      "formulas": [
+        "must + be + past participle"
+      ],
+      "currentSentence": {
+        "english": "In addition, they must be taken into consideration in the environmental context.",
+        "burmese": "ဒါ့အပြင် အစားအသောက်နဲ့ အာဟာရကို ပတ်ဝန်းကျင်ဆိုင်ရာ အခြေအနေနဲ့ ဆက်စပ်ပြီး ထည့်သွင်းစဉ်းစားရပါမယ်။"
+      }
+    }
+  },
+  "52": {
+    "narrationHash": "95b2b4d702c7bd63965c7a0f89f5ebddf6f65bac4fc172668f8ac4a0c9535d25",
+    "support": {
+      "title": "Environmental policies · Blank 5",
+      "notes": [
+        "which clause က nutritious diet ကို ထပ်ရှင်းပြပါတယ်။",
+        "depends on က မူတည်နေသည် ဖြစ်ပါတယ်။"
+      ],
+      "focus": [
+        "nutritious diet",
+        "survival",
+        "depends on",
+        "environmental policies"
+      ],
+      "formulas": [
+        "noun, which + clause, verb"
+      ],
+      "currentSentence": {
+        "english": "A nutritious diet, which is necessary for the survival and healthy development of human beings, also depends on the environmental policies of the governments.",
+        "burmese": "လူသားတို့ အသက်ရှင်သန်ရေးနဲ့ ကျန်းမာဖွံ့ဖြိုးရေးအတွက် လိုအပ်တဲ့ အာဟာရပြည့်ဝသော အစားအသောက်ဟာ အစိုးရတွေရဲ့ ပတ်ဝန်းကျင်ဆိုင်ရာ မူဝါဒတွေအပေါ်လည်း မူတည်ပါတယ်။"
+      }
+    }
+  },
+  "53": {
+    "narrationHash": "5918f9cd8e2e1a14771494bd89de8c7844b6e5795ff1869b0226af643e064b63",
+    "support": {
+      "title": "Reading · သင်ခန်းစာအနှစ်ချုပ်",
+      "notes": [
+        "အာဟာရပြည့်ဝတဲ့ အစားအသောက်၊ ရှောင်သင့်တဲ့ အစားအစာနဲ့ ပတ်ဝန်းကျင်ထိန်းသိမ်းရေး အချက်တွေကို ပြန်လည်သုံးသပ်ပါ။",
+        "လိုအပ်ရင် ရှေ့က ရှင်းပြချက်တွေကို ပြန်နားထောင်ပါ။"
+      ],
+      "focus": [
+        "Diet and Nutrition",
+        "Comprehension A–D"
+      ],
+      "formulas": [],
+      "guidanceOnly": true
+    }
+  },
+  "54": {
+    "narrationHash": "4385068a7d36ffb1842b4abe30684a2a3fb6c662c5f4c82d4848347549175008",
+    "support": {
+      "title": "Comprehension · လေ့ကျင့်ခန်းမိတ်ဆက်",
+      "notes": [
+        "မေးခွန်းက ဘာမေးထားသလဲ စစ်ပါ။",
+        "လိုအပ်တဲ့ စကားလုံးပုံစံနဲ့ ဖတ်စာထဲက သက်ဆိုင်ရာအပိုင်းကို ရှာပြီး ကိုယ်တိုင်ဖြေပါ။"
+      ],
+      "focus": [
+        "Comprehension",
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "formulas": [],
+      "guidanceOnly": true
+    }
+  },
+  "55": {
+    "narrationHash": "1d7f7c67007a7cc972efa81b8d1398a1ab3e196fbaab2436a171ba2d1923f2f0",
+    "support": {
+      "title": "Exercise A · Match the clauses",
+      "notes": [
+        "ကွက်လပ် ၁ မှ ၅ အတွက် ပေးထားတဲ့ စကားစုတွေကို ရွေးချယ်ပါ။",
+        "ဝါကျအဓိပ္ပာယ်နဲ့ ဝါကျဆက်စပ်ပုံကို နှစ်မျိုးလုံး စစ်ဆေးပါ။"
+      ],
+      "focus": [
+        "Exercise A",
+        "meaning",
+        "sentence structure"
+      ],
+      "formulas": [],
+      "guidanceOnly": true
+    }
+  },
+  "56": {
+    "narrationHash": "d53cf53721e44810b7c7ed863f3ce015cfcffae72bd4e38018d22d35888b5f14",
+    "support": {
+      "title": "Exercise A · Phrase a",
+      "notes": [
+        "ဒီစကားစုနဲ့ ကိုက်ညီတဲ့ ရှေ့နာမ်နဲ့ အကြောင်းအရာကို ရှာပါ။"
+      ],
+      "focus": [
+        "that",
+        "harmful to our health"
+      ],
+      "formulas": [
+        "noun + that + clause"
+      ],
+      "currentSentence": {
+        "english": "that can be harmful to our health",
+        "burmese": "ကျွန်ုပ်တို့ရဲ့ ကျန်းမာရေးကို အန္တရာယ်ဖြစ်စေနိုင်သော။"
+      }
+    }
+  },
+  "57": {
+    "narrationHash": "d95f50dc2505afbfaa0fbe0894616bc575e95377d50d36cd265a49b268f5dd84",
+    "support": {
+      "title": "Exercise A · Phrase b",
+      "notes": [
+        "which က ဘယ်နာမ်ကို ထပ်ရှင်းပြနိုင်မလဲ စဉ်းစားပါ။"
+      ],
+      "focus": [
+        "which",
+        "necessary for",
+        "survival",
+        "development"
+      ],
+      "formulas": [
+        "noun + which + clause"
+      ],
+      "currentSentence": {
+        "english": "which is necessary for the survival and healthy development of human beings",
+        "burmese": "လူသားတွေ အသက်ရှင်သန်ရေးနဲ့ ကျန်းမာဖွံ့ဖြိုးရေးအတွက် လိုအပ်သော။"
+      }
+    }
+  },
+  "58": {
+    "narrationHash": "499e48229eb77477aa0a67a3196492a4b7090012767b218caf316dd61a0a66dc",
+    "support": {
+      "title": "Exercise A · Phrase c",
+      "notes": [
+        "will ပါတဲ့ အကျိုးဆက်ဝါကျဖြစ်လို့ ဘယ်အခြေအနေနဲ့ ကိုက်ညီမလဲ စဉ်းစားပါ။"
+      ],
+      "focus": [
+        "their hopes",
+        "in the long run",
+        "will be dashed"
+      ],
+      "formulas": [
+        "If + condition, result"
+      ],
+      "currentSentence": {
+        "english": "their hopes of thriving in the long run will be dashed",
+        "burmese": "ရေရှည် ရှင်သန်ဖွံ့ဖြိုးဖို့ မျှော်လင့်ချက်တွေ ပျက်စီးဆုံးရှုံးသွားပါလိမ့်မယ်။"
+      }
+    }
+  },
+  "59": {
+    "narrationHash": "449b55bc14e17bd655807cb2275b2ccda970c05d0d0baa16853be9023e81867e",
+    "support": {
+      "title": "Exercise A · Phrase d",
+      "notes": [
+        "အာဟာရဓာတ်ရရှိစေမယ့် အခြေအနေကို ဖတ်စာထဲမှာ ပြန်ရှာပါ။"
+      ],
+      "focus": [
+        "will get",
+        "essential nutrients"
+      ],
+      "formulas": [
+        "If + condition, result"
+      ],
+      "currentSentence": {
+        "english": "we will get all our essential nutrients",
+        "burmese": "ကျွန်ုပ်တို့အတွက် မရှိမဖြစ်လိုအပ်တဲ့ အာဟာရဓာတ်အားလုံး ရရှိပါလိမ့်မယ်။"
+      }
+    }
+  },
+  "60": {
+    "narrationHash": "8c2ec87756ad848b72d9efa32144e053c04d75cbe0c551d793a6f457f1bfdc07",
+    "support": {
+      "title": "Exercise A · Phrase e",
+      "notes": [
+        "that clause နဲ့ ကိုက်ညီမယ့် အစားအစာအုပ်စုကို ရှာဖွေပါ။"
+      ],
+      "focus": [
+        "that provide",
+        "fatty acids"
+      ],
+      "formulas": [
+        "noun + that + clause"
+      ],
+      "currentSentence": {
+        "english": "that provide fatty acids",
+        "burmese": "အဆီအက်စစ်ဓာတ်တွေကို ထောက်ပံ့ပေးသော။"
+      }
+    }
+  },
+  "61": {
+    "narrationHash": "8747b7771e19fab4d9a4a6aca8b3b3a7d05b903607c6c9c3c82897eb259ee24f",
+    "support": {
+      "title": "Exercise B · Definitions",
+      "notes": [
+        "ပေးထားတဲ့ အဓိပ္ပာယ်ဖွင့်ဆိုချက် ၈ ခုကို ဖတ်ပြီး ကိုက်ညီတဲ့ စကားလုံးတွေ ရွေးပါ။",
+        "အပိုစကားလုံးတွေ ရှိနိုင်တာကို သတိပြုပါ။"
+      ],
+      "focus": [
+        "Exercise B",
+        "definitions"
+      ],
+      "formulas": [],
+      "guidanceOnly": true
+    }
+  },
+  "62": {
+    "narrationHash": "e1de97475a35a2d6cb1f66360292b642211d64e52398b6de0350b726b9825963",
+    "support": {
+      "title": "Exercise B · Definition 1",
+      "notes": [
+        "အစားအစာတစ်မျိုးရဲ့ အဓိပ္ပာယ်ဖြစ်လို့ ကိုက်ညီတဲ့ နာမ်စကားစုကို ရှာပါ။"
+      ],
+      "focus": [
+        "food",
+        "removed",
+        "processing"
+      ],
+      "formulas": [
+        "noun phrase"
+      ],
+      "currentSentence": {
+        "english": "food that has had the natural goodness removed by processing",
+        "burmese": "ပြုပြင်ထုတ်လုပ်မှုကြောင့် သဘာဝအာဟာရကောင်းကျိုးတွေ ဖယ်ထုတ်ခံထားရတဲ့ အစားအစာ။"
+      }
+    }
+  },
+  "63": {
+    "narrationHash": "8c56235a036628da6ad204be98e134ec51d137d8ecebf3c3a34d6d4ee988c765",
+    "support": {
+      "title": "Exercise B · Definition 2",
+      "notes": [
+        "လုပ်ဆောင်ချက်ကို ဖော်ပြတဲ့ ကြိယာတစ်လုံး လိုပါတယ်။"
+      ],
+      "focus": [
+        "make strong",
+        "stronger"
+      ],
+      "formulas": [
+        "verb"
+      ],
+      "currentSentence": {
+        "english": "make strong or stronger",
+        "burmese": "သန်မာအောင် သို့မဟုတ် ပိုမိုသန်မာအောင် ပြုလုပ်သည်။"
+      }
+    }
+  },
+  "64": {
+    "narrationHash": "b79c3f027cb47cedee1a1d61f175cc868c8b167c4cad3340dfe5f3b151ae0bb1",
+    "support": {
+      "title": "Exercise B · Definition 3",
+      "notes": [
+        "ဖော်ပြချက်နှစ်ခုနဲ့ ကိုက်ညီတဲ့ နာမဝိသေသနကို ရွေးပါ။"
+      ],
+      "focus": [
+        "harmful",
+        "unwanted"
+      ],
+      "formulas": [
+        "adjective"
+      ],
+      "currentSentence": {
+        "english": "harmful and unwanted",
+        "burmese": "အန္တရာယ်ဖြစ်စေပြီး မလိုလားအပ်သော။"
+      }
+    }
+  },
+  "65": {
+    "narrationHash": "2dae93cc3224bdcb783eeda84fa5bd41c51c61edf53ba8a829beb27d5fac5a7d",
+    "support": {
+      "title": "Exercise B · Definition 4",
+      "notes": [
+        "စားသုံးတဲ့ လုပ်ဆောင်ချက်ကို ပြတဲ့ ကြိယာကို ရှာပါ။"
+      ],
+      "focus": [
+        "take in",
+        "eat"
+      ],
+      "formulas": [
+        "verb"
+      ],
+      "currentSentence": {
+        "english": "take in or eat",
+        "burmese": "စားသုံးသည်၊ မှီဝဲသည်။"
+      }
+    }
+  },
+  "66": {
+    "narrationHash": "25445ff80e5c6a3ec8cafcbaee5a37816b7d174a659ae1b25dfc0f56ac4c28de",
+    "support": {
+      "title": "Exercise B · Definition 5",
+      "notes": [
+        "ကျန်းမာရေးအခြေအနေတစ်ခုကို ဖော်ပြတဲ့ နာမ် လိုပါတယ်။"
+      ],
+      "focus": [
+        "disease",
+        "lack of",
+        "essential nutrients"
+      ],
+      "formulas": [
+        "noun"
+      ],
+      "currentSentence": {
+        "english": "disease caused by lack of essential nutrients",
+        "burmese": "မရှိမဖြစ် အာဟာရဓာတ် ချို့တဲ့မှုကြောင့် ဖြစ်ပွားတဲ့ ရောဂါအခြေအနေ။"
+      }
+    }
+  },
+  "67": {
+    "narrationHash": "2fcb85d70f09d9a5c7db41d568ad004e4dc7e34e68e1bb7c061f0dcf0c9cfb2e",
+    "support": {
+      "title": "Exercise B · Definition 6",
+      "notes": [
+        "အစားအစာရဲ့ အရည်အသွေးကို ဖော်ပြတဲ့ နာမဝိသေသနကို ရှာပါ။"
+      ],
+      "focus": [
+        "vitamins",
+        "minerals",
+        "life and growth"
+      ],
+      "formulas": [
+        "adjective"
+      ],
+      "currentSentence": {
+        "english": "having a lot of vitamins, minerals, etc. that are necessary for life and growth",
+        "burmese": "အသက်ရှင်ရေးနဲ့ ကြီးထွားရေးအတွက် လိုအပ်တဲ့ ဗီတာမင်၊ သတ္တုဓာတ် စသည်တို့ များစွာပါဝင်သော။"
+      }
+    }
+  },
+  "68": {
+    "narrationHash": "ce22354e3ca3527901401bdaec9168e76b18f30dc3ba64a779b6bb4399b57553",
+    "support": {
+      "title": "Exercise B · Definition 7",
+      "notes": [
+        "လုပ်ဆောင်ချက်ကို ဖော်ပြတဲ့ ကြိယာကို ရှာပါ။"
+      ],
+      "focus": [
+        "fight against"
+      ],
+      "formulas": [
+        "verb"
+      ],
+      "currentSentence": {
+        "english": "fight against",
+        "burmese": "တိုက်ဖျက်သည်၊ တွန်းလှန်သည်။"
+      }
+    }
+  },
+  "69": {
+    "narrationHash": "7a6f39abd8d3c1c8d0867b47086499dc513af1d92a586341f45e4dc6b82a2016",
+    "support": {
+      "title": "Exercise B · Definition 8",
+      "notes": [
+        "သဘာဝပတ်ဝန်းကျင်နဲ့ သက်ဆိုင်တဲ့ ဖြစ်စဉ်ကို ဖော်ပြတဲ့ နာမ်ကို ရှာပါ။"
+      ],
+      "focus": [
+        "cutting down",
+        "trees",
+        "large area"
+      ],
+      "formulas": [
+        "noun"
+      ],
+      "currentSentence": {
+        "english": "the cutting down of trees in a large area",
+        "burmese": "ဧရိယာကျယ်ကျယ်ပြန့်ပြန့်မှာ သစ်ပင်တွေ ခုတ်လှဲခြင်း။"
+      }
+    }
+  },
+  "70": {
+    "narrationHash": "8810394d7b61c2c23f60139b99e2b9f1d881cc70fbb9b127cf5b744f2b32c896",
+    "support": {
+      "title": "Exercise C · Word forms",
+      "notes": [
+        "Exercise B က စကားလုံးတွေကို ပြန်အသုံးပြုပါ။",
+        "ကွက်လပ်အတွက် အဓိပ္ပာယ်ရော လိုအပ်တဲ့ word form ပါ စစ်ဆေးပါ။"
+      ],
+      "focus": [
+        "Exercise C",
+        "word form",
+        "context"
+      ],
+      "formulas": [],
+      "guidanceOnly": true
+    }
+  },
+  "71": {
+    "narrationHash": "0892083b3a45736ace35ffb259837c92b68f0b174c99f538162ce26e9167346c",
+    "support": {
+      "title": "Exercise C · Question 1",
+      "notes": [
+        "extend နဲ့ improve တို့နဲ့ အပြိုင်ဖြစ်တဲ့ ကြိယာအခြေခံပုံစံ လိုပါတယ်။"
+      ],
+      "focus": [
+        "extend",
+        "improve",
+        "diseases"
+      ],
+      "formulas": [
+        "can + verb + verb + and + verb"
+      ],
+      "currentSentence": {
+        "english": "Modern medicine can extend our lifespan, improve quality of life, and ______ diseases.",
+        "burmese": "ခေတ်မီဆေးပညာက သက်တမ်းရှည်စေပြီး ဘဝအရည်အသွေးတိုးတက်စေကာ ရောဂါတွေကို ဘာလုပ်ပေးနိုင်မလဲ။"
+      }
+    }
+  },
+  "72": {
+    "narrationHash": "98494c617e635ce0a8252c5764f2b2fd6c3b4f2ba4014d5c6c69c85a081e84ff",
+    "support": {
+      "title": "Exercise C · Question 2",
+      "notes": [
+        "ရည်ရွယ်ချက်ပြ To နောက်မှာ ကြိယာအခြေခံပုံစံ လိုပါတယ်။"
+      ],
+      "focus": [
+        "To",
+        "body muscles",
+        "weight training"
+      ],
+      "formulas": [
+        "to + base verb"
+      ],
+      "currentSentence": {
+        "english": "To ______ body muscles, we should do weight training.",
+        "burmese": "ခန္ဓာကိုယ်ကြွက်သားတွေအတွက် အလေးမလေ့ကျင့်ခန်း လုပ်သင့်ပါတယ်။"
+      }
+    }
+  },
+  "73": {
+    "narrationHash": "6552b70ab337898514a3dd289a7866a84befb2e8db291af30dd3667dcaf9e1ce",
+    "support": {
+      "title": "Exercise C · Question 3",
+      "notes": [
+        "suffer from နောက်မှာ အခြေအနေတစ်ခု ဖော်ပြတဲ့ နာမ်လိုပါတယ်။"
+      ],
+      "focus": [
+        "Due to",
+        "poverty",
+        "suffer from"
+      ],
+      "formulas": [
+        "suffer from + noun"
+      ],
+      "currentSentence": {
+        "english": "Due to poverty, many children suffer from ______.",
+        "burmese": "ဆင်းရဲနွမ်းပါးမှုကြောင့် ကလေးများစွာ ဘာအခြေအနေကို ခံစားရသလဲ။"
+      }
+    }
+  },
+  "74": {
+    "narrationHash": "2e65857af5d74289f028af51182b7f78eaa60b96983829004a2378b62194a888",
+    "support": {
+      "title": "Exercise C · Question 4",
+      "notes": [
+        "ဝါကျအစမှာ ကတ္တားအဖြစ် နာမ်တစ်လုံး လိုပါတယ်။",
+        "ဝါကျအစ စာလုံးအကြီးရေးဖို့ သတိထားပါ။"
+      ],
+      "focus": [
+        "one of",
+        "causes",
+        "climate change"
+      ],
+      "formulas": [
+        "subject + is + one of + plural noun"
+      ],
+      "currentSentence": {
+        "english": "______ is one of the causes of climate change.",
+        "burmese": "ရာသီဥတုပြောင်းလဲမှုရဲ့ အကြောင်းရင်းတွေထဲက တစ်ခုက ဘာလဲ။"
+      }
+    }
+  },
+  "75": {
+    "narrationHash": "224a816612c776e6676a1e832bee9ca85acd53ec46276361d1e1dd4f080e7e3f",
+    "support": {
+      "title": "Exercise C · Question 5",
+      "notes": [
+        "side effects ကို အထူးပြုမယ့် နာမဝိသေသန လိုပါတယ်။"
+      ],
+      "focus": [
+        "medicines",
+        "side effects"
+      ],
+      "formulas": [
+        "adjective + noun"
+      ],
+      "currentSentence": {
+        "english": "Many medicines can have ______ side effects.",
+        "burmese": "ဆေးဝါးများစွာမှာ ဘယ်လို ဘေးထွက်ဆိုးကျိုးတွေ ရှိနိုင်သလဲ။"
+      }
+    }
+  },
+  "76": {
+    "narrationHash": "031014d74124374d2a36bd444433c92d3d005c819007a1f773677e263f77ad0c",
+    "support": {
+      "title": "Exercise C · Question 6",
+      "notes": [
+        "which are နဲ့ ကိုက်ညီတဲ့ အများကိန်း နာမ်စကားစုကို ရွေးပါ။"
+      ],
+      "focus": [
+        "avoid",
+        "which are",
+        "high in"
+      ],
+      "formulas": [
+        "plural noun + which are + adjective"
+      ],
+      "currentSentence": {
+        "english": "If you want to stay healthy, you should avoid ______ which are high in fat, sugar and salt.",
+        "burmese": "ကျန်းမာချင်ရင် အဆီ၊ သကြားနဲ့ ဆားများတဲ့ ဘယ်အစားအစာတွေကို ရှောင်သင့်သလဲ။"
+      }
+    }
+  },
+  "77": {
+    "narrationHash": "a173355b48e360f9edec9e7ee7ff3b55956dbbe9748b27cb2454f6a0ed903758",
+    "support": {
+      "title": "Exercise C · Question 7",
+      "notes": [
+        "she နဲ့ ကိုက်ညီအောင် present simple ကြိယာပုံစံကို ပြောင်းဖို့ သတိထားပါ။"
+      ],
+      "focus": [
+        "on a diet",
+        "a few calories",
+        "she"
+      ],
+      "formulas": [
+        "she + verb-s/es"
+      ],
+      "currentSentence": {
+        "english": "As she is on a diet, she ______ a few calories in her daily meals.",
+        "burmese": "သူမ ကိုယ်အလေးချိန်လျှော့နေတဲ့အတွက် နေ့စဉ်အစားအစာမှာ ကယ်လိုရီအနည်းငယ်ကို ဘာလုပ်သလဲ။"
+      }
+    }
+  },
+  "78": {
+    "narrationHash": "ec0cf8b5a7790fb7fc7347b22fdafeafd95ab050d6b8c3b61ac383ee7b842be0",
+    "support": {
+      "title": "Exercise C · Question 8",
+      "notes": [
+        "more နဲ့ than ကြားမှာ နှိုင်းယှဉ်ဖော်ပြနိုင်တဲ့ adjective လိုပါတယ်။"
+      ],
+      "focus": [
+        "more",
+        "than",
+        "mother's milk"
+      ],
+      "formulas": [
+        "more + adjective + than"
+      ],
+      "currentSentence": {
+        "english": "There is nothing more ______ for babies than mother's milk.",
+        "burmese": "ကလေးတွေအတွက် မိခင်နို့ထက် ပိုပြီး ဘယ်လိုအရည်အသွေးရှိတဲ့ အရာမှ မရှိပါဘူး။"
+      }
+    }
+  },
+  "79": {
+    "narrationHash": "2ea43f544738f1bac65cbb450c83488490985dc4d5c24155ab02eae73f807f75",
+    "support": {
+      "title": "Exercise D · Full-sentence answers",
+      "notes": [
+        "မေးခွန်း ၁၀ ခုကို ဝါကျအပြည့်အစုံနဲ့ ဖြေပါ။",
+        "မေးခွန်းရဲ့ အဓိပ္ပာယ်နဲ့ ကိုက်ညီတဲ့ ဖတ်စာအချက်ကို ရှာပြီး ဝါကျတည်ဆောက်ပါ။"
+      ],
+      "focus": [
+        "Exercise D",
+        "full sentence"
+      ],
+      "formulas": [],
+      "guidanceOnly": true
+    }
+  },
+  "80": {
+    "narrationHash": "eca506cf77b111a07a604c9b1331bb651b70032c18c262de8ab4f507ec546e55",
+    "support": {
+      "title": "Exercise D · Question 1",
+      "notes": [
+        "အဓိပ္ပာယ်ဖွင့်ဆိုချက်ကို ဝါကျအပြည့်အစုံနဲ့ ဖြေပါ။",
+        "Nutrition refers to … လို့ စတင်နိုင်ပါတယ်။"
+      ],
+      "focus": [
+        "What",
+        "Nutrition refers to"
+      ],
+      "formulas": [
+        "Nutrition refers to + definition"
+      ],
+      "currentSentence": {
+        "english": "What is nutrition?",
+        "burmese": "အာဟာရဆိုတာ ဘာလဲ။"
+      }
+    }
+  },
+  "81": {
+    "narrationHash": "59fbb161f2c245d95b26483c3c4d0651f9a13b967477de46cff89ed3b093b048",
+    "support": {
+      "title": "Exercise D · Question 2",
+      "notes": [
+        "Name ဆိုတာ အမည်ဖော်ပြခိုင်းတာပါ။",
+        "အာဟာရဓာတ် ခြောက်မျိုးလုံး ပါဝင်အောင် ရေးပါ။"
+      ],
+      "focus": [
+        "Name",
+        "six kinds",
+        "essential nutrients"
+      ],
+      "formulas": [
+        "The six kinds of nutrients … are …"
+      ],
+      "currentSentence": {
+        "english": "Name the six kinds of nutrients essential for our body.",
+        "burmese": "ခန္ဓာကိုယ်အတွက် မရှိမဖြစ်လိုအပ်တဲ့ အာဟာရဓာတ် ခြောက်မျိုးကို ဖော်ပြပါ။"
+      }
+    }
+  },
+  "82": {
+    "narrationHash": "ef87ad8ec1f3a2e53b5380b13ba66fcd74deddb319856c813580cb3c74526313",
+    "support": {
+      "title": "Exercise D · Question 3",
+      "notes": [
+        "Where က ရရှိနိုင်တဲ့ အရင်းအမြစ်ကို မေးတာပါ။",
+        "from နောက်မှာ သက်ဆိုင်ရာ အစားအစာအုပ်စုတွေကို ထည့်ဖြေပါ။"
+      ],
+      "focus": [
+        "Where",
+        "carbohydrates",
+        "fatty acids"
+      ],
+      "formulas": [
+        "We can get … from …"
+      ],
+      "currentSentence": {
+        "english": "Where can we get energy giving foods carbohydrates and fatty acids?",
+        "burmese": "စွမ်းအင်ပေးတဲ့ အစားအစာတွေဖြစ်တဲ့ ကစီဓာတ်နဲ့ အဆီအက်စစ်ဓာတ်တွေကို ဘယ်က ရနိုင်သလဲ။"
+      }
+    }
+  },
+  "83": {
+    "narrationHash": "b6f7e985eb3c3f7593274082529f3c8d0ef7b7322e332d604f1e9a443d0c7464",
+    "support": {
+      "title": "Exercise D · Question 4",
+      "notes": [
+        "အဓိပ္ပာယ်ဖွင့်ဆိုချက်နဲ့ စားသုံးပုံကို ဆက်စပ်ပြီး ဝါကျအပြည့် ဖြေပါ။"
+      ],
+      "focus": [
+        "balanced diet",
+        "consists of"
+      ],
+      "formulas": [
+        "A balanced diet is a diet that consists of …"
+      ],
+      "currentSentence": {
+        "english": "What is a balanced diet?",
+        "burmese": "မျှတတဲ့ အစားအသောက်ဆိုတာ ဘာလဲ။"
+      }
+    }
+  },
+  "84": {
+    "narrationHash": "6fd0d43b785d50f260d55f76bf9dade203b82607df6455f286d4cdb99a2f1feb",
+    "support": {
+      "title": "Exercise D · Question 5",
+      "notes": [
+        "How က နည်းလမ်းကို မေးပါတယ်။",
+        "by နောက်မှာ verb-ing သုံးပြီး ဖြေနိုင်ပါတယ်။"
+      ],
+      "focus": [
+        "How",
+        "strengthen",
+        "protect against"
+      ],
+      "formulas": [
+        "We can … by + verb-ing"
+      ],
+      "currentSentence": {
+        "english": "How can we strengthen our immune system and protect ourselves against illness?",
+        "burmese": "ကိုယ်ခံအားစနစ်ကို သန်မာစေပြီး ရောဂါတွေကနေ ဘယ်လို ကာကွယ်နိုင်သလဲ။"
+      }
+    }
+  },
+  "85": {
+    "narrationHash": "2df4a3009aaf65661f223ae2615bef950e7c49a99ff8bf0762a67d121592b3b1",
+    "support": {
+      "title": "Exercise D · Question 6",
+      "notes": [
+        "Why က ရည်ရွယ်ချက်ကို မေးတာပါ။",
+        "to နောက်မှာ လုပ်ဆောင်ချက်ကို ထည့်ဖြေနိုင်ပါတယ်။"
+      ],
+      "focus": [
+        "Why",
+        "vitamins",
+        "nutritional supplements"
+      ],
+      "formulas": [
+        "People take … to + verb"
+      ],
+      "currentSentence": {
+        "english": "Why do people take vitamins or other nutritional supplements?",
+        "burmese": "လူတွေ ဘာကြောင့် ဗီတာမင် ဒါမှမဟုတ် အခြား အာဟာရဖြည့်စွက်စာတွေ သုံးစွဲကြသလဲ။"
+      }
+    }
+  },
+  "86": {
+    "narrationHash": "f5e52533efc0fbe5c1b07d97c69e4f15e2fcde02a3c9e89ca289c69d32f6d3bb",
+    "support": {
+      "title": "Exercise D · Question 7",
+      "notes": [
+        "အစားအစာနှစ်မျိုးကို ယှဉ်ပြီး ရှင်းပြပါ။",
+        "whereas နဲ့ ဆန့်ကျင်ကွာခြားချက်ကို ဆက်ဖော်ပြနိုင်ပါတယ်။"
+      ],
+      "focus": [
+        "difference between",
+        "refined foods",
+        "whereas"
+      ],
+      "formulas": [
+        "The difference between … is that …, whereas …"
+      ],
+      "currentSentence": {
+        "english": "What is the difference between refined foods and high cholesterol foods?",
+        "burmese": "သန့်စင်ထားတဲ့ အစားအစာနဲ့ ကိုလက်စထရောများတဲ့ အစားအစာကြား ဘာကွာခြားသလဲ။"
+      }
+    }
+  },
+  "87": {
+    "narrationHash": "54a38d78c3a6c501e498836d5c13aee3a387a4b76c66eab25892de0c460cdad7",
+    "support": {
+      "title": "Exercise D · Question 8",
+      "notes": [
+        "Why အတွက် because နဲ့ အကြောင်းပြချက်ကို ချိတ်ဆက်ဖြေပါ။"
+      ],
+      "focus": [
+        "Why",
+        "avoid consuming",
+        "because"
+      ],
+      "formulas": [
+        "We should avoid … because + clause"
+      ],
+      "currentSentence": {
+        "english": "Why should we avoid consuming foods high in sodium, fat, sugar, and cholesterol?",
+        "burmese": "ဆိုဒီယမ်၊ အဆီ၊ သကြားနဲ့ ကိုလက်စထရောများတဲ့ အစားအစာတွေကို ဘာကြောင့် ရှောင်သင့်သလဲ။"
+      }
+    }
+  },
+  "88": {
+    "narrationHash": "02db4e169da1c7debddbf6bc7377d32ef2e83fb430900b106e94528d65a99eef",
+    "support": {
+      "title": "Exercise D · Question 9",
+      "notes": [
+        "effects ဆိုတာ ဖြစ်လာတဲ့ အကျိုးဆက်တွေကို မေးတာပါ။",
+        "အဖြေကို အများကိန်းဝါကျအဖြစ် ဖွဲ့စည်းပါ။"
+      ],
+      "focus": [
+        "effects",
+        "deforestation"
+      ],
+      "formulas": [
+        "The effects of deforestation are …"
+      ],
+      "currentSentence": {
+        "english": "What are the effects of deforestation?",
+        "burmese": "သစ်တောပြုန်းတီးမှုရဲ့ အကျိုးဆက်တွေက ဘာတွေလဲ။"
+      }
+    }
+  },
+  "89": {
+    "narrationHash": "9f8be806589e2675f4bc182d3ab28436e6bfd9f509ffc7aae52fd0e9ff5780a0",
+    "support": {
+      "title": "Exercise D · Question 10",
+      "notes": [
+        "Mention ဆိုတာ သက်ဆိုင်ရာ အချက်တွေ ဖော်ပြခိုင်းတာပါ။",
+        "ကျန်းမာရေးပြဿနာတွေကို ဝါကျအပြည့်နဲ့ ရေးပါ။"
+      ],
+      "focus": [
+        "Mention",
+        "health problems",
+        "environmental deterioration"
+      ],
+      "formulas": [
+        "Some nutrition related health problems … are …"
+      ],
+      "currentSentence": {
+        "english": "Mention some nutrition related health problems caused by environmental deterioration.",
+        "burmese": "ပတ်ဝန်းကျင် ယိုယွင်းပျက်စီးမှုကြောင့် ဖြစ်လာတဲ့ အာဟာရဆိုင်ရာ ကျန်းမာရေးပြဿနာအချို့ကို ဖော်ပြပါ။"
+      }
+    }
+  },
+  "90": {
+    "narrationHash": "ee4594f958496bb522a99de91ebe3dc91c451432e0d03c4cd8b9006aae3a55c7",
+    "support": {
+      "title": "Comprehension · ကိုယ်တိုင်ဖြေဆိုရန်",
+      "notes": [
+        "ဖတ်စာပိုဒ်တွေကို ပြန်ဖတ်ပြီး Exercise A B C D ကို ကိုယ်တိုင် အရင်ဖြေပါ။",
+        "လိုအပ်ရင် ဗီဒီယိုကို ခဏရပ်ပြီး စာအုပ်ထဲမှာ ဖြေကြည့်ပါ။"
+      ],
+      "focus": [
+        "Exercise A–D",
+        "self-study"
+      ],
+      "formulas": [],
+      "guidanceOnly": true
+    }
+  }
+}
