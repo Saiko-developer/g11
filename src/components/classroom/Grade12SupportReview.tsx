@@ -211,7 +211,7 @@ export function Grade12SupportReview({
                 openDraft={Boolean(draft && lastGeneratedClip === clip.id)}
                 url={url}
                 skill={skill}
-                bilingualReading={unit === 2 && skill === "reading"}
+                bilingualReading={(unit === 2 || unit === 3) && skill === "reading"}
                 draft={draft?.support}
                 draftError={draftErrors[clip.id]}
                 preparing={pending.includes(clip.id)}
