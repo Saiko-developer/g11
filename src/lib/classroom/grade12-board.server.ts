@@ -1,4 +1,5 @@
 import unit2ReadingDrafts from "@/data/classroom/grade12-unit2-reading-board-drafts.json";
+import unit3ReadingDrafts from "@/data/classroom/grade12-unit3-reading-board-drafts.json";
 import splitBoardDrafts from "@/data/classroom/grade12-unit1-reading-split-board-drafts.json";
 import { grade12ReadingSplitLesson, isGrade12ReadingSplitClip } from "./grade12-reading-split";
 import { createHash } from "node:crypto";
@@ -77,6 +78,7 @@ const timingRecord = z.object({
 const headers = { "Cache-Control": "private, no-store" };
 const bundled: Record<string, unknown> = authored;
 const preparedUnit2Drafts: Record<string, { narrationHash: string; support: unknown }> = unit2ReadingDrafts;
+const preparedUnit3Drafts: Record<string, { narrationHash: string; support: unknown }> = unit3ReadingDrafts;
 const preparedSplitDrafts: Record<string, { narrationHash: string; support: unknown }> = splitBoardDrafts;
 
 function bundledSupport(
@@ -274,6 +276,7 @@ export async function grade12BoardSection(
     const prepared = !review || support ? undefined
       : reviewSplitScripts ? preparedSplitDrafts[base.segment_order]
       : unit === 2 && skill === "reading" ? preparedUnit2Drafts[id]
+      : unit === 3 && skill === "reading" ? preparedUnit3Drafts[id]
       : undefined;
     // Only the draft lookup ignores layout whitespace. Approval still uses the exact saved hash.
     const matchingDraft = prepared &&
