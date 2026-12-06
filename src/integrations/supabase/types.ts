@@ -2163,6 +2163,15 @@ export type Database = {
         Args: { p_user: string; p_version: string }
         Returns: Json
       }
+      lesson_mp3_dequeue_section: {
+        Args: {
+          p_clip?: string
+          p_grade: number
+          p_section: string
+          p_unit: number
+        }
+        Returns: number
+      }
       lesson_mp3_enqueue: {
         Args: { p_clip: string; p_regenerate?: boolean; p_user: string }
         Returns: string
