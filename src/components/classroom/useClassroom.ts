@@ -115,6 +115,27 @@ export function useClassroom(
   const [contentHash, setContentHash] = useState("");
   const [ready, setReady] = useState(!userId);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const [volume, setVolumeState] = useState(1);
+  const [playbackRate, setPlaybackRateState] = useState(1);
+  const volumeRef = useRef(1);
+  const rateRef = useRef(1);
+  const setVolume = (value: number) => {
+    if (!Number.isFinite(value)) return;
+    const next = Math.max(0, Math.min(1, value));
+    volumeRef.current = next;
+    setVolumeState(next);
+    if (audio.current) audio.current.volume = next;
+  };
+  const setPlaybackRate = (value: number) => {
+    if (!Number.isFinite(value)) return;
+    const next = Math.max(0.75, Math.min(1.5, value));
+    rateRef.current = next;
+    setPlaybackRateState(next);
+    if (audio.current) {
+      audio.current.defaultPlaybackRate = next;
+      audio.current.playbackRate = next;
+    }
+  };
   const objectUrl = useRef<string | null>(null);
   const generation = useRef(0);
   const active = useRef(true);
@@ -378,6 +399,9 @@ export function useClassroom(
         objectUrl.current = URL.createObjectURL(blob);
         const a = new Audio(objectUrl.current);
         audio.current = a;
+        a.volume = volumeRef.current;
+        a.defaultPlaybackRate = rateRef.current;
+        a.playbackRate = rateRef.current;
         a.onloadedmetadata = () => {
           if (Number.isFinite(a.duration))
             a.currentTime = Math.min(offset, Math.max(0, a.duration - 0.05));
@@ -536,6 +560,10 @@ export function useClassroom(
   }, [pause, persist]);
   return {
     progress,
+    volume,
+    setVolume,
+    playbackRate,
+    setPlaybackRate,
     boardCursor: heldBoardCursor ?? progress.cursor,
     boardSeconds: boardClock?.cursor === (heldBoardCursor ?? progress.cursor)
       ? boardClock.seconds
