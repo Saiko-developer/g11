@@ -102,8 +102,16 @@ function matchesStatus(clip: Clip, filter: string) {
   return !filter || state(clip) === filter;
 }
 async function requestJson(path: string, init?: RequestInit) {
-  const response = await fetch(path, init);
-  const data = await readAudioResponse(response, "Audio operation failed.");
+  let response = await fetch(path, init);
+  const readOnly = !init?.method || init.method === "GET";
+  if (readOnly && [502, 503, 504].includes(response.status) &&
+      !response.headers.get("Content-Type")?.includes("application/json")) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    response = await fetch(path, init);
+  }
+  const data = await readAudioResponse(
+    response, readOnly ? "Could not load Audio Manager." : "Audio operation failed.", !readOnly,
+  );
   if (!response.ok) throw Error(data.error ?? "Audio operation failed");
   return data;
 }

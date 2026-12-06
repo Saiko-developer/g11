@@ -815,3 +815,13 @@ it("handles a plain-text server failure while enqueuing a section in small batch
   expect(lengths).toEqual([8, 4]);
   expect(screen.queryByText(/not valid JSON/)).toBeNull();
 });
+
+it("retries a temporary library gateway failure without replaying a mutation", async () => {
+  const fetcher = vi.spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response("Bad Gateway", { status: 502 }))
+    .mockResolvedValueOnce(Response.json(data));
+  render(<AudioManager />);
+  expect(await screen.findByRole("button", { name: "All (1)" })).toBeEnabled();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher.mock.calls.every(([, init]) => !init?.method)).toBe(true);
+});

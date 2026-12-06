@@ -201,10 +201,9 @@ export async function audioManagerGet(request: Request) {
       const bytes = await stored(row.storage_path);
       if (!bytes) return Response.json({ error: "Stored audio file is missing" }, { status: 404 });
       inspectMp3(bytes);
-      const clip = (await rows<AudioCatalogRow>("lesson_mp3_catalog")).find(
-        (c) => c.id === row.clip_id,
-      );
-      if (!clip) throw Error("Audio catalog entry missing");
+      const { data: clip, error } = await audioDb().from("lesson_mp3_catalog")
+        .select("*").eq("id", row.clip_id).maybeSingle<AudioCatalogRow>();
+      if (error || !clip) throw Error("Audio catalog entry missing");
       return new Response(bytes.slice().buffer as ArrayBuffer, {
         headers: {
           "Content-Type": "audio/mpeg",
@@ -218,22 +217,20 @@ export async function audioManagerGet(request: Request) {
     const localEnabled = localAudioEnabled();
     if (localEnabled && url.searchParams.get("format") !== "zip")
       await rpc("lesson_mp3_local_expire");
-    const catalog = await rows<AudioCatalogRow>("lesson_mp3_catalog"),
-      versions = await rows<AudioVersion>("lesson_mp3_versions");
-    const manifest = await audioCatalog();
+    const [catalog, versions, manifest] = await Promise.all([
+      rows<AudioCatalogRow>("lesson_mp3_catalog"),
+      rows<AudioVersion>("lesson_mp3_versions"),
+      audioCatalog(),
+    ]);
+    const versionsById = new Map(versions.map((version) => [version.id, version]));
     const current = new Map([...manifest, ...catalog.flatMap(supplementalClip)].map((c) => [c.id, c]));
     const positions = clipDisplayPositions([...current.values()], new Map(catalog.map((row) => [row.id, row.created_at])));
     const activeCatalog = catalog.filter((clip) => !clip.removed_from_lesson);
     const ready = activeCatalog.flatMap((clip) => {
-      const v = versions.find(
-        (v) =>
-          v.id === clip.approved_version &&
-          v.status === "approved" &&
-          !v.audio_deleted_at &&
-          v.script_hash === clip.script_hash &&
-          v.storage_path,
-      );
-      return v ? [{ ...v, clip: { ...clip, ...positions.get(clip.id) } }] : [];
+      const v = clip.approved_version ? versionsById.get(clip.approved_version) : undefined;
+      return v?.status === "approved" && !v.audio_deleted_at &&
+        v.script_hash === clip.script_hash && v.storage_path
+        ? [{ ...v, clip: { ...clip, ...positions.get(clip.id) } }] : [];
     });
     const grade = Number(url.searchParams.get("grade"));
     const rawUnit = url.searchParams.get("unit");
@@ -307,18 +304,18 @@ export async function audioManagerGet(request: Request) {
         },
       });
     }
-    const [{ data: legacy }, { data: classroom }, { data: prepared }] = await Promise.all([
+    const [{ data: legacy }, { data: classroom }, { data: prepared }, controls, monitoring] = await Promise.all([
       audioDb().from("grade11_grammar_audio").select("hash,status"),
       audioDb().from("classroom_audio").select("hash,state"),
       audioDb().from("classroom_script_drafts").select("lesson_id,prepared_revision,revision,narration"),
-
+      audioDb().from("lesson_mp3_control").select("*").eq("id", 1).single(),
+      rpc<Record<string, unknown>>("lesson_mp3_stats"),
     ]);
     const preparedLessons = new Map((prepared ?? []).map((row) => [row.lesson_id, row]));
     const cached = new Set([
       ...(legacy ?? []).filter((r) => r.status === "ready").map((r) => `walkthrough-${r.hash}`),
       ...(classroom ?? []).filter((r) => r.state === "ready").map((r) => `classroom-${r.hash}`),
     ]);
-    const controls = await audioDb().from("lesson_mp3_control").select("*").eq("id", 1).single();
     const cloudEnabled = voxCloudConfigured(controls.data?.vox_cloud_settings);
     const jobs = await rows<{
       version_id: string;
@@ -334,7 +331,20 @@ export async function audioManagerGet(request: Request) {
         ? "version_id,state,engine,progress,attempts,allow_generation,lease_until"
         : "version_id,state",
     );
-    const monitoring = await rpc<Record<string, unknown>>("lesson_mp3_stats");
+    const versionsByClip = new Map<string, AudioVersion[]>();
+    for (const version of versions) {
+      const group = versionsByClip.get(version.clip_id);
+      if (group) group.push(version);
+      else versionsByClip.set(version.clip_id, [version]);
+    }
+    const jobsByClip = new Map<string, typeof jobs>();
+    for (const job of jobs) {
+      const clipId = versionsById.get(job.version_id)?.clip_id;
+      if (!clipId) continue;
+      const group = jobsByClip.get(clipId);
+      if (group) group.push(job);
+      else jobsByClip.set(clipId, [job]);
+    }
     const price = Number(process.env.AUDIO_MP3_ESTIMATED_USD_PER_MINUTE);
     monitoring.estimatedCostUsd =
       Number.isFinite(price) && price > 0
@@ -359,12 +369,9 @@ export async function audioManagerGet(request: Request) {
                     teachingAudioPrepared: hasPreparedTeachingAudio(authored, preparedLessons.get(authored.lesson_id)),
                   }),
                   legacyReady: cached.has(c.id),
-                  versions: versions
-                    .filter((v) => v.clip_id === c.id)
+                  versions: (versionsByClip.get(c.id) ?? [])
                     .sort((a, b) => b.created_at.localeCompare(a.created_at)),
-                  jobs: jobs.filter((j) =>
-                    versions.some((v) => v.clip_id === c.id && v.id === j.version_id),
-                  ),
+                  jobs: jobsByClip.get(c.id) ?? [],
                 },
               ]
             : [];
