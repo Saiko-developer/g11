@@ -20,6 +20,7 @@ import {
 import { lessonClipCount, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
 import { isClassroomCancellation } from "@/lib/classroom/cancellation";
 import { ReadingWhiteboard } from "./ReadingWhiteboard";
+import { ClassroomPlayerFrame } from "./ClassroomPlayerFrame";
 import { classroomRequest, useClassroom } from "./useClassroom";
 
 import { courseRequest, type CourseState } from "@/lib/classroom/unit-course-request";
@@ -515,7 +516,34 @@ export function UnitTeachingBlock({
           ဆရာစစ်ဆေးအတည်ပြုပြီးမှ အသံအတန်း စနိုင်ပါမယ်။ Self-study ကို ဆက်လေ့လာနိုင်ပါတယ်။
         </p>
       )}
-      {(lesson.grade !== 12 || engine.published) && whiteboard}
+      {(lesson.grade !== 12 || engine.published) && (
+        <ClassroomPlayerFrame
+          title={lesson.title}
+          subtitle={`Grade ${lesson.grade} · Unit ${lesson.unit ?? 1} · ${lesson.section ?? "reading"}`}
+          transcript={approvedNarration ?? narration}
+          engine={engine}
+          start={start}
+          end={end}
+          canPlay={!!userId && engine.ready && engine.published && !busy && !completed && !asking}
+          canNavigate={!busy && !asking && !saving && !completed}
+          canRepeat={!!userId && engine.published && !busy && !asking && !saving && !completed}
+          canAsk={!!userId && engine.published && !busy}
+          onPlay={() => {
+            textbookAudio.current?.pause();
+            engine.resume();
+          }}
+          onRepeat={() => {
+            textbookAudio.current?.pause();
+            engine.repeat();
+          }}
+          onAsk={() => {
+            engine.pause();
+            setAsking(true);
+          }}
+        >
+          {whiteboard}
+        </ClassroomPlayerFrame>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="outline"
