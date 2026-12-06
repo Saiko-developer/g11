@@ -438,6 +438,7 @@ const actionSchema = z.object({
     "save-vox-cloud-profile",
     "move-to-local",
     "move-queue",
+    "dequeue",
     "set-mac-queue-scope",
     "add-script",
     "split-script",
@@ -645,6 +646,24 @@ export async function audioManagerPost(request: Request) {
         message: "Audio files permanently deleted. The saved script is available for regeneration.",
       });
     }
+    if (action === "dequeue") {
+      const scope = parsed.data.lesson;
+      if (!scope || ids.length > 1)
+        return Response.json({ error: "Choose one grade, unit and section." }, { status: 400 });
+      const { data, error } = await audioDb().rpc("lesson_mp3_dequeue_section", {
+        p_grade: scope.grade, p_unit: scope.unit, p_section: scope.section, p_clip: ids[0] ?? null,
+      });
+      if (error && ["PGRST202", "42883"].includes(error.code))
+        return Response.json({ error: "Removing queued jobs requires migration 0046." }, { status: 503 });
+      if (error || typeof data !== "number") throw Error("Could not remove queued jobs.");
+      return Response.json({
+        ok: true,
+        removed: data,
+        message: data
+          ? `Removed ${data} queued job${data === 1 ? "" : "s"}.`
+          : "No queued jobs were removed. Jobs that have started can finish before you edit their scripts.",
+      });
+    }
     if (action === "split-script") {
       const parts = parsed.data.split;
       if (ids.length !== 1 || !ids[0].startsWith("teaching-extra-") || !parts ||
@@ -661,7 +680,11 @@ export async function audioManagerPost(request: Request) {
           error: multiple ? "Splitting at multiple points requires migration 0044." : "Splitting clips requires migration 0042.",
         }, { status: 503 });
       if (error || typeof data !== "string")
-        throw Error(error?.code === "PT409" ? error.message : "Could not split this clip.");
+        throw Error(error?.code === "PT409"
+          ? error.message.includes("active audio job")
+            ? "This clip has queued audio, generation in progress, or audio awaiting review. In Audio Manager, remove it from the queue if it has not started. For running or pending audio, finish generation or resolve the audio review first."
+            : error.message
+          : "Could not split this clip.");
       return Response.json({ ok: true, id: data });
     }
     if (action === "add-script") {
@@ -1026,6 +1049,7 @@ export async function audioManagerPost(request: Request) {
             p_action: action,
           });
         } else {
+          if (row.status === "rejected") throw Error("Enqueue the current script to create a new job.");
           const clip = catalog.find((c) => c.id === row.clip_id);
           let assignedEngine: string | undefined;
           if (

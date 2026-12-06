@@ -1,3 +1,4 @@
+import { readAudioResponse } from "@/lib/permanent-audio/response";
 import { canGenerateTeachingScript, type GeneratedTeachingSkill } from "@/lib/classroom/teaching-script";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TutorVoxMonitoring } from "./TutorVoxMonitoring";
@@ -102,13 +103,14 @@ function matchesStatus(clip: Clip, filter: string) {
 }
 async function requestJson(path: string, init?: RequestInit) {
   const response = await fetch(path, init);
-  const data = await response.json();
+  const data = await readAudioResponse(response, "Audio operation failed.");
   if (!response.ok) throw Error(data.error ?? "Audio operation failed");
   return data;
 }
 export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeachingSkill } = {}) {
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
+    [refreshError, setRefreshError] = useState(""),
     [busy, setBusy] = useState(false),
     [grade, setGrade] = useState(teachingSkill ? "12" : "11"),
     [unit, setUnit] = useState("1"),
@@ -191,9 +193,9 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       const snapshot = await requestJson("/api/audio-manager", { cache: "no-store" });
       if (requestId !== refreshSequence.current) return;
       setData(snapshot);
-      setError("");
+      setRefreshError("");
     } catch (e) {
-      if (requestId === refreshSequence.current) setError((e as Error).message);
+      if (requestId === refreshSequence.current) setRefreshError((e as Error).message);
     }
   }, []);
   useEffect(() => {
@@ -313,7 +315,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
     if (clip.removed_from_lesson) continue;
     const latest = clip.versions[0];
     const job = latest && clip.jobs.find((item) => item.version_id === latest.id);
-    if (!job || latest.audio_deleted_at) continue;
+    if (!job || latest.audio_deleted_at || latest.status === "rejected") continue;
     const provider =
       job.engine ??
       (latest.provider === VOX_CLOUD_PROVIDER
@@ -383,17 +385,27 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
   const generationIds = filtered
     .filter((clip) => selected.includes(clip.id) && canGenerate(clip))
     .map((clip) => clip.id);
+  const exactSection = Boolean(grade && unit && section && section !== "classroom");
+  const queueCount = exactSection ? scopedClips.filter((clip) =>
+    clip.jobs.some((job) => job.state === "queued"),
+  ).length : 0;
   const missingIds = filtered
-    .filter(
-      (clip) =>
-        canGenerate(clip) &&
-        (state(clip) === "missing" ||
-          (state(clip) === "approved" && clip.script_draft && clip.source === "classroom" &&
-            canGenerateTeachingScript(clip.grade, clip.unit, clip.section))) &&
-        (status !== "deleted" || deletedAudio(clip)),
+    .filter((clip) =>
+      canGenerate(clip) &&
+      (state(clip) === "missing" ||
+        (state(clip) === "approved" && clip.script_draft && clip.source === "classroom" &&
+          canGenerateTeachingScript(clip.grade, clip.unit, clip.section))) &&
+      (status !== "deleted" || deletedAudio(clip)),
     )
-    .map((clip) => clip.id)
-    .slice(0, 200);
+    .map((clip) => clip.id);
+  const sectionEnqueueIds = exactSection ? scopedClips.filter((clip) =>
+    canGenerate(clip) &&
+    !clip.jobs.some((job) => job.state === "queued") &&
+    (state(clip) === "missing" || clip.script_draft ||
+      (clip.versions[0]?.status === "rejected" && clip.jobs.some(
+        (job) => job.version_id === clip.versions[0].id && job.state === "interrupted",
+      ))),
+  ).map((clip) => clip.id) : [];
   const processQueue = async () => {
     if (
       !window.confirm(
@@ -549,6 +561,54 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       setBusy(false);
     }
   };
+  const enqueueMissing = async (ids: string[]) => {
+    if (busy || !ids.length || !window.confirm(
+      `Enqueue ${ids.length} clips for ${providerName}? Confirm you reviewed their scripts.`,
+    )) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    let queued = 0;
+    try {
+      // Keep each request short even for sections with hundreds of scripts.
+      for (let offset = 0; offset < ids.length; offset += 8) {
+        const batch = ids.slice(offset, offset + 8);
+        await post("enqueue", batch, undefined, engine);
+        queued += batch.length;
+        setMessage(`Queued ${queued} of ${ids.length} clips.`);
+      }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not enqueue clips.");
+    } finally {
+      await refresh();
+      setBusy(false);
+    }
+  };
+  const dequeue = async (clip?: Clip) => {
+    const scope = clip
+      ? { grade: clip.grade, unit: clip.unit, section: clip.section }
+      : { grade: Number(grade), unit: Number(unit), section };
+    if (busy || (!clip && !exactSection) || !window.confirm(
+      clip ? "Remove this clip from the queue?" :
+        `Remove queued clips from Grade ${grade}, Unit ${unit}, ${section}? Jobs already running will continue.`,
+    )) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await requestJson("/api/audio-manager", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "dequeue", lesson: scope, ids: clip ? [clip.id] : [], confirmed: true }),
+      });
+      setMessage(result.message);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not remove queued clips.");
+    } finally {
+      await refresh();
+      setBusy(false);
+    }
+  };
   const deleteSectionAudio = async () => {
     const scope = { grade: Number(grade), unit: Number(unit), section };
     if (busy || !grade || !unit || !section || section === "classroom") return;
@@ -602,7 +662,7 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
     try {
       const response = await fetch(path);
       if (!response.ok) {
-        const body = await response.json();
+        const body = await readAudioResponse(response, "Download failed.");
         throw Error(body.error ?? "Download failed");
       }
       const blob = await response.blob(),
@@ -672,16 +732,19 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
             Grades 10–12 · Units 1–12. Grade 12 grammar audio is available in this library.
           </p>
         </div>
-        <Button variant="outline" disabled={busy} onClick={() => void refresh()}>
+        <Button variant="outline" disabled={busy} onClick={() => {
+          setError("");
+          void refresh();
+        }}>
           Refresh
         </Button>
       </div>
-      {error && (
+      {(error || refreshError) && (
         <p
           role="alert"
           className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"
         >
-          {error}
+          {error || refreshError}
         </p>
       )}
       {data?.audioDeletionAvailable === false && (
@@ -977,17 +1040,18 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
               ? `${missingIds.length} missing clips can be queued for ${providerName}`
               : "Select one unit to prepare its missing audio"
           }
-          onClick={() =>
-            void run(
-              "enqueue",
-              missingIds,
-              local
-                ? "Queue missing clips for your Mac? Confirm you reviewed the fixed scripts."
-                : "Queue missing clips for the selected unit and filters? Confirm you reviewed the scripts. Unedited clips can reuse cached WAVs. Updated scripts require new audio and may use provider credits.",
-            )
-          }
+          onClick={() => void enqueueMissing(missingIds)}
         >
           Prepare missing audio
+        </Button>
+        <Button type="button" variant="outline"
+          disabled={busy || !sectionEnqueueIds.length}
+          onClick={() => void enqueueMissing(sectionEnqueueIds)}>
+          Enqueue section ({sectionEnqueueIds.length})
+        </Button>
+        <Button variant="outline" disabled={busy || !exactSection || !queueCount}
+          onClick={() => void dequeue()}>
+          Remove section from queue ({queueCount})
         </Button>
         <Button
           disabled={busy || !generationIds.length}
@@ -1370,6 +1434,12 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
                     }
                   >
                     Regenerate audio
+                  </Button>
+                )}
+                {clip.jobs.some((job) => job.state === "queued") && (
+                  <Button size="sm" variant="outline" disabled={busy}
+                    onClick={() => void dequeue(clip)}>
+                    Remove from queue
                   </Button>
                 )}
                 {canMove(clip) && (

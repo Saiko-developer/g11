@@ -768,3 +768,50 @@ it("confirms deletion of all saved versions in an exact section and processes bo
   fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "" } });
   expect(button).toBeDisabled();
 });
+
+it("removes only the selected Grade 12 Unit 8 section from the queue", async () => {
+  const posts: unknown[] = [];
+  const clips = ["reading", "writing"].map((section) => ({
+    ...data.clips[0],
+    id: section,
+    lesson_id: "g12-u8-" + section + "-supplemental",
+    grade: 12, unit: 8, section,
+    versions: [{ id: section + "-version", status: "queued" }],
+    jobs: [{ version_id: section + "-version", state: "queued", engine: "voxcpm2_cloud" }],
+  }));
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method !== "POST") return Response.json({ ...data, clips });
+    posts.push(JSON.parse(String(init.body)));
+    return Response.json({ message: "Removed 1 queued job." });
+  });
+  render(<AudioManager />);
+  fireEvent.change(screen.getByLabelText("Grade"), { target: { value: "12" } });
+  fireEvent.change(screen.getByLabelText("Unit"), { target: { value: "8" } });
+  fireEvent.change(screen.getByLabelText("Section"), { target: { value: "reading" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Remove section from queue (1)" }));
+  await screen.findByText("Removed 1 queued job.");
+  expect(posts).toEqual([{
+    action: "dequeue", ids: [], confirmed: true,
+    lesson: { grade: 12, unit: 8, section: "reading" },
+  }]);
+});
+
+it("handles a plain-text server failure while enqueuing a section in small batches", async () => {
+  const lengths: number[] = [];
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const clips = Array.from({ length: 12 }, (_, i) => ({
+    ...data.clips[0], id: "clip-" + i, segment_order: i + 1,
+  }));
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method !== "POST") return Response.json({ ...data, clips });
+    lengths.push(JSON.parse(String(init.body)).ids.length);
+    return lengths.length === 1 ? Response.json({ ok: true }) :
+      new Response("Internal server error", { status: 500 });
+  });
+  render(<AudioManager />);
+  fireEvent.click(await screen.findByRole("button", { name: "Enqueue section (12)" }));
+  await screen.findByText(/The server returned HTTP 500/);
+  expect(lengths).toEqual([8, 4]);
+  expect(screen.queryByText(/not valid JSON/)).toBeNull();
+});

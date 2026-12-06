@@ -1,3 +1,4 @@
+import { readAudioResponse } from "@/lib/permanent-audio/response";
 import { Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -222,7 +223,7 @@ export function TeachingScriptEditor({
       setError("");
       request.current = fetch(url, { cache: "no-store" })
         .then(async (response) => {
-          const data = await response.json();
+          const data = await readAudioResponse(response, "Could not load scripts.");
           if (!response.ok || !Array.isArray(data.clips))
             throw Error(data.error ?? "Could not load scripts");
           const items: ScriptClip[] = data.clips;
@@ -266,7 +267,7 @@ export function TeachingScriptEditor({
         signal: controller.signal,
         body: JSON.stringify({ focus, ...(geminiDraft && { revise: newText.trim() }) }),
       });
-      const data = await response.json();
+      const data = await readAudioResponse(response, "Could not generate a draft.");
       if (controller.signal.aborted) return;
       if (!response.ok) throw Error(data.error ?? "Could not generate a draft.");
       const [first, ...remaining] = data.clips as string[];
@@ -329,7 +330,7 @@ export function TeachingScriptEditor({
           ...(ids ? { ids } : { script: newText.trim(), ...(parent && { parent }) }),
         }),
       });
-      const data = await response.json();
+      const data = await readAudioResponse(response, "Could not add this clip.");
       const updated = new Set<string>(
         ids?.filter((id) => Array.isArray(data.updated) && data.updated.includes(id)),
       );
@@ -413,7 +414,7 @@ export function TeachingScriptEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "split-script", ids: [clip.id], split: parts, confirmed: true }),
       });
-      const data = await response.json();
+      const data = await readAudioResponse(response, "Could not split this clip.");
       if (!response.ok || !data.ok) throw Error(data.error ?? "Could not split this clip.");
       await loadScripts(true);
       setSplitting(null);
@@ -469,7 +470,7 @@ export function TeachingScriptEditor({
           confirmed: true,
         }),
       });
-      const data = await response.json();
+      const data = await readAudioResponse(response, "Could not update this script.");
       if (!response.ok || !data.ok) throw Error(data.error ?? "Could not save script");
       setClips((previous) =>
         previous.map((item) => (item.id === clip.id ? { ...item, text, draft: true } : item)),
