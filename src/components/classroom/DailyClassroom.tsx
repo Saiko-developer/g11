@@ -22,6 +22,7 @@ import { readingFinished, spokenStepAt, type ReadingLesson } from "@/lib/classro
 import { dailyAssignment, myanmarDay, studyPlanVersion } from "@/lib/classroom/study-plan";
 import { onDemandReadingPilot } from "@/lib/classroom/pilot";
 import { ReadingWhiteboard } from "./ReadingWhiteboard";
+import { ClassroomPlayerFrame } from "./ClassroomPlayerFrame";
 import { classroomRequest, useClassroom } from "./useClassroom";
 
 type StudyPlan = ReturnType<typeof dailyAssignment> & {
@@ -420,6 +421,33 @@ function TeacherRoom({
             </p>
           </div>
         </aside>
+        <ClassroomPlayerFrame
+          title={lesson.title}
+          subtitle={`Grade ${lesson.grade} · Daily classroom`}
+          transcript={narration}
+          engine={engine}
+          start={plan.session.start}
+          end={plan.session.end}
+          canPlay={!!userId && engine.ready && engine.published && !busy && !asking && !needsHelp && engine.waitingAt === null}
+          canNavigate={!!userId && engine.ready && engine.published && !busy && !asking && !needsHelp && !classDone && engine.waitingAt === null}
+          canRepeat={!!userId && engine.published && !busy && !asking && !needsHelp && !engine.loading && engine.waitingAt === null}
+          canAsk={!!userId && engine.published && !busy}
+          onPlay={() => {
+            setStarted(true);
+            if (classDone) {
+              setReviewing(true);
+              engine.restart();
+            } else engine.resume();
+          }}
+          onRepeat={() => {
+            setNeedsHelp(false);
+            engine.repeat();
+          }}
+          onAsk={() => {
+            engine.pause();
+            setAsking(true);
+          }}
+        >
         {onDemandReadingPilot(lesson) ? (
           <ReadingWhiteboard
             lesson={lesson}
@@ -484,6 +512,7 @@ function TeacherRoom({
             </div>
           </article>
         )}
+        </ClassroomPlayerFrame>
       </div>
       {!engine.published && (
         <p
