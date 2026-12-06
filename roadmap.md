@@ -1,3 +1,8 @@
+# Grade 12 classroom preview recovery
+- [x] Check preview logs and reproduce signed-in Grade 12 Unit 2 classroom requests.
+- [x] Add bounded recovery only for explicit pre-handler audio bridge refusals, preserving cancellation and provider errors.
+- [x] Passed 21 request/buffer tests; signed-in Grade 12 Unit 2 recovered from an injected bridge refusal, played real approved MP3s and saved on Pause; no publication.
+
 # VoxCPM2 Tutor voice activation
 - [x] Inspect the current provider interface and apply the existing missing Tutor voice migration through the runner.
 - [ ] Enable Tutor voice without changing the existing voice profile or other audio settings.

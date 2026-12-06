@@ -18,7 +18,14 @@ export const Route = createFileRoute("/class")({
     ...((search.course === true || search.course === "true") && { course: true as const }),
     start: search.start === true || search.start === "true" || search.start === "1",
   }),
-  head: () => ({ meta: [{ title: "Saya Owl Unit Classroom" }] }),
+  head: () => ({ meta: [
+    { title: "Saya Owl Unit Classroom — Sayar Owl Academy" },
+    { name: "description", content: "Study English lessons with Saya Owl's reviewed whiteboard notes and teacher narration." },
+    { property: "og:title", content: "Saya Owl Unit Classroom — Sayar Owl Academy" },
+    { property: "og:description", content: "Study English lessons with Saya Owl's reviewed whiteboard notes and teacher narration." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   component: ClassPage,
 });
 function ClassPage() {

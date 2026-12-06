@@ -24,6 +24,19 @@ export async function classroomRequest(
     120000,
   );
   const requestSignal = controller.signal;
+  let previewRetries = 0;
+  const wait = (milliseconds: number) => new Promise<void>((resolve, reject) => {
+    const abort = () => {
+      clearTimeout(timer);
+      reject(requestSignal.reason);
+    };
+    const timer = setTimeout(() => {
+      requestSignal.removeEventListener("abort", abort);
+      resolve();
+    }, milliseconds);
+    if (requestSignal.aborted) abort();
+    else requestSignal.addEventListener("abort", abort, { once: true });
+  });
   try {
     for (;;) {
       const response = await fetch("/api/classroom", {
@@ -32,20 +45,21 @@ export async function classroomRequest(
         body: JSON.stringify({ grade, ...body }),
         signal: requestSignal,
       });
+      // Only retry a preview bridge refusal explicitly made before the handler ran.
+      // Provider failures, quota errors and state-changing actions must not be replayed.
+      if ((body.action === "audio" || body.action === "warm_audio") &&
+          (response.status === 502 || response.status === 503) && previewRetries < 2) {
+        const diagnostic = await response.clone().text();
+        if (/Dev server returned 50[23] for POST \/api\/classroom before the app handler ran\./u.test(diagnostic)) {
+          await response.body?.cancel();
+          previewRetries++;
+          await wait(previewRetries * 2000);
+          continue;
+        }
+      }
       if ((body.action === "audio" || body.action === "warm_audio") && response.status === 202) {
         await response.body?.cancel();
-        await new Promise<void>((resolve, reject) => {
-          const abort = () => {
-            clearTimeout(timer);
-            reject(requestSignal.reason);
-          };
-          const timer = setTimeout(() => {
-            requestSignal.removeEventListener("abort", abort);
-            resolve();
-          }, 2000);
-          if (requestSignal.aborted) abort();
-          else requestSignal.addEventListener("abort", abort, { once: true });
-        });
+        await wait(2000);
         continue;
       }
       if (!response.ok) {
