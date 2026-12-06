@@ -464,3 +464,38 @@ it("loads prepared Unit 2 Reading notes only for the exact saved narration in ad
   expect(changed).toHaveProperty("preparedDraftOutdated", true);
   expect(changed).not.toHaveProperty("preparedDraft");
 });
+
+it("loads Unit 3 Reading prepared notes only for matching narration and preserves reviewed support", async () => {
+  const unit3Script = "Diet အစားအသောက် ဆိုတာ is the food we consume regularly ကျွန်ုပ်တို့ နေ့စဉ် ပုံမှန် စားသုံးနေတဲ့ အစားအစာ ဖြစ်ပါတယ်။\nဒီဝါကျမှာ food နဲ့ we ကြားမှာ which သို့မဟုတ် that ကို မြှုပ်ထားတာ ဖြစ်လို့ ကျွန်ုပ်တို့ ပုံမှန် စားသုံးသော အစားအစာ ဆိုပြီး အနောက်ကနေ အရှေ့ကို ပြန်အထူးပြု ဘာသာပြန်ရပါတယ်။ consume က စားသုံးသည်၊ regularly က ပုံမှန်အားဖြင့် ဖြစ်ပါတယ်။\n";
+  const unit3Id = "teaching-extra-d381f0bb-9783-4262-afb9-6d9d6344d767";
+  const unit3Hash = createHash("sha256").update(unit3Script).digest("hex");
+  const unit3Clip = {
+    ...row,
+    id: unit3Id,
+    approved: null,
+    approved_version: null,
+    unit: 3,
+    section: "reading",
+    lesson_id: "g12-u3-reading-supplemental",
+    authored_script: unit3Script,
+  };
+  mock.catalog.mockReturnValue({ data: [unit3Clip] });
+  const [adminClip] = await grade12BoardSection(3, "reading", true);
+  expect(adminClip.support).toBeNull();
+  expect(adminClip.narrationHash).toBe(unit3Hash);
+  expect(adminClip).toMatchObject({
+    preparedDraft: {
+      currentSentence: { english: "Diet is the food we consume regularly." },
+    },
+  });
+  expect((await grade12BoardSection(3, "reading"))[0]).not.toHaveProperty("preparedDraft");
+  mock.support.mockReturnValue({ data: [{ clip_id: unit3Id, narration_hash: unit3Hash, support }] });
+  const [reviewed] = await grade12BoardSection(3, "reading", true);
+  expect(reviewed.support).toEqual(support);
+  expect(reviewed).not.toHaveProperty("preparedDraft");
+  mock.support.mockReturnValue({ data: [] });
+  mock.catalog.mockReturnValue({ data: [{ ...unit3Clip, script_draft: "Changed narration" }] });
+  const [changed] = await grade12BoardSection(3, "reading", true);
+  expect(changed).toHaveProperty("preparedDraftOutdated", true);
+  expect(changed).not.toHaveProperty("preparedDraft");
+});
