@@ -1,5 +1,5 @@
 import { activeReadingCue } from "@/lib/classroom/reading-cues";
-import { classroomBoardVersion, grade12BoardId, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
+import { classroomBoardVersion, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { sampleReply } from "@/data/grade12/unit1-support";
 import { lazy, Suspense } from "react";
 import { AudioPreparation } from "./AudioPreparation";
@@ -497,7 +497,6 @@ export function UnitTeachingBlock({
   const whiteboard = (
     <ReadingWhiteboard
       lesson={lesson}
-      fadeClipChanges={lesson.id === grade12BoardId(1, "reading")}
       cursor={engine.boardCursor}
       completed={engine.progress.completed.length}
       total={lessonClipCount(lesson)}
