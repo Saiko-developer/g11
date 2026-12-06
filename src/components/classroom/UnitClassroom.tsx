@@ -497,7 +497,6 @@ export function UnitTeachingBlock({
   const whiteboard = (
     <ReadingWhiteboard
       lesson={lesson}
-      fadeClipChanges={lesson.id === grade12BoardId(1, "reading")}
       cursor={engine.boardCursor}
       completed={engine.progress.completed.length}
       total={lessonClipCount(lesson)}
