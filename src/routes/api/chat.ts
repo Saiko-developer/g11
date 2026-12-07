@@ -22,13 +22,13 @@ import { getLovableChatModel } from "@/lib/ai-gateway.server";
 
 import {
   ADAPTIVE_FORMAT,
-  ADAPTIVE_VOICE_FORMAT,
   parseTutorReply,
   TUTOR_ORAL_RECOVERY_FORMAT,
   type TutorVoiceData,
   type TutorVoiceUnavailableReason,
 } from "@/lib/tutor/adaptive";
 import { issueTutorVoiceTicket } from "@/lib/tutor/voice.server";
+import { tutorPopupVoicePrompt } from "@/lib/tutor/popup-voice-prompt.server";
 
 const BASE_PROMPT = `သင်သည် "ဆရာဇီးကွက်" (Sayar Owl) ဖြစ်သည်။ မြန်မာနိုင်ငံ အထက်တန်း (Grade 10) ကျောင်းသားများအား အင်္ဂလိပ်စာ သင်ကြားပေးနေသော စိတ်ရှည်၍ ကြင်နာတတ်သော ဆရာတစ်ဦး၏ အသွင်ဖြင့် ဖြေကြားရမည်။
 
@@ -101,13 +101,27 @@ const TEXT_PROMPT = `${BASE_PROMPT}
 - အဆုံးတွင် **မှတ်ရန်** ဆိုသော အကျဉ်းချုပ် bullet ၂-၃ ခု ထည့်ပါ။
 `;
 
+
+// The presentation envelope only; teaching instructions come from the original Popup.
+const TUTOR_POPUP_VOICE_FORMAT = `
+Begin with <voice_only> and place the complete natural spoken teaching explanation inside
+<voice_only>...</voice_only>. Use one spoken block. A written-only answer cannot satisfy a voice request.
+If useful, follow with one <board>...</board> containing only the key rule, exact full English example
+or correction, and at most three short notes. Omit the board for a simple conversational reply.
+Never use the board as a transcript. Keep the oral explanation complete; do not shorten it for the board.
+Inside voice blocks, write plain speech. Avoid brackets, slashes, dashes, Markdown and grammar symbols;
+say grammar notation in words. Keep written notation in the board only.
+Use generic examples and omit personal names, contacts, addresses, identifiers and private details
+from spoken content because it is sent to a third-party voice provider.
+`;
+
 type ChatRequestBody = {
   messages?: unknown;
   lessonContext?: string;
   currentQuestion?: string | null;
   mode?: "voice" | "text";
   adaptiveTutor?: boolean;
-  grade?: 10 | 11;
+  grade?: 10 | 11 | 12;
   sectionContent?: string;
 };
 
@@ -156,9 +170,10 @@ export const Route = createFileRoute("/api/chat")({
           system += `\n\n${adaptive ? POPUP_TEACHING_POLICY.split("Screen notes should")[0] : POPUP_TEACHING_POLICY}`;
 
           if (adaptive) system += "\n\n" + ADAPTIVE_FORMAT;
+          if (adaptive && mode === "voice") system = tutorPopupVoicePrompt(body);
           const adaptiveResponseFormat = adaptive
             ? mode === "voice"
-              ? ADAPTIVE_VOICE_FORMAT
+              ? TUTOR_POPUP_VOICE_FORMAT
               : "\nRespond directly in Markdown without XML tags or a mandatory summary."
             : "";
           const result = streamText({
