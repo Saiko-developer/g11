@@ -1264,6 +1264,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
             <p>Retrieved characters this turn: {live.usage.retrieval?.turnChars ?? "—"}</p>
             <p>Session lookups: {live.usage.retrieval?.totalCalls ?? "—"} · Repeated evidence: {live.usage.retrieval?.repeatedCalls ?? "—"}</p>
             <p>Session retrieved characters: {live.usage.retrieval?.totalChars ?? "—"}</p>
+            {live.usage.retrieval?.last && <p>Last lookup: {live.usage.retrieval.last.requested ?? "—"} → {live.usage.retrieval.last.actual ?? "—"} · {live.usage.retrieval.last.reason}</p>}
             <p>Provider cached tokens: {live.usage.cached ?? "—"}</p><p>Provider tool prompt tokens: {live.usage.toolPrompt ?? "—"}</p>
             {(live.usage.inputTranscript || live.usage.outputTranscript) && <div className="mt-2 max-h-40 overflow-y-auto break-words whitespace-pre-wrap"><p><strong>Gemini heard:</strong> {live.usage.inputTranscript || "—"}</p><p><strong>Gemini replied:</strong> {live.usage.outputTranscript || "—"}</p></div>}
           </details>

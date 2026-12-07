@@ -4,11 +4,12 @@ import { assertActiveAdmin } from "./admin-account-service.server";
 import { popupLivePrompt, popupLiveRetrievalPrompt } from "./popup-live-prompt.server";
 import { createTextbookLookup, textbookDeclaration } from "./popup-live-retrieval.server";
 import { z } from "zod";
+import { detectReference } from "./popup-live-reference";
 import { createRetrievalMetrics, liveCompression } from "./popup-live-memory";
 
 const schema = z.object({ grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" };
-const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; active: boolean; retrieval: ReturnType<typeof createRetrievalMetrics> }>();
+const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; active: boolean; retrieval: ReturnType<typeof createRetrievalMetrics>; transcript: string; turnLookups: number }>();
 const owners = new Set<string>();
 // Some hosting adapters reconstruct even empty responses with a body stream.
 // Use a body-permitting status for successful audio/close acknowledgements.
@@ -54,7 +55,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
         else if (!active) return reply(400);
       }
       for (const frame of parsed) {
-        if ("activityStart" in frame.realtimeInput) session.retrieval.beginTurn();
+        if ("activityStart" in frame.realtimeInput) { session.retrieval.beginTurn(); session.transcript = ""; session.turnLookups = 0; }
         if ("audio" in frame.realtimeInput) {
           session.bytes += frame.realtimeInput.audio.data.length;
           if (session.bytes > 11000000 || session.socket.bufferedAmount > 256000) { session.close(); return reply(429); }
@@ -111,7 +112,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       };
       cleanup = close;
       const fail = (message: string) => { try { emit({ relayError: message }); } finally { close(); } };
-      const session = { socket, close, ready: false, bytes: 0, active: false, retrieval: createRetrievalMetrics() };
+      const session = { socket, close, ready: false, bytes: 0, active: false, retrieval: createRetrievalMetrics(), transcript: "", turnLookups: 0 };
       sessions.set(id, session);
       timer = setTimeout(() => fail("Gemini setup timed out."), 20000);
       request.signal.addEventListener("abort", close, { once: true });
@@ -124,12 +125,17 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
           const raw = typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data);
           const message = JSON.parse(raw);
           if (message.setupComplete && !session.ready) { session.ready = true; clearTimeout(timer); timer = setTimeout(close, 4 * 60000); }
+          const heard = message.serverContent?.inputTranscription?.text;
+          if (typeof heard === "string") session.transcript = (session.transcript + heard).slice(-8000);
           const calls = message.toolCall?.functionCalls;
           if (Array.isArray(calls) && calls.length) {
             if (!retrievalEnabled || calls.length > 8 || (toolCalls += calls.length) > 40) { fail("Textbook lookup limit reached."); return; }
             const functionResponses = calls.map((call: { id?: string; name?: string; args?: unknown }) => {
-              const response = call.name === "get_textbook_context" ? lookup(call.args) : { error: "Unknown tool" };
-              session.retrieval.record({ evidence: "evidence" in response ? response.evidence : undefined });
+              const requested = call.args as { scope?: string; exercise?: string; number?: number } | undefined;
+              const reference = session.turnLookups++ === 0 && (requested?.scope === "all" || requested?.scope === "screen") ? detectReference(session.transcript) : null;
+              const supplied = !reference && requested?.scope === "all" && typeof requested.number === "number" && typeof requested.exercise === "string" && session.turnLookups === 1 ? { ...requested, scope: "question" } : null;
+              const response = call.name === "get_textbook_context" ? lookup(reference ?? supplied ?? call.args) : { error: "Unknown tool" };
+              session.retrieval.record({ evidence: "evidence" in response ? response.evidence : undefined, requested: requested?.scope, actual: "scope" in response ? response.scope : undefined, reason: reference ? "transcript reference" : supplied ? "structured reference" : "scope" in response && response.scope === "all" && requested?.scope !== "all" ? "narrow lookup fallback" : "model request" });
               return { id: call.id, name: call.name, response };
             });
             socket.send(JSON.stringify({ toolResponse: { functionResponses } }));

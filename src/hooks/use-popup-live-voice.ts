@@ -3,7 +3,7 @@ import { PopupCloudTransport } from "@/lib/popup-cloud-transport";
 
 type LiveMessage = {
   setupComplete?: object;
-  relayRetrieval?: { totalCalls: number; totalChars: number; turnCalls: number; turnChars: number; repeatedCalls: number };
+  relayRetrieval?: { totalCalls: number; totalChars: number; turnCalls: number; turnChars: number; repeatedCalls: number; last?: { requested?: string; actual?: string; reason?: string } };
   serverContent?: {
     interrupted?: boolean;
     turnComplete?: boolean;
