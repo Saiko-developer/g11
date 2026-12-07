@@ -357,7 +357,11 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
           if (/rate limit/i.test(error.message))
             await voiceEvent(owner, ticket.reply, "rate_limit");
           if (/busy/i.test(error.message)) await voiceEvent(owner, ticket.reply, "backend_busy");
-          if (!error.retryable || attempt >= 2 || error.backoff > 30) throw error;
+          // For Popup, persist the provider cooldown and return promptly. The
+          // existing signed-job retry protocol resumes only a safely rejected
+          // job after the cooldown; do not spend 20–60 seconds sleeping inside
+          // the preview HTTP request. Keep Tutor behavior unchanged.
+          if (ticket.popup || !error.retryable || attempt >= 2 || error.backoff > 30) throw error;
           await new Promise((res) =>
             setTimeout(res, Math.max(2, error.backoff) * 2 ** attempt * 1000),
           );
