@@ -73,12 +73,13 @@ export function useTutorVoice() {
     const session = current.current;
     if (!session) return;
     current.current = null;
+    const alreadyAborted = session.controller.signal.aborted;
     session.controller.abort();
     session.player.pause();
     session.player.removeAttribute("src");
     session.player.load();
     if (session.url) URL.revokeObjectURL(session.url);
-    if (session.index < session.ticket.chunks.length) report(session, "cancel");
+    if (!alreadyAborted && session.index < session.ticket.chunks.length) report(session, "cancel");
     if (showStopped)
       setState((previous) =>
         previous?.id === session.id ? { ...previous, phase: "stopped" } : previous,
@@ -154,7 +155,9 @@ export function useTutorVoice() {
             if (info?.state !== "retryable" || ++safeFailures > 3)
               throw Error("Tutor voice is unavailable.");
             const retryAfter = Number(response.headers.get("Retry-After")) || 2;
-            await new Promise<void>((resolve) => setTimeout(resolve, Math.min(30, Math.max(2, retryAfter)) * 1000));
+            const delay = Math.max(2, retryAfter) * 1000 + 250;
+            if (performance.now() + delay >= deadline) throw Error("Tutor voice retry cooldown exceeds the waiting limit.");
+            await new Promise<void>((resolve) => setTimeout(resolve, delay));
             continue;
           }
           if (response.status !== 202) {
