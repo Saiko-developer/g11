@@ -217,7 +217,7 @@ export const Route = createFileRoute("/api/chat")({
                       // Only a contiguous prefix of fully closed spoken blocks is eligible.
                       // Never send partial words, board text, or unsigned text to the voice service.
                       const closed = /^\s*(?:<voice_only>[^<]*<\/voice_only>\s*)+/i.exec(prefix)?.[0].trimEnd();
-                      if (!prefixDisabled && closed && closed.length > emittedLength) {
+                      if (!prefixDisabled && closed && closed.length > emittedLength && /<voice_only>/i.test(prefix.slice(closed.length))) {
                         emittedLength = closed.length;
                         const user = await userPromise;
                         if (!(user instanceof Response) && !request.signal.aborted) {
