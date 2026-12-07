@@ -51,6 +51,22 @@ function readActiveSectionText(): string | null {
   return text.length > 12000 ? `${text.slice(0, 12000)}…` : text;
 }
 
+/** Live-only snapshot: exclude exact UI action labels, not textbook prose,
+ * answer explanations, exercise numbers, input values or visible lesson text. */
+function readLiveSectionText(): string {
+  const section = document.querySelector("[data-saya-home-section]");
+  if (!section) return "";
+  const copy = section.cloneNode(true) as Element;
+  const uiLabels = new Set(["Check Answer", "Reveal answer", "Hide answer", "Translate question", "Translate instructions", "Hide translation", "More practice", "Check answer"]);
+  for (const control of copy.querySelectorAll("button, [role='button']")) {
+    const label = control.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    if (uiLabels.has(label)) control.remove();
+  }
+  for (const script of copy.querySelectorAll("script, style")) script.remove();
+  const text = copy.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  return text.slice(0, 12000);
+}
+
 type SayaOwlHomeProps = { lessonContext: string; paperOnly?: boolean; grade?: 10 | 11 | 12 };
 type Attachment = { name: string; mediaType: string; url: string };
 type Phase = "idle" | "listening" | "thinking" | "speaking" | "muted";
@@ -616,7 +632,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     if (liveEligible && !standardOnly) {
       endCall();
       setLiveMode(true);
-      void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readActiveSectionText() ?? "" });
+      void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readLiveSectionText() });
       return;
     }
     if (startCall()) void listenOnce();
@@ -1243,7 +1259,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
           </details>
           <p className="mt-1 text-xs text-muted-foreground">Use only your own non-sensitive test speech. Google receives audio and lesson context. Screen notes remain in Standard mode.</p>
           <button type="button" className="mt-2 rounded-lg border px-3 py-1.5 text-primary" onClick={() => { live.stop(); setLiveMode(false); setStandardOnly(true); if (startCall()) void listenOnce(); }}>Use standard Saya Owl</button>
-          {live.state === "idle" && <button type="button" className="ml-2 mt-2 rounded-lg border px-3 py-1.5" onClick={() => void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readActiveSectionText() ?? "" })}>Ask again</button>}
+          {live.state === "idle" && <button type="button" className="ml-2 mt-2 rounded-lg border px-3 py-1.5" onClick={() => void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readLiveSectionText() })}>Ask again</button>}
         </div>
       )}
       {open && !liveMode && voiceIssue && (
@@ -1291,7 +1307,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       <div className="relative cursor-grab active:cursor-grabbing" {...drag.handleProps}>
         <button
           type="button"
-          onClick={open ? (liveMode ? () => { if (live.state === "idle") void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readActiveSectionText() ?? "" }); else if (livePhase === "listening" || livePhase === "muted") live.stop(); } : tapOwl) : openCall}
+          onClick={open ? (liveMode ? () => { if (live.state === "idle") void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readLiveSectionText() }); else if (livePhase === "listening" || livePhase === "muted") live.stop(); } : tapOwl) : openCall}
           aria-label={open ? statusLabel[liveMode ? livePhase : phase] : "Talk to Sayar Owl"}
           className="rounded-full transition active:scale-95"
         >
