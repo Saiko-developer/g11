@@ -8,7 +8,9 @@ const schema = z.object({ grade: z.union([z.literal(10), z.literal(11), z.litera
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" };
 const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; ended: boolean }>();
 const owners = new Set<string>();
-const reply = (status: number) => new Response(null, { status, headers });
+// Some hosting adapters reconstruct even empty responses with a body stream.
+// Use a body-permitting status for successful audio/close acknowledgements.
+const reply = (status: number) => new Response("{}", { status, headers: { ...headers, "Content-Type": "application/json" } });
 async function body(request: Request, limit: number) {
   const reader = request.body?.getReader();
   if (!reader) throw new Error("Missing body");
@@ -31,8 +33,8 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   if (action === "send" || action === "close") {
     const id = request.headers.get("x-popup-session") ?? "";
     const session = sessions.get(id);
-    if (!session) return reply(action === "close" ? 204 : 409);
-    if (action === "close") { session.close(); return reply(204); }
+    if (!session) return reply(action === "close" ? 200 : 409);
+    if (action === "close") { session.close(); return reply(200); }
     if (!session.ready || session.socket.readyState !== WebSocket.OPEN) return reply(409);
     try {
       const frames = await body(request, 100000) as unknown;
@@ -48,7 +50,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
         }
         session.socket.send(JSON.stringify(frame));
       }
-      return reply(204);
+      return reply(200);
     } catch { return reply(400); }
   }
   if (action !== "start") return reply(404);
