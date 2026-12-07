@@ -32,13 +32,19 @@ export const createLivePilotToken = createServerFn({ method: "POST" })
           model,
           config: {
             responseModalities: setup.generationConfig.responseModalities,
-            speechConfig: setup.generationConfig.speechConfig,
-            systemInstruction: setup.systemInstruction,
+            
           },
         },
       }),
     }).catch(() => null);
-    if (!res?.ok) throw new Error("Google Live token request failed (HTTP " + (res?.status ?? "network") + "). Check model access, region and quota.");
+    if (!res?.ok) {
+      const body = await res?.json().catch(() => null) as { error?: { message?: string; status?: string } } | null | undefined;
+      const reason = (body?.error?.message ?? body?.error?.status ?? "No provider detail")
+        .split(key).join("[redacted]")
+        .replace(/AIza[\w-]+|auth_tokens\/[\w-]+|https?:\/\/[^\s]+/g, "[redacted]")
+        .slice(0, 400);
+      throw new Error("Google Live token request failed (HTTP " + (res?.status ?? "network") + "): " + reason);
+    }
     const token = await res.json() as { name?: string };
     if (!token.name?.startsWith("auth_tokens/")) throw new Error("Invalid Google Live token response.");
     return { token: token.name, setup };
