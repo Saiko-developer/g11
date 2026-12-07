@@ -31,20 +31,25 @@ export function takePopupVoiceChunks(text: string, from: number, final: boolean,
   let next = from;
   for (let i = 0; i < sentences.length; i++) {
     const first = sentences[i];
-    const second = sentences[i+1];
-    const opening = emitted + chunks.length < 2;
-    // Later short sentences can share one request. Wait for a second complete
-    // sentence, but never hold a long sentence or an already-final response.
-    if (!opening && first.text.length < 130 && !second && !final) break;
-    if (!opening && second && first.text.length < 130 &&
-        first.text.length + second.text.length + 1 <= 240) {
-      chunks.push(first.text + " " + second.text);
-      next = second.end;
-      i++;
-    } else {
+    // Only the opening sentence is sent alone immediately. Subsequent groups
+    // amortize request overhead, but never split a complete sentence here.
+    if (emitted + chunks.length === 0) {
       chunks.push(first.text);
       next = first.end;
+      continue;
     }
+    let combined = first.text;
+    let end = i;
+    while (end + 1 < sentences.length && end - i < 2 &&
+      combined.length + 1 + sentences[end + 1].text.length <= 300) {
+      combined += " " + sentences[++end].text;
+    }
+    // Streaming decisions are stable: hold a small trailing group until another
+    // complete sentence arrives or the text is final.
+    if (!final && end === sentences.length - 1 && end - i < 2 && combined.length < 220) break;
+    chunks.push(combined);
+    next = sentences[end].end;
+    i = end;
   }
   return { chunks, next: final ? text.length : next };
 }
