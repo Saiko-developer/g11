@@ -14,7 +14,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, streamText, type UIMessage } from "ai";
 import { randomUUID } from "node:crypto";
 import { issueTutorVoiceTicket } from "@/lib/tutor/voice.server";
-import { takePopupVoiceChunks } from "@/lib/popup-transcript";
+import { splitPopupReply, takePopupVoiceChunks } from "@/lib/popup-transcript";
 import type { TutorVoiceData } from "@/lib/tutor/adaptive";
 import { getLovableChatModel } from "@/lib/ai-gateway.server";
 
@@ -217,6 +217,9 @@ export const Route = createFileRoute("/api/chat-home")({
 - အသံထွက်ရှင်းပြချက်ကို plain text ဖြင့်သာ ရေးပါ။ Markdown bold သို့မဟုတ် italic အမှတ်အသား *၊ ကွင်း ( ) [ ] { }၊ slash /၊ hyphen - မသုံးပါနှင့်။ ကွင်းထဲ ရေးမည့် စကားလုံးများကို သဘာဝကျသော ဝါကျထဲတွင် ထည့်ပြောပါ။ Grammar ပုံသေနည်းနှင့် ရွေးချယ်စရာများကို သင်္ကေတအစား စကားလုံးဖြင့် ရှင်းပြပါ။ မူရင်း screen-note format ကို ထိန်းပါ။
 - အသံအတွက် grammar formula ကို တိုက်ရိုက် မဖတ်ပြပါနှင့်။ + - _ & % # @ အပါအဝင် သင်္ကေတများကို မသုံးဘဲ အစိတ်အပိုင်းတစ်ခုချင်းစီ ဘယ်နေရာတွင် ထားရမည်၊ ဘာကြောင့် ထိုနေရာတွင် ထားရမည်နှင့် ဘယ်အခြေအနေတွင် သုံးရမည်ကို သဘာဝကျသော စကားပြောဝါကျများဖြင့် သင်ပါ။ ဥပမာ Not only နှင့် but also ကို သင်ရာတွင် အချက်နှစ်ခု၏ သဒ္ဒါပုံစံတူရမည်ကို ရှင်းပြီး မေးထားသောဝါကျတွင် ဘယ်နေရာ၌ ထည့်ရမည်ကို ပြပါ။ Subject နှစ်ခု ဆက်သည့်အခါမှသာ သက်ဆိုင်ရာ subject verb agreement ကို ရှင်းပါ။ ပုံသေနည်းတစ်ခုတည်း ရွတ်ပြခြင်းကို ရှောင်ပါ။
 - နမူနာ English sentence ကို သဒ္ဒါမှန်ကန်သော ဝါကျအပြည့်ဖြင့် တစ်ကြိမ် ပြောပါ။ သဒ္ဒါဝေါဟာရကို သဘာဝကျသော မြန်မာစကားနှင့် ချိတ်ဆက်ပါ။ သင်္ကေတဖြင့် ဖော်ပြမည့် အဓိပ္ပာယ်ကို စကားလုံးဖြင့် ပြောပါ။ အသံမဖတ်သည့် screen note ၏ marker ကိုသာ မူလအတိုင်း ထားပါ။
+- နောက်ဆုံးမေးခွန်း၏ တောင်းဆိုချက်ကိုသာ ဖြေပါ။ အဖြေသီးသန့် တောင်းလျှင် အဖြေသီးသန့်၊ ဘာသာပြန် တောင်းလျှင် ဘာသာပြန်သီးသန့်၊ အကြောင်းရင်း သို့မဟုတ် ဖြေရှင်းနည်း တောင်းလျှင် လိုအပ်သော အကြောင်းရင်းနှင့် ဖြေရှင်းနည်းကိုသာ ပြောပါ။ မတောင်းထားသော grammar pattern၊ rule စာရင်း၊ နမူနာအသစ်၊ recap သို့မဟုတ် screen note ရှင်းပြချက်ကို မထည့်ပါနှင့်။
+- အသံထဲတွင် screen note၊ မှတ်စုရေးထားသည်၊ ဘုတ်ပေါ်ကြည့်ပါ၊ အဖြေစာသားကို ဖတ်မယ် စသည့် UI အကြောင်း လုံးဝ မပြောပါနှင့်။ paperVoice အတွက် သတ်မှတ်ထားမှသာ @@NOTE@@ နောက်တွင် display-only note ထည့်ပါ။ အခြား voice reply တွင် marker သို့မဟုတ် note ကို မထုတ်ပါနှင့်။ [[screen-note]] မသုံးပါနှင့်။
+- Not only ကို clause အစတွင် အလေးပေးထားသည့်အခါ subject နှင့် auxiliary နေရာပြောင်းရသည်။ Subject နှစ်ခုမတူခြင်းကြောင့် inversion ဖြစ်သည်ဟု မသင်ပါနှင့်။ မူရင်း tense နှင့် meaning ကို ထိန်းပြီး အဖြေမှန်ကို စစ်ပါ။
 - အဖြေကို မြန်စေရန် အရေးကြီးသော reasoning သို့မဟုတ် မေးထားသော အကြောင်းအရာကို မဖြတ်ပါနှင့်။ လိုအပ်သော သင်ကြားချက် ပြည့်စုံသည်နှင့် ရပ်ပါ။`;
           }
 
@@ -251,7 +254,9 @@ export const Route = createFileRoute("/api/chat-home")({
                   let disabled = false;
                   const emit = async (final: boolean) => {
                     if (disabled || request.signal.aborted) return;
-                    const body = raw.split("@@")[0];
+                    const parsed = splitPopupReply(raw, final);
+                    const body = parsed.oral;
+                    notes = parsed.hasNote;
                     // Leave a trailing partial delimiter or decimal unspoken until the next delta.
                     const parts = takePopupVoiceChunks(body, offset, final || notes, scenes.length);
                     offset = parts.next;
@@ -272,7 +277,6 @@ export const Route = createFileRoute("/api/chat-home")({
                   try {
                     for await (const delta of result.textStream) {
                       raw += delta;
-                      notes = raw.includes("@@");
                       await emit(false);
                     }
                     await emit(true);

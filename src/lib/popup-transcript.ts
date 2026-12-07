@@ -53,3 +53,24 @@ export function takePopupVoiceChunks(text: string, from: number, final: boolean,
   }
   return { chunks, next: final ? text.length : next };
 }
+
+/** Notes are display-only. Recognize both the canonical and observed legacy
+ * markers, even if the model streams them across multiple deltas. Hold a
+ * partial marker suffix until it is resolved, so it can never enter speech.
+ */
+export function splitPopupReply(raw: string, final = false) {
+  const marker = /@@NOTE@@|\[\[screen[-_ ]note\]\]/i.exec(raw);
+  if (marker) return { oral: raw.slice(0, marker.index), note: raw.slice(marker.index + marker[0].length), hasNote: true };
+  {
+    const lower = raw.toLowerCase();
+    let hold = 0;
+    for (const token of ["@@note@@", "[[screen-note]]", "[[screen_note]]", "[[screen note]]"]) {
+      for (let n = 1; n < token.length; n++) {
+        if (lower.endsWith(token.slice(0, n))) hold = Math.max(hold, n);
+      }
+    }
+    if (hold && (!final || hold >= 2)) return { oral: raw.slice(0, -hold), note: "", hasNote: false };
+  }
+  return { oral: raw, note: "", hasNote: false };
+}
+
