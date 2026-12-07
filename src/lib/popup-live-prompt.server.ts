@@ -13,9 +13,10 @@ export function compactPopupContext(lesson: string, section: string) {
   const normalize = (s: string) => s.replace(/\s+/gu, " ").trim();
   const a = normalize(lesson);
   const b = normalize(section);
-  if (!b || a.includes(b)) return { lesson: a, section: "" };
-  if (!a || b.includes(a)) return { lesson: "", section: b };
-  return { lesson: a, section: b };
+  if (!b) return { lesson: lesson.trim(), section: "" };
+  if (!a || b.includes(a)) return { lesson: "", section: section.trim() };
+  if (a.includes(b)) return { lesson: lesson.trim(), section: "", activeSectionHint: b.slice(0, 160) };
+  return { lesson: lesson.trim(), section: section.trim() };
 }
 
 export function popupLivePrompt(grade: 10 | 11 | 12, lesson: string, section: string) {
@@ -24,5 +25,6 @@ export function popupLivePrompt(grade: 10 | 11 | 12, lesson: string, section: st
     `Grade ${grade} English. ` + POLICY,
     context.lesson ? untrusted("lesson", context.lesson, 40000) : "",
     context.section ? untrusted("screen_section", context.section, 16000) : "",
+    context.activeSectionHint ? untrusted("active_section_start", context.activeSectionHint, 160) : "",
   ].filter(Boolean).join("\n\n");
 }
