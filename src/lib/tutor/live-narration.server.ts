@@ -17,15 +17,20 @@ export function pcmSamples(bytes: Uint8Array) {
   return samples;
 }
 let unavailableUntil = 0;
-export async function liveTutorNarration(text: string, deadline: AbortSignal): Promise<LiveAudio | null> {
+export type LiveAttempt = { model: LiveModel; reason: string; ms: number };
+export async function liveTutorNarration(text: string, deadline: AbortSignal, attempts: LiveAttempt[] = []): Promise<LiveAudio | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key || process.env.TUTOR_LIVE_NARRATION === "false" || Date.now() < unavailableUntil || text.length > 680 || deadline.aborted) return null;
+  if (!key || process.env.TUTOR_LIVE_NARRATION === "false" || Date.now() < unavailableUntil || text.length > 680 || deadline.aborted) { attempts.push({ model: MODELS[0], reason: !key ? "missing_key" : process.env.TUTOR_LIVE_NARRATION === "false" ? "disabled" : Date.now() < unavailableUntil ? "cooldown" : deadline.aborted ? "timeout" : "script_too_long", ms: 0 }); return null; }
   const budget = AbortSignal.any([deadline, AbortSignal.timeout(12000)]);
   for (const model of MODELS) {
     if (budget.aborted) break;
+    const began = Date.now();
     try {
-      return await oneTurn(key, model, text, AbortSignal.any([budget, AbortSignal.timeout(8000)]));
-    } catch {
+      const result = await oneTurn(key, model, text, AbortSignal.any([budget, AbortSignal.timeout(8000)]));
+      attempts.push({ model, reason: "success", ms: Date.now() - began });
+      return result;
+    } catch (error) {
+      attempts.push({ model, reason: error instanceof LiveFailure ? error.message : "connection_failed", ms: Date.now() - began });
       // A failed or incomplete turn never becomes playable audio.
       console.info("[tutor-live] narration unavailable", model);
     }
@@ -33,24 +38,25 @@ export async function liveTutorNarration(text: string, deadline: AbortSignal): P
   unavailableUntil = Date.now() + 30000;
   return null;
 }
+class LiveFailure extends Error {}
 function oneTurn(key: string, model: LiveModel, text: string, signal: AbortSignal): Promise<LiveAudio> {
   return new Promise((resolve, reject) => {
-    if (signal.aborted) { reject(Error("Live narration timeout")); return; }
+    if (signal.aborted) { reject(new LiveFailure("timeout")); return; }
     const socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key));
     socket.binaryType = "arraybuffer";
     let done = false, sent = false, total = 0, transcript = "";
     const chunks: Buffer[] = [];
-    const finish = (value?: LiveAudio) => {
+    const finish = (value?: LiveAudio, reason = "invalid_response") => {
       if (done) return;
       done = true;
       signal.removeEventListener("abort", abort);
       try { socket.close(); } catch {}
-      if (value) resolve(value); else reject(Error("Live narration unavailable"));
+      if (value) resolve(value); else reject(new LiveFailure(reason));
     };
-    const abort = () => finish();
+    const abort = () => finish(undefined, "timeout");
     signal.addEventListener("abort", abort, { once: true });
-    socket.addEventListener("error", abort);
-    socket.addEventListener("close", abort);
+    socket.addEventListener("error", () => finish(undefined, "socket_error"));
+    socket.addEventListener("close", event => finish(undefined, "socket_closed_" + event.code));
     socket.addEventListener("open", () => {
       try {
         socket.send(JSON.stringify({ setup: {
@@ -71,7 +77,7 @@ function oneTurn(key: string, model: LiveModel, text: string, signal: AbortSigna
         }
         const content = data.serverContent;
         if (!content) return;
-        if (content.interrupted) { finish(); return; }
+        if (content.interrupted) { finish(undefined, "interrupted"); return; }
         const words = content.outputTranscription?.text;
         if (typeof words === "string") transcript += words;
         if (transcript.length > 5000) { finish(); return; }
@@ -85,7 +91,9 @@ function oneTurn(key: string, model: LiveModel, text: string, signal: AbortSigna
           chunks.push(bytes);
         }
         if (content.turnComplete) {
-          if (total < 2400 || !matchingNarration(text, transcript)) { finish(); return; }
+          if (total < 2400) { finish(undefined, "empty_audio"); return; }
+          if (!transcript.trim()) { finish(undefined, "missing_transcription"); return; }
+          if (!matchingNarration(text, transcript)) { finish(undefined, "transcription_mismatch"); return; }
           finish({ samples: pcmSamples(Buffer.concat(chunks)), rate: 24000, model });
         }
       } catch { finish(); }

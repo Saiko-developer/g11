@@ -636,6 +636,19 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                                   voiceStatus?.reason ? t(`tutor.voiceStatus.${voiceStatus.reason}`) :
                                   current?.phase === "unavailable" || (!streamingVoice && !ticket) ? "အသံမရသေးပါ။ ရှင်းလင်းချက်ကို ဖတ်နိုင်ပါတယ်။" : ""}
                               </span>
+                              {current?.diagnostic && (
+                                <details className="basis-full text-muted-foreground">
+                                  <summary className="cursor-pointer">Voice usage details · {current.diagnostic.model}</summary>
+                                  <div className="mt-1 space-y-0.5 break-words">
+                                    <p>Active voice model (current / last clip): {current.diagnostic.model}</p>
+                                    <p>Requested model: {current.diagnostic.reason.includes("admin") && current.diagnostic.model === "voxcpm2" ? "VoxCPM2" : current.diagnostic.reason.includes("gemini-") || current.diagnostic.model.startsWith("gemini") ? "Gemini 3.8 Live" : "Not reported"}</p>
+                                    <p>Cache: {current.diagnostic.cache}</p>
+                                    <p>Server generation / processing: {current.diagnostic.ms === undefined ? "—" : current.diagnostic.ms + " ms"}</p>
+                                    <p>First audio latency: {current.firstAudioMs === undefined ? "—" : current.firstAudioMs + " ms"}</p>
+                                    <p>Provider result: {current.diagnostic.reason}</p>
+                                  </div>
+                                </details>
+                              )}
                               {current && ["playing", "buffering", "paused", "tap"].includes(current.phase) && (
                                 <Button type="button" variant="outline" size="sm" onClick={pauseOrResume}>
                                   {current.phase === "tap" ? "နားထောင်မည်" : current.phase === "paused" ? "ဆက်နားထောင်မည်" : "ခဏရပ်မည်"}

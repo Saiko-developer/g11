@@ -1,6 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { liveTutorNarration } from "./live-narration.server";
+import { liveTutorNarration, type LiveAttempt } from "./live-narration.server";
 import { audioDb, rpc, stored, upload } from "@/lib/permanent-audio/store.server";
 import {
   generateVoxCloudAudio,
@@ -222,12 +222,12 @@ async function voiceEvent(owner: string, reply: string, kind: string, elapsed?: 
     elapsed_ms: elapsed,
   });
 }
-const audio = (bytes: Uint8Array) =>
+const audio = (bytes: Uint8Array, details?: { model: string; cache: string; reason: string; ms?: number }) =>
   new Response(new Uint8Array(bytes).buffer, {
-    headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store" },
+    headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store", ...(details ? { "X-Tutor-Voice-Model": details.model, "X-Tutor-Voice-Cache": details.cache, "X-Tutor-Voice-Reason": details.reason, ...(details.ms === undefined ? {} : { "X-Tutor-Voice-Ms": String(details.ms) }) } : {}) },
   });
 
-export async function tutorVoiceRequest(owner: string, token: string, resume = false, liveAdminPilot = false) {
+export async function tutorVoiceRequest(owner: string, token: string, resume = false, liveAdminPilot = false, pilotReason = "not_admin_or_not_enabled") {
   const ticket = readTicket(owner, token);
   if (!ticket || !allowedForPilot(owner))
     return Response.json({ state: "unavailable" }, { status: 403 });
@@ -242,7 +242,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
   const existing = await stored(path);
   if (existing) {
     await voiceEvent(owner, ticket.reply, "cache_hit");
-    return audio(existing);
+    return audio(existing, { model: livePilot ? "unknown_cached" : "voxcpm2", cache: "server", reason: livePilot ? "cached_provider_not_recorded" : pilotReason });
   }
   if (ticket.exp <= Date.now()) return Response.json({ state: "expired" }, { status: 410 });
   if (ticket.profileKey !== profileKey(settings, ticket.popup === true))
@@ -271,6 +271,8 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
   const begin = Date.now();
   const deadline = AbortSignal.timeout(6 * 60 * 1000);
   const profile = masterVoice(settings);
+  const attempts: LiveAttempt[] = [];
+  let fallbackReason = livePilot ? "live_quota_unavailable" : pilotReason;
   let cooldown = 0;
   let submissions = 0;
   let completed = 0;
@@ -288,20 +290,21 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     if (duplicate) {
       await finish(true);
       await voiceEvent(owner, ticket.reply, "cache_hit");
-      return audio(duplicate);
+      return audio(duplicate, { model: livePilot ? "unknown_cached" : "voxcpm2", cache: "server", reason: livePilot ? "cached_provider_not_recorded" : pilotReason });
     }
     // Keep existing queue, signed scripts and quota enforcement. Only an active admin can try Live.
     if (livePilot) {
       const daily = resolveVoxCloudLimit(settings);
       const perUser = settings.unlimitedTesting === true ? null : Number(settings.tutorDailyPerUser ?? 12);
       if (await rpc<boolean>("tutor_vox_reserve", { p_id: id, p_token: lease, p_daily: daily, p_user_daily: Number.isSafeInteger(perUser) ? perUser : null, p_retry: false })) {
-        const live = await liveTutorNarration(ticket.text, deadline).catch(() => null);
+        const live = await liveTutorNarration(ticket.text, deadline, attempts).catch(() => null);
+        fallbackReason = attempts.map(x => x.model + ":" + x.reason + " (" + x.ms + "ms)").join("; ") || "live_unavailable";
         if (live) {
           const mp3 = encodeVoxAudio([{ samples: live.samples, sentenceEnd: ticket.sentenceEnd }], live.rate, profile.pauseMs, ticket.sentenceEnd);
           await upload(path, mp3, "audio/mpeg");
           if (!(await finish(true))) throw Error("Tutor voice lease expired.");
           console.info("[tutor-live] narration ready", live.model, Date.now() - begin);
-          return audio(mp3);
+          return audio(mp3, { model: live.model, cache: "miss", reason: fallbackReason, ms: Date.now() - begin });
         }
       }
       // Existing VoxCPM2 path remains unchanged below, including its own reservation.
@@ -427,7 +430,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     const mp3 = encodeVoxAudio(adjusted, rate, profile.pauseMs, ticket.sentenceEnd);
     await upload(path, mp3, "audio/mpeg");
     if (!(await finish(true))) throw Error("VoxCPM2 lease expired.");
-    return audio(mp3);
+    return audio(mp3, { model: "voxcpm2", cache: "miss", reason: fallbackReason, ms: Date.now() - begin });
   } catch (error) {
     if (ticket.popup) popupRemoteReference = undefined;
     const safeRetry = completed === 0 && error instanceof VoxCloudError && error.retryable;

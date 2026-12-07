@@ -36,15 +36,17 @@ export const Route = createFileRoute("/api/tutor-voice")({
         const { action, token, elapsed, resume } = input.data;
         try {
           let livePilot = false;
+          let pilotReason = process.env.TUTOR_LIVE_NARRATION === "false" ? "pilot_disabled" : !process.env.GEMINI_API_KEY?.trim() ? "missing_key" : "admin_check_unavailable";
           if (action === "audio" && process.env.TUTOR_LIVE_NARRATION !== "false" && process.env.GEMINI_API_KEY && process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) {
             try {
               const db = createClient<Database>(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, { global: { headers: { Authorization: request.headers.get("authorization") ?? "" } }, auth: { persistSession: false, autoRefreshToken: false } });
               await assertActiveAdmin(db);
               livePilot = true;
-            } catch { /* Existing voice remains available for every non-admin. */ }
+              pilotReason = "admin_pilot";
+            } catch { pilotReason = "admin_check_failed_or_not_admin"; }
           }
           return action === "audio"
-            ? await tutorVoiceRequest(user.userId, token, resume, livePilot)
+            ? await tutorVoiceRequest(user.userId, token, resume, livePilot, pilotReason)
             : await tutorVoiceAction(user.userId, token, action, elapsed);
         } catch {
           return Response.json({ state: "unavailable" }, { status: 503 });

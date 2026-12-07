@@ -4,6 +4,7 @@ import type { TutorVoiceTicket } from "@/lib/tutor/adaptive";
 
 type Phase =
   "preparing" | "buffering" | "playing" | "paused" | "tap" | "complete" | "stopped" | "unavailable";
+type VoiceDiagnostic = { model: string; cache: string; reason: string; ms?: number };
 type Playback = {
   id: string;
   phase: Phase;
@@ -11,6 +12,8 @@ type Playback = {
   chunk: number;
   ready: number;
   total: number;
+  diagnostic?: VoiceDiagnostic;
+  firstAudioMs?: number;
 };
 type Session = {
   id: string;
@@ -68,7 +71,7 @@ const report = (session: Session, action: Action, since?: number) => {
 export function useTutorVoice() {
   const [state, setState] = useState<Playback | null>(null);
   const current = useRef<Session | null>(null);
-  const cache = useRef(new Map<string, Blob>());
+  const cache = useRef(new Map<string, { blob: Blob; diagnostic: VoiceDiagnostic }>());
   // Stable cumulative tickets arrive from the chat stream. Each session owns its queue.
   const append = useCallback((id: string, ticket: TutorVoiceTicket, final: boolean) => {
     const session = current.current;
@@ -136,13 +139,15 @@ export function useTutorVoice() {
           chunk: chunk ?? (previous?.id === id ? previous.chunk : 0),
           ready,
           total: session.ticket.chunks.length,
+          diagnostic: previous?.id === id ? previous.diagnostic : undefined,
+          firstAudioMs: previous?.id === id ? previous.firstAudioMs : undefined,
         }));
       };
       const load = async (token: string) => {
         // Join the same signed job through the existing queue instead of waiting
         // on a potentially slow prefetch HTTP request. Cache and lease prevent duplicate submissions.
         const cached = cache.current.get(token);
-        if (cached) return cached;
+        if (cached) return { ...cached, diagnostic: { ...cached.diagnostic, cache: "browser" } };
         const deadline = performance.now() + 7 * 60 * 1000;
         let networkFailures = 0;
         let safeFailures = 0;
@@ -193,9 +198,12 @@ export function useTutorVoice() {
               throw Error("Tutor voice is unavailable.");
             const blob = await response.blob();
             if (!blob.size) throw Error("Tutor voice returned empty audio.");
-            cache.current.set(token, blob);
+            const ms = response.headers.get("X-Tutor-Voice-Ms");
+            const diagnostic = { model: response.headers.get("X-Tutor-Voice-Model") ?? "unknown", cache: response.headers.get("X-Tutor-Voice-Cache") ?? "unknown", reason: response.headers.get("X-Tutor-Voice-Reason") ?? "not_reported", ...(ms && Number.isFinite(Number(ms)) ? { ms: Number(ms) } : {}) };
+            const result = { blob, diagnostic };
+            cache.current.set(token, result);
             if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value!);
-            return blob;
+            return result;
           }
           // Queue wake-up polling has no provider side effect until the server leases this job.
           await new Promise<void>((resolve) => setTimeout(resolve, 2000 + Math.random() * 400));
@@ -214,6 +222,7 @@ export function useTutorVoice() {
           session.changed = () => { previous?.(); resolve(); };
         });
         const clips: Blob[] = [];
+        const diagnostics: VoiceDiagnostic[] = [];
         const audioSeconds: number[] = [];
         const generationSeconds: number[] = [];
         const measureAudio = (blob: Blob) => new Promise<number>((resolve) => {
@@ -252,7 +261,8 @@ export function useTutorVoice() {
               const chunk = session.ticket.chunks[index];
               if (!chunk) break;
               const began = performance.now();
-              const blob = await load(chunk.token);
+              const { blob, diagnostic } = await load(chunk.token);
+              diagnostics[index] = diagnostic;
               signal.throwIfAborted();
               if (adaptive) {
                 generationSeconds[index] = (performance.now() - began) / 1000;
@@ -338,6 +348,7 @@ export function useTutorVoice() {
                 session.bufferStart = undefined;
               }
               update("playing", chunk.scene, index);
+              setState(previous => previous?.id === id ? { ...previous, diagnostic: diagnostics[index], firstAudioMs: previous.firstAudioMs ?? duration(session.began) } : previous);
             };
             player.onwaiting = () => {
               if (!session.paused && player.currentTime > 0 && !player.ended) {
