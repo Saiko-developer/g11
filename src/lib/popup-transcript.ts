@@ -44,9 +44,9 @@ export function takePopupVoiceChunks(text: string, from: number, final: boolean,
       combined.length + 1 + sentences[end + 1].text.length <= 300) {
       combined += " " + sentences[++end].text;
     }
-    // Streaming decisions are stable: hold a small trailing group until another
-    // complete sentence arrives or the text is final.
-    if (!final && end === sentences.length - 1 && end - i < 2 && combined.length < 220) break;
+    // Release two complete sentences promptly instead of waiting for a third.
+    // Hold only a short single trailing sentence until more text or final.
+    if (!final && end === sentences.length - 1 && end - i < 1 && combined.length < 180) break;
     chunks.push(combined);
     next = sentences[end].end;
     i = end;
