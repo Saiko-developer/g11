@@ -31,6 +31,7 @@ import {
   grade11PopupVoiceMessage,
   grade11PopupVoiceRequest,
 } from "@/lib/grade11PopupVoice";
+import { validPopupTranscript } from "@/lib/popup-transcript";
 import { cleanForSpeech, takeSpeakableChunks } from "@/lib/voice-sentences";
 import { useTutorVoice } from "@/hooks/use-tutor-voice";
 import type { TutorVoiceData, TutorVoiceTicket } from "@/lib/tutor/adaptive";
@@ -287,6 +288,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       form.append("file", blob, "recording.webm");
       form.append("grade", String(grade));
       form.append("language", "my");
+      form.append("context", "popup");
       form.append("lessonContext", lessonContext.slice(0, 1500));
       form.append("sectionContent", (readActiveSectionText() ?? "").slice(0, 1500));
       const data = await grade11PopupVoiceRequest(
@@ -301,12 +303,11 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
         },
         45000,
       );
-      if (!data.text.trim()) {
-        failCallRef.current(
-          "အသံမှ စာသားမရသေးပါ။ ပြန်စရန် ဆရာဇီးကွက်ကို နှိပ်ပြီး ထပ်ပြောနိုင်ပါတယ်။",
-        );
+      if (!validPopupTranscript(data.text)) {
+        setVoiceIssue("ကျောင်းသားရဲ့ စကားကို သေချာ မကြားလိုက်ပါဘူး။ ထပ်ပြောပေးပါနော်။");
         return null;
       }
+      setVoiceIssue("");
       return data.text.trim();
     } catch (err) {
       if (!activeRef.current) return null;
