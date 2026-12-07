@@ -1,5 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
+export type PopupCloudContext = { grade: 10 | 11 | 12; lesson: string; section: string; tutor?: { question: string; history: string } };
+
 // WebSocket-shaped adapter; HTTP stream receives provider frames, ordered POSTs send audio.
 export class PopupCloudTransport {
   readyState: number = WebSocket.CONNECTING;
@@ -15,8 +17,8 @@ export class PopupCloudTransport {
   private queue: string[] = [];
   private flushing = false;
   private endpoint = "/api/popup-live-relay?action=";
-  constructor(popup: { grade: 10 | 11 | 12; lesson: string; section: string }) { void this.connect(popup); }
-  private async connect(popup: { grade: 10 | 11 | 12; lesson: string; section: string }) {
+  constructor(popup: PopupCloudContext) { void this.connect(popup); }
+  private async connect(popup: PopupCloudContext) {
     try {
       const { data } = await supabase.auth.getSession();
       if (!data.session) throw new Error("Sign in required.");

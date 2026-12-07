@@ -30,6 +30,7 @@ import {
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Button } from "@/components/ui/button";
 import { useTutorVoice } from "@/hooks/use-tutor-voice";
+import { useTutorNativeLive } from "@/hooks/use-tutor-native-live";
 import {
   parseTutorReply,
   tutorChunkExamples,
@@ -214,7 +215,7 @@ function Index({
   const [transport] = useState(() => new DefaultChatTransport({ api: "/api/chat", fetch: tutorFetch }));
   const earlyVoiceRef = useRef<(ticket: TutorVoiceData["tutor-voice-prefix"]) => void>(() => {});
   const [streamTicket, setStreamTicket] = useState<TutorVoiceData["tutor-voice-prefix"] | null>(null);
-  const { messages, sendMessage, status, error, clearError, regenerate } = useChat<TutorMessage>({
+  const { messages, setMessages, sendMessage, status, error, clearError, regenerate } = useChat<TutorMessage>({
     transport,
     messages: initialMessages as TutorMessage[],
     onData: (part) => { if (part.type === "data-tutor-voice-prefix") earlyVoiceRef.current(part.data); },
@@ -268,6 +269,13 @@ function Index({
 
   const [voiceDiagnosticsOpen, setVoiceDiagnosticsOpen] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
+  const [nativeEnabled, setNativeEnabled] = useState(false);
+  const [nativeAllowed, setNativeAllowed] = useState(false);
+  const [nativeQuestion, setNativeQuestion] = useState("");
+  const [nativeFallback, setNativeFallback] = useState("");
+  const nativeLive = useTutorNativeLive();
+  const nativeBusy = ["connecting", "waiting", "playing"].includes(nativeLive.state.phase);
+  useEffect(() => { let mounted = true; void supabase.rpc("my_access").then(({ data, error }) => { if (mounted && !error && (data as { status?: string; is_admin?: boolean } | null)?.status === "active" && (data as { is_admin?: boolean } | null)?.is_admin === true) { setNativeAllowed(true); } }); return () => { mounted = false; }; }, []);
   const replyModeRef = useRef<"voice" | "text">("voice");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
@@ -286,6 +294,22 @@ function Index({
     questionAt.current = performance.now();
   }, [stopSpeaking]);
 
+  const sendTutorText = useCallback((text: string, mode: "voice" | "text") => {
+    if (!nativeEnabled || !nativeAllowed || mode !== "voice") { void sendMessage({ text }, tutorBody(mode)); return; }
+    if (nativeBusy) return;
+    setNativeQuestion(text);
+    setNativeFallback("");
+    const history = messages.slice(-8).map(m => m.role + ": " + m.parts.filter(p => p.type === "text").map(p => p.text).join("\n")).join("\n").slice(-12000);
+    void nativeLive.start(text, history, result => {
+      const response = [result.transcript || "Live audio response (transcription unavailable).", ...result.boards, ...(result.partial ? ["Live audio ended early. Use Standard Tutor to retry if needed."] : [])].join("\n\n");
+      setMessages(previous => [...previous, { id: crypto.randomUUID(), role: "user", parts: [{ type: "text", text }] }, { id: crypto.randomUUID(), role: "assistant", parts: [{ type: "text", text: response }] }]);
+      setNativeQuestion("");
+    }, reason => {
+      setNativeFallback(reason);
+      setNativeQuestion("");
+      void sendMessage({ text }, tutorBody("voice"));
+    });
+  }, [nativeEnabled, nativeAllowed, nativeBusy, nativeLive.start, messages, setMessages, sendMessage]);
   const finalBufferRef = useRef("");
   const micUsedRef = useRef(false);
   const autoSubmitRef = useRef(false);
@@ -294,15 +318,15 @@ function Index({
   const submitFromBuffer = useCallback(() => {
     const text = (textareaRef.current?.value ?? finalBufferRef.current).trim();
     if (!text) return;
-    if (status === "submitted" || status === "streaming") return;
+    if (nativeBusy || status === "submitted" || status === "streaming") return;
     micUsedRef.current = false;
     finalBufferRef.current = "";
     if (textareaRef.current) textareaRef.current.value = "";
     replyModeRef.current = "voice";
     setVoiceMode(true);
     interruptVoice();
-    void sendMessage({ text }, tutorBody("voice"));
-  }, [sendMessage, status, interruptVoice]);
+    sendTutorText(text, "voice");
+  }, [sendTutorText, status, interruptVoice, nativeBusy]);
 
   const recognition = useWhisperRecognition({
     silenceMs: 2500,
@@ -348,7 +372,7 @@ function Index({
       recognition.stop();
       setTimeout(() => { manualStopRef.current = false; }, 8000);
     } else {
-      if (speaking || status === "submitted" || status === "streaming" || recognition.isCapturing()) return;
+      if (nativeBusy || speaking || status === "submitted" || status === "streaming" || recognition.isCapturing()) return;
       // Force voice mode on so the reply plays back automatically.
       setVoiceMode(true);
       finalBufferRef.current = textareaRef.current?.value.trim() ?? "";
@@ -445,7 +469,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
   const handleSubmit = (message: PromptInputMessage) => {
     if (recognition.listening || recognition.isCapturing()) return;
     let text = message.text?.trim() ?? "";
-    if ((!text && !photo) || status === "submitted" || status === "streaming") return;
+    if (nativeBusy || (!text && !photo) || status === "submitted" || status === "streaming") return;
     if (!text) text = "ဒီပုံထဲက မေးခွန်းကို ရှင်းပြပေးပါဆရာ";
     clearError();
     const isVoiceInput = voiceMode || micUsedRef.current;
@@ -455,21 +479,22 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
     const files = photo ? [{ type: "file" as const, mediaType: "image/jpeg", url: photo }] : undefined;
     setPhoto(null);
     interruptVoice();
-    void sendMessage({ text, files }, tutorBody(isVoiceInput ? "voice" : "text"));
+    if (files) void sendMessage({ text, files }, tutorBody(isVoiceInput ? "voice" : "text"));
+    else sendTutorText(text, isVoiceInput ? "voice" : "text");
   };
 
   const handleStarter = (prompt: string) => {
     if (recognition.listening || recognition.isCapturing()) return;
-    if (status === "submitted" || status === "streaming") return;
+    if (nativeBusy || status === "submitted" || status === "streaming") return;
     clearError();
     micUsedRef.current = false;
     replyModeRef.current = voiceMode ? "voice" : "text";
     interruptVoice();
-    void sendMessage({ text: prompt }, tutorBody(voiceMode ? "voice" : "text"));
+    sendTutorText(prompt, voiceMode ? "voice" : "text");
   };
 
 
-  const isLoading = status === "submitted" || status === "streaming";
+  const isLoading = nativeBusy || status === "submitted" || status === "streaming";
   const lastMessage = messages[messages.length - 1];
   const voiceUnavailable =
     voiceMode &&
@@ -483,6 +508,8 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
   const showThinking = status === "submitted" || (status === "streaming" && lastMessage?.role !== "assistant");
   const toggleVoiceMode = () => {
     if (voiceMode) {
+      nativeLive.stop();
+      setNativeQuestion("");
       stopSpeaking();
     }
     setVoiceMode(!voiceMode);
@@ -504,6 +531,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
             <p className="truncate text-xs text-muted-foreground">{t("tutor.subtitle")}</p>
           </div>
           {historyButton}
+          {nativeAllowed && <Button type="button" size="sm" variant={nativeEnabled ? "default" : "outline"} aria-pressed={nativeEnabled} disabled={nativeBusy || !!speaking || status !== "ready"} onClick={() => { setNativeEnabled(value => !value); setVoiceMode(true); }} title="Admin Live Tutor pilot">Live Tutor</Button>}
           <Button type="button" variant="outline" size="sm" title="Voice Diagnostics" aria-label="Voice Diagnostics" aria-expanded={voiceDiagnosticsOpen} aria-controls="tutor-voice-diagnostics" onClick={() => setVoiceDiagnosticsOpen(value => !value)}>
             <Activity className="h-4 w-4" />
             <span className="ml-1 hidden sm:inline">Voice Diagnostics</span>
@@ -521,6 +549,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
               <div className="mb-2 flex items-center justify-between gap-2"><strong className="text-sm">Voice Diagnostics</strong><button type="button" className="p-1" aria-label="Close voice diagnostics" onClick={() => setVoiceDiagnosticsOpen(false)}><X className="h-4 w-4" /></button></div>
               <div className="grid gap-1 sm:grid-cols-2">
                 <p>Voice mode: {voiceMode ? "On" : "Off"}</p>
+                {nativeEnabled && <><p>Native Live: {nativeLive.state.phase}</p><p>Live model: {nativeLive.state.model ?? "Not reported"}</p><p>Live first audio: {nativeLive.state.firstAudioMs === undefined ? "—" : nativeLive.state.firstAudioMs + " ms"}</p><p className="sm:col-span-2">Live result: {nativeFallback || nativeLive.state.error || "—"}</p></>}
                 <p>Playback: {playback?.phase ?? "Idle"}</p>
                 <p>Active / last played model: {playback?.diagnostic?.model ?? "Not reported yet"}</p>
                 <p>Audio chunk: {playback ? Math.min(playback.chunk + 1, playback.total) + " / " + playback.total : "—"}</p>
@@ -543,7 +572,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
             className="mx-auto w-full max-w-5xl gap-4 px-4 py-4 sm:px-6 sm:py-6"
             scrollClassName="max-sm:[scrollbar-width:thin]"
           >
-            {messages.length === 0 ? (
+            {messages.length === 0 && !nativeQuestion ? (
               <ConversationEmptyState
                 icon={
                   <img
@@ -733,6 +762,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                 )}
               </div>
             )}
+            {nativeQuestion && <section className="grid gap-3"><div className="self-end rounded-xl bg-muted p-3 text-sm">{nativeQuestion}</div><TutorTeachingBoard scenes={nativeLive.state.boards.map(board => ({ oral: "", board }))} visibleThrough={nativeLive.state.boards.length - 1} activeScene={nativeLive.state.boards.length - 1} playing={nativeLive.state.phase === "playing"} /><div role="status" className="text-sm text-muted-foreground">Gemini 4 Live · {nativeLive.state.phase}</div>{nativeLive.state.transcript && <details><summary>Live transcript</summary><p className="whitespace-pre-wrap">{nativeLive.state.transcript}</p></details>}<Button type="button" variant="outline" size="sm" onClick={() => { nativeLive.stop(); setNativeQuestion(""); }}>Stop Live</Button></section>}
           </ConversationContent>
           <ConversationScrollButton aria-label={t("tutor.jumpToLatest")} />
         </Conversation>

@@ -7,7 +7,10 @@ import { z } from "zod";
 import { detectReference } from "./popup-live-reference";
 import { createRetrievalMetrics, liveCompression } from "./popup-live-memory";
 
-const schema = z.object({ grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
+import { untrusted } from "./api-guard.server";
+const boardDeclaration = { name: "show_teaching_board", description: "Display a useful teaching board for the next concept before explaining it aloud. Use exact English examples, rules and formulas in concise Markdown. Do not speak formatting.", parameters: { type: "OBJECT", properties: { markdown: { type: "STRING" } }, required: ["markdown"] } };
+const boardSchema = z.object({ markdown: z.string().trim().min(1).max(4000) }).strict();
+const schema = z.object({ tutor: z.object({ question: z.string().trim().min(1).max(8000), history: z.string().max(12000) }).optional(), grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" };
 const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; active: boolean; retrieval: ReturnType<typeof createRetrievalMetrics>; transcript: string; turnLookups: number }>();
 const owners = new Set<string>();
@@ -83,6 +86,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   } catch { return reply(403); }
   let popup: z.infer<typeof schema>;
   try { popup = schema.parse(await body(request, 250000)); } catch { return reply(400); }
+  if (popup.tutor && process.env.TUTOR_NATIVE_LIVE === "false") return reply(503);
   if (request.signal.aborted) return reply(400);
   if (owners.has(owner) || sessions.size >= 10) return reply(429);
   const id = crypto.randomUUID() + crypto.randomUUID();
@@ -91,7 +95,9 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   const lookup = createTextbookLookup(popup.grade, popup.lesson, popup.section);
   const prompt = retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
   const compressionEnabled = process.env.POPUP_LIVE_COMPRESSION !== "false";
-  const setup = { model: "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(retrievalEnabled ? { tools: [{ functionDeclarations: [textbookDeclaration] }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks." }] } };
+  const tutorPrompt = popup.tutor ? "\nYou are in the full Tutor classroom. The no-screen-notes rule does not apply here. Answer the actual question in natural spoken Burmese with English examples. Use show_teaching_board before explaining each concept that benefits from written examples, corrections, formulas or writing structure. Keep boards concise, use exact examples from the oral teaching, and never read Markdown formatting aloud. Simple greetings need no board. No XML tags. Do not invent textbook content.\n" + untrusted("prior_conversation", popup.tutor.history, 12000) : "";
+  const declarations = [...(retrievalEnabled ? [textbookDeclaration] : []), ...(popup.tutor ? [boardDeclaration] : [])];
+  const setup = { model: "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt + tutorPrompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks." }] } };
   let socket: WebSocket;
   try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch { return reply(502); }
   socket.binaryType = "arraybuffer";
@@ -124,17 +130,25 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
         try {
           const raw = typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data);
           const message = JSON.parse(raw);
-          if (message.setupComplete && !session.ready) { session.ready = true; clearTimeout(timer); timer = setTimeout(close, 4 * 60000); }
+          if (message.setupComplete && !session.ready) { session.ready = true; clearTimeout(timer); timer = setTimeout(close, 4 * 60000); if (popup.tutor) { session.transcript = popup.tutor.question; socket.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: popup.tutor.question }] }], turnComplete: true } })); } }
           const heard = message.serverContent?.inputTranscription?.text;
           if (typeof heard === "string") session.transcript = (session.transcript + heard).slice(-8000);
           const calls = message.toolCall?.functionCalls;
           if (Array.isArray(calls) && calls.length) {
-            if (!retrievalEnabled || calls.length > 8 || (toolCalls += calls.length) > 40) { fail("Textbook lookup limit reached."); return; }
+            if ((!retrievalEnabled && !popup.tutor) || calls.length > 8 || (toolCalls += calls.length) > 40) { fail("Textbook lookup limit reached."); return; }
             const functionResponses = calls.map((call: { id?: string; name?: string; args?: unknown }) => {
+              if (popup.tutor && call.name === "show_teaching_board") {
+                const board = boardSchema.safeParse(call.args);
+                if (board.success) {
+                  emit({ tutorBoard: board.data.markdown });
+                  return { id: call.id, name: call.name, response: { displayed: true } };
+                }
+                return { id: call.id, name: call.name, response: { error: "Invalid teaching board" } };
+              }
               const requested = call.args as { scope?: string; exercise?: string; number?: number } | undefined;
               const reference = session.turnLookups++ === 0 && (requested?.scope === "all" || requested?.scope === "screen") ? detectReference(session.transcript) : null;
               const supplied = !reference && requested?.scope === "all" && typeof requested.number === "number" && typeof requested.exercise === "string" && session.turnLookups === 1 ? { ...requested, scope: "question" } : null;
-              const response = call.name === "get_textbook_context" ? lookup(reference ?? supplied ?? call.args) : { error: "Unknown tool" };
+              const response = retrievalEnabled && call.name === "get_textbook_context" ? lookup(reference ?? supplied ?? call.args) : { error: "Unknown tool" };
               session.retrieval.record({ evidence: "evidence" in response ? response.evidence : undefined, requested: requested?.scope, actual: "scope" in response ? response.scope : undefined, reason: reference ? "transcript reference" : supplied ? "structured reference" : "scope" in response && response.scope === "all" && requested?.scope !== "all" ? "narrow lookup fallback" : "model request" });
               return { id: call.id, name: call.name, response };
             });

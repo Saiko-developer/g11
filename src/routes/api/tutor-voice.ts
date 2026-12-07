@@ -37,7 +37,7 @@ export const Route = createFileRoute("/api/tutor-voice")({
         try {
           let livePilot = false;
           let pilotReason = process.env.TUTOR_LIVE_NARRATION === "false" ? "pilot_disabled" : !process.env.GEMINI_API_KEY?.trim() ? "missing_key" : "admin_check_unavailable";
-          if (action === "audio" && process.env.TUTOR_LIVE_NARRATION !== "false" && process.env.GEMINI_API_KEY && process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) {
+          if (action === "audio" && process.env.TUTOR_LIVE_NARRATION === "true" && process.env.GEMINI_API_KEY && process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) {
             try {
               const db = createClient<Database>(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, { global: { headers: { Authorization: request.headers.get("authorization") ?? "" } }, auth: { persistSession: false, autoRefreshToken: false } });
               await assertActiveAdmin(db);
