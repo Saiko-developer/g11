@@ -6,7 +6,7 @@ import { z } from "zod";
 
 const schema = z.object({ grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" };
-const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; ended: boolean }>();
+const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; active: boolean }>();
 const owners = new Set<string>();
 // Some hosting adapters reconstruct even empty responses with a body stream.
 // Use a body-permitting status for successful audio/close acknowledgements.
@@ -40,9 +40,17 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       const frames = await body(request, 100000) as unknown;
       const parsed = z.array(z.union([
         z.object({ realtimeInput: z.object({ audio: z.object({ mimeType: z.literal("audio/pcm;rate=16000"), data: z.string().min(4).max(16000).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict() }).strict() }).strict(),
-        z.object({ realtimeInput: z.object({ audioStreamEnd: z.literal(true) }).strict() }).strict()
+        z.object({ realtimeInput: z.object({ activityStart: z.object({}).strict() }).strict() }).strict(),
+        z.object({ realtimeInput: z.object({ activityEnd: z.object({}).strict() }).strict() }).strict()
       ])).min(1).max(8).parse(frames);
       if (sessions.get(id) !== session || session.socket.readyState !== WebSocket.OPEN) return reply(409);
+      // Validate the whole batch before forwarding any frame, preserving turn boundaries.
+      let active = session.active;
+      for (const { realtimeInput: input } of parsed) {
+        if ("activityStart" in input) { if (active) return reply(400); active = true; }
+        else if ("activityEnd" in input) { if (!active) return reply(400); active = false; }
+        else if (!active) return reply(400);
+      }
       for (const frame of parsed) {
         if ("audio" in frame.realtimeInput) {
           session.bytes += frame.realtimeInput.audio.data.length;
@@ -50,6 +58,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
         }
         session.socket.send(JSON.stringify(frame));
       }
+      session.active = active;
       return reply(200);
     } catch { return reply(400); }
   }
@@ -74,7 +83,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   if (owners.has(owner) || sessions.size >= 10) return reply(429);
   const id = crypto.randomUUID() + crypto.randomUUID();
   const prompt = popupLivePrompt(popup.grade, popup.lesson, popup.section);
-  const setup = { model: "models/gemini-4-live", generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt }] } };
+  const setup = { model: "models/gemini-4-live", realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks." }] } };
   let socket: WebSocket;
   try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch { return reply(502); }
   socket.binaryType = "arraybuffer";
@@ -95,7 +104,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       };
       cleanup = close;
       const fail = (message: string) => { try { emit({ relayError: message }); } finally { close(); } };
-      const session = { socket, close, ready: false, bytes: 0, ended: false };
+      const session = { socket, close, ready: false, bytes: 0, active: false };
       sessions.set(id, session);
       timer = setTimeout(() => fail("Gemini setup timed out."), 20000);
       request.signal.addEventListener("abort", close, { once: true });

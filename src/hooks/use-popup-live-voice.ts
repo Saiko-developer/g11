@@ -7,6 +7,8 @@ type LiveMessage = {
     interrupted?: boolean;
     turnComplete?: boolean;
     generationComplete?: boolean;
+    inputTranscription?: { text?: string };
+    outputTranscription?: { text?: string };
     modelTurn?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] };
   };
   usageMetadata?: { totalTokenCount?: number; promptTokenCount?: number; responseTokenCount?: number; promptTokensDetails?: { modality?: string; tokenCount?: number }[] };
@@ -31,7 +33,7 @@ export function usePopupLiveVoice() {
   const [state, setState] = useState<"idle" | "connecting" | "live">("idle");
   const [error, setError] = useState("");
   const [tokens, setTokens] = useState<number | null>(null);
-  const [usage, setUsage] = useState<{ input?: number; output?: number; audio?: number; setupChars?: number; sentAudioMs?: number; firstAudioMs?: number }>({});
+  const [usage, setUsage] = useState<{ input?: number; output?: number; audio?: number; setupChars?: number; sentAudioMs?: number; firstAudioMs?: number; inputTranscript?: string; outputTranscript?: string }>({});
   const resumeTurn = useRef<(() => Promise<void>) | null>(null);
   const contextKey = useRef("");
   const [muted, setMuted] = useState(false);
@@ -100,6 +102,8 @@ export function usePopupLiveVoice() {
     let questionEnd = 0;
     let firstAudio = false;
     let restarting = false;
+    let activityStarted = false;
+    let preRoll: string[] = [];
     const playing = new Set<AudioBufferSourceNode>();
     function releaseCapture() {
       // Gate uploads before touching Web Audio; always release tracks even if a node fails to disconnect.
@@ -126,8 +130,9 @@ export function usePopupLiveVoice() {
       if (current()) setUsage(old => ({ ...old, sentAudioMs: Math.round(sentAudioMs) }));
       releaseCapture();
       if (current()) setAwaitingReply(true);
-      if (signalEnd && socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+      if (signalEnd && activityStarted && socket?.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
+        activityStarted = false;
       }
     }
     function finishIfDrained() {
@@ -172,7 +177,7 @@ export function usePopupLiveVoice() {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
         if (!current()) { stream.getTracks().forEach(t => t.stop()); return; }
         registerMic(stream);
-        inputEnded = false; turnComplete = false; voiced = false; voicedMs = 0; quietMs = 0; capturedMs = 0; noise = 0.01; sentAudioMs = 0; questionEnd = 0; firstAudio = false;
+        inputEnded = false; turnComplete = false; voiced = false; voicedMs = 0; quietMs = 0; capturedMs = 0; noise = 0.01; sentAudioMs = 0; questionEnd = 0; firstAudio = false; activityStarted = false; preRoll = [];
         setTokens(null);
         setMuted(false); muteRef.current = false;
         setUsage(old => ({ setupChars: old.setupChars }));
@@ -199,8 +204,21 @@ export function usePopupLiveVoice() {
         else if (rms > Math.max(0.015, noise * 2.2)) { voicedMs += ms; quietMs = 0; if (voicedMs >= 200) voiced = true; }
         else if (voiced) quietMs += ms;
         else noise = noise * 0.95 + rms * 0.05;
-        socket.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encodePcm(samples, e.inputBuffer.sampleRate) } } }));
-        sentAudioMs += ms;
+        const frame = JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encodePcm(samples, e.inputBuffer.sampleRate) } } });
+        if (!activityStarted) {
+          preRoll.push(frame);
+          while (preRoll.length > Math.ceil(600 / ms)) preRoll.shift();
+          if (voiced) {
+            socket.send(JSON.stringify({ realtimeInput: { activityStart: {} } }));
+            activityStarted = true;
+            for (const buffered of preRoll) socket.send(buffered);
+            sentAudioMs += preRoll.length * ms;
+            preRoll = [];
+          }
+        } else {
+          socket.send(frame);
+          sentAudioMs += ms;
+        }
         if (voiced && (quietMs >= 1800 || capturedMs >= 45000)) finishInput(true);
         else if (!voiced && capturedMs >= 20000) stop();
       };
@@ -237,11 +255,18 @@ export function usePopupLiveVoice() {
             timeout = setTimeout(() => { if (current()) stop(); }, 4 * 60000);
             beginCapture();
           }
+          const inputText = message.serverContent?.inputTranscription?.text;
+          const outputText = message.serverContent?.outputTranscription?.text;
+          if (inputText || outputText) setUsage(old => ({ ...old,
+            inputTranscript: inputText ? ((old.inputTranscript ?? "") + inputText).slice(-8000) : old.inputTranscript,
+            outputTranscript: outputText ? ((old.outputTranscript ?? "") + outputText).slice(-8000) : old.outputTranscript,
+          }));
           if (message.serverContent?.interrupted) clearAudio();
           for (const part of message.serverContent?.modelTurn?.parts ?? []) {
             const audio = part.inlineData;
             if (!audio?.data || !audio.mimeType?.startsWith("audio/pcm")) continue;
-            finishInput(false); // Never capture or upload the teacher’s own spoken reply.
+            // Only play model audio after our explicit end-of-question signal.
+            if (!inputEnded || activityStarted) continue;
             if (!firstAudio) { firstAudio = true; const elapsed = Math.round(performance.now() - questionEnd); setUsage(old => ({ ...old, firstAudioMs: elapsed })); }
             const raw = atob(audio.data);
             if (raw.length % 2) continue;
