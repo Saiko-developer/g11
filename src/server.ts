@@ -51,6 +51,10 @@ export default {
         const { cloudWebSocketProbe } = await import("./lib/cloud-websocket-probe.server");
         return cloudWebSocketProbe(request);
       }
+      if (new URL(request.url).pathname === "/api/admin/cloud-http-probe") {
+        const { cloudHttpProbe } = await import("./lib/cloud-websocket-probe.server");
+        return await cloudHttpProbe(request);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

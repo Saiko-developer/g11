@@ -40,6 +40,66 @@ function CloudConnectionProbe() {
     socketRef.current = null;
     ws?.close();
   }, []);
+  const [httpRunning, setHttpRunning] = useState(false);
+  const [httpResult, setHttpResult] = useState("");
+  const httpAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => httpAbort.current?.abort(), []);
+  async function runHttp() {
+    if (!session || httpAbort.current) return;
+    const controller = new AbortController();
+    httpAbort.current = controller;
+    setHttpRunning(true);
+    setHttpResult("Checking server entry…");
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    const headers = { Authorization: "Bearer " + session.access_token };
+    const lines: string[] = [];
+    try {
+      const base = "/api/admin/cloud-http-probe";
+      const res = await fetch(base, { headers, cache: "no-store", signal: controller.signal });
+      lines.push("HTTP status: " + res.status + " · " + (res.headers.get("content-type") ?? "unknown content type"));
+      if (!res.ok) throw new Error("HTTP diagnostic unavailable.");
+      const data = await res.json() as { diagnostic?: string; websocketPair?: boolean; websocketConstructor?: boolean; readableStream?: boolean; fetch?: boolean };
+      if (data.diagnostic !== "cloud-http-v2") throw new Error("Unexpected response: diagnostic server entry not reached.");
+      lines.push("Server entry: PASS · Admin authentication: PASS");
+      lines.push("WebSocketPair: " + (data.websocketPair ? "available" : "unavailable"));
+      lines.push("WebSocket constructor: " + (data.websocketConstructor ? "available (outbound connectivity not tested)" : "unavailable"));
+      lines.push("ReadableStream: " + (data.readableStream ? "available" : "unavailable"));
+      setHttpResult(lines.join("\n"));
+      const stream = await fetch(base + "?stream=1", { headers, cache: "no-store", signal: controller.signal });
+      if (!stream.ok || !stream.body || !stream.headers.get("content-type")?.includes("application/x-ndjson")) throw new Error("HTTP streaming endpoint failed: " + stream.status);
+      const reader = stream.body.getReader();
+      const decoder = new TextDecoder();
+      let pending = "";
+      const arrivals: number[] = [];
+      const start = performance.now();
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          pending += decoder.decode(value, { stream: true });
+          let index: number;
+          while ((index = pending.indexOf("\n")) >= 0) {
+            const item = JSON.parse(pending.slice(0, index)) as { sequence?: number };
+            pending = pending.slice(index + 1);
+            if (item.sequence !== arrivals.length + 1 || arrivals.length >= 3) throw new Error("Unexpected stream sequence");
+            arrivals.push(Math.round(performance.now() - start));
+          }
+        }
+      } finally { await reader.cancel().catch(() => {}); }
+      if (arrivals.length !== 3) throw new Error("Incomplete stream");
+      lines.push("HTTP stream: 3/3 frames received at " + arrivals.join(", ") + " ms");
+      lines.push(arrivals[2] - arrivals[0] >= 900 ? "Incremental delivery: PASS" : "Incremental delivery: possibly buffered");
+    } catch (error) {
+      lines.push(controller.signal.aborted ? "Diagnostic timed out or cancelled" : error instanceof Error ? error.message : "Diagnostic failed");
+    } finally {
+      clearTimeout(timeout);
+      if (httpAbort.current === controller) {
+        httpAbort.current = null;
+        setHttpRunning(false);
+        setHttpResult(lines.join("\n"));
+      }
+    }
+  }
   function run() {
     if (!session || socketRef.current) return;
     setRunning(true);
@@ -85,6 +145,8 @@ function CloudConnectionProbe() {
     <p className="text-xs text-muted-foreground">Tests an authenticated same-origin WebSocket and three fixed echo messages. No microphone, Google requests or AI tokens.</p>
     <button type="button" className="rounded border px-3 py-2 text-sm disabled:opacity-50" disabled={running || !session} onClick={run}>{running ? "Testing…" : "Test Cloud WebSocket"}</button>
     <p role="status" className="text-sm">{result}</p>
+    <button type="button" className="rounded border px-3 py-2 text-sm disabled:opacity-50" disabled={httpRunning || !session} onClick={() => void runHttp()}>{httpRunning ? "Checking HTTP…" : "Test Cloud HTTP & Runtime"}</button>
+    <p role="status" className="whitespace-pre-wrap text-xs">{httpResult}</p>
   </div>;
 }
 
