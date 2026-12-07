@@ -38,3 +38,14 @@ it("sanitizes Popup chunks after grammar expansion, while leaving Tutor behavior
   expect(popup).toContain("Verb Form One");
   expect(tutorSpeechChunks(scenes).map(c => c.text).join(" ")).toContain("**It was**");
 });
+
+it("converts meaningful symbols and removes formatting in Popup speech", () => {
+  expect(plainPopupSpeech("Not only + Subject 1 + but also + Subject 2")).toBe("Not only plus Subject 1 plus but also plus Subject 2");
+  expect(plainPopupSpeech("100% & **noun_phrase** # @")).toBe("100 percent and noun phrase");
+  expect(plainPopupSpeech("မြန်မာစာ။ + - _ & % # @")).not.toMatch(/[+_&%#@*\p{Pd}]/u);
+});
+it("releases two later complete sentences before a third is available", () => {
+  const input = "ဒီဝါကျကို ကြည့်ပါ။ အဓိပ္ပာယ်ကို နားလည်ပါ။ ";
+  const result = takePopupVoiceChunks(input, 0, false, 1);
+  expect(result.chunks).toEqual([input.trim()]);
+});
