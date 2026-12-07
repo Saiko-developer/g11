@@ -105,7 +105,13 @@ export type TutorVoiceData = {
  * Preserve the words inside delimiters. Replace separators with spaces, not joins.
  */
 export function plainPopupSpeech(text: string) {
-  return text.replace(/[()[\]{}/*\p{Pd}−]/gu, " ").replace(/\s+/gu, " ").trim();
+  return text
+    .replace(/\+/gu, " plus ")
+    .replace(/&/gu, " and ")
+    .replace(/([\p{Nd}])\s*%/gu, "$1 percent")
+    .replace(/[()[\]{}/*_#@%\p{Pd}−]/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
 }
 
 export function tutorSpeechChunks(scenes: TeachingScene[], popup = false): TutorSpeechChunk[] {
