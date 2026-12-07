@@ -206,6 +206,7 @@ export const Route = createFileRoute("/api/chat")({
                     const identity = { id: randomUUID(), exp: Date.now() + 24 * 60 * 60 * 1000 };
                     const userPromise = requireUser(request, { reportServiceErrors: true });
                     let warming: Promise<void> | undefined;
+                    let preview: Promise<Awaited<ReturnType<typeof issueTutorVoiceTicket>> | undefined> | undefined;
                     let prefix = "";
                     // Consume a separate SDK text-stream branch while the UI stream is sent.
                     // Only complete, explicitly tagged spoken blocks may be sent to TTS.
@@ -214,17 +215,21 @@ export const Route = createFileRoute("/api/chat")({
                       if (!warming) {
                         const first = /^\s*<voice_only>[\s\S]*?<\/voice_only>/i.exec(prefix)?.[0];
                         if (first && /<voice_only>/i.test(prefix.slice(first.length))) {
+                          preview = (async () => {
+                            const user = await userPromise;
+                            if (user instanceof Response || request.signal.aborted) return undefined;
+                            return issueTutorVoiceTicket(user.userId, first, undefined, identity);
+                          })().catch(() => undefined);
                           warming = (async () => {
                             const user = await userPromise;
-                            if (user instanceof Response || request.signal.aborted) return;
-                            const partial = await issueTutorVoiceTicket(user.userId, first, undefined, identity);
-                            if (!("ticket" in partial)) return;
-                            // Bound speculative work to the first clip. The final ticket uses the
-                            // same reply ID, index, profile and cache key; the browser joins it.
-                            const token = partial.ticket.chunks[0]?.token;
-                            if (token && !request.signal.aborted) {
+                            const partial = await preview;
+                            if (user instanceof Response || !partial || !("ticket" in partial)) return;
+                            // Prewarm at most two clips, serially to preserve the voice anchor and queue fairness.
+                            for (const { token } of partial.ticket.chunks.slice(0, 2)) {
+                              if (request.signal.aborted) break;
                               const response = await tutorVoiceRequest(user.userId, token);
                               await response.body?.cancel().catch(() => {});
+                              if (!response.ok || response.status === 202) break;
                             }
                           })().catch(() => {});
                         }
@@ -235,7 +240,16 @@ export const Route = createFileRoute("/api/chat")({
                     if (user instanceof Response) {
                       if (user.status === 401) reason = "signIn";
                     } else {
+                      const early = await preview;
                       let voice = await issueTutorVoiceTicket(user.userId, raw, undefined, identity);
+                      // A malformed final answer or changed voice profile must never reuse a job
+                      // index with a different signed script. Use a fresh identity if necessary.
+                      if (early && "ticket" in early && "ticket" in voice) {
+                        const finalChunks = voice.ticket.chunks;
+                        if (early.ticket.chunks.slice(0, 2).some((chunk, index) => chunk.token !== finalChunks[index]?.token)) {
+                          voice = await issueTutorVoiceTicket(user.userId, raw);
+                        }
+                      }
                       if ("reason" in voice && voice.reason === "textOnly" && raw.trim()) {
                         const parsed = parseTutorReply(raw);
                         const sections = parsed.scenes.length || 1;
