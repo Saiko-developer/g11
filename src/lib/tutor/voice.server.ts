@@ -345,10 +345,12 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     if (!(await finish(true))) throw Error("VoxCPM2 lease expired.");
     return audio(mp3);
   } catch (error) {
-    await finish(false, completed === 0 && error instanceof VoxCloudError && error.retryable).catch(
-      () => {},
+    const safeRetry = completed === 0 && error instanceof VoxCloudError && error.retryable;
+    const finalized = await finish(false, safeRetry).catch(() => false);
+    return Response.json(
+      { state: safeRetry && finalized ? "retryable" : "unavailable" },
+      { status: 503, ...(safeRetry && finalized ? { headers: { "Retry-After": String(Math.max(2, cooldown)) } } : {}) },
     );
-    return Response.json({ state: "unavailable" }, { status: 503 });
   }
 }
 
