@@ -4,7 +4,7 @@ import { z } from "zod";
 
 export const createLivePilotToken = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ voice: z.enum(["Sadaltager", "Varo", "Bodi"]) }).parse)
+  .inputValidator(z.object({ voice: z.enum(["Sadaltager", "Varo", "Bodi"]), popup: z.object({ grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) }).optional() }).parse)
   .handler(async ({ context, data }) => {
     const { assertActiveAdmin } = await import("./admin-account-service.server");
     await assertActiveAdmin(context.supabase);
@@ -12,13 +12,14 @@ export const createLivePilotToken = createServerFn({ method: "POST" })
     if (!key) throw new Error("GEMINI_API_KEY is not configured.");
     const model = "models/gemini-4-live";
     const now = Date.now();
+    const popupPrompt = data.popup ? (await import("./popup-live-prompt.server")).popupLivePrompt(data.popup.grade, data.popup.lesson, data.popup.section) : null;
     const setup = {
       model,
       generationConfig: {
         responseModalities: ["AUDIO"],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: data.voice } } },
       },
-      systemInstruction: { parts: [{ text: "You are Saya Owl, a friendly Burmese male English teacher. Explain in Burmese and English naturally, at normal speed. Answer the question directly and allow interruptions. Do not request personal information. This is an admin voice quality test, not a textbook-grounded lesson." }] },
+      systemInstruction: { parts: [{ text: popupPrompt ?? "You are Saya Owl, a friendly Burmese male English teacher. Explain in Burmese and English naturally, at normal speed. Answer the question directly and allow interruptions. Do not request personal information. This is an admin voice quality test, not a textbook-grounded lesson." }] },
     };
     const res = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
       method: "POST",
