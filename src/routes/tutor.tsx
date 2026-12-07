@@ -347,7 +347,7 @@ function Index({
       recognition.stop();
       setTimeout(() => { manualStopRef.current = false; }, 8000);
     } else {
-      stopSpeaking();
+      if (speaking || status === "submitted" || status === "streaming" || recognition.isCapturing()) return;
       // Force voice mode on so the reply plays back automatically.
       setVoiceMode(true);
       finalBufferRef.current = textareaRef.current?.value.trim() ?? "";
@@ -442,6 +442,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
   };
 
   const handleSubmit = (message: PromptInputMessage) => {
+    if (recognition.listening || recognition.isCapturing()) return;
     let text = message.text?.trim() ?? "";
     if ((!text && !photo) || status === "submitted" || status === "streaming") return;
     if (!text) text = "ဒီပုံထဲက မေးခွန်းကို ရှင်းပြပေးပါဆရာ";
@@ -457,6 +458,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
   };
 
   const handleStarter = (prompt: string) => {
+    if (recognition.listening || recognition.isCapturing()) return;
     if (status === "submitted" || status === "streaming") return;
     clearError();
     micUsedRef.current = false;
@@ -744,6 +746,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                       variant={recognition.listening ? "default" : "outline"}
                       size="icon-sm"
                       onClick={toggleMic}
+                      disabled={!recognition.listening && (isLoading || !!speaking)}
                       aria-pressed={recognition.listening}
                       title={recognition.listening ? "Stop listening" : "Speak your question"}
                       className={recognition.listening ? "animate-pulse" : ""}
