@@ -10,7 +10,7 @@ type LiveMessage = {
     generationComplete?: boolean;
     modelTurn?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] };
   };
-  usageMetadata?: { totalTokenCount?: number };
+  usageMetadata?: { totalTokenCount?: number; promptTokenCount?: number; responseTokenCount?: number; promptTokensDetails?: { modality?: string; tokenCount?: number }[] };
   goAway?: object;
 };
 
@@ -33,6 +33,9 @@ export function usePopupLiveVoice() {
   const [state, setState] = useState<"idle" | "connecting" | "live">("idle");
   const [error, setError] = useState("");
   const [tokens, setTokens] = useState<number | null>(null);
+  const [usage, setUsage] = useState<{ input?: number; output?: number; audio?: number; setupChars?: number; sentAudioMs?: number; firstAudioMs?: number }>({});
+  const resumeTurn = useRef<(() => Promise<void>) | null>(null);
+  const contextKey = useRef("");
   const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [awaitingReply, setAwaitingReply] = useState(false);
@@ -43,6 +46,8 @@ export function usePopupLiveVoice() {
     generation.current++;
     cleanup.current?.();
     cleanup.current = null;
+    resumeTurn.current = null;
+    contextKey.current = "";
     setState("idle");
     setSpeaking(false);
     setAwaitingReply(false);
@@ -52,12 +57,19 @@ export function usePopupLiveVoice() {
     cleanup.current?.();
   }, []);
   async function start(popup: { grade: 10 | 11 | 12; lesson: string; section: string }) {
-    if (cleanup.current) return;
+    const key = JSON.stringify(popup);
+    if (cleanup.current) {
+      if (!resumeTurn.current) return;
+      if (contextKey.current === key) { await resumeTurn.current(); return; }
+      stop();
+    }
+    contextKey.current = key;
     const id = ++generation.current;
     const current = () => generation.current === id;
     setState("connecting");
     setError("");
     setTokens(null);
+    setUsage({});
     setSpeaking(false);
     setAwaitingReply(false);
     setMuted(false);
@@ -78,10 +90,16 @@ export function usePopupLiveVoice() {
     let quietMs = 0;
     let capturedMs = 0;
     let noise = 0.01;
+    let sentAudioMs = 0;
+    let questionEnd = 0;
+    let firstAudio = false;
+    let restarting = false;
     const playing = new Set<AudioBufferSourceNode>();
     function finishInput(signalEnd: boolean) {
       if (inputEnded) return;
       inputEnded = true;
+      questionEnd = performance.now();
+      if (current()) setUsage(old => ({ ...old, sentAudioMs: Math.round(sentAudioMs) }));
       if (processor) processor.onaudioprocess = null;
       processor?.disconnect();
       input?.disconnect();
@@ -93,7 +111,12 @@ export function usePopupLiveVoice() {
       }
     }
     function finishIfDrained() {
-      if (current() && turnComplete && !playing.size) stop();
+      if (current() && turnComplete && !playing.size && ready) {
+        setAwaitingReply(false);
+        setSpeaking(false);
+        setState("idle");
+        resumeTurn.current = nextQuestion;
+      }
     }
     function clearAudio() {
       for (const source of playing) {
@@ -121,6 +144,53 @@ export function usePopupLiveVoice() {
       setError(message);
       stop();
     }
+    async function nextQuestion() {
+      if (!current() || !ready || restarting || !ctx || socket?.readyState !== WebSocket.OPEN) return;
+      restarting = true;
+      resumeTurn.current = null;
+      setState("connecting");
+      setError("");
+      try {
+        await ctx.resume();
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+        if (!current()) { stream.getTracks().forEach(t => t.stop()); return; }
+        mic = stream;
+        inputEnded = false; turnComplete = false; voiced = false; voicedMs = 0; quietMs = 0; capturedMs = 0; noise = 0.01; sentAudioMs = 0; questionEnd = 0; firstAudio = false;
+        setMuted(false); muteRef.current = false;
+        setUsage(old => ({ setupChars: old.setupChars }));
+        beginCapture();
+      } catch { fail("Unable to restart microphone."); }
+      finally { restarting = false; }
+    }
+    function beginCapture() {
+      if (!ctx || !mic) return;
+      input = ctx.createMediaStreamSource(mic);
+      processor = ctx.createScriptProcessor(4096, 1, 1);
+      silent = ctx.createGain();
+      silent.gain.value = 0;
+      processor.onaudioprocess = e => {
+        if (!current() || !ready || inputEnded || muteRef.current || socket?.readyState !== WebSocket.OPEN) return;
+        if (socket.bufferedAmount > 256000) { fail("Network too slow for live audio."); return; }
+        const samples = e.inputBuffer.getChannelData(0);
+        const ms = samples.length / e.inputBuffer.sampleRate * 1000;
+        let energy = 0;
+        for (const value of samples) energy += value * value;
+        const rms = Math.sqrt(energy / samples.length);
+        capturedMs += ms;
+        if (capturedMs <= 400) noise = Math.max(noise, rms);
+        else if (rms > Math.max(0.015, noise * 2.2)) { voicedMs += ms; quietMs = 0; if (voicedMs >= 200) voiced = true; }
+        else if (voiced) quietMs += ms;
+        else noise = noise * 0.95 + rms * 0.05;
+        socket.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encodePcm(samples, e.inputBuffer.sampleRate) } } }));
+        sentAudioMs += ms;
+        if (voiced && (quietMs >= 1800 || capturedMs >= 45000)) finishInput(true);
+        else if (!voiced && capturedMs >= 20000) stop();
+      };
+      input.connect(processor);
+      processor.connect(silent);
+      silent.connect(ctx.destination);
+      setState("live");
+    }
     try {
       ctx = new AudioContext();
       await ctx.resume();
@@ -130,6 +200,7 @@ export function usePopupLiveVoice() {
       mic = stream;
       const { token, setup } = await mint({ data: { voice: "Sadaltager", popup } });
       if (!current()) return;
+      setUsage({ setupChars: setup.systemInstruction.parts[0].text.length });
       socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(token));
       socket.binaryType = "arraybuffer";
       timeout = setTimeout(() => fail("Live connection timed out."), 20000);
@@ -149,37 +220,14 @@ export function usePopupLiveVoice() {
             ready = true;
             clearTimeout(timeout);
             timeout = setTimeout(() => { if (current()) stop(); }, 4 * 60000);
-            input = ctx.createMediaStreamSource(mic);
-            processor = ctx.createScriptProcessor(4096, 1, 1);
-            silent = ctx.createGain();
-            silent.gain.value = 0;
-            processor.onaudioprocess = e => {
-              if (!current() || !ready || inputEnded || muteRef.current || socket?.readyState !== WebSocket.OPEN) return;
-              if (socket.bufferedAmount > 256000) { fail("Network too slow for live audio."); return; }
-              const samples = e.inputBuffer.getChannelData(0);
-              const ms = samples.length / e.inputBuffer.sampleRate * 1000;
-              let energy = 0;
-              for (const value of samples) energy += value * value;
-              const rms = Math.sqrt(energy / samples.length);
-              capturedMs += ms;
-              if (capturedMs <= 400) noise = Math.max(noise, rms);
-              else if (rms > Math.max(0.015, noise * 2.2)) { voicedMs += ms; quietMs = 0; if (voicedMs >= 200) voiced = true; }
-              else if (voiced) quietMs += ms;
-              else noise = noise * 0.95 + rms * 0.05;
-              socket.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encodePcm(samples, e.inputBuffer.sampleRate) } } }));
-              if (voiced && (quietMs >= 1800 || capturedMs >= 45000)) finishInput(true);
-              else if (!voiced && capturedMs >= 20000) stop();
-            };
-            input.connect(processor);
-            processor.connect(silent);
-            silent.connect(ctx.destination);
-            setState("live");
+            beginCapture();
           }
           if (message.serverContent?.interrupted) clearAudio();
           for (const part of message.serverContent?.modelTurn?.parts ?? []) {
             const audio = part.inlineData;
             if (!audio?.data || !audio.mimeType?.startsWith("audio/pcm")) continue;
             finishInput(false); // Never capture or upload the teacher’s own spoken reply.
+            if (!firstAudio) { firstAudio = true; setUsage(old => ({ ...old, firstAudioMs: Math.round(performance.now() - questionEnd) })); }
             const raw = atob(audio.data);
             if (raw.length % 2) continue;
             const rate = Number(/rate=(\d+)/.exec(audio.mimeType)?.[1] ?? 24000);
@@ -201,7 +249,9 @@ export function usePopupLiveVoice() {
             source.start(next);
             next += buffer.duration;
           }
-          if (typeof message.usageMetadata?.totalTokenCount === "number") setTokens(message.usageMetadata.totalTokenCount);
+          const meta = message.usageMetadata;
+          if (typeof meta?.totalTokenCount === "number") setTokens(meta.totalTokenCount);
+          if (meta) setUsage(old => ({ ...old, input: meta.promptTokenCount ?? old.input, output: meta.responseTokenCount ?? old.output, audio: meta.promptTokensDetails?.find(x => x.modality === "AUDIO")?.tokenCount ?? old.audio }));
           if (message.serverContent?.turnComplete) { finishInput(false); turnComplete = true; finishIfDrained(); }
           if (message.goAway && current()) fail("Google requested the session to end. Start again to continue.");
         } catch { fail("Unable to process Live audio response."); }
@@ -211,5 +261,5 @@ export function usePopupLiveVoice() {
     }
   }
 
-  return { state, speaking, awaitingReply, muted, error, tokens, start, stop, toggleMute: () => { muteRef.current = !muteRef.current; setMuted(muteRef.current); } };
+  return { state, speaking, awaitingReply, muted, error, tokens, usage, start, stop, toggleMute: () => { muteRef.current = !muteRef.current; setMuted(muteRef.current); } };
 }
