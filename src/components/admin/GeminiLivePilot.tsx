@@ -100,14 +100,17 @@ export function GeminiLivePilot() {
       mic = stream;
       const { token, setup } = await mint({ data: { voice } });
       if (!current()) return;
-      socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(token));
+      socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(token));
       socket.binaryType = "arraybuffer";
       timeout = setTimeout(() => fail("Live connection timed out."), 20000);
       socket.onopen = () => {
         if (current()) socket?.send(JSON.stringify({ setup }));
       };
-      socket.onerror = () => fail("Google Live connection failed. Check region, API access and quota.");
-      socket.onclose = e => fail("Live session closed (code " + e.code + "). Start a new session to retry.");
+      socket.onerror = () => { /* close event supplies provider code and reason */ };
+      socket.onclose = e => {
+        const reason = e.reason.replace(/auth_tokens\/[\w-]+|AIza[\w-]+/g, "[redacted]").slice(0, 240);
+        fail("Live session closed during " + (ready ? "audio streaming" : "setup") + " (code " + e.code + ")" + (reason ? ": " + reason : ". No provider reason supplied.") + " Start a new session to retry.");
+      };
       socket.onmessage = event => {
         if (!current() || !ctx || !mic || !socket) return;
         try {

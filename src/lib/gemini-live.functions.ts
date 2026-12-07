@@ -20,7 +20,7 @@ export const createLivePilotToken = createServerFn({ method: "POST" })
       },
       systemInstruction: { parts: [{ text: "You are Saya Owl, a friendly Burmese male English teacher. Explain in Burmese and English naturally, at normal speed. Answer the question directly and allow interruptions. Do not request personal information. This is an admin voice quality test, not a textbook-grounded lesson." }] },
     };
-    const res = await fetch("https://generativelanguage.googleapis.com/v1alpha/auth_tokens", {
+    const res = await fetch("https://generativelanguage.googleapis.com/v1beta/auth_tokens", {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       signal: AbortSignal.timeout(15000),
@@ -28,7 +28,14 @@ export const createLivePilotToken = createServerFn({ method: "POST" })
         uses: 1,
         expireTime: new Date(now + 5 * 60000).toISOString(),
         newSessionExpireTime: new Date(now + 60000).toISOString(),
-        bidiGenerateContentSetup: setup,
+        liveConnectConstraints: {
+          model,
+          config: {
+            responseModalities: setup.generationConfig.responseModalities,
+            speechConfig: setup.generationConfig.speechConfig,
+            systemInstruction: setup.systemInstruction,
+          },
+        },
       }),
     }).catch(() => null);
     if (!res?.ok) throw new Error("Google Live token request failed (HTTP " + (res?.status ?? "network") + "). Check model access, region and quota.");
