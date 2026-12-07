@@ -173,6 +173,26 @@ it("polls the same clip after a preview bridge refusal instead of failing", asyn
 }, 10000);
 
 
+it("waits out a busy-voice cooldown (429) and plays the same clip", async () => {
+  let busy = true;
+  fetchVoice.mockImplementation(async (_url, request) => {
+    const { action } = JSON.parse(request.body);
+    if (action !== "audio") return new Response(null, { status: 204 });
+    if (busy) {
+      busy = false;
+      return Response.json({ state: "retryable" }, { status: 429, headers: { "Retry-After": "2" } });
+    }
+    return audio();
+  });
+  const { result } = renderHook(useTutorVoice);
+  act(() => {
+    void result.current.start("message", ticket);
+  });
+  await waitFor(() => expect(Player.latest.play).toHaveBeenCalled(), { timeout: 6000 });
+  expect(result.current.state?.phase).not.toBe("unavailable");
+  expect(audioRequests().slice(0, 2)).toEqual(["first", "first"]);
+}, 10000);
+
 it("resumes at the failed clip without requesting the already played prefix", async () => {
   let fail = true;
   const longTicket = { ...ticket, chunks: [...ticket.chunks, { token: "third", scene: 2 }] };

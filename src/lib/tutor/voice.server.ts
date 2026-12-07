@@ -254,7 +254,8 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
       .eq("id", id).eq("owner_id", owner).maybeSingle();
     if (job?.retry_after) {
       const seconds = Math.max(2, Math.ceil((Date.parse(job.retry_after) - Date.now()) / 1000) + 1);
-      return Response.json({ state: "retryable" }, { status: 503, headers: { "Retry-After": String(seconds) } });
+      // 429, not 503: a busy provider cooldown is expected, not a server failure.
+      return Response.json({ state: "retryable" }, { status: 429, headers: { "Retry-After": String(seconds) } });
     }
   }
   if (state !== "claimed") return Response.json({ state }, { status: 409 });
@@ -405,7 +406,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     const finalized = await finish(false, safeRetry).catch(() => false);
     return Response.json(
       { state: safeRetry && finalized ? "retryable" : "unavailable" },
-      { status: 503, ...(safeRetry && finalized ? { headers: { "Retry-After": String(Math.max(2, cooldown)) } } : {}) },
+      { status: safeRetry && finalized ? 429 : 503, ...(safeRetry && finalized ? { headers: { "Retry-After": String(Math.max(2, cooldown)) } } : {}) },
     );
   }
 }

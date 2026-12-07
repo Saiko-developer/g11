@@ -25,4 +25,5 @@
 
 - Shared classroom narration has no daily clip-count quota (migration 0008). Keep approved canonical scripts, private cache reuse and unique per-hash generation claims; do not reintroduce 20-clip limits or next-day quota messages. Other account credit and daily study-plan rules are separate.
 - Approved MP3 lesson audio is served by default; set AUDIO_MP3_PILOT_PLAYBACK="false" to fall back to the WAV cache — makes permanent MP3s the primary source without losing the kill switch.
+- `/api/tutor-voice` answers a safe provider cooldown with 429 + Retry-After (`{state:"retryable"}`), keeping 503 for real failures — the preview reports any 503 as a crash, and the client polls the same signed job on 429.
 - Classroom, tutor-voice, /api/tts and /api/transcribe requests (the last two via `withPreviewRetry` in src/lib/api-auth-fetch.ts) retry explicit pre-handler preview bridge failures a few times (tutor voice polls the same signed job); never replay writes or provider failures — recovers temporary preview interruptions without duplicating paid work.

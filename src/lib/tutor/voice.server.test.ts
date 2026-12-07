@@ -30,6 +30,11 @@ vi.mock("@/lib/permanent-audio/vox-cloud-api.server", async (importOriginal) => 
   generateVoxCloudAudio: mocks.generate,
   uploadVoxReference: mocks.reference,
 }));
+// The pinned master-voice reference lives in storage; tests exercise the no-reference path.
+vi.mock("@/lib/permanent-audio/vox-cloud-profile.server", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readVoxReference: async () => null,
+}));
 vi.mock("@/lib/permanent-audio/vox-cloud-audio.server", () => ({
   decodeVoxAudio: () => ({ rate: 24000, pcm: new Int16Array([1, 2, 3]) }),
   pitchPreservingSpeed: mocks.speed,
@@ -120,7 +125,7 @@ it.each([
   );
   mocks.generate.mockRejectedValue(new VoxCloudError(message, true, 45));
   const response = await tutorVoiceRequest(owner, ticket!.chunks[0].token);
-  expect(response.status).toBe(503);
+  expect(response.status).toBe(429);
   expect(response.headers.get("Retry-After")).toBe("45");
   expect(await response.json()).toEqual({ state: "retryable" });
   expect(mocks.generate).toHaveBeenCalledOnce();

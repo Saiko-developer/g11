@@ -175,7 +175,8 @@ export function useTutorVoice() {
             }
           }
           networkFailures = 0;
-          if (response.status === 503) {
+          // 429 = provider cooldown (retryable); 503 kept for older servers.
+          if (response.status === 429 || response.status === 503) {
             const info = await response.json().catch(() => null);
             // Only the server can authorize another provider submission. A lost
             // response is ambiguous: poll the same signed job, never invent a new one.
