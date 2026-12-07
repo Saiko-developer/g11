@@ -11,13 +11,13 @@ it("retains the decimal and final short remainder", () => {
   expect(takePopupVoiceChunks(input, 0, true).chunks.join(" ")).toBe(input);
 });
 
-it("emits the first two complete sentences and groups later short sentences", () => {
+it("emits the first complete sentence and groups later complete sentences", () => {
   const sentences = ["ကိုယ့်အတွေးကို တခြားသူနားလည်အောင် ပြောဖို့လည်း သုံးတယ်။", "ဒီဖတ်စာမှာ ဘာသာစကားကို ရှုထောင့်အမျိုးမျိုးကနေ ကြည့်ကြမယ်။", "နားမလည်တဲ့နေရာမှာ ကြားဖြတ်မေးနိုင်တယ်နော်။", "ကဲ၊ ပထမဝါကျကို ကြည့်ကြရအောင်။"];
   const input = sentences.join(" ");
   const first = takePopupVoiceChunks(sentences[0] + " " + sentences[1].slice(0, 10), 0, false);
   expect(first.chunks).toEqual([sentences[0]]);
   const second = takePopupVoiceChunks(input, first.next, true, 1);
-  expect(second.chunks).toEqual([sentences[1], sentences[2] + " " + sentences[3]]);
+  expect(second.chunks).toEqual([sentences.slice(1).join(" ")]);
 });
 it("does not emit an unfinished sentence", () => {
   expect(takePopupVoiceChunks("ဒီအဆင့်တွေမှာ မလိုအပ်တဲ့ Processing Time", 0, false).chunks).toEqual([]);
