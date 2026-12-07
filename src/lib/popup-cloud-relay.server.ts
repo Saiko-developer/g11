@@ -93,11 +93,11 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   // Emergency opt-out retains the previous full-context path without a client change.
   const retrievalEnabled = process.env.POPUP_LIVE_DYNAMIC_CONTEXT !== "false";
   const lookup = createTextbookLookup(popup.grade, popup.lesson, popup.section);
-  const prompt = retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
+  const prompt = retrievalEnabled && (!popup.tutor || popup.lesson.trim() || popup.section.trim()) ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
   const compressionEnabled = process.env.POPUP_LIVE_COMPRESSION !== "false";
   const tutorPrompt = popup.tutor ? "\nYou are in the full Tutor classroom. The no-screen-notes rule does not apply here. Answer the actual question in natural spoken Burmese with English examples. Use show_teaching_board before explaining each concept that benefits from written examples, corrections, formulas or writing structure. Keep boards concise, use exact examples from the oral teaching, and never read Markdown formatting aloud. Simple greetings need no board. No XML tags. Do not invent textbook content.\n" + untrusted("prior_conversation", popup.tutor.history, 12000) : "";
-  const declarations = [...(retrievalEnabled ? [textbookDeclaration] : []), ...(popup.tutor ? [boardDeclaration] : [])];
-  const setup = { model: "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt + tutorPrompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks." }] } };
+  const declarations = [...(retrievalEnabled && (!popup.tutor || popup.lesson.trim() || popup.section.trim()) ? [textbookDeclaration] : []), ...(popup.tutor ? [boardDeclaration] : [])];
+  const setup = { model: "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: !popup.tutor } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt + tutorPrompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks." }] } };
   let socket: WebSocket;
   try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch { return reply(502); }
   socket.binaryType = "arraybuffer";
@@ -108,10 +108,11 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
     start(controller) {
       let closed = false;
       let timer: ReturnType<typeof setTimeout>;
+      let tutorRetryTimer: ReturnType<typeof setTimeout> | undefined;
       const emit = (value: unknown) => { if (!closed) controller.enqueue(encoder.encode(JSON.stringify(value) + "\n")); };
       const close = () => {
         if (closed) return;
-        closed = true; clearTimeout(timer); sessions.delete(id); owners.delete(owner);
+        closed = true; clearTimeout(timer); clearTimeout(tutorRetryTimer); sessions.delete(id); owners.delete(owner);
         request.signal.removeEventListener("abort", close);
         try { socket.close(); } catch {}
         try { controller.close(); } catch {}
@@ -125,12 +126,14 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       emit({ relaySession: id, setupChars: setup.systemInstruction.parts[0].text.length });
       socket.addEventListener("open", () => { try { socket.send(JSON.stringify({ setup })); } catch { fail("Gemini setup send failed."); } });
       let toolCalls = 0;
+      let tutorAudioFrames = 0, tutorEmptyRetries = 0;
+
       socket.addEventListener("message", event => {
         if (closed) return;
         try {
           const raw = typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data);
           const message = JSON.parse(raw);
-          if (message.setupComplete && !session.ready) { session.ready = true; clearTimeout(timer); timer = setTimeout(close, 4 * 60000); if (popup.tutor) { session.transcript = popup.tutor.question; socket.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: popup.tutor.question }] }], turnComplete: true } })); } }
+          if (message.setupComplete && !session.ready) { session.ready = true; clearTimeout(timer); timer = setTimeout(close, 4 * 60000); if (popup.tutor) { session.transcript = popup.tutor.question; socket.send(JSON.stringify({ realtimeInput: { text: popup.tutor.question } })); } }
           const heard = message.serverContent?.inputTranscription?.text;
           if (typeof heard === "string") session.transcript = (session.transcript + heard).slice(-8000);
           const calls = message.toolCall?.functionCalls;
@@ -141,7 +144,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
                 const board = boardSchema.safeParse(call.args);
                 if (board.success) {
                   emit({ tutorBoard: board.data.markdown });
-                  return { id: call.id, name: call.name, response: { displayed: true } };
+                  return { id: call.id, name: call.name, response: { displayed: true, instruction: "Continue the spoken teaching explanation now." } };
                 }
                 return { id: call.id, name: call.name, response: { error: "Invalid teaching board" } };
               }
@@ -153,6 +156,22 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
               return { id: call.id, name: call.name, response };
             });
             socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
+          }
+          if (popup.tutor) {
+            const content = message.serverContent;
+            const parts = content?.modelTurn?.parts;
+            if (Array.isArray(parts)) tutorAudioFrames += parts.filter((p: { inlineData?: { mimeType?: string; data?: string }; thought?: boolean }) => !p.thought && p.inlineData?.mimeType?.startsWith("audio/pcm") && p.inlineData.data).length;
+            if (tutorAudioFrames > 0) clearTimeout(tutorRetryTimer);
+            if (content?.turnComplete && tutorAudioFrames === 0 && tutorEmptyRetries === 0) {
+              tutorEmptyRetries++;
+              emit({ tutorRetry: "Empty provider turn; requesting spoken answer once" });
+              tutorRetryTimer = setTimeout(() => {
+                if (closed || tutorAudioFrames > 0) return;
+                try { socket.send(JSON.stringify({ realtimeInput: { text: "Please answer the learner's last question aloud now in natural Burmese. Continue any teaching board already displayed; do not repeat tool calls unnecessarily." } })); } catch { fail("Tutor retry send failed."); }
+              }, 300);
+              // Suppress only the first empty completion so the client does not fall back prematurely.
+              return;
+            }
           }
           if ((controller.desiredSize ?? 0) < -128) { fail("Audio consumer too slow."); return; }
           emit(message);

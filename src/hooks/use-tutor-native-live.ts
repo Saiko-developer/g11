@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PopupCloudTransport } from "@/lib/popup-cloud-transport";
 export type TutorLiveResult = { transcript: string; boards: string[]; partial: boolean };
-type LiveState = { phase: "idle" | "connecting" | "waiting" | "playing" | "complete" | "failed"; boards: string[]; transcript: string; firstAudioMs?: number; error?: string; model?: string };
+type LiveState = { phase: "idle" | "connecting" | "waiting" | "playing" | "complete" | "failed"; boards: string[]; transcript: string; firstAudioMs?: number; error?: string; model?: string; frames?: number; tools?: number; turnEnds?: number; setupMs?: number; retry?: string };
 const initial: LiveState = { phase: "idle", boards: [], transcript: "" };
 export function useTutorNativeLive() {
   const [state, setState] = useState<LiveState>(initial);
@@ -15,6 +15,7 @@ export function useTutorNativeLive() {
     let ctx: AudioContext | undefined, socket: PopupCloudTransport | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let next = 0, transcript = "";
+    let frames = 0, tools = 0, turnEnds = 0;
     const boards: string[] = [];
     const sources = new Set<AudioBufferSourceNode>();
     const update = (patch: Partial<LiveState>) => { if (!closed) setState(old => ({ ...old, ...patch })); };
@@ -31,7 +32,7 @@ export function useTutorNativeLive() {
     setState({ ...initial, phase: "connecting" });
     const finish = () => {
       if (closed || !turnComplete || sources.size) return;
-      if (!delivered) { fail("No playable Live audio received"); return; }
+      if (!delivered) { fail("No playable Live audio received (PCM frames: " + frames + ", tools: " + tools + ", turn ends: " + turnEnds + ")"); return; }
       update({ phase: "complete", transcript, boards: [...boards] });
       cleanup();
       onComplete({ transcript, boards: [...boards], partial: false });
@@ -49,13 +50,15 @@ export function useTutorNativeLive() {
       await ctx.resume();
       if (closed) return;
       socket = new PopupCloudTransport({ grade: 10, lesson: "", section: "", tutor: { question, history } });
-      timer = setTimeout(() => fail("Live setup / first audio timeout"), 12000);
+      timer = setTimeout(() => fail("Live setup / first audio timeout"), 20000);
       socket.onclose = e => fail(e.reason.slice(0, 240));
       socket.onmessage = event => {
         if (closed || !ctx) return;
         try {
           const message = JSON.parse(event.data);
-          if (message.setupComplete) update({ phase: "waiting" });
+          if (message.setupComplete) update({ phase: "waiting", setupMs: Math.round(performance.now() - began) });
+          if (typeof message.tutorRetry === "string") update({ retry: message.tutorRetry });
+          if (Array.isArray(message.toolCall?.functionCalls)) { tools += message.toolCall.functionCalls.length; update({ tools }); }
           if (typeof message.tutorBoard === "string" && boards.length < 20) {
             boards.push(message.tutorBoard.slice(0, 4000));
             update({ boards: [...boards] });
@@ -70,6 +73,7 @@ export function useTutorNativeLive() {
           for (const part of content.modelTurn?.parts ?? []) {
             const audio = part.inlineData;
             if (part.thought || !audio?.data || !audio.mimeType?.startsWith("audio/pcm")) continue;
+            frames++; update({ frames });
             const raw = atob(audio.data);
             if (raw.length < 4 || raw.length % 2) continue;
             const rate = Number(/rate=(\d+)/.exec(audio.mimeType)?.[1] ?? 24000);
@@ -93,7 +97,7 @@ export function useTutorNativeLive() {
               update({ phase: "playing", model: "gemini-4-live", firstAudioMs: Math.round(performance.now() - began) });
             }
           }
-          if (content.turnComplete) { turnComplete = true; finish(); }
+          if (content.turnComplete) { turnEnds++; update({ turnEnds }); turnComplete = true; finish(); }
           if (message.goAway && !turnComplete) fail("Live session ended");
         } catch { fail("Unable to process Live response"); }
       };
