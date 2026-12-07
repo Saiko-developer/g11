@@ -141,7 +141,7 @@ export async function issueTutorVoiceTicket(
   const reply = parseTutorReply(raw);
   const scenes = popupScenes ?? tutorSpokenScenes(reply, recovered);
   const legacyNote = /<ui_display\s*>/i.test(raw);
-  const chunks = tutorSpeechChunks(scenes);
+  const chunks = tutorSpeechChunks(scenes, !!popupScenes);
   if (
     scenes.some(
       (scene, index) =>
