@@ -19,7 +19,7 @@ export function createTextbookLookup(grade: 10 | 11 | 12, lesson: string, sectio
   const context = compactPopupContext(lesson.slice(0, grade === 10 ? 8000 : 40000), section.slice(0, grade === 10 ? 8000 : 16000));
   // Keep the original indexed lesson for narrow lookups even if the screen contains its text.
   const source = lesson.slice(0, grade === 10 ? 8000 : 40000).trim() || context.lesson;
-  const screen = source ? compactScreenBlocks(source, context.section) : context.section;
+  const screen = context.lesson ? compactScreenBlocks(context.lesson, context.section) : context.section;
   const full = [compactIndexedLesson(context.lesson), screen, context.activeSectionHint ? "Active section starts: " + context.activeSectionHint : ""].filter(Boolean).join("\n\n");
   // Grade 12 emits blank-line-separated indexed questions and paragraphs.
   // Grade 11 may emit adjacent markers; split those too, without consuming the next marker.
@@ -68,7 +68,7 @@ export function createTextbookLookup(grade: 10 | 11 | 12, lesson: string, sectio
     if (scope === "question") {
       const group = m[2];
       const prefix = source.slice(0, start);
-      const headingPattern = group ? new RegExp("^" + group + "\\\\.\\\\s") : null;
+      const headingPattern = group ? new RegExp("^" + group + String.raw`\.\s`) : null;
       const headings = headingPattern ? prefix.split("\n").filter(line => headingPattern.test(line.trim())) : [];
       if (headings.length !== 1) return fallback();
       const heading = headings[0];
