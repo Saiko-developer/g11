@@ -1219,7 +1219,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     );
   }
 
-  const livePhase: Phase = live.state === "idle" ? "idle" : live.speaking ? "speaking" : live.state === "connecting" || live.awaitingReply ? "thinking" : live.muted ? "muted" : "listening";
+  const livePhase: Phase = live.state === "idle" ? "idle" : live.speaking ? "speaking" : live.state === "connecting" || live.awaitingReply || !live.micTracks || !live.uploading ? "thinking" : live.muted ? "muted" : "listening";
   const fullVoiceReply = splitPopupReply(
     [...messages]
       .reverse()
@@ -1239,7 +1239,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
           <p className="mt-1 text-xs text-muted-foreground">{live.error || (live.state === "idle" ? "နောက်ထပ် မေးရန် ဆရာဇီးကွက်ကို နှိပ်ပါ။" : statusLabel[livePhase])}</p>
           {live.tokens !== null && <p className="text-xs text-muted-foreground">Reported context tokens: {live.tokens}</p>}
           <details className="mt-1 text-xs text-muted-foreground"><summary>Live usage details</summary>
-            <p>Provider input tokens: {live.usage.input ?? "—"}</p><p>Provider output tokens: {live.usage.output ?? "—"}</p><p>Provider audio input tokens: {live.usage.audio ?? "—"}</p><p>Setup characters: {live.usage.setupChars ?? "—"}</p><p>Uploaded audio ms: {live.usage.sentAudioMs ?? "—"}</p><p>First audio latency ms (from mic cutoff): {live.usage.firstAudioMs ?? "—"}</p>
+            <p>Microphone: {live.micTracks > 0 ? "ON" : "OFF"} · Active tracks: {live.micTracks}</p><p>Audio upload: {live.uploading && live.micTracks > 0 && !live.muted ? "Enabled" : "Stopped"}</p><p>Provider input tokens: {live.usage.input ?? "—"}</p><p>Provider output tokens: {live.usage.output ?? "—"}</p><p>Provider audio input tokens: {live.usage.audio ?? "—"}</p><p>Setup characters: {live.usage.setupChars ?? "—"}</p><p>Uploaded audio ms: {live.usage.sentAudioMs ?? "—"}</p><p>First audio latency ms (from mic cutoff): {live.usage.firstAudioMs ?? "—"}</p>
           </details>
           <p className="mt-1 text-xs text-muted-foreground">Use only your own non-sensitive test speech. Google receives audio and lesson context. Screen notes remain in Standard mode.</p>
           <button type="button" className="mt-2 rounded-lg border px-3 py-1.5 text-primary" onClick={() => { live.stop(); setLiveMode(false); setStandardOnly(true); if (startCall()) void listenOnce(); }}>Use standard Saya Owl</button>
