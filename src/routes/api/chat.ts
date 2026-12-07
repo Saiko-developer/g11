@@ -27,7 +27,7 @@ import {
   type TutorVoiceData,
   type TutorVoiceUnavailableReason,
 } from "@/lib/tutor/adaptive";
-import { issueTutorVoiceTicket, tutorVoiceRequest } from "@/lib/tutor/voice.server";
+import { issueTutorVoiceTicket } from "@/lib/tutor/voice.server";
 import { randomUUID } from "node:crypto";
 import { tutorPopupVoicePrompt } from "@/lib/tutor/popup-voice-prompt.server";
 
@@ -202,36 +202,26 @@ export const Route = createFileRoute("/api/chat")({
                     }),
                   );
                   let reason: TutorVoiceUnavailableReason = "temporary";
-                  let warming: Promise<void> | undefined;
+
                   try {
                     const identity = { id: randomUUID(), exp: Date.now() + 24 * 60 * 60 * 1000 };
                     const userPromise = requireUser(request, { reportServiceErrors: true, enforceAccountStatus: true });
-                    let preview: Promise<Awaited<ReturnType<typeof issueTutorVoiceTicket>> | undefined> | undefined;
+                    let preview: Awaited<ReturnType<typeof issueTutorVoiceTicket>> | undefined;
                     let prefix = "";
                     // Consume a separate SDK text-stream branch while the UI stream is sent.
                     // Only complete, explicitly tagged spoken blocks may be sent to TTS.
                     for await (const delta of result.textStream) {
                       prefix += delta;
-                      if (!warming) {
+                      if (!preview) {
                         const first = /^\s*<voice_only>[\s\S]*?<\/voice_only>/i.exec(prefix)?.[0];
                         if (first && /<voice_only>/i.test(prefix.slice(first.length))) {
-                          preview = (async () => {
-                            const user = await userPromise;
-                            if (user instanceof Response || request.signal.aborted) return undefined;
-                            return issueTutorVoiceTicket(user.userId, first, undefined, identity);
-                          })().catch(() => undefined);
-                          warming = (async () => {
-                            const user = await userPromise;
-                            const partial = await preview;
-                            if (user instanceof Response || !partial || !("ticket" in partial)) return;
-                            // Prewarm at most two clips, serially to preserve the voice anchor and queue fairness.
-                            for (const { token } of partial.ticket.chunks.slice(0, 2)) {
-                              if (request.signal.aborted) break;
-                              const response = await tutorVoiceRequest(user.userId, token);
-                              await response.body?.cancel().catch(() => {});
-                              if (!response.ok || response.status === 202) break;
+                          const user = await userPromise;
+                          if (!(user instanceof Response) && !request.signal.aborted) {
+                            preview = await issueTutorVoiceTicket(user.userId, first, undefined, identity).catch(() => undefined);
+                            if (preview && "ticket" in preview) {
+                              writer.write({ type: "data-tutor-voice-prefix", id: identity.id, data: preview.ticket, transient: true });
                             }
-                          })().catch(() => {});
+                          }
                         }
                       }
                     }
@@ -240,7 +230,7 @@ export const Route = createFileRoute("/api/chat")({
                     if (user instanceof Response) {
                       if (user.status === 401) reason = "signIn";
                     } else {
-                      const early = await preview;
+                      const early = preview;
                       let voice = await issueTutorVoiceTicket(user.userId, raw, undefined, identity);
                       // A malformed final answer or changed voice profile must never reuse a job
                       // index with a different signed script. Use a fresh identity if necessary.
@@ -281,9 +271,6 @@ export const Route = createFileRoute("/api/chat")({
                       }
                       if ("ticket" in voice) {
                         writer.write({ type: "data-tutor-voice", data: voice.ticket });
-                        // Keep the server request alive for the bounded prewarm. The browser
-                        // still buffers two clips and can recover from a failed prewarm.
-                        await warming;
                         return;
                       }
                       reason = voice.reason;
@@ -291,7 +278,6 @@ export const Route = createFileRoute("/api/chat")({
                   } catch {
                     // The written reply remains available if voice setup is temporarily unavailable.
                   }
-                  await warming;
                   writer.write({
                     type: "data-tutor-voice-status",
                     data: { state: "unavailable", reason },
