@@ -87,7 +87,17 @@ const masterVoice = (settings: unknown) => voxCloudProfile({ ...(settings as obj
   reference: "669dda5cfc48c9d59fe10e3bfa0db423bd0b9e465d3ca6e73a6858536002e819",
 });
 const profileKey = (settings: unknown, popup = false) =>
-  sign(JSON.stringify([popup ? "popup-quality-v2" : "tutor-v1", masterVoice(settings)]));
+  sign(JSON.stringify([popup ? "popup-quality-v3" : "tutor-v1", masterVoice(settings)]));
+
+// The reference is immutable (content-addressed). Reuse local bytes in a warm
+// worker, never assume a remote Gradio temporary file survives across jobs.
+let cachedPopupReference: { id: string; expires: number; sample: Awaited<ReturnType<typeof readVoxReference>> } | undefined;
+async function popupReference(id: string) {
+  if (cachedPopupReference?.id === id && cachedPopupReference.expires > Date.now()) return cachedPopupReference.sample;
+  const sample = await readVoxReference(id);
+  cachedPopupReference = { id, sample, expires: Date.now() + 5 * 60 * 1000 };
+  return sample;
+}
 
 function speechShape(text: string) {
   const myanmar = (text.match(/[က-အ]/gu) ?? []).length;
@@ -126,7 +136,7 @@ export async function issueTutorVoiceTicket(
     return { reason: "textOnly" };
   const first = chunks[0];
   const anchor =
-    first && chunks.length > 1
+    !popupScenes && first && chunks.length > 1
       ? { file: steadyFile(key, first), ...speechShape(first.text) }
       : undefined;
   return chunks.length
@@ -258,10 +268,10 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     }
     const saved =
       profile.referenceEnabled && profile.reference
-        ? await readVoxReference(profile.reference)
+        ? await (ticket.popup ? popupReference(profile.reference) : readVoxReference(profile.reference))
         : null;
     // The producer renders in order, so later chunks can share the first clip's voice and pace.
-    const anchorBytes = ticket.anchor
+    const anchorBytes = !ticket.popup && ticket.anchor
       ? await stored(`tutor/${owner}/${ticket.anchor.file}.mp3`)
       : null;
     const anchorAudio = anchorBytes ? decodeVoxAudio(anchorBytes) : null;
