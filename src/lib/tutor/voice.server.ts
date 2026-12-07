@@ -96,6 +96,7 @@ export async function issueTutorVoiceTicket(
   raw: string,
   recovered?: string,
   identity?: { id: string; exp: number },
+  popupScenes?: { oral: string; board: string }[],
 ): Promise<{ ticket: TutorVoiceTicket } | { reason: TutorVoiceUnavailableReason }> {
   if ((secret()?.length ?? 0) < 32) return { reason: "unconfigured" };
   if (!allowedForPilot(owner)) return { reason: "restricted" };
@@ -105,7 +106,7 @@ export async function issueTutorVoiceTicket(
   const exp = identity?.exp ?? Date.now() + 24 * 60 * 60 * 1000;
   const key = profileKey(settings);
   const reply = parseTutorReply(raw);
-  const scenes = tutorSpokenScenes(reply, recovered);
+  const scenes = popupScenes ?? tutorSpokenScenes(reply, recovered);
   const legacyNote = /<ui_display\s*>/i.test(raw);
   const chunks = tutorSpeechChunks(scenes);
   if (

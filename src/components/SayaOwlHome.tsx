@@ -32,6 +32,10 @@ import {
   grade11PopupVoiceRequest,
 } from "@/lib/grade11PopupVoice";
 import { cleanForSpeech, takeSpeakableChunks } from "@/lib/voice-sentences";
+import { useTutorVoice } from "@/hooks/use-tutor-voice";
+import type { TutorVoiceData, TutorVoiceTicket } from "@/lib/tutor/adaptive";
+import type { UIMessage } from "ai";
+type PopupMessage = UIMessage<unknown, TutorVoiceData>;
 
 /**
  * Voice-only Sayar Owl popup. Students talk in Burmese/English; Sayar Owl
@@ -117,6 +121,8 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
   const [voiceIssue, setVoiceIssue] = useState("");
   const failCallRef = useRef<(message: string) => void>(() => {});
 
+  const earlyVoice = useRef<(ticket: TutorVoiceTicket) => void>(() => {});
+  const [prefixTicket, setPrefixTicket] = useState<TutorVoiceTicket | null>(null);
   const [transport] = useState(
     () => new DefaultChatTransport({ api: "/api/chat-home", fetch: tutorFetch }),
   );
@@ -126,8 +132,9 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     status,
     setMessages,
     stop: stopChat,
-  } = useChat({
+  } = useChat<PopupMessage>({
     transport,
+    onData: (part) => { if (part.type === "data-popup-voice-prefix") earlyVoice.current(part.data); },
     onError: (err) => {
       failCallRef.current(err.message || "AI ချိတ်ဆက်မရပါ။ ပြန်စရန် ဆရာဇီးကွက်ကို နှိပ်ပါ။");
     },
@@ -154,6 +161,12 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const voiceFailedRef = useRef(false);
   const turnRef = useRef({ active: false, offset: 0, done: false, userCount: 0 });
+  const vox = useTutorVoice();
+  const voxTurn = useRef<{ message: string; ticket: string; generation: number; final: boolean; heard: boolean } | null>(null);
+  const providerRef = useRef<"vox" | "gemini">("vox");
+  const suppressVoice = useRef(false);
+  const questionAt = useRef<number | undefined>(undefined);
+  earlyVoice.current = (ticket) => { if (activeRef.current && turnRef.current.active && !suppressVoice.current && providerRef.current === "vox") setPrefixTicket(ticket); };
   /* ----------------------------- speaking ----------------------------- */
   const playUrl = (url: string) =>
     new Promise<void>((resolve) => {
@@ -177,7 +190,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
 
   const maybeFinishTurn = () => {
     const t = turnRef.current;
-    if (!activeRef.current || speakingRef.current) return;
+    if (!activeRef.current || speakingRef.current || voxTurn.current) return;
     if (t.active && t.done && textQueueRef.current.length === 0 && !nextFetchRef.current) {
       t.active = false;
       if (paperModeRef.current) {
@@ -306,6 +319,12 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     const file = fileArg ?? unsentPaperRef.current ?? undefined;
     unsentPaperRef.current = null;
     const mode = paperModeRef.current && !voiceOnRef.current ? "text" : "voice";
+    vox.stop(false);
+    voxTurn.current = null;
+    setPrefixTicket(null);
+    providerRef.current = "vox";
+    suppressVoice.current = false;
+    questionAt.current = performance.now();
     voiceFailedRef.current = false;
     textQueueRef.current = [];
     turnRef.current = { active: true, offset: 0, done: false, userCount: messages.length + 1 };
@@ -335,6 +354,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
             ? { grade, currentQuestion: grade11PopupQuestion(lessonContext, text) }
             : {}),
           mode,
+          popupVox: mode === "voice",
           paperVoice: paperModeRef.current && voiceOnRef.current,
           lessonContext,
           sectionContent: readActiveSectionText(),
@@ -541,6 +561,10 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
   /* ------------------------------ call ------------------------------- */
   const endCall = () => {
     activeRef.current = false;
+    vox.stop(false);
+    voxTurn.current = null;
+    setPrefixTicket(null);
+    suppressVoice.current = true;
     voiceAbortRef.current?.abort();
     generationRef.current++;
     speakingRef.current = false;
@@ -621,6 +645,10 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     void listenOnce();
   };
   const stopSpeaking = () => {
+    vox.stop();
+    voxTurn.current = null;
+    setPrefixTicket(null);
+    suppressVoice.current = true;
     textQueueRef.current = [];
     nextFetchRef.current = null;
     audioRef.current?.pause();
@@ -651,8 +679,13 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       if (startCall()) void listenOnce();
       return;
     }
+    if (vox.state?.phase === "tap" && voxTurn.current) { vox.pauseOrResume(); setVoiceIssue(""); return; }
     if (phase === "speaking") {
       // Interrupt Sayar Owl and let the student speak.
+      stopSpeaking();
+      generationRef.current++;
+      speakingRef.current = false;
+      void stopChat();
       textQueueRef.current = [];
       nextFetchRef.current = null;
       turnRef.current.active = false;
@@ -732,6 +765,44 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       failCallRef.current("AI အဖြေ မရရှိပါ။ ပြန်စရန် ဆရာဇီးကွက်ကို နှိပ်ပါ။");
       return;
     }
+    const wantsVoice = !paperModeRef.current || voiceOnRef.current;
+    const finalTicket = last.parts.find((part) => part.type === "data-popup-voice")?.data;
+    const backup = last.parts.some((part) => part.type === "data-popup-voice-provider" && part.data.provider === "gemini");
+    if (suppressVoice.current || !wantsVoice) {
+      if (final) { t.done = true; maybeFinishTurn(); }
+      return;
+    }
+    if (providerRef.current === "vox") {
+      const ticket = finalTicket ?? prefixTicket;
+      if (ticket && !backup) {
+        if (!voxTurn.current) {
+          voxTurn.current = { message: last.id, ticket: ticket.id, generation: generationRef.current, final: !!finalTicket, heard: false };
+          void vox.start(last.id, { ...ticket, incremental: !finalTicket }, questionAt.current);
+        } else if (voxTurn.current.message === last.id && !voxTurn.current.final) {
+          if (vox.append(last.id, ticket, !!finalTicket)) voxTurn.current.final = !!finalTicket;
+          else if (finalTicket) {
+            const heard = voxTurn.current.heard;
+            setVoiceIssue("အသံအပိုင်းများ မကိုက်ညီပါ။ အဖြေစာသားကို ဖတ်နိုင်ပါတယ်။");
+            vox.stop();
+            voxTurn.current = null;
+            if (heard) { t.active = false; setPhase("idle"); return; }
+            providerRef.current = "gemini";
+          }
+        }
+      }
+      if (final) {
+        t.done = true;
+        if (voxTurn.current && finalTicket && !backup) return;
+        if (voxTurn.current) {
+          // Do not automatically repeat speech the student has already heard.
+          const heard = voxTurn.current.heard;
+          vox.stop();
+          voxTurn.current = null;
+          if (heard) { setVoiceIssue("ဆရာ့အသံ ခဏ မထွက်နိုင်ပါ။ အဖြေစာသားကို ဖတ်နိုင်ပါတယ်။"); t.active = false; setPhase("idle"); return; }
+        }
+        providerRef.current = "gemini";
+      } else return;
+    }
     const { chunks, next } = takeSpeakableChunks(body, t.offset, final, t.offset === 0 ? 140 : 500);
     t.offset = next;
     if (!paperModeRef.current || voiceOnRef.current) chunks.forEach(enqueueSpeech);
@@ -740,7 +811,41 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       maybeFinishTurn();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, status]);
+  }, [messages, status, prefixTicket]);
+
+  useEffect(() => {
+    const state = vox.state;
+    const turn = voxTurn.current;
+    if (!turn || !state || state.id !== turn.message || turn.generation !== generationRef.current || !activeRef.current) return;
+    progressAtRef.current = Date.now();
+    if (state.phase === "playing") {
+      turn.heard = true;
+      setPhase("speaking");
+      const ticket = messages.at(-1)?.parts.find((part) => part.type === "data-popup-voice")?.data ?? prefixTicket;
+      const examples = ticket?.chunks[state.chunk]?.examples;
+      if (examples?.length) setSubtitle(examples.join(" "));
+    } else if (state.phase === "preparing" || state.phase === "buffering") {
+      setPhase("thinking");
+    } else if (state.phase === "tap") {
+      setVoiceIssue("အသံဖွင့်ရန် ဆရာဇီးကွက်ကို နှိပ်ပါ။");
+    } else if (state.phase === "complete") {
+      voxTurn.current = null;
+      turnRef.current.done = true;
+      maybeFinishTurn();
+    } else if (state.phase === "unavailable") {
+      if (!turn.heard && status === "ready") {
+        voxTurn.current = null;
+        providerRef.current = "gemini";
+        const body = messages.at(-1)?.parts.map((part) => part.type === "text" ? part.text : "").join("").split("@@")[0] ?? "";
+        turnRef.current.done = true;
+        takeSpeakableChunks(body, 0, true, 140).chunks.forEach(enqueueSpeech);
+        maybeFinishTurn();
+      } else {
+        setVoiceIssue("ဆရာ့အသံ ခဏ မထွက်နိုင်ပါ။ အဖြေစာသားကို ဖတ်နိုင်ပါတယ်။");
+        setPhase("idle");
+      }
+    }
+  }, [vox.state, status, messages, prefixTicket]);
 
   // Detect inactivity, not total explanation length. Audio can outlast the completed stream.
   useEffect(() => {
@@ -758,12 +863,13 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
         progressAtRef.current = Date.now();
         previousTime = audio.currentTime;
       }
+      if (voxTurn.current && vox.state?.phase === "playing") progressAtRef.current = Date.now();
       if (Date.now() - progressAtRef.current >= 90000) {
         failCallRef.current("တုံ့ပြန်မှု မရတာ ကြာသွားပါပြီ။ ပြန်စရန် ဆရာဇီးကွက်ကို နှိပ်ပါ။");
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [grade, phase]);
+  }, [grade, phase, vox.state?.phase]);
 
   useEffect(() => () => endCallRef.current(), []);
 
@@ -1113,6 +1219,13 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       {open && voiceIssue && (
         <div className="w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-3 text-sm shadow-md">
           <p role="status">{voiceIssue}</p>
+          {vox.state?.phase === "unavailable" && voxTurn.current && status === "ready" && (() => {
+            const message = messages.at(-1);
+            const ticket = message?.parts.find((part) => part.type === "data-popup-voice")?.data;
+            const chunk = vox.state.chunk;
+            if (!message || !ticket || ticket.id !== voxTurn.current.ticket) return null;
+            return <button type="button" className="mt-2 rounded-lg border px-3 py-1.5 text-primary" onClick={() => { setVoiceIssue(""); setPhase("thinking"); void vox.start(message.id, ticket, undefined, chunk); }}>ရပ်သွားသည့်နေရာမှ ဆက်နားထောင်မည်</button>;
+          })()}
           {fullVoiceReply && (
             <details className="mt-2" open>
               <summary className="cursor-pointer font-semibold text-primary">
