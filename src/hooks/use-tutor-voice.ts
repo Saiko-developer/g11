@@ -94,7 +94,8 @@ export function useTutorVoice() {
   }, [stop]);
 
   const start = useCallback(
-    async (id: string, ticket: TutorVoiceTicket, questionAt?: number) => {
+    async (id: string, ticket: TutorVoiceTicket, questionAt?: number, resumeAt = 0) => {
+      const offset = Math.min(Math.max(0, resumeAt), ticket.chunks.length - 1);
       stop(false);
       if (!ticket.chunks.length) return;
       const session: Session = {
@@ -104,13 +105,13 @@ export function useTutorVoice() {
         controller: new AbortController(),
         paused: false,
         first: true,
-        index: 0,
+        index: offset,
         began: questionAt ?? performance.now(),
         report: questionAt !== undefined,
       };
       current.current = session;
       const signal = session.controller.signal;
-      let ready = 0;
+      let ready = offset;
       const update = (phase: Phase, scene?: number, chunk?: number) => {
         if (current.current !== session) return;
         setState((previous) => ({
@@ -127,6 +128,7 @@ export function useTutorVoice() {
         if (cached) return cached;
         const deadline = performance.now() + 7 * 60 * 1000;
         let networkFailures = 0;
+        let safeFailures = 0;
         while (performance.now() < deadline) {
           signal.throwIfAborted();
           // Retry the same signed job after a lost response. The server never replays
@@ -136,7 +138,7 @@ export function useTutorVoice() {
             "audio",
             signal,
             undefined,
-            questionAt === undefined,
+            questionAt === undefined || safeFailures > 0,
           ).catch(() => null);
           signal.throwIfAborted();
           if (!response) {
@@ -145,10 +147,21 @@ export function useTutorVoice() {
             continue;
           }
           networkFailures = 0;
+          if (response.status === 503) {
+            const info = await response.json().catch(() => null);
+            // Only the server can authorize another provider submission. A lost
+            // response is ambiguous: poll the same signed job, never invent a new one.
+            if (info?.state !== "retryable" || ++safeFailures > 3)
+              throw Error("Tutor voice is unavailable.");
+            const retryAfter = Number(response.headers.get("Retry-After")) || 2;
+            await new Promise<void>((resolve) => setTimeout(resolve, Math.min(30, Math.max(2, retryAfter)) * 1000));
+            continue;
+          }
           if (response.status !== 202) {
             if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/"))
               throw Error("Tutor voice is unavailable.");
             const blob = await response.blob();
+            if (!blob.size) throw Error("Tutor voice returned empty audio.");
             cache.current.set(token, blob);
             if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value!);
             return blob;
@@ -160,13 +173,14 @@ export function useTutorVoice() {
       };
       session.player.preload = "auto";
       session.player.setAttribute("playsinline", "");
-      update("preparing", ticket.chunks[0].scene);
+      update("preparing", ticket.chunks[offset].scene, offset);
       report(session, "brain_ready", session.began);
 
       try {
         // One producer keeps the shared provider queue serial and runs ahead of playback.
         let rendered = Promise.resolve<Blob | undefined>(undefined);
-        const clips = ticket.chunks.map((chunk, index) => {
+        const clips = ticket.chunks.slice(offset).map((chunk, relativeIndex) => {
+          const index = offset + relativeIndex;
           const next = rendered.then(async () => {
             signal.throwIfAborted();
             const blob = await load(chunk.token);
@@ -181,11 +195,12 @@ export function useTutorVoice() {
           void next.catch(() => {});
           return next;
         });
-        // Begin on the first complete audio chunk; the serial producer continues ahead.
-        // Existing buffering and interruption reporting handle a slower next chunk.
-        for (const [index, chunk] of ticket.chunks.entries()) {
+        // Prepare two complete clips before starting (one for a one-clip reply).
+        await clips[Math.min(2, clips.length) - 1];
+        for (const [relativeIndex, chunk] of ticket.chunks.slice(offset).entries()) {
+          const index = offset + relativeIndex;
           session.index = index;
-          const blob = await clips[index];
+          const blob = await clips[relativeIndex];
           signal.throwIfAborted();
           if (session.url) URL.revokeObjectURL(session.url);
           session.url = URL.createObjectURL(blob);
@@ -241,8 +256,9 @@ export function useTutorVoice() {
       } catch {
         if (!signal.aborted) {
           session.controller.abort();
-          report(session, "cancel");
-          update("unavailable");
+          // Keep the first unplayed clip index; explicit resume reuses signed jobs.
+          // Do not cancel queued jobs here: a resume may recover their stored output.
+          update("unavailable", ticket.chunks[session.index]?.scene, session.index);
         }
       }
     },
