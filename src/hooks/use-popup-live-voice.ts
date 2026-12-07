@@ -3,6 +3,7 @@ import { PopupCloudTransport } from "@/lib/popup-cloud-transport";
 
 type LiveMessage = {
   setupComplete?: object;
+  relayRetrieval?: { totalCalls: number; totalChars: number; turnCalls: number; turnChars: number; repeatedCalls: number };
   serverContent?: {
     interrupted?: boolean;
     turnComplete?: boolean;
@@ -11,7 +12,7 @@ type LiveMessage = {
     outputTranscription?: { text?: string };
     modelTurn?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] };
   };
-  usageMetadata?: { totalTokenCount?: number; promptTokenCount?: number; responseTokenCount?: number; promptTokensDetails?: { modality?: string; tokenCount?: number }[] };
+  usageMetadata?: { totalTokenCount?: number; promptTokenCount?: number; responseTokenCount?: number; cachedContentTokenCount?: number; toolUsePromptTokenCount?: number; promptTokensDetails?: { modality?: string; tokenCount?: number }[] };
   goAway?: object;
 };
 
@@ -33,7 +34,7 @@ export function usePopupLiveVoice() {
   const [state, setState] = useState<"idle" | "connecting" | "live">("idle");
   const [error, setError] = useState("");
   const [tokens, setTokens] = useState<number | null>(null);
-  const [usage, setUsage] = useState<{ input?: number; output?: number; audio?: number; setupChars?: number; sentAudioMs?: number; firstAudioMs?: number; inputTranscript?: string; outputTranscript?: string }>({});
+  const [usage, setUsage] = useState<{ input?: number; output?: number; audio?: number; setupChars?: number; sentAudioMs?: number; firstAudioMs?: number; inputTranscript?: string; outputTranscript?: string; retrieval?: LiveMessage["relayRetrieval"]; cached?: number; toolPrompt?: number }>({});
   const resumeTurn = useRef<(() => Promise<void>) | null>(null);
   const contextKey = useRef("");
   const [muted, setMuted] = useState(false);
@@ -181,7 +182,7 @@ export function usePopupLiveVoice() {
         inputEnded = false; turnComplete = false; voiced = false; voicedMs = 0; quietMs = 0; capturedMs = 0; noise = 0.01; sentAudioMs = 0; questionEnd = 0; firstAudio = false; activityStarted = false; preRoll = []; pendingQuiet = [];
         setTokens(null);
         setMuted(false); muteRef.current = false;
-        setUsage(old => ({ setupChars: old.setupChars }));
+        setUsage(old => ({ setupChars: old.setupChars, retrieval: old.retrieval ? { ...old.retrieval, turnCalls: 0, turnChars: 0 } : undefined }));
         beginCapture();
       } catch { fail("Unable to restart microphone."); }
       finally { restarting = false; }
@@ -258,6 +259,7 @@ export function usePopupLiveVoice() {
         if (!current() || !ctx || !socket) return;
         try {
           const message = JSON.parse(event.data) as LiveMessage;
+          if (message.relayRetrieval) setUsage(old => ({ ...old, retrieval: message.relayRetrieval }));
           if (message.setupComplete && !ready) {
             ready = true;
             clearTimeout(timeout);
@@ -300,7 +302,7 @@ export function usePopupLiveVoice() {
           }
           const meta = message.usageMetadata;
           if (typeof meta?.totalTokenCount === "number") setTokens(meta.totalTokenCount);
-          if (meta) setUsage(old => ({ ...old, input: meta.promptTokenCount ?? old.input, output: meta.responseTokenCount ?? old.output, audio: meta.promptTokensDetails?.find(x => x.modality === "AUDIO")?.tokenCount ?? old.audio }));
+          if (meta) setUsage(old => ({ ...old, input: meta.promptTokenCount ?? old.input, output: meta.responseTokenCount ?? old.output, cached: meta.cachedContentTokenCount ?? old.cached, toolPrompt: meta.toolUsePromptTokenCount ?? old.toolPrompt, audio: meta.promptTokensDetails?.find(x => x.modality === "AUDIO")?.tokenCount ?? old.audio }));
           if (message.serverContent?.turnComplete) { finishInput(false); turnComplete = true; finishIfDrained(); }
           if (message.goAway && current()) fail("Google requested the session to end. Start again to continue.");
         } catch { fail("Unable to process Live audio response."); }

@@ -1260,6 +1260,11 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
           {live.tokens !== null && <p className="text-xs text-muted-foreground">Reported context tokens: {live.tokens}</p>}
           <details className="mt-1 text-xs text-muted-foreground"><summary>Live usage details</summary>
             <p>Microphone: {live.micTracks > 0 ? "ON" : "OFF"} · Active tracks: {live.micTracks}</p><p>Audio upload: {live.uploading && live.micTracks > 0 && !live.muted ? "Enabled" : "Stopped"}</p><p>Provider input tokens: {live.usage.input ?? "—"}</p><p>Provider output tokens: {live.usage.output ?? "—"}</p><p>Provider audio input tokens: {live.usage.audio ?? "—"}</p><p>Setup characters: {live.usage.setupChars ?? "—"}</p><p>Uploaded audio ms: {live.usage.sentAudioMs ?? "—"}</p><p>First audio latency ms (from mic cutoff): {live.usage.firstAudioMs ?? "—"}</p>
+            <p>Textbook lookups this turn: {live.usage.retrieval?.turnCalls ?? "—"}</p>
+            <p>Retrieved characters this turn: {live.usage.retrieval?.turnChars ?? "—"}</p>
+            <p>Session lookups: {live.usage.retrieval?.totalCalls ?? "—"} · Repeated evidence: {live.usage.retrieval?.repeatedCalls ?? "—"}</p>
+            <p>Session retrieved characters: {live.usage.retrieval?.totalChars ?? "—"}</p>
+            <p>Provider cached tokens: {live.usage.cached ?? "—"}</p><p>Provider tool prompt tokens: {live.usage.toolPrompt ?? "—"}</p>
             {(live.usage.inputTranscript || live.usage.outputTranscript) && <div className="mt-2 max-h-40 overflow-y-auto break-words whitespace-pre-wrap"><p><strong>Gemini heard:</strong> {live.usage.inputTranscript || "—"}</p><p><strong>Gemini replied:</strong> {live.usage.outputTranscript || "—"}</p></div>}
           </details>
           <p className="mt-1 text-xs text-muted-foreground">Use only your own non-sensitive test speech. Google receives audio and lesson context. Screen notes remain in Standard mode.</p>

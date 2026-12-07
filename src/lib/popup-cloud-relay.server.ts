@@ -4,10 +4,11 @@ import { assertActiveAdmin } from "./admin-account-service.server";
 import { popupLivePrompt, popupLiveRetrievalPrompt } from "./popup-live-prompt.server";
 import { createTextbookLookup, textbookDeclaration } from "./popup-live-retrieval.server";
 import { z } from "zod";
+import { createRetrievalMetrics, liveCompression } from "./popup-live-memory";
 
 const schema = z.object({ grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" };
-const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; active: boolean }>();
+const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; active: boolean; retrieval: ReturnType<typeof createRetrievalMetrics> }>();
 const owners = new Set<string>();
 // Some hosting adapters reconstruct even empty responses with a body stream.
 // Use a body-permitting status for successful audio/close acknowledgements.
@@ -53,6 +54,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
         else if (!active) return reply(400);
       }
       for (const frame of parsed) {
+        if ("activityStart" in frame.realtimeInput) session.retrieval.beginTurn();
         if ("audio" in frame.realtimeInput) {
           session.bytes += frame.realtimeInput.audio.data.length;
           if (session.bytes > 11000000 || session.socket.bufferedAmount > 256000) { session.close(); return reply(429); }
@@ -87,7 +89,8 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   const retrievalEnabled = process.env.POPUP_LIVE_DYNAMIC_CONTEXT !== "false";
   const lookup = createTextbookLookup(popup.grade, popup.lesson, popup.section);
   const prompt = retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
-  const setup = { model: "models/gemini-4-live", ...(retrievalEnabled ? { tools: [{ functionDeclarations: [textbookDeclaration] }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks." }] } };
+  const compressionEnabled = process.env.POPUP_LIVE_COMPRESSION !== "false";
+  const setup = { model: "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(retrievalEnabled ? { tools: [{ functionDeclarations: [textbookDeclaration] }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks." }] } };
   let socket: WebSocket;
   try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch { return reply(502); }
   socket.binaryType = "arraybuffer";
@@ -108,7 +111,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       };
       cleanup = close;
       const fail = (message: string) => { try { emit({ relayError: message }); } finally { close(); } };
-      const session = { socket, close, ready: false, bytes: 0, active: false };
+      const session = { socket, close, ready: false, bytes: 0, active: false, retrieval: createRetrievalMetrics() };
       sessions.set(id, session);
       timer = setTimeout(() => fail("Gemini setup timed out."), 20000);
       request.signal.addEventListener("abort", close, { once: true });
@@ -124,15 +127,16 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
           const calls = message.toolCall?.functionCalls;
           if (Array.isArray(calls) && calls.length) {
             if (!retrievalEnabled || calls.length > 8 || (toolCalls += calls.length) > 40) { fail("Textbook lookup limit reached."); return; }
-            const functionResponses = calls.map((call: { id?: string; name?: string; args?: unknown }) => ({
-              id: call.id,
-              name: call.name,
-              response: call.name === "get_textbook_context" ? lookup(call.args) : { error: "Unknown tool" },
-            }));
+            const functionResponses = calls.map((call: { id?: string; name?: string; args?: unknown }) => {
+              const response = call.name === "get_textbook_context" ? lookup(call.args) : { error: "Unknown tool" };
+              session.retrieval.record({ evidence: "evidence" in response ? response.evidence : undefined });
+              return { id: call.id, name: call.name, response };
+            });
             socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
           }
           if ((controller.desiredSize ?? 0) < -128) { fail("Audio consumer too slow."); return; }
           emit(message);
+          if (calls?.length || message.serverContent?.turnComplete) emit({ relayRetrieval: session.retrieval.snapshot() });
         } catch { fail("Invalid Gemini response."); }
       });
       socket.addEventListener("error", () => fail("Gemini WebSocket connection failed."));
