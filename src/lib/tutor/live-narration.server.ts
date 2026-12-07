@@ -1,5 +1,5 @@
 // Experimental Tutor narration adapter; existing teaching and board remain authoritative.
-const MODELS = ["gemini-3.8-live", "gemini-4-live"] as const;
+const MODELS = ["gemini-4-live", "gemini-3.8-live"] as const;
 type LiveModel = (typeof MODELS)[number];
 type LiveAudio = { samples: Int16Array; rate: number; model: LiveModel };
 export function comparableNarration(text: string) {
@@ -16,26 +16,34 @@ export function pcmSamples(bytes: Uint8Array) {
   for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true);
   return samples;
 }
-let unavailableUntil = 0;
 export type LiveAttempt = { model: LiveModel; reason: string; ms: number };
+const cooldowns = new Map<LiveModel, { until: number; failure: LiveAttempt }>();
 export async function liveTutorNarration(text: string, deadline: AbortSignal, attempts: LiveAttempt[] = []): Promise<LiveAudio | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key || process.env.TUTOR_LIVE_NARRATION === "false" || Date.now() < unavailableUntil || text.length > 680 || deadline.aborted) { attempts.push({ model: MODELS[0], reason: !key ? "missing_key" : process.env.TUTOR_LIVE_NARRATION === "false" ? "disabled" : Date.now() < unavailableUntil ? "cooldown" : deadline.aborted ? "timeout" : "script_too_long", ms: 0 }); return null; }
-  const budget = AbortSignal.any([deadline, AbortSignal.timeout(12000)]);
+  if (!key || process.env.TUTOR_LIVE_NARRATION === "false" || text.length > 680 || deadline.aborted) { attempts.push({ model: MODELS[0], reason: !key ? "missing_key" : process.env.TUTOR_LIVE_NARRATION === "false" ? "disabled" : deadline.aborted ? "timeout" : "script_too_long", ms: 0 }); return null; }
+  const budget = AbortSignal.any([deadline, AbortSignal.timeout(20000)]);
   for (const model of MODELS) {
-    if (budget.aborted) break;
+    if (budget.aborted) { attempts.push({ model, reason: "total_budget_exhausted", ms: 0 }); break; }
+    const cooldown = cooldowns.get(model);
+    if (cooldown && cooldown.until > Date.now()) {
+      attempts.push({ model, reason: "cooldown_after_" + cooldown.failure.reason + "_previous_" + cooldown.failure.ms + "ms", ms: 0 });
+      continue;
+    }
     const began = Date.now();
     try {
-      const result = await oneTurn(key, model, text, AbortSignal.any([budget, AbortSignal.timeout(8000)]));
+      const result = await oneTurn(key, model, text, AbortSignal.any([budget, AbortSignal.timeout(10000)]));
+      cooldowns.delete(model);
       attempts.push({ model, reason: "success", ms: Date.now() - began });
       return result;
     } catch (error) {
-      attempts.push({ model, reason: error instanceof LiveFailure ? error.message : "connection_failed", ms: Date.now() - began });
+      const failure = { model, reason: error instanceof LiveFailure ? error.message : "connection_failed", ms: Date.now() - began };
+      attempts.push(failure);
+      // A script-specific mismatch should not disable the model for unrelated scripts.
+      if (!["transcription_mismatch", "missing_transcription", "empty_audio"].includes(failure.reason)) cooldowns.set(model, { until: Date.now() + 30000, failure });
       // A failed or incomplete turn never becomes playable audio.
       console.info("[tutor-live] narration unavailable", model);
     }
   }
-  unavailableUntil = Date.now() + 30000;
   return null;
 }
 class LiveFailure extends Error {}
@@ -53,7 +61,7 @@ function oneTurn(key: string, model: LiveModel, text: string, signal: AbortSigna
       try { socket.close(); } catch {}
       if (value) resolve(value); else reject(new LiveFailure(reason));
     };
-    const abort = () => finish(undefined, "timeout");
+    const abort = () => finish(undefined, !sent ? "setup_timeout" : total === 0 ? "first_audio_timeout" : "turn_completion_timeout");
     signal.addEventListener("abort", abort, { once: true });
     socket.addEventListener("error", () => finish(undefined, "socket_error"));
     socket.addEventListener("close", event => finish(undefined, "socket_closed_" + event.code));

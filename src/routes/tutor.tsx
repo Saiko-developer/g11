@@ -379,7 +379,7 @@ function Index({
       }
       if (spokenIdRef.current !== last.id) {
         spokenIdRef.current = last.id;
-        void playVoice(last.id, final, questionAt.current);
+        void playVoice(last.id, final, questionAt.current, 0, false, true);
       }
       return;
     }
@@ -395,7 +395,7 @@ function Index({
       append(last.id, streamTicket, false);
     } else {
       activeStream.current = { message: last.id, ticket: streamTicket.id };
-      void playVoice(last.id, { ...streamTicket, incremental: true }, questionAt.current);
+      void playVoice(last.id, { ...streamTicket, incremental: true }, questionAt.current, 0, false, true);
     }
   }, [voiceMode, status, messages, streamTicket, playVoice, append, stopSpeaking]);
 
@@ -666,7 +666,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                                   <summary className="cursor-pointer">Voice usage details · {current.diagnostic.model}</summary>
                                   <div className="mt-1 space-y-0.5 break-words">
                                     <p>Active voice model (current / last clip): {current.diagnostic.model}</p>
-                                    <p>Requested model: {current.diagnostic.reason.includes("admin") && current.diagnostic.model === "voxcpm2" ? "VoxCPM2" : current.diagnostic.reason.includes("gemini-") || current.diagnostic.model.startsWith("gemini") ? "Gemini 3.8 Live" : "Not reported"}</p>
+                                    <p>Requested model: {current.diagnostic.reason.includes("admin") && current.diagnostic.model === "voxcpm2" ? "VoxCPM2" : current.diagnostic.reason.includes("gemini-") || current.diagnostic.model.startsWith("gemini") ? "Gemini 4 Live" : "Not reported"}</p>
                                     <p>Cache: {current.diagnostic.cache}</p>
                                     <p>Server generation / processing: {current.diagnostic.ms === undefined ? "—" : current.diagnostic.ms + " ms"}</p>
                                     <p>First audio latency: {current.firstAudioMs === undefined ? "—" : current.firstAudioMs + " ms"}</p>
@@ -685,7 +685,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                                 </Button>
                               )}
                               {ticket && (!current || !speaking) && (
-                                <Button type="button" variant="outline" size="sm" onClick={() => void playVoice(m.id, ticket, undefined, current?.phase === "unavailable" ? current.chunk : 0)}>
+                                <Button type="button" variant="outline" size="sm" onClick={() => void playVoice(m.id, ticket, undefined, current?.phase === "unavailable" ? current.chunk : 0, false, true)}>
                                   {current?.phase === "unavailable" ? "ရပ်သွားသည့်နေရာမှ ဆက်နားထောင်မည်" : "ပြန်နားထောင်မည်"}
                                 </Button>
                               )}

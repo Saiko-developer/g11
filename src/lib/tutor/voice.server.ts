@@ -234,11 +234,11 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
   const settings = await voiceSettings();
   if (!tutorEnabled(settings)) return Response.json({ state: "unavailable" }, { status: 503 });
   const livePilot = liveAdminPilot && !ticket.popup && process.env.TUTOR_LIVE_NARRATION !== "false" && !!process.env.GEMINI_API_KEY?.trim();
-  const id = sign(JSON.stringify([owner, ticket.reply, ticket.index, ...(livePilot ? ["live-pilot-v1"] : [])]));
+  const id = sign(JSON.stringify([owner, ticket.reply, ticket.index, ...(livePilot ? ["live-pilot-v2"] : [])]));
   const file = ticket.steady
     ? steadyFile(ticket.profileKey, ticket, ticket.anchor?.file)
     : sign(JSON.stringify([ticket.profileKey, ticket.text, ticket.sentenceEnd]));
-  const path = `tutor/${owner}/${livePilot ? sign(JSON.stringify(["live-pilot-v1", file])) : file}.mp3`;
+  const path = `tutor/${owner}/${livePilot ? sign(JSON.stringify(["live-pilot-v2", file])) : file}.mp3`;
   const existing = await stored(path);
   if (existing) {
     await voiceEvent(owner, ticket.reply, "cache_hit");
