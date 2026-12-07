@@ -4,7 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, Camera, Home, Languages, Lightbulb, Loader2, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
+import { Activity, BookOpen, Camera, Home, Languages, Lightbulb, Loader2, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
 import { compressImageToDataUrl } from "@/lib/compress-image";
 
 import { TutorQuotaBar, tutorFetch } from "@/components/TutorQuotaBar";
@@ -266,6 +266,7 @@ function Index({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [voiceDiagnosticsOpen, setVoiceDiagnosticsOpen] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
   const replyModeRef = useRef<"voice" | "text">("voice");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -503,6 +504,10 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
             <p className="truncate text-xs text-muted-foreground">{t("tutor.subtitle")}</p>
           </div>
           {historyButton}
+          <Button type="button" variant="outline" size="sm" title="Voice Diagnostics" aria-label="Voice Diagnostics" aria-expanded={voiceDiagnosticsOpen} aria-controls="tutor-voice-diagnostics" onClick={() => setVoiceDiagnosticsOpen(value => !value)}>
+            <Activity className="h-4 w-4" />
+            <span className="ml-1 hidden sm:inline">Voice Diagnostics</span>
+          </Button>
           <Button asChild type="button" variant="outline" size="sm" title="Back to Home">
             <Link to="/">
               <Home className="h-4 w-4" />
@@ -510,6 +515,26 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
             </Link>
           </Button>
         </div>
+        {voiceDiagnosticsOpen && (
+          <section id="tutor-voice-diagnostics" aria-label="Tutor voice diagnostics" className="mx-auto max-w-5xl px-4 pb-3 sm:px-6">
+            <div className="rounded-xl border bg-muted/30 p-3 text-xs break-words">
+              <div className="mb-2 flex items-center justify-between gap-2"><strong className="text-sm">Voice Diagnostics</strong><button type="button" className="p-1" aria-label="Close voice diagnostics" onClick={() => setVoiceDiagnosticsOpen(false)}><X className="h-4 w-4" /></button></div>
+              <div className="grid gap-1 sm:grid-cols-2">
+                <p>Voice mode: {voiceMode ? "On" : "Off"}</p>
+                <p>Playback: {playback?.phase ?? "Idle"}</p>
+                <p>Active / last played model: {playback?.diagnostic?.model ?? "Not reported yet"}</p>
+                <p>Audio chunk: {playback ? Math.min(playback.chunk + 1, playback.total) + " / " + playback.total : "—"}</p>
+                <p>Cache: {playback?.diagnostic?.cache ?? "—"}</p>
+                <p>Server processing: {playback?.diagnostic?.ms === undefined ? "—" : playback.diagnostic.ms + " ms"}</p>
+                <p>First audio latency: {playback?.firstAudioMs === undefined ? "—" : playback.firstAudioMs + " ms"}</p>
+                <p>API status: {playback?.requestStatus ?? "No audio request yet"}</p>
+                <p className="sm:col-span-2">Provider result: {playback?.diagnostic?.reason ?? "No provider details received"}</p>
+                {playback?.requestError && <p className="sm:col-span-2">Request result: {playback.requestError}</p>}
+              </div>
+              <p className="mt-2 text-muted-foreground">Ask a new question with Voice on to capture a fresh result. Cached clips may not have provider metadata.</p>
+            </div>
+          </section>
+        )}
       </header>
 
       <main className="flex min-h-0 w-full flex-1 flex-col">

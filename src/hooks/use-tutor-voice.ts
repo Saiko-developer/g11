@@ -14,6 +14,8 @@ type Playback = {
   total: number;
   diagnostic?: VoiceDiagnostic;
   firstAudioMs?: number;
+  requestStatus?: string;
+  requestError?: string;
 };
 type Session = {
   id: string;
@@ -130,6 +132,13 @@ export function useTutorVoice() {
       current.current = session;
       const signal = session.controller.signal;
       let ready = offset;
+      let requestStatus = "Preparing";
+      let requestError: string | undefined;
+      const recordRequest = (status: string, error?: string) => {
+        requestStatus = status;
+        requestError = error;
+        if (current.current === session) setState(previous => previous?.id === id ? { ...previous, requestStatus, requestError } : previous);
+      };
       const update = (phase: Phase, scene?: number, chunk?: number) => {
         if (current.current !== session) return;
         setState((previous) => ({
@@ -141,13 +150,15 @@ export function useTutorVoice() {
           total: session.ticket.chunks.length,
           diagnostic: previous?.id === id ? previous.diagnostic : undefined,
           firstAudioMs: previous?.id === id ? previous.firstAudioMs : undefined,
+          requestStatus,
+          requestError,
         }));
       };
       const load = async (token: string) => {
         // Join the same signed job through the existing queue instead of waiting
         // on a potentially slow prefetch HTTP request. Cache and lease prevent duplicate submissions.
         const cached = cache.current.get(token);
-        if (cached) return { ...cached, diagnostic: { ...cached.diagnostic, cache: "browser" } };
+        if (cached) { recordRequest("Browser cache"); return { ...cached, diagnostic: { ...cached.diagnostic, cache: "browser" } }; }
         const deadline = performance.now() + 7 * 60 * 1000;
         let networkFailures = 0;
         let safeFailures = 0;
@@ -155,6 +166,7 @@ export function useTutorVoice() {
           signal.throwIfAborted();
           // Retry the same signed job after a lost response. The server never replays
           // an ambiguous provider submission for this ticket.
+          recordRequest("Requesting audio");
           const response = await requestVoice(
             token,
             "audio",
@@ -164,10 +176,12 @@ export function useTutorVoice() {
           ).catch(() => null);
           signal.throwIfAborted();
           if (!response) {
+            recordRequest("Network error", "Audio request did not return a response");
             if (++networkFailures > 2) throw Error("Tutor voice connection unavailable.");
             await new Promise<void>((resolve) => setTimeout(resolve, 1000 * 2 ** networkFailures));
             continue;
           }
+          recordRequest("HTTP " + response.status, response.ok ? undefined : "Audio request returned HTTP " + response.status);
           if (response.status === 502 || response.status === 503) {
             // A preview bridge refusal made before the handler ran is a lost response:
             // poll the same signed job; the server lease prevents a duplicate submission.
@@ -201,6 +215,7 @@ export function useTutorVoice() {
             const ms = response.headers.get("X-Tutor-Voice-Ms");
             const diagnostic = { model: response.headers.get("X-Tutor-Voice-Model") ?? "unknown", cache: response.headers.get("X-Tutor-Voice-Cache") ?? "unknown", reason: response.headers.get("X-Tutor-Voice-Reason") ?? "not_reported", ...(ms && Number.isFinite(Number(ms)) ? { ms: Number(ms) } : {}) };
             const result = { blob, diagnostic };
+            recordRequest("Audio received");
             cache.current.set(token, result);
             if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value!);
             return result;
@@ -212,7 +227,7 @@ export function useTutorVoice() {
       };
       session.player.preload = "auto";
       session.player.setAttribute("playsinline", "");
-      update("preparing", ticket.chunks[offset].scene, offset);
+      setState({ id, phase: "preparing", scene: ticket.chunks[offset].scene, chunk: offset, ready, total: ticket.chunks.length, requestStatus });
       if (!ticket.incremental) report(session, "brain_ready", session.began);
 
       try {
