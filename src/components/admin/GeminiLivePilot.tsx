@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/components/AuthGate";
 import { useServerFn } from "@tanstack/react-start";
 import { createLivePilotToken } from "@/lib/gemini-live.functions";
 
@@ -25,6 +26,66 @@ function encodePcm(samples: Float32Array, rate: number) {
     view.setInt16(i * 2, Math.round(Math.max(-1, Math.min(1, sum / (b - a))) * 32767), true);
   }
   return btoa(String.fromCharCode(...bytes));
+}
+
+function CloudConnectionProbe() {
+  const { session } = useAuth();
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState("");
+  const socketRef = useRef<WebSocket | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => {
+    clearTimeout(timerRef.current);
+    const ws = socketRef.current;
+    socketRef.current = null;
+    ws?.close();
+  }, []);
+  function run() {
+    if (!session || socketRef.current) return;
+    setRunning(true);
+    setResult("Connecting to Lovable Cloud…");
+    const url = new URL("/api/admin/cloud-websocket-probe", window.location.origin);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    let ws: WebSocket;
+    try { ws = new WebSocket(url); } catch {
+      setRunning(false); setResult("Unable to create WebSocket."); return;
+    }
+    socketRef.current = ws;
+    let count = 0;
+    let sentAt = 0;
+    const delays: number[] = [];
+    const finish = (message: string) => {
+      if (socketRef.current !== ws) return;
+      socketRef.current = null;
+      clearTimeout(timerRef.current);
+      setRunning(false);
+      setResult(message);
+      ws.close();
+    };
+    function ping() { sentAt = performance.now(); ws.send("ping"); }
+    timerRef.current = setTimeout(() => finish("Timed out: deployed WebSocket support not verified."), 25000);
+    ws.onopen = () => {
+      if (socketRef.current === ws) ws.send(JSON.stringify({ token: session.access_token }));
+    };
+    ws.onmessage = event => {
+      if (socketRef.current !== ws) return;
+      if (event.data === "ready" && count === 0) ping();
+      else if (event.data === "pong") {
+        delays.push(Math.round(performance.now() - sentAt));
+        count++;
+        if (count === 3) finish("PASS: 3/3 Cloud WebSocket echoes. Round-trip times: " + delays.join(", ") + " ms. Gemini not contacted.");
+        else ping();
+      } else finish("Unexpected diagnostic response.");
+    };
+    ws.onclose = event => finish("Connection closed (" + event.code + ")" + (event.reason ? ": " + event.reason : ". Check deployment support and admin access."));
+    ws.onerror = () => finish("WebSocket handshake or network failed. Check deployed hosting and try again.");
+  }
+  return <div className="rounded-lg border border-input p-3 space-y-2">
+    <h3 className="font-medium">Lovable Cloud connection test</h3>
+    <p className="text-xs text-muted-foreground">Tests an authenticated same-origin WebSocket and three fixed echo messages. No microphone, Google requests or AI tokens.</p>
+    <button type="button" className="rounded border px-3 py-2 text-sm disabled:opacity-50" disabled={running || !session} onClick={run}>{running ? "Testing…" : "Test Cloud WebSocket"}</button>
+    <p role="status" className="text-sm">{result}</p>
+  </div>;
 }
 
 export function GeminiLivePilot() {
@@ -184,6 +245,7 @@ export function GeminiLivePilot() {
       </div>
       <p role="status" className="text-sm">{state === "live" ? "Live — speak naturally" : state === "connecting" ? "Connecting…" : "Stopped"}{tokens === null ? "" : " · Reported context tokens: " + tokens}</p>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <CloudConnectionProbe />
     </section>
   );
 }
