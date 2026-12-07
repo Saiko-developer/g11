@@ -31,7 +31,7 @@ import {
   grade11PopupVoiceMessage,
   grade11PopupVoiceRequest,
 } from "@/lib/grade11PopupVoice";
-import { validPopupTranscript } from "@/lib/popup-transcript";
+import { splitPopupReply, validPopupTranscript } from "@/lib/popup-transcript";
 import { cleanForSpeech, takeSpeakableChunks } from "@/lib/voice-sentences";
 import { useTutorVoice } from "@/hooks/use-tutor-voice";
 import type { TutorVoiceData, TutorVoiceTicket } from "@/lib/tutor/adaptive";
@@ -753,10 +753,9 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       return;
     }
     if (!last || last.role !== "assistant" || messages.length <= t.userCount) return;
-    const body = last.parts
+    const body = splitPopupReply(last.parts
       .map((p) => (p.type === "text" ? p.text : ""))
-      .join("")
-      .split("@@")[0];
+      .join(""), status === "ready").oral;
     if (body !== streamTextRef.current) {
       streamTextRef.current = body;
       progressAtRef.current = Date.now();
@@ -837,7 +836,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       if (!turn.heard && status === "ready") {
         voxTurn.current = null;
         providerRef.current = "gemini";
-        const body = messages.at(-1)?.parts.map((part) => part.type === "text" ? part.text : "").join("").split("@@")[0] ?? "";
+        const body = splitPopupReply(messages.at(-1)?.parts.map((part) => part.type === "text" ? part.text : "").join("") ?? "", status === "ready").oral;
         turnRef.current.done = true;
         takeSpeakableChunks(body, 0, true, 140).chunks.forEach(enqueueSpeech);
         maybeFinishTurn();
@@ -890,7 +889,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       .join("")
       .replace(/[*#`]/g, "")
       .trim();
-    const [detailPart, notePart] = rawReply.split("@@NOTE@@");
+    const { oral: detailPart, note: notePart } = splitPopupReply(rawReply, status === "ready");
     const replyText = detailPart.replace(/@+$/, "").trim();
     const noteLines = (notePart ?? "")
       .split("\n")
@@ -1203,13 +1202,12 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     );
   }
 
-  const fullVoiceReply =
+  const fullVoiceReply = splitPopupReply(
     [...messages]
       .reverse()
       .find((message) => message.role === "assistant")
       ?.parts.map((part) => (part.type === "text" ? part.text : ""))
-      .join("")
-      .split("@@")[0] ?? "";
+      .join("") ?? "", status === "ready").oral;
   return (
     <div
       ref={drag.ref}
