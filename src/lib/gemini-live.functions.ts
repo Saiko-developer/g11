@@ -28,13 +28,7 @@ export const createLivePilotToken = createServerFn({ method: "POST" })
         uses: 1,
         expireTime: new Date(now + 5 * 60000).toISOString(),
         newSessionExpireTime: new Date(now + 60000).toISOString(),
-        liveConnectConstraints: {
-          model,
-          config: {
-            responseModalities: setup.generationConfig.responseModalities,
-            
-          },
-        },
+        // Minimal REST token request; only an authenticated active admin can mint it.
       }),
     }).catch(() => null);
     if (!res?.ok) {
