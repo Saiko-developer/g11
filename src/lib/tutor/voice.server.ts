@@ -4,6 +4,7 @@ import { audioDb, rpc, stored, upload } from "@/lib/permanent-audio/store.server
 import {
   generateVoxCloudAudio,
   uploadVoxReference,
+  voxReferenceAvailable,
   VoxCloudError,
   VoxCloudLengthError,
 } from "@/lib/permanent-audio/vox-cloud-api.server";
@@ -97,6 +98,20 @@ async function popupReference(id: string) {
   const sample = await readVoxReference(id);
   cachedPopupReference = { id, sample, expires: Date.now() + 5 * 60 * 1000 };
   return sample;
+}
+
+// Cache the provider's temporary file handle only in the warm server worker.
+ // Validate it before reuse; never fall back to an unreferenced voice.
+let popupRemoteReference: { id: string; reference: Awaited<ReturnType<typeof uploadVoxReference>>; expires: number } | undefined;
+async function uploadPopupReference(id: string, sample: Awaited<ReturnType<typeof readVoxReference>>, deadline: AbortSignal) {
+  const existing = popupRemoteReference;
+  if (existing?.id === id && existing.expires > Date.now() &&
+      await voxReferenceAvailable(existing.reference, AbortSignal.any([deadline, AbortSignal.timeout(2000)]))) {
+    return existing.reference;
+  }
+  const reference = await uploadVoxReference(sample.bytes, sample.format, AbortSignal.any([deadline, AbortSignal.timeout(30000)]));
+  popupRemoteReference = { id, reference, expires: Date.now() + 120000 };
+  return reference;
 }
 
 function speechShape(text: string) {
@@ -278,7 +293,9 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     const derivedVoice =
       !saved && anchorAudio ? voxVoiceAnchor(anchorAudio.pcm, anchorAudio.rate) : null;
     const sample = saved ?? (derivedVoice ? { bytes: derivedVoice, format: "wav" as const } : null);
-    const reference = sample
+    const reference = ticket.popup && saved && profile.reference
+      ? await uploadPopupReference(profile.reference, saved, deadline)
+      : sample
       ? await uploadVoxReference(
           sample.bytes,
           sample.format,
@@ -288,6 +305,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
           return null;
         })
       : null;
+    if (ticket.popup) console.info('[popup-voice] reference ready ms', Date.now() - begin);
     const daily = resolveVoxCloudLimit(settings);
     const perUser =
       settings.unlimitedTesting === true ? null : Number(settings.tutorDailyPerUser ?? 12);
@@ -310,12 +328,14 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
           throw Error("VoxCPM2 request quota or lease unavailable.");
         submissions++;
         try {
+          const inferenceBegan = Date.now();
           const bytes = await generateVoxCloudAudio(
             part.text,
             profile.instruction,
             reference,
             AbortSignal.any([deadline, AbortSignal.timeout(110000)]),
           );
+          if (ticket.popup) console.info('[popup-voice] provider audio ready ms', Date.now() - inferenceBegan);
           const { rate, pcm } = decodeVoxAudio(bytes);
           completed++;
           return [
@@ -376,6 +396,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     if (!(await finish(true))) throw Error("VoxCPM2 lease expired.");
     return audio(mp3);
   } catch (error) {
+    if (ticket.popup) popupRemoteReference = undefined;
     const safeRetry = completed === 0 && error instanceof VoxCloudError && error.retryable;
     const finalized = await finish(false, safeRetry).catch(() => false);
     return Response.json(
