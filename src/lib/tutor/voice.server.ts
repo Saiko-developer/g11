@@ -1,5 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { liveTutorNarration } from "./live-narration.server";
 import { audioDb, rpc, stored, upload } from "@/lib/permanent-audio/store.server";
 import {
   generateVoxCloudAudio,
@@ -226,17 +227,18 @@ const audio = (bytes: Uint8Array) =>
     headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store" },
   });
 
-export async function tutorVoiceRequest(owner: string, token: string, resume = false) {
+export async function tutorVoiceRequest(owner: string, token: string, resume = false, liveAdminPilot = false) {
   const ticket = readTicket(owner, token);
   if (!ticket || !allowedForPilot(owner))
     return Response.json({ state: "unavailable" }, { status: 403 });
   const settings = await voiceSettings();
   if (!tutorEnabled(settings)) return Response.json({ state: "unavailable" }, { status: 503 });
-  const id = sign(JSON.stringify([owner, ticket.reply, ticket.index]));
+  const livePilot = liveAdminPilot && !ticket.popup && process.env.TUTOR_LIVE_NARRATION !== "false" && !!process.env.GEMINI_API_KEY?.trim();
+  const id = sign(JSON.stringify([owner, ticket.reply, ticket.index, ...(livePilot ? ["live-pilot-v1"] : [])]));
   const file = ticket.steady
     ? steadyFile(ticket.profileKey, ticket, ticket.anchor?.file)
     : sign(JSON.stringify([ticket.profileKey, ticket.text, ticket.sentenceEnd]));
-  const path = `tutor/${owner}/${file}.mp3`;
+  const path = `tutor/${owner}/${livePilot ? sign(JSON.stringify(["live-pilot-v1", file])) : file}.mp3`;
   const existing = await stored(path);
   if (existing) {
     await voiceEvent(owner, ticket.reply, "cache_hit");
@@ -287,6 +289,22 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
       await finish(true);
       await voiceEvent(owner, ticket.reply, "cache_hit");
       return audio(duplicate);
+    }
+    // Keep existing queue, signed scripts and quota enforcement. Only an active admin can try Live.
+    if (livePilot) {
+      const daily = resolveVoxCloudLimit(settings);
+      const perUser = settings.unlimitedTesting === true ? null : Number(settings.tutorDailyPerUser ?? 12);
+      if (await rpc<boolean>("tutor_vox_reserve", { p_id: id, p_token: lease, p_daily: daily, p_user_daily: Number.isSafeInteger(perUser) ? perUser : null, p_retry: false })) {
+        const live = await liveTutorNarration(ticket.text, deadline).catch(() => null);
+        if (live) {
+          const mp3 = encodeVoxAudio([{ samples: live.samples, sentenceEnd: ticket.sentenceEnd }], live.rate, profile.pauseMs, ticket.sentenceEnd);
+          await upload(path, mp3, "audio/mpeg");
+          if (!(await finish(true))) throw Error("Tutor voice lease expired.");
+          console.info("[tutor-live] narration ready", live.model, Date.now() - begin);
+          return audio(mp3);
+        }
+      }
+      // Existing VoxCPM2 path remains unchanged below, including its own reservation.
     }
     const saved =
       profile.referenceEnabled && profile.reference

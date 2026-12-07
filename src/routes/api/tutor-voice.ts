@@ -1,5 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { assertActiveAdmin } from "@/lib/admin-account-service.server";
 import { requireUser } from "@/lib/api-guard.server";
 import { tutorVoiceAction, tutorVoiceRequest } from "@/lib/tutor/voice.server";
 
@@ -32,8 +35,16 @@ export const Route = createFileRoute("/api/tutor-voice")({
           return Response.json({ error: "Invalid voice request" }, { status: 400 });
         const { action, token, elapsed, resume } = input.data;
         try {
+          let livePilot = false;
+          if (action === "audio" && process.env.TUTOR_LIVE_NARRATION !== "false" && process.env.GEMINI_API_KEY && process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) {
+            try {
+              const db = createClient<Database>(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, { global: { headers: { Authorization: request.headers.get("authorization") ?? "" } }, auth: { persistSession: false, autoRefreshToken: false } });
+              await assertActiveAdmin(db);
+              livePilot = true;
+            } catch { /* Existing voice remains available for every non-admin. */ }
+          }
           return action === "audio"
-            ? await tutorVoiceRequest(user.userId, token, resume)
+            ? await tutorVoiceRequest(user.userId, token, resume, livePilot)
             : await tutorVoiceAction(user.userId, token, action, elapsed);
         } catch {
           return Response.json({ state: "unavailable" }, { status: 503 });
