@@ -23,6 +23,7 @@ import {
 import { AdminTopups } from "@/components/Topup";
 import { AdminTeacherRequests } from "@/components/TeacherRequest";
 import { Button } from "@/components/ui/button";
+import { GeminiLivePilot } from "@/components/admin/GeminiLivePilot";
 import { AdminAiStatus } from "@/components/AdminAiStatus";
 import { AdminGrade11Audio } from "@/components/admin/AdminGrade11Audio";
 import { AdminSupportInbox, AdminAnnouncements } from "@/components/Support";
@@ -166,6 +167,7 @@ function Dashboard({
         ai: (
           <div className="space-y-4">
             <AdminAiStatus />
+            <GeminiLivePilot />
             <AdminGrade11Audio />
           </div>
         ),
