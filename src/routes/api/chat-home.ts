@@ -6,12 +6,16 @@ import {
 import { hasAiProvider } from "@/lib/ai-provider.server";
 import { withAiCredit, creditGuardEnabled } from "@/lib/ai-credit.server";
 import { requireActiveAccount } from "@/lib/account-access.server";
-import { untrusted, cleanLine } from "@/lib/api-guard.server";
+import { untrusted, cleanLine, requireUser } from "@/lib/api-guard.server";
 import { GRADE11_HOME_PROMPT } from "@/lib/grade11TutorPrompt.server";
 import { withTone } from "@/lib/tone-rules";
 import { consumeTutorQuota } from "@/lib/tutor-quota.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { convertToModelMessages, streamText, type UIMessage } from "ai";
+import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, streamText, type UIMessage } from "ai";
+import { randomUUID } from "node:crypto";
+import { issueTutorVoiceTicket } from "@/lib/tutor/voice.server";
+import { takeSpeakableChunks } from "@/lib/voice-sentences";
+import type { TutorVoiceData } from "@/lib/tutor/adaptive";
 import { getLovableChatModel } from "@/lib/ai-gateway.server";
 
 /**
@@ -99,6 +103,7 @@ type ChatHomeRequestBody = {
   sectionContent?: string | null;
   mode?: "voice" | "text";
   paperVoice?: boolean;
+  popupVox?: boolean;
   grade?: 10 | 11 | 12;
   currentQuestion?: string | null;
 };
@@ -210,6 +215,73 @@ export const Route = createFileRoute("/api/chat-home")({
             system: withTone(system),
             messages: await convertToModelMessages(messages as UIMessage[]),
           });
+
+          // Gemini TTS remains the original backup path. Only upgraded voice clients opt in.
+          if (mode === "voice" && body.popupVox && process.env.POPUP_VOICE_PROVIDER !== "gemini") {
+            type PopupMessage = UIMessage<unknown, TutorVoiceData>;
+            return createUIMessageStreamResponse({
+              stream: createUIMessageStream<PopupMessage>({
+                originalMessages: messages as PopupMessage[],
+                async execute({ writer }) {
+                  writer.merge(result.toUIMessageStream<PopupMessage>({ onError: popupStreamError }));
+                  const identity = { id: randomUUID(), exp: Date.now() + 86400000 };
+                  const userPromise = requireUser(request, { reportServiceErrors: true, enforceAccountStatus: true });
+                  let raw = "";
+                  let offset = 0;
+                  let notes = false;
+                  let previous: Awaited<ReturnType<typeof issueTutorVoiceTicket>> | undefined;
+                  const scenes: { oral: string; board: string }[] = [];
+                  let disabled = false;
+                  const emit = async (final: boolean) => {
+                    if (disabled || request.signal.aborted) return;
+                    const body = raw.split("@@")[0];
+                    // Leave a trailing partial delimiter or decimal unspoken until the next delta.
+                    const stable = final || notes ? body : body.slice(0, Math.max(0, body.length - 1));
+                    const parts = takeSpeakableChunks(stable, offset, final || notes, offset === 0 ? 140 : 500);
+                    offset = parts.next;
+                    for (const oral of parts.chunks) scenes.push({ oral, board: "" });
+                    if (!scenes.length || (!parts.chunks.length && !final)) return;
+                    const user = await userPromise;
+                    if (user instanceof Response) { disabled = true; return; }
+                    const next = await issueTutorVoiceTicket(user.userId, "", undefined, identity, scenes);
+                    if (!("ticket" in next)) { disabled = true; return; }
+                    if (previous && "ticket" in previous && previous.ticket.chunks.some((chunk, index) => chunk.token !== next.ticket.chunks[index]?.token)) {
+                      disabled = true;
+                      return;
+                    }
+                    previous = next;
+                    if (final) writer.write({ type: "data-popup-voice", data: next.ticket });
+                    else writer.write({ type: "data-popup-voice-prefix", data: next.ticket, transient: true });
+                  };
+                  try {
+                    for await (const delta of result.textStream) {
+                      raw += delta;
+                      notes = raw.includes("@@");
+                      await emit(false);
+                    }
+                    await emit(true);
+                  } catch { disabled = true; }
+                  if (disabled || !previous || !("ticket" in previous)) {
+                    writer.write({ type: "data-popup-voice-provider", data: { provider: "gemini" } });
+                  }
+                },
+                onError: popupStreamError,
+              }),
+            });
+          }
+          if (mode === "voice" && body.popupVox) {
+            type PopupMessage = UIMessage<unknown, TutorVoiceData>;
+            return createUIMessageStreamResponse({
+              stream: createUIMessageStream<PopupMessage>({
+                originalMessages: messages as PopupMessage[],
+                execute({ writer }) {
+                  writer.write({ type: "data-popup-voice-provider", data: { provider: "gemini" } });
+                  writer.merge(result.toUIMessageStream<PopupMessage>({ onError: popupStreamError }));
+                },
+                onError: popupStreamError,
+              }),
+            });
+          }
 
           return result.toUIMessageStreamResponse({
             originalMessages: messages as UIMessage[],
