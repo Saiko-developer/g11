@@ -92,6 +92,7 @@ export type TutorVoiceUnavailableReason =
 
 export type TutorVoiceData = {
   "tutor-voice": TutorVoiceTicket;
+  "tutor-voice-prefix": TutorVoiceTicket;
   "tutor-voice-status": { state: "unavailable"; reason?: TutorVoiceUnavailableReason };
 };
 
