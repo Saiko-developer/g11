@@ -178,14 +178,16 @@ it("uses the original Grade 12 Popup voice teaching rules for Tutor voice only",
   expect(model.doGenerateCalls).toHaveLength(0);
 });
 
-it("prewarms the first closed spoken block with the same reply identity as the final ticket", async () => {
+it("streams the first closed spoken block with the same reply identity as the final ticket", async () => {
   const first = "<voice_only>ပထမ အချက်ကို ရှင်းပြမယ်။</voice_only>";
   const answer = first + "<voice_only>ဒုတိယ အချက်ကို ရှင်းပြမယ်။</voice_only>";
   mocks.model.mockReturnValue(createModel([first, "<voice_only>", "ဒုတိယ အချက်ကို ရှင်းပြမယ်။</voice_only>"]));
   mocks.prewarm.mockResolvedValue(new Response(null, { status: 202 }));
-  await (await invoke({ mode: "voice", adaptiveTutor: true })).text();
+  const stream = await (await invoke({ mode: "voice", adaptiveTutor: true })).text();
+  expect(stream).toContain('"type":"data-tutor-voice-prefix"');
+  expect(stream).toContain('"transient":true');
   expect(mocks.ticket).toHaveBeenCalledWith("student", first, undefined, expect.any(Object));
   expect(mocks.ticket).toHaveBeenCalledWith("student", answer, undefined, expect.any(Object));
   expect(mocks.ticket.mock.calls[0][3]).toEqual(mocks.ticket.mock.calls[1][3]);
-  expect(mocks.prewarm).toHaveBeenCalledWith("student", "signed");
+  expect(mocks.prewarm).not.toHaveBeenCalled();
 });
