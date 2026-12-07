@@ -1,0 +1,118 @@
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { assertActiveAdmin } from "./admin-account-service.server";
+import { popupLivePrompt } from "./popup-live-prompt.server";
+import { z } from "zod";
+
+const schema = z.object({ grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
+const headers = { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" };
+const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; ended: boolean }>();
+const owners = new Set<string>();
+const reply = (status: number) => new Response(null, { status, headers });
+async function body(request: Request, limit: number) {
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error("Missing body");
+  const decoder = new TextDecoder(); let size = 0; let text = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) { await reader.cancel(); throw new Error("Body too large"); }
+      text += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode());
+  } finally { reader.releaseLock(); }
+}
+export async function popupCloudRelay(request: Request): Promise<Response> {
+  if (request.method !== "POST") return reply(405);
+  if (request.headers.get("origin") !== new URL(request.url).origin) return reply(403);
+  const action = new URL(request.url).searchParams.get("action");
+  if (action === "send" || action === "close") {
+    const id = request.headers.get("x-popup-session") ?? "";
+    const session = sessions.get(id);
+    if (!session) return reply(action === "close" ? 204 : 409);
+    if (action === "close") { session.close(); return reply(204); }
+    if (!session.ready || session.socket.readyState !== WebSocket.OPEN) return reply(409);
+    try {
+      const frames = await body(request, 100000) as unknown;
+      const parsed = z.array(z.union([
+        z.object({ realtimeInput: z.object({ audio: z.object({ mimeType: z.literal("audio/pcm;rate=16000"), data: z.string().min(4).max(16000).regex(/^[A-Za-z0-9+/]+={0,2}$/) }).strict() }).strict() }).strict(),
+        z.object({ realtimeInput: z.object({ audioStreamEnd: z.literal(true) }).strict() }).strict()
+      ])).min(1).max(8).parse(frames);
+      if (sessions.get(id) !== session || session.socket.readyState !== WebSocket.OPEN) return reply(409);
+      for (const frame of parsed) {
+        if ("audio" in frame.realtimeInput) {
+          session.bytes += frame.realtimeInput.audio.data.length;
+          if (session.bytes > 11000000 || session.socket.bufferedAmount > 256000) { session.close(); return reply(429); }
+        }
+        session.socket.send(JSON.stringify(frame));
+      }
+      return reply(204);
+    } catch { return reply(400); }
+  }
+  if (action !== "start") return reply(404);
+  const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
+  const url = process.env.SUPABASE_URL;
+  const publicKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!token || token.length > 8192 || token.split(".").length !== 3) return reply(401);
+  if (!url || !publicKey || !key) return reply(503);
+  let owner: string;
+  try {
+    const db = createClient<Database>(url, publicKey, { global: { headers: { Authorization: "Bearer " + token } }, auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await db.auth.getClaims(token);
+    if (error || !data?.claims?.sub) return reply(401);
+    await assertActiveAdmin(db);
+    owner = data.claims.sub;
+  } catch { return reply(403); }
+  let popup: z.infer<typeof schema>;
+  try { popup = schema.parse(await body(request, 250000)); } catch { return reply(400); }
+  if (request.signal.aborted) return reply(400);
+  if (owners.has(owner) || sessions.size >= 10) return reply(429);
+  const id = crypto.randomUUID() + crypto.randomUUID();
+  const prompt = popupLivePrompt(popup.grade, popup.lesson, popup.section);
+  const setup = { model: "models/gemini-4-live", generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt }] } };
+  let socket: WebSocket;
+  try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch { return reply(502); }
+  socket.binaryType = "arraybuffer";
+  owners.add(owner);
+  const encoder = new TextEncoder();
+  let cleanup = () => {};
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      let closed = false;
+      let timer: ReturnType<typeof setTimeout>;
+      const emit = (value: unknown) => { if (!closed) controller.enqueue(encoder.encode(JSON.stringify(value) + "\n")); };
+      const close = () => {
+        if (closed) return;
+        closed = true; clearTimeout(timer); sessions.delete(id); owners.delete(owner);
+        request.signal.removeEventListener("abort", close);
+        try { socket.close(); } catch {}
+        try { controller.close(); } catch {}
+      };
+      cleanup = close;
+      const fail = (message: string) => { try { emit({ relayError: message }); } finally { close(); } };
+      const session = { socket, close, ready: false, bytes: 0, ended: false };
+      sessions.set(id, session);
+      timer = setTimeout(() => fail("Gemini setup timed out."), 20000);
+      request.signal.addEventListener("abort", close, { once: true });
+      emit({ relaySession: id, setupChars: prompt.length });
+      socket.addEventListener("open", () => { try { socket.send(JSON.stringify({ setup })); } catch { fail("Gemini setup send failed."); } });
+      socket.addEventListener("message", event => {
+        if (closed) return;
+        try {
+          const raw = typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data);
+          const message = JSON.parse(raw);
+          if (message.setupComplete && !session.ready) { session.ready = true; clearTimeout(timer); timer = setTimeout(close, 4 * 60000); }
+          if ((controller.desiredSize ?? 0) < -128) { fail("Audio consumer too slow."); return; }
+          emit(message);
+        } catch { fail("Invalid Gemini response."); }
+      });
+      socket.addEventListener("error", () => fail("Gemini WebSocket connection failed."));
+      socket.addEventListener("close", event => fail("Gemini session closed (code " + event.code + ")."));
+    },
+    cancel() { cleanup(); },
+  });
+  return new Response(stream, { headers });
+}

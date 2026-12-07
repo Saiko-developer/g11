@@ -55,6 +55,10 @@ export default {
         const { cloudHttpProbe } = await import("./lib/cloud-websocket-probe.server");
         return await cloudHttpProbe(request);
       }
+      if (new URL(request.url).pathname === "/api/popup-live-relay") {
+        const { popupCloudRelay } = await import("./lib/popup-cloud-relay.server");
+        return await popupCloudRelay(request);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

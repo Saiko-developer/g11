@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { createLivePilotToken } from "@/lib/gemini-live.functions";
+import { PopupCloudTransport } from "@/lib/popup-cloud-transport";
 
 type LiveMessage = {
   setupComplete?: object;
@@ -29,7 +28,6 @@ function encodePcm(samples: Float32Array, rate: number) {
 }
 
 export function usePopupLiveVoice() {
-  const mint = useServerFn(createLivePilotToken);
   const [state, setState] = useState<"idle" | "connecting" | "live">("idle");
   const [error, setError] = useState("");
   const [tokens, setTokens] = useState<number | null>(null);
@@ -84,7 +82,7 @@ export function usePopupLiveVoice() {
     muteRef.current = false;
     let mic: MediaStream | undefined;
     let ctx: AudioContext | undefined;
-    let socket: WebSocket | undefined;
+    let socket: PopupCloudTransport | undefined;
     let input: MediaStreamAudioSourceNode | undefined;
     let processor: ScriptProcessorNode | undefined;
     let silent: GainNode | undefined;
@@ -219,14 +217,10 @@ export function usePopupLiveVoice() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
       if (!current()) { stream.getTracks().forEach(t => t.stop()); return; }
       registerMic(stream);
-      const { token, setup } = await mint({ data: { voice: "Sadaltager", popup } });
-      if (!current()) return;
-      setUsage({ setupChars: setup.systemInstruction.parts[0].text.length });
-      socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(token));
-      socket.binaryType = "arraybuffer";
-      timeout = setTimeout(() => fail("Live connection timed out."), 20000);
+      socket = new PopupCloudTransport(popup);
+      timeout = setTimeout(() => fail("Live connection timed out."), 25000);
       socket.onopen = () => {
-        if (current()) socket?.send(JSON.stringify({ setup }));
+        if (current() && socket) setUsage({ setupChars: socket.setupChars });
       };
       socket.onerror = () => { /* close event supplies provider code and reason */ };
       socket.onclose = e => {
@@ -236,7 +230,7 @@ export function usePopupLiveVoice() {
       socket.onmessage = event => {
         if (!current() || !ctx || !socket) return;
         try {
-          const message = JSON.parse(typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data)) as LiveMessage;
+          const message = JSON.parse(event.data) as LiveMessage;
           if (message.setupComplete && !ready) {
             ready = true;
             clearTimeout(timeout);
