@@ -101,7 +101,14 @@ export type TutorVoiceData = {
   "tutor-voice-status": { state: "unavailable"; reason?: TutorVoiceUnavailableReason };
 };
 
-export function tutorSpeechChunks(scenes: TeachingScene[]): TutorSpeechChunk[] {
+/** Only for spoken Popup text, after grammar notation expansion and privacy redaction.
+ * Preserve the words inside delimiters. Replace separators with spaces, not joins.
+ */
+export function plainPopupSpeech(text: string) {
+  return text.replace(/[()[\]{}/*\p{Pd}−]/gu, " ").replace(/\s+/gu, " ").trim();
+}
+
+export function tutorSpeechChunks(scenes: TeachingScene[], popup = false): TutorSpeechChunk[] {
   const chunks: TutorSpeechChunk[] = [];
   const add = (part: { text: string; sentenceEnd: boolean }, scene: number) => {
     const halves = voxCloudNeedsShorterPart(part) && splitVoxCloudPart(part);
@@ -125,7 +132,9 @@ export function tutorSpeechChunks(scenes: TeachingScene[]): TutorSpeechChunk[] {
         .replace(/[\p{Pd}−]/gu, " ")
         .replace(/[\t ]+/gu, " ")
         .trim();
-      for (const part of splitPreparedVoxCloudScript(speech)) add(part, index);
+      const spoken = popup ? plainPopupSpeech(speech) : speech;
+      if (!/[\p{L}\p{N}]/u.test(spoken)) continue;
+      for (const part of splitPreparedVoxCloudScript(spoken)) add(part, index);
     }
   }
   return chunks;

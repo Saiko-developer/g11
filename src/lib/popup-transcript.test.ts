@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { plainPopupSpeech, tutorSpeechChunks } from "./tutor/adaptive";
 import { validPopupTranscript, takePopupVoiceChunks } from "./popup-transcript";
 it("accepts Myanmar and English, rejects the reported mixed-script error", () => {
   expect(validPopupTranscript("Exercise C ကို ဘယ်လိုရေးရမလဲ။")).toBe(true);
@@ -21,4 +22,19 @@ it("emits the first complete sentence and groups later complete sentences", () =
 });
 it("does not emit an unfinished sentence", () => {
   expect(takePopupVoiceChunks("ဒီအဆင့်တွေမှာ မလိုအပ်တဲ့ Processing Time", 0, false).chunks).toEqual([]);
+});
+
+it("removes unsupported Popup speech symbols without removing enclosed words", () => {
+  expect(plainPopupSpeech("**It was** (a Honda Fit car) [past tense] {noun phrase} and/or step-by-step။"))
+    .toBe("It was a Honda Fit car past tense noun phrase and or step by step။");
+  expect(plainPopupSpeech("**ဒါဟာ** (တခြားကားမဟုတ်ဘဲ) Honda Fit ကားလေး ဖြစ်တယ်။"))
+    .toBe("ဒါဟာ တခြားကားမဟုတ်ဘဲ Honda Fit ကားလေး ဖြစ်တယ်။");
+});
+it("sanitizes Popup chunks after grammar expansion, while leaving Tutor behavior unchanged", () => {
+  const scenes = [{ oral: "**It was** (a Honda Fit car) that my parents bought for me. V1/V2/V3", board: "" }];
+  const popup = tutorSpeechChunks(scenes, true).map(c => c.text).join(" ");
+  expect(popup).not.toMatch(/[()[\]{}/*\p{Pd}−]/u);
+  expect(popup).toContain("It was a Honda Fit car that my parents bought for me.");
+  expect(popup).toContain("Verb Form One");
+  expect(tutorSpeechChunks(scenes).map(c => c.text).join(" ")).toContain("**It was**");
 });
