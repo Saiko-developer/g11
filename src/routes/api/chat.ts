@@ -202,10 +202,10 @@ export const Route = createFileRoute("/api/chat")({
                     }),
                   );
                   let reason: TutorVoiceUnavailableReason = "temporary";
+                  let warming: Promise<void> | undefined;
                   try {
                     const identity = { id: randomUUID(), exp: Date.now() + 24 * 60 * 60 * 1000 };
-                    const userPromise = requireUser(request, { reportServiceErrors: true });
-                    let warming: Promise<void> | undefined;
+                    const userPromise = requireUser(request, { reportServiceErrors: true, enforceAccountStatus: true });
                     let preview: Promise<Awaited<ReturnType<typeof issueTutorVoiceTicket>> | undefined> | undefined;
                     let prefix = "";
                     // Consume a separate SDK text-stream branch while the UI stream is sent.
@@ -291,6 +291,7 @@ export const Route = createFileRoute("/api/chat")({
                   } catch {
                     // The written reply remains available if voice setup is temporarily unavailable.
                   }
+                  await warming;
                   writer.write({
                     type: "data-tutor-voice-status",
                     data: { state: "unavailable", reason },
