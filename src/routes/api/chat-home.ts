@@ -13,7 +13,7 @@ import { consumeTutorQuota } from "@/lib/tutor-quota.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, streamText, type UIMessage } from "ai";
 import { randomUUID } from "node:crypto";
-import { issueTutorVoiceTicket } from "@/lib/tutor/voice.server";
+import { issueTutorVoiceTicket, voiceSettings } from "@/lib/tutor/voice.server";
 import { splitPopupReply, takePopupVoiceChunks } from "@/lib/popup-transcript";
 import type { TutorVoiceData } from "@/lib/tutor/adaptive";
 import { getLovableChatModel } from "@/lib/ai-gateway.server";
@@ -246,6 +246,9 @@ export const Route = createFileRoute("/api/chat-home")({
                   writer.merge(result.toUIMessageStream<PopupMessage>({ onError: popupStreamError }));
                   const identity = { id: randomUUID(), exp: Date.now() + 86400000 };
                   const userPromise = requireUser(request, { reportServiceErrors: true, enforceAccountStatus: true });
+                  // Reuse a settings snapshot for this reply only. Each audio job
+                  // still revalidates the live settings and signed ticket.
+                  let settingsPromise: ReturnType<typeof voiceSettings> | undefined;
                   let raw = "";
                   let offset = 0;
                   let notes = false;
@@ -264,7 +267,8 @@ export const Route = createFileRoute("/api/chat-home")({
                     if (!scenes.length || (!parts.chunks.length && !final)) return;
                     const user = await userPromise;
                     if (user instanceof Response) { disabled = true; return; }
-                    const next = await issueTutorVoiceTicket(user.userId, "", undefined, identity, scenes);
+                    const settings = await (settingsPromise ??= voiceSettings());
+                    const next = await issueTutorVoiceTicket(user.userId, "", undefined, identity, scenes, settings);
                     if (!("ticket" in next)) { disabled = true; return; }
                     if (previous && "ticket" in previous && previous.ticket.chunks.some((chunk, index) => chunk.token !== next.ticket.chunks[index]?.token)) {
                       disabled = true;
