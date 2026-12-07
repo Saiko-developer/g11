@@ -119,7 +119,10 @@ it.each([
     name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
   );
   mocks.generate.mockRejectedValue(new VoxCloudError(message, true, 45));
-  expect((await tutorVoiceRequest(owner, ticket!.chunks[0].token)).status).toBe(503);
+  const response = await tutorVoiceRequest(owner, ticket!.chunks[0].token);
+  expect(response.status).toBe(503);
+  expect(response.headers.get("Retry-After")).toBe("45");
+  expect(await response.json()).toEqual({ state: "retryable" });
   expect(mocks.generate).toHaveBeenCalledOnce();
   expect(mocks.rpc).toHaveBeenCalledWith(
     "tutor_vox_finish",
@@ -208,3 +211,15 @@ it.each([
     expect(mocks.generate).toHaveBeenCalledOnce();
   },
 );
+
+
+it("keeps signed first clip identical when the streamed spoken prefix becomes a full answer", async () => {
+  const identity = { id: "10000000-0000-4000-8000-000000000003", exp: Date.now() + 60000 };
+  const first = "<voice_only>ဒီနေ့ သဒ္ဒါကို လေ့လာမယ်။</voice_only>";
+  const final = first + "<voice_only>နောက်ထပ် ဥပမာကို ကြည့်ကြမယ်။</voice_only><board>Grammar rule</board>";
+  const early = await issueTutorVoiceTicket(owner, first, undefined, identity);
+  const complete = await issueTutorVoiceTicket(owner, final, undefined, identity);
+  if (!("ticket" in early) || !("ticket" in complete)) throw Error("Expected tickets");
+  expect(early.ticket.chunks[0].token).toBe(complete.ticket.chunks[0].token);
+  expect(complete.ticket.chunks).toHaveLength(2);
+});

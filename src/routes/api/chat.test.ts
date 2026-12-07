@@ -4,7 +4,7 @@ import type { LanguageModelV3StreamPart } from "@ai-sdk/provider";
 import { beforeEach, expect, it, vi } from "vitest";
 import { Route } from "./chat";
 
-const mocks = vi.hoisted(() => ({ model: vi.fn(), ticket: vi.fn() }));
+const mocks = vi.hoisted(() => ({ model: vi.fn(), ticket: vi.fn(), prewarm: vi.fn() }));
 vi.mock("@/lib/ai-gateway.server", () => ({
   getLovableChatModel: mocks.model,
   DEFAULT_GEMINI_FALLBACK_MODEL: "gemini-2.5-flash",
@@ -19,7 +19,7 @@ vi.mock("@/lib/api-guard.server", () => ({
   requireUser: async () => ({ userId: "student" }),
   untrusted: (_label: string, text: string) => text,
 }));
-vi.mock("@/lib/tutor/voice.server", () => ({ issueTutorVoiceTicket: mocks.ticket }));
+vi.mock("@/lib/tutor/voice.server", () => ({ issueTutorVoiceTicket: mocks.ticket, tutorVoiceRequest: mocks.prewarm }));
 
 const dialogue = "<voice_only>Here is the rule.</voice_only><board>Subject + be + V3</board>";
 const testTicket = { id: "reply", chunks: [{ scene: 0, token: "signed" }] };
@@ -27,7 +27,7 @@ const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
   outputTokens: { total: 1, text: 1, reasoning: undefined },
 };
-const createModel = (text: string, recovered?: string) =>
+const createModel = (text: string | string[], recovered?: string) =>
   new MockLanguageModelV3({
     doGenerate:
       recovered === undefined
@@ -42,7 +42,7 @@ const createModel = (text: string, recovered?: string) =>
       stream: simulateReadableStream<LanguageModelV3StreamPart>({
         chunks: [
           { type: "text-start", id: "block" },
-          { type: "text-delta", id: "block", delta: text },
+          ...(typeof text === "string" ? [text] : text).map((delta): LanguageModelV3StreamPart => ({ type: "text-delta", id: "block", delta })),
           { type: "text-end", id: "block" },
           {
             type: "finish",
@@ -89,7 +89,7 @@ it("streams the board and the signed voice data from one model response", async 
   expect(stream).toContain("Subject + be + V3");
   expect(stream).toContain('"type":"data-tutor-voice"');
   expect(stream).toContain('"token":"signed"');
-  expect(mocks.ticket).toHaveBeenCalledWith("student", dialogue);
+  expect(mocks.ticket).toHaveBeenCalledWith("student", dialogue, undefined, expect.objectContaining({ id: expect.any(String), exp: expect.any(Number) }));
   expect(model.doStreamCalls).toHaveLength(1);
   expect(model.doGenerateCalls).toHaveLength(0);
   expect(JSON.stringify(model.doStreamCalls[0].prompt)).not.toContain(
@@ -126,7 +126,7 @@ it("recovers narration once for a screen-only answer and keeps the streamed boar
     "Inside voice blocks, write plain speech",
   );
   expect(mocks.ticket.mock.calls).toEqual([
-    ["student", outline],
+    ["student", outline, undefined, expect.objectContaining({ id: expect.any(String), exp: expect.any(Number) })],
     ["student", outline, explanation],
   ]);
 });
@@ -176,4 +176,16 @@ it("uses the original Grade 12 Popup voice teaching rules for Tutor voice only",
   expect(prompt).toContain("Unit 3 source");
   expect(prompt).toContain("Exercise C question 3");
   expect(model.doGenerateCalls).toHaveLength(0);
+});
+
+it("prewarms the first closed spoken block with the same reply identity as the final ticket", async () => {
+  const first = "<voice_only>ပထမ အချက်ကို ရှင်းပြမယ်။</voice_only>";
+  const answer = first + "<voice_only>ဒုတိယ အချက်ကို ရှင်းပြမယ်။</voice_only>";
+  mocks.model.mockReturnValue(createModel([first, "<voice_only>", "ဒုတိယ အချက်ကို ရှင်းပြမယ်။</voice_only>"]));
+  mocks.prewarm.mockResolvedValue(new Response(null, { status: 202 }));
+  await (await invoke({ mode: "voice", adaptiveTutor: true })).text();
+  expect(mocks.ticket).toHaveBeenCalledWith("student", first, undefined, expect.any(Object));
+  expect(mocks.ticket).toHaveBeenCalledWith("student", answer, undefined, expect.any(Object));
+  expect(mocks.ticket.mock.calls[0][3]).toEqual(mocks.ticket.mock.calls[1][3]);
+  expect(mocks.prewarm).toHaveBeenCalledWith("student", "signed");
 });

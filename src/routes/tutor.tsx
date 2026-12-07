@@ -607,8 +607,8 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                                 </Button>
                               )}
                               {ticket && (!current || !speaking) && (
-                                <Button type="button" variant="outline" size="sm" onClick={() => void playVoice(m.id, ticket)}>
-                                  ပြန်နားထောင်မည်
+                                <Button type="button" variant="outline" size="sm" onClick={() => void playVoice(m.id, ticket, undefined, current?.phase === "unavailable" ? current.chunk : 0)}>
+                                  {current?.phase === "unavailable" ? "ရပ်သွားသည့်နေရာမှ ဆက်နားထောင်မည်" : "ပြန်နားထောင်မည်"}
                                 </Button>
                               )}
                             </div>

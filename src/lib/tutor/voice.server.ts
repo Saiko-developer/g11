@@ -95,13 +95,14 @@ export async function issueTutorVoiceTicket(
   owner: string,
   raw: string,
   recovered?: string,
+  identity?: { id: string; exp: number },
 ): Promise<{ ticket: TutorVoiceTicket } | { reason: TutorVoiceUnavailableReason }> {
   if ((secret()?.length ?? 0) < 32) return { reason: "unconfigured" };
   if (!allowedForPilot(owner)) return { reason: "restricted" };
   const settings = await voiceSettings();
   if (!tutorEnabled(settings)) return { reason: "unconfigured" };
-  const id = randomUUID();
-  const exp = Date.now() + 24 * 60 * 60 * 1000;
+  const id = identity?.id ?? randomUUID();
+  const exp = identity?.exp ?? Date.now() + 24 * 60 * 60 * 1000;
   const key = profileKey(settings);
   const reply = parseTutorReply(raw);
   const scenes = tutorSpokenScenes(reply, recovered);
@@ -211,6 +212,16 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
   });
   if (state === "queued" || state === "running")
     return Response.json({ state }, { status: 202, headers: { "Retry-After": "2" } });
+  if (state === "failed") {
+    // A previously rejected (not ambiguously accepted) provider job can be resumed
+    // after its persisted cooldown. Surface that information even after prewarming.
+    const { data: job } = await audioDb().from("tutor_vox_jobs").select("retry_after")
+      .eq("id", id).eq("owner_id", owner).maybeSingle();
+    if (job?.retry_after) {
+      const seconds = Math.max(2, Math.ceil((Date.parse(job.retry_after) - Date.now()) / 1000) + 1);
+      return Response.json({ state: "retryable" }, { status: 503, headers: { "Retry-After": String(seconds) } });
+    }
+  }
   if (state !== "claimed") return Response.json({ state }, { status: 409 });
 
   const begin = Date.now();
@@ -345,10 +356,12 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     if (!(await finish(true))) throw Error("VoxCPM2 lease expired.");
     return audio(mp3);
   } catch (error) {
-    await finish(false, completed === 0 && error instanceof VoxCloudError && error.retryable).catch(
-      () => {},
+    const safeRetry = completed === 0 && error instanceof VoxCloudError && error.retryable;
+    const finalized = await finish(false, safeRetry).catch(() => false);
+    return Response.json(
+      { state: safeRetry && finalized ? "retryable" : "unavailable" },
+      { status: 503, ...(safeRetry && finalized ? { headers: { "Retry-After": String(Math.max(2, cooldown)) } } : {}) },
     );
-    return Response.json({ state: "unavailable" }, { status: 503 });
   }
 }
 

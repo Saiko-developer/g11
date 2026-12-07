@@ -48,7 +48,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it("buffers half the reply, renders ahead in order and replays without new requests", async () => {
+it("buffers exactly two clips, renders ahead in order and replays without new requests", async () => {
   const deliver = new Map<string, (response: Response) => void>();
   const longTicket = {
     ...ticket,
@@ -146,4 +146,29 @@ it("shows the text fallback phase on a provider failure", async () => {
   await waitFor(() => expect(result.current.state?.phase).toBe("unavailable"));
   expect(Player.latest.play).not.toHaveBeenCalled();
   expect(audioRequests()).toEqual(["first"]);
+});
+
+
+it("resumes at the failed clip without requesting the already played prefix", async () => {
+  let fail = true;
+  const longTicket = { ...ticket, chunks: [...ticket.chunks, { token: "third", scene: 2 }] };
+  fetchVoice.mockImplementation(async (_url, request) => {
+    const { token, action } = JSON.parse(request.body);
+    if (action !== "audio") return new Response(null, { status: 204 });
+    if (token === "third" && fail) return new Response(null, { status: 503 });
+    return audio();
+  });
+  const { result } = renderHook(useTutorVoice);
+  act(() => { void result.current.start("message", longTicket, performance.now()); });
+  await waitFor(() => expect(Player.latest.play).toHaveBeenCalledOnce());
+  act(() => Player.latest.onended?.());
+  await waitFor(() => expect(Player.latest.play).toHaveBeenCalledTimes(2));
+  act(() => Player.latest.onended?.());
+  await waitFor(() => expect(result.current.state).toMatchObject({ phase: "unavailable", chunk: 2 }));
+  fail = false;
+  act(() => { void result.current.start("message", longTicket, undefined, 2); });
+  await waitFor(() => expect(Player.latest.play).toHaveBeenCalledOnce());
+  expect(audioRequests()).toEqual(["first", "second", "third", "third"]);
+  act(() => Player.latest.onended?.());
+  await waitFor(() => expect(result.current.state?.phase).toBe("complete"));
 });
