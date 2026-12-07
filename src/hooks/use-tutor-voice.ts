@@ -68,8 +68,32 @@ export function useTutorVoice() {
   const [state, setState] = useState<Playback | null>(null);
   const current = useRef<Session | null>(null);
   const cache = useRef(new Map<string, Blob>());
+  const prefetch = useRef<{ id: string; controller: AbortController; token: string; task: Promise<Blob | undefined> } | null>(null);
+  const cancelPrefetch = useCallback(() => {
+    prefetch.current?.controller.abort();
+    prefetch.current = null;
+  }, []);
+  const prewarm = useCallback((ticket: TutorVoiceTicket) => {
+    const token = ticket.chunks[0]?.token;
+    if (!token || cache.current.has(token) || prefetch.current?.id === ticket.id) return;
+    cancelPrefetch();
+    const controller = new AbortController();
+    const task = (async () => {
+      try {
+        const response = await requestVoice(token, "audio", controller.signal);
+        if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/")) return;
+        const blob = await response.blob();
+        if (controller.signal.aborted || !blob.size) return;
+        cache.current.set(token, blob);
+        if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value!);
+        return blob;
+      } catch { return undefined; }
+    })();
+    prefetch.current = { id: ticket.id, controller, token, task };
+  }, [cancelPrefetch]);
 
-  const stop = useCallback((showStopped = true) => {
+  const stop = useCallback((showStopped = true, keepPrefetch = false) => {
+    if (!keepPrefetch) cancelPrefetch();
     const session = current.current;
     if (!session) return;
     current.current = null;
@@ -84,7 +108,7 @@ export function useTutorVoice() {
       setState((previous) =>
         previous?.id === session.id ? { ...previous, phase: "stopped" } : previous,
       );
-  }, []);
+  }, [cancelPrefetch]);
   useEffect(() => {
     const leave = () => stop();
     window.addEventListener("pagehide", leave);
@@ -97,7 +121,8 @@ export function useTutorVoice() {
   const start = useCallback(
     async (id: string, ticket: TutorVoiceTicket, questionAt?: number, resumeAt = 0) => {
       const offset = Math.min(Math.max(0, resumeAt), ticket.chunks.length - 1);
-      stop(false);
+      if (prefetch.current?.id !== ticket.id) cancelPrefetch();
+      stop(false, true);
       if (!ticket.chunks.length) return;
       const session: Session = {
         id,
@@ -125,6 +150,8 @@ export function useTutorVoice() {
         }));
       };
       const load = async (token: string) => {
+        // Join the same signed job through the existing queue instead of waiting
+        // on a potentially slow prefetch HTTP request. Cache and lease prevent duplicate submissions.
         const cached = cache.current.get(token);
         if (cached) return cached;
         const deadline = performance.now() + 7 * 60 * 1000;
@@ -265,7 +292,7 @@ export function useTutorVoice() {
         }
       }
     },
-    [stop],
+    [stop, cancelPrefetch],
   );
 
   function pauseOrResume() {
@@ -285,5 +312,5 @@ export function useTutorVoice() {
         });
     }
   }
-  return { state, start, stop, pauseOrResume };
+  return { state, start, stop, pauseOrResume, prewarm };
 }

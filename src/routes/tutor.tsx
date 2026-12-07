@@ -212,9 +212,11 @@ function Index({
   const { lesson: lessonParam, category } = Route.useSearch();
   const lesson = chatId ? undefined : lessonParam;
   const [transport] = useState(() => new DefaultChatTransport({ api: "/api/chat", fetch: tutorFetch }));
-  const { messages, sendMessage, status, error, clearError, regenerate } = useChat({
+  const earlyVoiceRef = useRef<(ticket: TutorVoiceData["tutor-voice-prefix"]) => void>(() => {});
+  const { messages, sendMessage, status, error, clearError, regenerate } = useChat<TutorMessage>({
     transport,
-    messages: initialMessages,
+    messages: initialMessages as TutorMessage[],
+    onData: (part) => { if (part.type === "data-tutor-voice-prefix") earlyVoiceRef.current(part.data); },
     onError: (err) => console.error("[chat]", err),
   });
 
@@ -270,7 +272,10 @@ function Index({
     if (status === "ready") textareaRef.current?.focus();
   }, [status]);
 
-  const { state: playback, start: playVoice, stop: stopSpeaking, pauseOrResume } = useTutorVoice();
+  const { state: playback, start: playVoice, stop: stopSpeaking, pauseOrResume, prewarm } = useTutorVoice();
+  earlyVoiceRef.current = (ticket) => {
+    if (replyModeRef.current === "voice") prewarm(ticket);
+  };
   const questionAt = useRef<number | undefined>(undefined);
   const speaking = playback && ["playing", "buffering", "preparing", "paused", "tap"].includes(playback.phase);
   const interruptVoice = useCallback(() => {
@@ -351,12 +356,13 @@ function Index({
 
   const spokenIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (status !== "ready") return;
+    if (status !== "ready" && status !== "streaming") return;
     const last = messages.at(-1);
     if (!last || last.role !== "assistant" || spokenIdRef.current === last.id) return;
-    spokenIdRef.current = last.id;
     const ticket = voiceTicket(last);
-    if (voiceMode && replyModeRef.current === "voice" && ticket) {
+    if (!ticket) return;
+    spokenIdRef.current = last.id;
+    if (voiceMode && replyModeRef.current === "voice") {
       void playVoice(last.id, ticket, questionAt.current);
     }
   }, [voiceMode, status, messages, playVoice]);
@@ -588,7 +594,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                                 {(streamingVoice || current?.phase === "preparing" || current?.phase === "buffering") && (
                                   <Loader2 aria-hidden="true" className="size-3.5 shrink-0 text-primary motion-safe:animate-spin" />
                                 )}
-                                {streamingVoice || current?.phase === "preparing" ? "ဆရာ့အသံ ပြင်ဆင်နေပါတယ်…" :
+                                {current?.phase === "preparing" || (streamingVoice && !current) ? "ဆရာ့အသံ ပြင်ဆင်နေပါတယ်…" :
                                   current?.phase === "buffering" ? "နောက်အပိုင်း ပြင်ဆင်နေပါတယ်…" :
                                   current?.phase === "playing" ? "ဆရာ ရှင်းပြနေပါတယ်…" :
                                   current?.phase === "paused" ? "ခဏရပ်ထားပါတယ်" :
