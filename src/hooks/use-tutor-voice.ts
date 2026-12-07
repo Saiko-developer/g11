@@ -109,7 +109,7 @@ export function useTutorVoice() {
   }, [stop]);
 
   const start = useCallback(
-    async (id: string, ticket: TutorVoiceTicket, questionAt?: number, resumeAt = 0, adaptive = false) => {
+    async (id: string, ticket: TutorVoiceTicket, questionAt?: number, resumeAt = 0, adaptive = false, firstClip = false) => {
       const offset = Math.min(Math.max(0, resumeAt), ticket.chunks.length - 1);
       stop(false);
       if (!ticket.chunks.length) return;
@@ -284,7 +284,7 @@ export function useTutorVoice() {
           return clips[index];
         };
         // Start only when two clips are ready, or the final answer contains just one.
-        await awaitClip(offset + 1);
+        await awaitClip(firstClip ? offset : offset + 1);
         if (adaptive && clips[offset + 1]) {
           const generation = (generationSeconds[offset] + generationSeconds[offset + 1]) / 2;
           let buffered = audioSeconds[offset] + audioSeconds[offset + 1];
