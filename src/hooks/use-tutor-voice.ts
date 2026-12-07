@@ -24,6 +24,7 @@ type Session = {
   bufferStart?: number;
   began: number;
   report: boolean;
+  changed?: () => void;
 };
 type Action =
   | "audio"
@@ -68,37 +69,26 @@ export function useTutorVoice() {
   const [state, setState] = useState<Playback | null>(null);
   const current = useRef<Session | null>(null);
   const cache = useRef(new Map<string, Blob>());
-  const prefetch = useRef<{ id: string; controller: AbortController; token: string; task: Promise<Blob | undefined> } | null>(null);
-  const cancelPrefetch = useCallback(() => {
-    prefetch.current?.controller.abort();
-    prefetch.current = null;
+  // Stable cumulative tickets arrive from the chat stream. Each session owns its queue.
+  const append = useCallback((id: string, ticket: TutorVoiceTicket, final: boolean) => {
+    const session = current.current;
+    if (!session || session.id !== id || session.ticket.id !== ticket.id) return false;
+    if (session.ticket.chunks.some((chunk, index) => chunk.token !== ticket.chunks[index]?.token)) return false;
+    if (!session.controller.signal.aborted) {
+      session.ticket = { ...ticket, incremental: !final };
+      session.changed?.();
+      setState((previous) => previous?.id === id ? { ...previous, total: ticket.chunks.length } : previous);
+    }
+    return true;
   }, []);
-  const prewarm = useCallback((ticket: TutorVoiceTicket) => {
-    const token = ticket.chunks[0]?.token;
-    if (!token || cache.current.has(token) || prefetch.current?.id === ticket.id) return;
-    cancelPrefetch();
-    const controller = new AbortController();
-    const task = (async () => {
-      try {
-        const response = await requestVoice(token, "audio", controller.signal);
-        if (!response.ok || !response.headers.get("content-type")?.startsWith("audio/")) return;
-        const blob = await response.blob();
-        if (controller.signal.aborted || !blob.size) return;
-        cache.current.set(token, blob);
-        if (cache.current.size > 80) cache.current.delete(cache.current.keys().next().value!);
-        return blob;
-      } catch { return undefined; }
-    })();
-    prefetch.current = { id: ticket.id, controller, token, task };
-  }, [cancelPrefetch]);
 
-  const stop = useCallback((showStopped = true, keepPrefetch = false) => {
-    if (!keepPrefetch) cancelPrefetch();
+  const stop = useCallback((showStopped = true) => {
     const session = current.current;
     if (!session) return;
     current.current = null;
     const alreadyAborted = session.controller.signal.aborted;
     session.controller.abort();
+    session.changed?.();
     session.player.pause();
     session.player.removeAttribute("src");
     session.player.load();
@@ -108,7 +98,7 @@ export function useTutorVoice() {
       setState((previous) =>
         previous?.id === session.id ? { ...previous, phase: "stopped" } : previous,
       );
-  }, [cancelPrefetch]);
+  }, []);
   useEffect(() => {
     const leave = () => stop();
     window.addEventListener("pagehide", leave);
@@ -121,8 +111,7 @@ export function useTutorVoice() {
   const start = useCallback(
     async (id: string, ticket: TutorVoiceTicket, questionAt?: number, resumeAt = 0) => {
       const offset = Math.min(Math.max(0, resumeAt), ticket.chunks.length - 1);
-      if (prefetch.current?.id !== ticket.id) cancelPrefetch();
-      stop(false, true);
+      stop(false);
       if (!ticket.chunks.length) return;
       const session: Session = {
         id,
@@ -146,7 +135,7 @@ export function useTutorVoice() {
           scene: scene ?? (previous?.id === id ? previous.scene : 0),
           chunk: chunk ?? (previous?.id === id ? previous.chunk : 0),
           ready,
-          total: ticket.chunks.length,
+          total: session.ticket.chunks.length,
         }));
       };
       const load = async (token: string) => {
@@ -204,33 +193,60 @@ export function useTutorVoice() {
       session.player.preload = "auto";
       session.player.setAttribute("playsinline", "");
       update("preparing", ticket.chunks[offset].scene, offset);
-      report(session, "brain_ready", session.began);
+      if (!ticket.incremental) report(session, "brain_ready", session.began);
 
       try {
-        // One producer keeps the shared provider queue serial and runs ahead of playback.
-        let rendered = Promise.resolve<Blob | undefined>(undefined);
-        const clips = ticket.chunks.slice(offset).map((chunk, relativeIndex) => {
-          const index = offset + relativeIndex;
-          const next = rendered.then(async () => {
-            signal.throwIfAborted();
-            const blob = await load(chunk.token);
-            signal.throwIfAborted();
-            ready = index + 1;
-            if (current.current === session)
-              setState((previous) => (previous?.id === id ? { ...previous, ready } : previous));
-            if (ready === ticket.chunks.length) report(session, "response_ready", session.began);
-            return blob;
-          });
-          rendered = next;
-          void next.catch(() => {});
-          return next;
+        const waitForChange = () => new Promise<void>((resolve) => {
+          // Both the playback and producer waiters share one notification fanout.
+          const previous = session.changed;
+          session.changed = () => { previous?.(); resolve(); };
         });
-        // Prepare two complete clips before starting (one for a one-clip reply).
-        await clips[Math.min(2, clips.length) - 1];
-        for (const [relativeIndex, chunk] of ticket.chunks.slice(offset).entries()) {
-          const index = offset + relativeIndex;
+        const clips: Blob[] = [];
+        let producerFailure: unknown;
+        let producerFailed = false;
+        const producer = (async () => {
+          try {
+            for (let index = offset; ; index++) {
+              while (index >= session.ticket.chunks.length && session.ticket.incremental) {
+                signal.throwIfAborted();
+                await waitForChange();
+              }
+              signal.throwIfAborted();
+              const chunk = session.ticket.chunks[index];
+              if (!chunk) break;
+              clips[index] = await load(chunk.token);
+              signal.throwIfAborted();
+              ready = index + 1;
+              if (current.current === session)
+                setState((previous) => previous?.id === id ? { ...previous, ready, total: session.ticket.chunks.length } : previous);
+              session.changed?.();
+              session.changed = undefined;
+            }
+            report(session, "response_ready", session.began);
+          } catch (error) {
+            producerFailed = true;
+            producerFailure = error;
+          } finally {
+            session.changed?.();
+            session.changed = undefined;
+          }
+        })();
+        const awaitClip = async (index: number) => {
+          while (!clips[index]) {
+            signal.throwIfAborted();
+            if (producerFailed) throw producerFailure;
+            if (!session.ticket.incremental && index >= session.ticket.chunks.length) return undefined;
+            await waitForChange();
+          }
+          return clips[index];
+        };
+        // Start only when two clips are ready, or the final answer contains just one.
+        await awaitClip(offset + 1);
+        for (let index = offset; ; index++) {
           session.index = index;
-          const blob = await clips[relativeIndex];
+          const blob = await awaitClip(index);
+          if (!blob) break;
+          const chunk = session.ticket.chunks[index];
           signal.throwIfAborted();
           if (session.url) URL.revokeObjectURL(session.url);
           session.url = URL.createObjectURL(blob);
@@ -244,7 +260,7 @@ export function useTutorVoice() {
             };
             signal.addEventListener("abort", abort, { once: true });
             player.onended = () => {
-              if (index + 1 < ticket.chunks.length && ready <= index + 1) {
+              if ((session.ticket.incremental || index + 1 < session.ticket.chunks.length) && ready <= index + 1) {
                 session.bufferStart = performance.now();
                 update("buffering");
               }
@@ -280,19 +296,21 @@ export function useTutorVoice() {
               });
           });
         }
-        session.index = ticket.chunks.length;
+        await producer;
+        session.index = session.ticket.chunks.length;
         report(session, "playback_complete", session.began);
         update("complete");
       } catch {
         if (!signal.aborted) {
           session.controller.abort();
+          session.changed?.();
           // Keep the first unplayed clip index; explicit resume reuses signed jobs.
           // Do not cancel queued jobs here: a resume may recover their stored output.
-          update("unavailable", ticket.chunks[session.index]?.scene, session.index);
+          update("unavailable", session.ticket.chunks[session.index]?.scene, session.index);
         }
       }
     },
-    [stop, cancelPrefetch],
+    [stop],
   );
 
   function pauseOrResume() {
@@ -312,5 +330,5 @@ export function useTutorVoice() {
         });
     }
   }
-  return { state, start, stop, pauseOrResume, prewarm };
+  return { state, start, stop, pauseOrResume, append };
 }
