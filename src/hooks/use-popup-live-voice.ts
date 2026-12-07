@@ -38,6 +38,8 @@ export function usePopupLiveVoice() {
   const contextKey = useRef("");
   const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [micTracks, setMicTracks] = useState(0);
+  const [uploading, setUploading] = useState(false);
   const [awaitingReply, setAwaitingReply] = useState(false);
   const muteRef = useRef(false);
   const generation = useRef(0);
@@ -49,6 +51,8 @@ export function usePopupLiveVoice() {
     resumeTurn.current = null;
     contextKey.current = "";
     setState("idle");
+    setMicTracks(0);
+    setUploading(false);
     setSpeaking(false);
     setAwaitingReply(false);
   }
@@ -69,6 +73,8 @@ export function usePopupLiveVoice() {
     const id = ++generation.current;
     const current = () => generation.current === id;
     setState("connecting");
+    setMicTracks(0);
+    setUploading(false);
     setError("");
     setTokens(null);
     setUsage({});
@@ -97,16 +103,30 @@ export function usePopupLiveVoice() {
     let firstAudio = false;
     let restarting = false;
     const playing = new Set<AudioBufferSourceNode>();
+    function releaseCapture() {
+      // Gate uploads before touching Web Audio; always release tracks even if a node fails to disconnect.
+      if (processor) processor.onaudioprocess = null;
+      for (const node of [processor, input, silent]) {
+        try { node?.disconnect(); } catch { /* already disconnected */ }
+      }
+      processor = undefined; input = undefined; silent = undefined;
+      const tracks = mic?.getTracks() ?? [];
+      for (const track of tracks) { track.enabled = false; track.stop(); }
+      mic = undefined;
+      if (current()) { setMicTracks(tracks.filter(t => t.readyState === "live").length); setUploading(false); }
+    }
+    function registerMic(stream: MediaStream) {
+      mic = stream;
+      const sync = () => { if (current() && mic === stream) setMicTracks(stream.getAudioTracks().filter(t => t.readyState === "live").length); };
+      stream.getAudioTracks().forEach(t => t.addEventListener("ended", sync, { once: true }));
+      sync();
+    }
     function finishInput(signalEnd: boolean) {
       if (inputEnded) return;
       inputEnded = true;
       questionEnd = performance.now();
       if (current()) setUsage(old => ({ ...old, sentAudioMs: Math.round(sentAudioMs) }));
-      if (processor) processor.onaudioprocess = null;
-      processor?.disconnect();
-      input?.disconnect();
-      silent?.disconnect();
-      mic?.getTracks().forEach(t => t.stop());
+      releaseCapture();
       if (current()) setAwaitingReply(true);
       if (signalEnd && socket?.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
@@ -132,11 +152,8 @@ export function usePopupLiveVoice() {
     cleanup.current = () => {
       clearTimeout(timeout);
       ready = false;
-      if (processor) processor.onaudioprocess = null;
-      processor?.disconnect();
-      input?.disconnect();
-      silent?.disconnect();
-      mic?.getTracks().forEach(t => t.stop());
+      inputEnded = true;
+      releaseCapture();
       clearAudio();
       socket?.close();
       if (ctx && ctx.state !== "closed") void ctx.close().catch(() => {});
@@ -156,7 +173,7 @@ export function usePopupLiveVoice() {
         await ctx.resume();
         const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
         if (!current()) { stream.getTracks().forEach(t => t.stop()); return; }
-        mic = stream;
+        registerMic(stream);
         inputEnded = false; turnComplete = false; voiced = false; voicedMs = 0; quietMs = 0; capturedMs = 0; noise = 0.01; sentAudioMs = 0; questionEnd = 0; firstAudio = false;
         setTokens(null);
         setMuted(false); muteRef.current = false;
@@ -172,7 +189,7 @@ export function usePopupLiveVoice() {
       silent = ctx.createGain();
       silent.gain.value = 0;
       processor.onaudioprocess = e => {
-        if (!current() || !ready || inputEnded || muteRef.current || socket?.readyState !== WebSocket.OPEN) return;
+        if (!current() || !ready || inputEnded || muteRef.current || !mic?.getAudioTracks().some(t => t.readyState === "live" && t.enabled) || socket?.readyState !== WebSocket.OPEN) return;
         if (socket.bufferedAmount > 256000) { fail("Network too slow for live audio."); return; }
         const samples = e.inputBuffer.getChannelData(0);
         const ms = samples.length / e.inputBuffer.sampleRate * 1000;
@@ -192,6 +209,7 @@ export function usePopupLiveVoice() {
       input.connect(processor);
       processor.connect(silent);
       silent.connect(ctx.destination);
+      setUploading(true);
       setState("live");
     }
     try {
@@ -200,7 +218,7 @@ export function usePopupLiveVoice() {
       if (!current()) return;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
       if (!current()) { stream.getTracks().forEach(t => t.stop()); return; }
-      mic = stream;
+      registerMic(stream);
       const { token, setup } = await mint({ data: { voice: "Sadaltager", popup } });
       if (!current()) return;
       setUsage({ setupChars: setup.systemInstruction.parts[0].text.length });
@@ -216,7 +234,7 @@ export function usePopupLiveVoice() {
         fail("Live session closed during " + (ready ? "audio streaming" : "setup") + " (code " + e.code + ")" + (reason ? ": " + reason : ". No provider reason supplied.") + " Start a new session to retry.");
       };
       socket.onmessage = event => {
-        if (!current() || !ctx || !mic || !socket) return;
+        if (!current() || !ctx || !socket) return;
         try {
           const message = JSON.parse(typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data)) as LiveMessage;
           if (message.setupComplete && !ready) {
@@ -245,7 +263,7 @@ export function usePopupLiveVoice() {
             source.buffer = buffer;
             source.connect(ctx.destination);
             playing.add(source);
-            source.onended = () => { playing.delete(source); source.disconnect(); if (current() && !playing.size) setSpeaking(false); finishIfDrained(); };
+            source.onended = () => { playing.delete(source); source.disconnect(); finishIfDrained(); };
             setAwaitingReply(false);
             setSpeaking(true);
             next = Math.max(next, ctx.currentTime + 0.03);
@@ -264,5 +282,5 @@ export function usePopupLiveVoice() {
     }
   }
 
-  return { state, speaking, awaitingReply, muted, error, tokens, usage, start, stop, toggleMute: () => { muteRef.current = !muteRef.current; setMuted(muteRef.current); } };
+  return { state, speaking, awaitingReply, micTracks, uploading, muted, error, tokens, usage, start, stop, toggleMute: () => { muteRef.current = !muteRef.current; setMuted(muteRef.current); } };
 }
