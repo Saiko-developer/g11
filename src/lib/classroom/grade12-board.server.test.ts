@@ -492,7 +492,9 @@ it("loads Unit 3 Reading prepared notes only for matching narration and preserve
   mock.support.mockReturnValue({ data: [{ clip_id: unit3Id, narration_hash: unit3Hash, support }] });
   const [reviewed] = await grade12BoardSection(3, "reading", true);
   expect(reviewed.support).toEqual(support);
-  expect(reviewed.preparedDraft).toEqual(adminClip.preparedDraft);
+  expect((reviewed as { preparedDraft?: unknown }).preparedDraft).toEqual(
+    (adminClip as { preparedDraft?: unknown }).preparedDraft,
+  );
   mock.support.mockReturnValue({ data: [] });
   mock.catalog.mockReturnValue({ data: [{ ...unit3Clip, script_draft: "Changed narration" }] });
   const [changed] = await grade12BoardSection(3, "reading", true);
