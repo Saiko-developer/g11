@@ -163,6 +163,17 @@ export function useTutorVoice() {
             await new Promise<void>((resolve) => setTimeout(resolve, 1000 * 2 ** networkFailures));
             continue;
           }
+          if (response.status === 502 || response.status === 503) {
+            // A preview bridge refusal made before the handler ran is a lost response:
+            // poll the same signed job; the server lease prevents a duplicate submission.
+            const diagnostic = await response.clone().text().catch(() => "");
+            if (/Dev server returned 50[23] for POST \/api\/tutor-voice before the app handler ran\./u.test(diagnostic)) {
+              await response.body?.cancel().catch(() => undefined);
+              if (++networkFailures > 3) throw Error("Tutor voice connection unavailable.");
+              await new Promise<void>((resolve) => setTimeout(resolve, 2000 * networkFailures));
+              continue;
+            }
+          }
           networkFailures = 0;
           if (response.status === 503) {
             const info = await response.json().catch(() => null);

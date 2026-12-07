@@ -149,6 +149,30 @@ it("shows the text fallback phase on a provider failure", async () => {
 });
 
 
+it("polls the same clip after a preview bridge refusal instead of failing", async () => {
+  let refused = false;
+  fetchVoice.mockImplementation(async (_url, request) => {
+    const { action } = JSON.parse(request.body);
+    if (action !== "audio") return new Response(null, { status: 204 });
+    if (!refused) {
+      refused = true;
+      return new Response(
+        "Dev server returned 503 for POST /api/tutor-voice before the app handler ran.",
+        { status: 503 },
+      );
+    }
+    return audio();
+  });
+  const { result } = renderHook(useTutorVoice);
+  act(() => {
+    void result.current.start("message", ticket);
+  });
+  await waitFor(() => expect(Player.latest.play).toHaveBeenCalled(), { timeout: 6000 });
+  expect(result.current.state?.phase).not.toBe("unavailable");
+  expect(audioRequests().slice(0, 2)).toEqual(["first", "first"]);
+}, 10000);
+
+
 it("resumes at the failed clip without requesting the already played prefix", async () => {
   let fail = true;
   const longTicket = { ...ticket, chunks: [...ticket.chunks, { token: "third", scene: 2 }] };
