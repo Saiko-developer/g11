@@ -144,6 +144,21 @@ export async function uploadVoxReference(
   return { path, meta: { _type: "gradio.FileData" } };
 }
 
+// Only probe validated, provider-issued file paths. A failed HEAD is not
+// evidence that generation failed: callers simply upload a fresh reference.
+export async function voxReferenceAvailable(
+  reference: Awaited<ReturnType<typeof uploadVoxReference>>,
+  signal: AbortSignal,
+) {
+  if (!/^\/tmp\/gradio\/[a-zA-Z0-9/_-]+\.(?:wav|mp3)$/.test(reference.path)) return false;
+  try {
+    const response = await spaceFetch("/file=" + reference.path, "reference check", signal, { method: "HEAD" });
+    return response.ok && (response.headers.get("content-type") ?? "").startsWith("audio/");
+  } catch {
+    return false;
+  }
+}
+
 export async function generateVoxCloudAudio(
   text: string,
   instruction: string,
