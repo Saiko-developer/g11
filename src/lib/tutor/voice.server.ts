@@ -212,6 +212,16 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
   });
   if (state === "queued" || state === "running")
     return Response.json({ state }, { status: 202, headers: { "Retry-After": "2" } });
+  if (state === "failed") {
+    // A previously rejected (not ambiguously accepted) provider job can be resumed
+    // after its persisted cooldown. Surface that information even after prewarming.
+    const { data: job } = await audioDb().from("tutor_vox_jobs").select("retry_after")
+      .eq("id", id).eq("owner_id", owner).maybeSingle();
+    if (job?.retry_after) {
+      const seconds = Math.max(2, Math.ceil((Date.parse(job.retry_after) - Date.now()) / 1000) + 1);
+      return Response.json({ state: "retryable" }, { status: 503, headers: { "Retry-After": String(seconds) } });
+    }
+  }
   if (state !== "claimed") return Response.json({ state }, { status: 409 });
 
   const begin = Date.now();
