@@ -119,7 +119,10 @@ it.each([
     name === "tutor_vox_claim" ? { state: "claimed", token: "lease" } : true,
   );
   mocks.generate.mockRejectedValue(new VoxCloudError(message, true, 45));
-  expect((await tutorVoiceRequest(owner, ticket!.chunks[0].token)).status).toBe(503);
+  const response = await tutorVoiceRequest(owner, ticket!.chunks[0].token);
+  expect(response.status).toBe(503);
+  expect(response.headers.get("Retry-After")).toBe("45");
+  expect(await response.json()).toEqual({ state: "retryable" });
   expect(mocks.generate).toHaveBeenCalledOnce();
   expect(mocks.rpc).toHaveBeenCalledWith(
     "tutor_vox_finish",
