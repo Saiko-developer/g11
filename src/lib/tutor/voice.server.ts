@@ -102,15 +102,20 @@ async function popupReference(id: string) {
 
 // Cache the provider's temporary file handle only in the warm server worker.
  // Validate it before reuse; never fall back to an unreferenced voice.
-let popupRemoteReference: { id: string; reference: Awaited<ReturnType<typeof uploadVoxReference>>; expires: number } | undefined;
+let popupRemoteReference: { id: string; reference: Awaited<ReturnType<typeof uploadVoxReference>>; expires: number; verifiedAt: number } | undefined;
 async function uploadPopupReference(id: string, sample: Awaited<ReturnType<typeof readVoxReference>>, deadline: AbortSignal) {
   const existing = popupRemoteReference;
-  if (existing?.id === id && existing.expires > Date.now() &&
-      await voxReferenceAvailable(existing.reference, AbortSignal.any([deadline, AbortSignal.timeout(2000)]))) {
-    return existing.reference;
+  if (existing?.id === id && existing.expires > Date.now()) {
+    // A recently uploaded or successfully used immutable reference does not
+    // need another network probe between consecutive clips.
+    if (Date.now() - existing.verifiedAt < 30000) return existing.reference;
+    if (await voxReferenceAvailable(existing.reference, AbortSignal.any([deadline, AbortSignal.timeout(2000)]))) {
+      existing.verifiedAt = Date.now();
+      return existing.reference;
+    }
   }
   const reference = await uploadVoxReference(sample.bytes, sample.format, AbortSignal.any([deadline, AbortSignal.timeout(30000)]));
-  popupRemoteReference = { id, reference, expires: Date.now() + 120000 };
+  popupRemoteReference = { id, reference, expires: Date.now() + 120000, verifiedAt: Date.now() };
   return reference;
 }
 
@@ -130,10 +135,11 @@ export async function issueTutorVoiceTicket(
   recovered?: string,
   identity?: { id: string; exp: number },
   popupScenes?: { oral: string; board: string }[],
+  popupSettings?: Record<string, unknown>,
 ): Promise<{ ticket: TutorVoiceTicket } | { reason: TutorVoiceUnavailableReason }> {
   if ((secret()?.length ?? 0) < 32) return { reason: "unconfigured" };
   if (!allowedForPilot(owner)) return { reason: "restricted" };
-  const settings = await voiceSettings();
+  const settings = popupScenes && popupSettings ? popupSettings : await voiceSettings();
   if (!tutorEnabled(settings)) return { reason: "unconfigured" };
   const id = identity?.id ?? randomUUID();
   const exp = identity?.exp ?? Date.now() + 24 * 60 * 60 * 1000;
@@ -294,6 +300,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     const derivedVoice =
       !saved && anchorAudio ? voxVoiceAnchor(anchorAudio.pcm, anchorAudio.rate) : null;
     const sample = saved ?? (derivedVoice ? { bytes: derivedVoice, format: "wav" as const } : null);
+    if (ticket.popup && !saved) throw Error("Popup master voice reference unavailable.");
     const reference = ticket.popup && saved && profile.reference
       ? await uploadPopupReference(profile.reference, saved, deadline)
       : sample
@@ -337,6 +344,9 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
             AbortSignal.any([deadline, AbortSignal.timeout(110000)]),
           );
           if (ticket.popup) console.info('[popup-voice] provider audio ready ms', Date.now() - inferenceBegan);
+          if (ticket.popup && popupRemoteReference && popupRemoteReference.reference === reference) {
+            popupRemoteReference.verifiedAt = Date.now();
+          }
           const { rate, pcm } = decodeVoxAudio(bytes);
           completed++;
           return [
