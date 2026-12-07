@@ -778,7 +778,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       if (ticket && !backup) {
         if (!voxTurn.current) {
           voxTurn.current = { message: last.id, ticket: ticket.id, generation: generationRef.current, final: !!finalTicket, heard: false };
-          void vox.start(last.id, { ...ticket, incremental: !finalTicket }, questionAt.current);
+          void vox.start(last.id, { ...ticket, incremental: !finalTicket }, questionAt.current, 0, true);
         } else if (voxTurn.current.message === last.id && !voxTurn.current.final) {
           if (vox.append(last.id, ticket, !!finalTicket)) voxTurn.current.final = !!finalTicket;
           else if (finalTicket) {
@@ -1225,7 +1225,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
             const ticket = message?.parts.find((part) => part.type === "data-popup-voice")?.data;
             const chunk = vox.state.chunk;
             if (!message || !ticket || ticket.id !== voxTurn.current.ticket) return null;
-            return <button type="button" className="mt-2 rounded-lg border px-3 py-1.5 text-primary" onClick={() => { setVoiceIssue(""); setPhase("thinking"); void vox.start(message.id, ticket, undefined, chunk); }}>ရပ်သွားသည့်နေရာမှ ဆက်နားထောင်မည်</button>;
+            return <button type="button" className="mt-2 rounded-lg border px-3 py-1.5 text-primary" onClick={() => { setVoiceIssue(""); setPhase("thinking"); void vox.start(message.id, ticket, undefined, chunk, true); }}>ရပ်သွားသည့်နေရာမှ ဆက်နားထောင်မည်</button>;
           })()}
           {fullVoiceReply && (
             <details className="mt-2" open>

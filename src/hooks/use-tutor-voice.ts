@@ -109,7 +109,7 @@ export function useTutorVoice() {
   }, [stop]);
 
   const start = useCallback(
-    async (id: string, ticket: TutorVoiceTicket, questionAt?: number, resumeAt = 0) => {
+    async (id: string, ticket: TutorVoiceTicket, questionAt?: number, resumeAt = 0, adaptive = false) => {
       const offset = Math.min(Math.max(0, resumeAt), ticket.chunks.length - 1);
       stop(false);
       if (!ticket.chunks.length) return;
@@ -202,6 +202,31 @@ export function useTutorVoice() {
           session.changed = () => { previous?.(); resolve(); };
         });
         const clips: Blob[] = [];
+        const audioSeconds: number[] = [];
+        const generationSeconds: number[] = [];
+        const measureAudio = (blob: Blob) => new Promise<number>((resolve) => {
+          const audio = new Audio();
+          const url = URL.createObjectURL(blob);
+          let done = false;
+          const finish = (value: number) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            signal.removeEventListener("abort", abort);
+            audio.onloadedmetadata = null;
+            audio.onerror = null;
+            audio.removeAttribute("src");
+            URL.revokeObjectURL(url);
+            resolve(Number.isFinite(value) && value > 0 ? value : 0);
+          };
+          const abort = () => finish(0);
+          const timer = setTimeout(abort, 1500);
+          signal.addEventListener("abort", abort, { once: true });
+          audio.preload = "metadata";
+          audio.onloadedmetadata = () => finish(audio.duration);
+          audio.onerror = abort;
+          audio.src = url;
+        });
         let producerFailure: unknown;
         let producerFailed = false;
         const producer = (async () => {
@@ -214,8 +239,15 @@ export function useTutorVoice() {
               signal.throwIfAborted();
               const chunk = session.ticket.chunks[index];
               if (!chunk) break;
-              clips[index] = await load(chunk.token);
+              const began = performance.now();
+              const blob = await load(chunk.token);
               signal.throwIfAborted();
+              if (adaptive) {
+                generationSeconds[index] = (performance.now() - began) / 1000;
+                audioSeconds[index] = await measureAudio(blob);
+              }
+              signal.throwIfAborted();
+              clips[index] = blob;
               ready = index + 1;
               if (current.current === session)
                 setState((previous) => previous?.id === id ? { ...previous, ready, total: session.ticket.chunks.length } : previous);
@@ -242,6 +274,18 @@ export function useTutorVoice() {
         };
         // Start only when two clips are ready, or the final answer contains just one.
         await awaitClip(offset + 1);
+        if (adaptive && clips[offset + 1]) {
+          const generation = (generationSeconds[offset] + generationSeconds[offset + 1]) / 2;
+          let buffered = audioSeconds[offset] + audioSeconds[offset + 1];
+          // At most two additional clips. Avoid extra waiting for short replies
+          // or when audio is being generated faster than it is consumed.
+          for (let index = offset + 2; index < offset + 4 &&
+            buffered > 0 && buffered < generation * 2 &&
+            (session.ticket.incremental || index < session.ticket.chunks.length); index++) {
+            if (!(await awaitClip(index))) break;
+            buffered += audioSeconds[index] || 0;
+          }
+        }
         for (let index = offset; ; index++) {
           session.index = index;
           const blob = await awaitClip(index);

@@ -236,7 +236,7 @@ export const Route = createFileRoute("/api/chat-home")({
                     if (disabled || request.signal.aborted) return;
                     const body = raw.split("@@")[0];
                     // Leave a trailing partial delimiter or decimal unspoken until the next delta.
-                    const parts = takePopupVoiceChunks(body, offset, final || notes);
+                    const parts = takePopupVoiceChunks(body, offset, final || notes, scenes.length);
                     offset = parts.next;
                     for (const oral of parts.chunks) scenes.push({ oral, board: "" });
                     if (!scenes.length || (!parts.chunks.length && !final)) return;
