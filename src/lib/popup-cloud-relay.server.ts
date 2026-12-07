@@ -108,7 +108,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       sessions.set(id, session);
       timer = setTimeout(() => fail("Gemini setup timed out."), 20000);
       request.signal.addEventListener("abort", close, { once: true });
-      emit({ relaySession: id, setupChars: prompt.length });
+      emit({ relaySession: id, setupChars: setup.systemInstruction.parts[0].text.length });
       socket.addEventListener("open", () => { try { socket.send(JSON.stringify({ setup })); } catch { fail("Gemini setup send failed."); } });
       socket.addEventListener("message", event => {
         if (closed) return;

@@ -57,13 +57,17 @@ function readLiveSectionText(): string {
   const section = document.querySelector("[data-saya-home-section]");
   if (!section) return "";
   const copy = section.cloneNode(true) as Element;
-  const uiLabels = new Set(["Check Answer", "Reveal answer", "Hide answer", "Translate question", "Translate instructions", "Hide translation", "More practice", "Check answer"]);
+  const uiLabels = new Set(["Check Answer", "Check Answer with AI", "Reveal answer", "Hide answer", "Translate question", "Translate instructions", "Hide translation", "More practice", "Check answer"]);
   for (const control of copy.querySelectorAll("button, [role='button']")) {
     const label = control.textContent?.replace(/\s+/g, " ").trim() ?? "";
     if (uiLabels.has(label)) control.remove();
   }
   for (const script of copy.querySelectorAll("script, style")) script.remove();
-  const text = copy.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  // Separate real block elements so exact textbook duplicates can be removed on the server.
+  for (const node of copy.querySelectorAll("p, li, h1, h2, h3, h4, tr")) {
+    node.after(document.createTextNode("\n\n"));
+  }
+  const text = (copy.textContent ?? "").split(/\n\s*\n/).map(block => block.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
   return text.slice(0, 12000);
 }
 

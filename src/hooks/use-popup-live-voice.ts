@@ -104,6 +104,7 @@ export function usePopupLiveVoice() {
     let restarting = false;
     let activityStarted = false;
     let preRoll: string[] = [];
+    let pendingQuiet: { frame: string; ms: number }[] = [];
     const playing = new Set<AudioBufferSourceNode>();
     function releaseCapture() {
       // Gate uploads before touching Web Audio; always release tracks even if a node fails to disconnect.
@@ -177,7 +178,7 @@ export function usePopupLiveVoice() {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
         if (!current()) { stream.getTracks().forEach(t => t.stop()); return; }
         registerMic(stream);
-        inputEnded = false; turnComplete = false; voiced = false; voicedMs = 0; quietMs = 0; capturedMs = 0; noise = 0.01; sentAudioMs = 0; questionEnd = 0; firstAudio = false; activityStarted = false; preRoll = [];
+        inputEnded = false; turnComplete = false; voiced = false; voicedMs = 0; quietMs = 0; capturedMs = 0; noise = 0.01; sentAudioMs = 0; questionEnd = 0; firstAudio = false; activityStarted = false; preRoll = []; pendingQuiet = [];
         setTokens(null);
         setMuted(false); muteRef.current = false;
         setUsage(old => ({ setupChars: old.setupChars }));
@@ -215,11 +216,19 @@ export function usePopupLiveVoice() {
             sentAudioMs += preRoll.length * ms;
             preRoll = [];
           }
+        } else if (quietMs > 500) {
+          // Hold the quiet tail locally. If speech resumes, send it in order so mid-sentence pauses remain intact.
+          pendingQuiet.push({ frame, ms });
         } else {
+          for (const quiet of pendingQuiet) { socket.send(quiet.frame); sentAudioMs += quiet.ms; }
+          pendingQuiet = [];
           socket.send(frame);
           sentAudioMs += ms;
         }
-        if (voiced && (quietMs >= 1800 || capturedMs >= 45000)) finishInput(true);
+        if (voiced && (quietMs >= 1800 || capturedMs >= 45000)) {
+          pendingQuiet = [];
+          finishInput(true);
+        }
         else if (!voiced && capturedMs >= 20000) stop();
       };
       input.connect(processor);

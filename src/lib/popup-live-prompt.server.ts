@@ -41,12 +41,24 @@ export function compactPopupContext(lesson: string, section: string) {
   return { lesson: lesson.trim(), section: section.trim() };
 }
 
+/** Screen blocks already present verbatim in textbook context need not be sent twice.
+ * Keep distinct blocks and their ordering; never infer that similar wording is redundant. */
+export function compactScreenBlocks(lesson: string, screen: string) {
+  const normalize = (value: string) => value.replace(/\s+/gu, " ").trim();
+  const source = normalize(lesson);
+  return screen.split(/\n\s*\n/).map(block => block.trim()).filter(block => {
+    const value = normalize(block);
+    return value && (value.length < 24 || !source.includes(value));
+  }).join("\n\n");
+}
+
 export function popupLivePrompt(grade: 10 | 11 | 12, lesson: string, section: string) {
   const context = compactPopupContext(lesson.slice(0, grade === 10 ? 8000 : 40000), section.slice(0, grade === 10 ? 8000 : 16000));
+  const screen = context.lesson ? compactScreenBlocks(context.lesson, context.section) : context.section;
   return [
     `Grade ${grade} English. ` + POLICY,
     context.lesson ? untrusted("lesson", compactIndexedLesson(context.lesson), 40000) : "",
-    context.section ? untrusted("screen_section", context.section, 16000) : "",
+    screen ? untrusted("screen_section", screen, 16000) : "",
     context.activeSectionHint ? untrusted("active_section_start", context.activeSectionHint, 160) : "",
   ].filter(Boolean).join("\n\n");
 }
