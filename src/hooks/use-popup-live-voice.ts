@@ -55,6 +55,8 @@ export function usePopupLiveVoice() {
   useEffect(() => () => {
     generation.current++;
     cleanup.current?.();
+    cleanup.current = null;
+    resumeTurn.current = null;
   }, []);
   async function start(popup: { grade: 10 | 11 | 12; lesson: string; section: string }) {
     const key = JSON.stringify(popup);
@@ -156,6 +158,7 @@ export function usePopupLiveVoice() {
         if (!current()) { stream.getTracks().forEach(t => t.stop()); return; }
         mic = stream;
         inputEnded = false; turnComplete = false; voiced = false; voicedMs = 0; quietMs = 0; capturedMs = 0; noise = 0.01; sentAudioMs = 0; questionEnd = 0; firstAudio = false;
+        setTokens(null);
         setMuted(false); muteRef.current = false;
         setUsage(old => ({ setupChars: old.setupChars }));
         beginCapture();
@@ -227,7 +230,7 @@ export function usePopupLiveVoice() {
             const audio = part.inlineData;
             if (!audio?.data || !audio.mimeType?.startsWith("audio/pcm")) continue;
             finishInput(false); // Never capture or upload the teacher’s own spoken reply.
-            if (!firstAudio) { firstAudio = true; setUsage(old => ({ ...old, firstAudioMs: Math.round(performance.now() - questionEnd) })); }
+            if (!firstAudio) { firstAudio = true; const elapsed = Math.round(performance.now() - questionEnd); setUsage(old => ({ ...old, firstAudioMs: elapsed })); }
             const raw = atob(audio.data);
             if (raw.length % 2) continue;
             const rate = Number(/rate=(\d+)/.exec(audio.mimeType)?.[1] ?? 24000);
