@@ -100,6 +100,36 @@ function CloudConnectionProbe() {
       }
     }
   }
+  const [outboundRunning, setOutboundRunning] = useState(false);
+  const [outboundResult, setOutboundResult] = useState("");
+  const outboundAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => outboundAbort.current?.abort(), []);
+  async function runOutbound() {
+    if (!session || outboundAbort.current) return;
+    const controller = new AbortController();
+    outboundAbort.current = controller;
+    setOutboundRunning(true);
+    setOutboundResult("Testing Lovable server to public echo endpoint…");
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const res = await fetch("/api/admin/cloud-http-probe?outbound=1", {
+        headers: { Authorization: "Bearer " + session.access_token },
+        cache: "no-store", signal: controller.signal,
+      });
+      if (!res.ok) throw new Error("HTTP diagnostic failed: " + res.status);
+      const data = await res.json() as { ok?: boolean; stage?: string; elapsedMs?: number; echoMs?: number };
+      if (typeof data.ok !== "boolean" || typeof data.stage !== "string" || typeof data.elapsedMs !== "number") throw new Error("Unexpected diagnostic response");
+      setOutboundResult((data.ok ? "PASS" : "FAIL") + ": " + data.stage + " · Total " + data.elapsedMs + " ms" + (typeof data.echoMs === "number" ? " · Echo " + data.echoMs + " ms" : "") + ". Gemini not contacted.");
+    } catch (error) {
+      setOutboundResult(controller.signal.aborted ? "Diagnostic timed out or cancelled." : error instanceof Error ? error.message : "Diagnostic failed.");
+    } finally {
+      clearTimeout(timeout);
+      if (outboundAbort.current === controller) {
+        outboundAbort.current = null;
+        setOutboundRunning(false);
+      }
+    }
+  }
   function run() {
     if (!session || socketRef.current) return;
     setRunning(true);
@@ -147,6 +177,9 @@ function CloudConnectionProbe() {
     <p role="status" className="text-sm">{result}</p>
     <button type="button" className="rounded border px-3 py-2 text-sm disabled:opacity-50" disabled={httpRunning || !session} onClick={() => void runHttp()}>{httpRunning ? "Checking HTTP…" : "Test Cloud HTTP & Runtime"}</button>
     <p role="status" className="whitespace-pre-wrap text-xs">{httpResult}</p>
+    <p className="text-xs text-muted-foreground">Outbound test sends only a fixed diagnostic string to the public Postman echo endpoint from the server. No API key, audio or user data is sent to that endpoint.</p>
+    <button type="button" className="rounded border px-3 py-2 text-sm disabled:opacity-50" disabled={outboundRunning || !session} onClick={() => void runOutbound()}>{outboundRunning ? "Testing outbound…" : "Test Cloud Outgoing WebSocket"}</button>
+    <p role="status" className="text-sm">{outboundResult}</p>
   </div>;
 }
 

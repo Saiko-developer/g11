@@ -15,6 +15,47 @@ async function verifyAdmin(token: string) {
   await assertActiveAdmin(db);
 }
 
+/** Fixed external echo endpoint, never receives credentials or user data. */
+async function outboundProbe(signal: AbortSignal) {
+  const endpoint = "wss://ws.postman-echo.com/raw";
+  const start = Date.now();
+  return new Promise<{ ok: boolean; stage: string; elapsedMs: number; echoMs?: number }>(resolve => {
+    let socket: WebSocket | undefined;
+    let finished = false;
+    let sent = 0;
+    let stage = "connect";
+    const payload = "saya-owl-cloud-diagnostic-v1";
+    const timer = setTimeout(() => finish(false, stage + " timeout"), 8000);
+    function finish(ok: boolean, outcome: string) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      try { socket?.close(); } catch { /* already closed */ }
+      resolve({ ok, stage: outcome, elapsedMs: Date.now() - start, ...(ok ? { echoMs: Date.now() - sent } : {}) });
+    }
+    function abort() { finish(false, "cancelled"); }
+    if (signal.aborted) { abort(); return; }
+    signal.addEventListener("abort", abort, { once: true });
+    try {
+      if (typeof WebSocket !== "function") { finish(false, "constructor unavailable"); return; }
+      socket = new WebSocket(endpoint);
+      socket.addEventListener("open", () => {
+        if (finished) return;
+        stage = "echo";
+        sent = Date.now();
+        try { socket?.send(payload); } catch { finish(false, "send failed"); }
+      });
+      socket.addEventListener("message", event => {
+        if (finished) return;
+        finish(event.data === payload, event.data === payload ? "exact echo received" : "unexpected echo");
+      });
+      socket.addEventListener("error", () => finish(false, stage + " error"));
+      socket.addEventListener("close", event => finish(false, stage + " closed (" + event.code + ")"));
+    } catch { finish(false, "constructor failed"); }
+  });
+}
+
 /** Non-provider diagnostic: verify the actual deployed server entry and streaming response. */
 export async function cloudHttpProbe(request: Request): Promise<Response> {
   const headers = { "Cache-Control": "no-store", "Content-Type": "application/json" };
@@ -24,6 +65,9 @@ export async function cloudHttpProbe(request: Request): Promise<Response> {
   const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
   if (!token || token.length > 8192 || token.split(".").length !== 3) return new Response(null, { status: 401, headers });
   try { await verifyAdmin(token); } catch { return new Response(null, { status: 403, headers }); }
+  if (new URL(request.url).searchParams.get("outbound") === "1") {
+    return new Response(JSON.stringify(await outboundProbe(request.signal)), { headers });
+  }
   const capabilities = {
     diagnostic: "cloud-http-v2",
     websocketPair: typeof (globalThis as unknown as { WebSocketPair?: unknown }).WebSocketPair === "function",
