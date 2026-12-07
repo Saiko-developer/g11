@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { plainPopupSpeech, tutorSpeechChunks } from "./tutor/adaptive";
-import { validPopupTranscript, takePopupVoiceChunks } from "./popup-transcript";
+import { validPopupTranscript, takePopupVoiceChunks, splitPopupReply } from "./popup-transcript";
 it("accepts Myanmar and English, rejects the reported mixed-script error", () => {
   expect(validPopupTranscript("Exercise C ကို ဘယ်လိုရေးရမလဲ။")).toBe(true);
   expect(validPopupTranscript("Exercise C को बलो लेख्नुपर्छ को तिनप्यपेबाओ")).toBe(false);
@@ -48,4 +48,18 @@ it("releases two later complete sentences before a third is available", () => {
   const input = "ဒီဝါကျကို ကြည့်ပါ။ အဓိပ္ပာယ်ကို နားလည်ပါ။ ";
   const result = takePopupVoiceChunks(input, 0, false, 1);
   expect(result.chunks).toEqual([input.trim()]);
+});
+
+it("keeps screen notes out of spoken text, including streamed markers", () => {
+  const oral = "Not only ကို ဝါကျအစမှာ ထားလျှင် inversion သုံးရမယ်။";
+  for (const marker of ["@@NOTE@@", "[[screen-note]]", "[[SCREEN_NOTE]]"]) {
+    for (let n = 1; n < marker.length; n++) {
+      expect(splitPopupReply(oral + marker.slice(0, n)).oral).toBe(oral);
+    }
+    const result = splitPopupReply(oral + marker + "\nNot only + Subject", true);
+    expect(result.oral).toBe(oral);
+    expect(result.note.trim()).toBe("Not only + Subject");
+    expect(result.hasNote).toBe(true);
+  }
+  expect(splitPopupReply("A [word] is useful.", true).oral).toBe("A [word] is useful.");
 });
