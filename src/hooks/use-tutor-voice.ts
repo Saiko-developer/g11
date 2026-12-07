@@ -181,9 +181,8 @@ export function useTutorVoice() {
           void next.catch(() => {});
           return next;
         });
-        const warmup = Math.min(clips.length, Math.max(2, Math.ceil(clips.length / 2)));
-        // Play an available prefix if a later generation fails during warmup.
-        await clips[warmup - 1].catch(() => undefined);
+        // Begin on the first complete audio chunk; the serial producer continues ahead.
+        // Existing buffering and interruption reporting handle a slower next chunk.
         for (const [index, chunk] of ticket.chunks.entries()) {
           session.index = index;
           const blob = await clips[index];

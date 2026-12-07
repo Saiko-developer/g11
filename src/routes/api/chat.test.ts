@@ -96,6 +96,8 @@ it("streams the board and the signed voice data from one model response", async 
     "Tags must be written exactly",
   );
   expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("exact full English example");
+  expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("Hands-Free Voice Mode");
+  expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain("at most three short notes");
   expect(JSON.stringify(model.doStreamCalls[0].prompt)).toContain(
     "A written-only answer cannot satisfy a voice request",
   );
@@ -163,3 +165,15 @@ it.each(["disabled", "database unavailable"])(
     expect(stream).not.toContain("private database detail");
   },
 );
+
+it("uses the original Grade 12 Popup voice teaching rules for Tutor voice only", async () => {
+  const model = createModel(dialogue);
+  mocks.model.mockReturnValue(model);
+  await (await invoke({ mode: "voice", adaptiveTutor: true, grade: 12, lessonContext: "Unit 3 source", currentQuestion: "Exercise C question 3" })).text();
+  const prompt = JSON.stringify(model.doStreamCalls[0].prompt);
+  expect(prompt).toContain("Grade 12");
+  expect(prompt).toContain("Use curriculum headings only as an index");
+  expect(prompt).toContain("Unit 3 source");
+  expect(prompt).toContain("Exercise C question 3");
+  expect(model.doGenerateCalls).toHaveLength(0);
+});
