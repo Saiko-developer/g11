@@ -245,8 +245,9 @@ export async function grade11GrammarAudio(
     const outcome = await job;
     if (outcome.response) return shared ? generate() : outcome.response;
     if (!outcome.bytes)
+      // 429 while another request prepares the clip: expected wait, not a server failure.
       return new Response("This lesson audio is being prepared. Please try again shortly.", {
-        status: 503,
+        status: outcome.result === "busy" ? 429 : 503,
         headers: { "Retry-After": "5", "X-Grade11-Audio-Cache": outcome.result },
       });
     if (outcome.result !== "uncached") remember(hash, outcome.bytes);

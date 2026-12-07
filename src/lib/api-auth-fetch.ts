@@ -28,7 +28,15 @@ export async function withPreviewRetry(
 ): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     const response = await send();
-    if (attempt >= 2 || (response.status !== 502 && response.status !== 503)) return response;
+    if (attempt >= 2) return response;
+    // Another request is already preparing this exact cached clip: wait and join it.
+    if (response.status === 429 && response.headers.get("X-Grade11-Audio-Cache") === "busy") {
+      await response.body?.cancel().catch(() => undefined);
+      const wait = Number(response.headers.get("Retry-After")) || 5;
+      await abortableDelay(Math.min(10, Math.max(2, wait)) * 1000, signal);
+      continue;
+    }
+    if (response.status !== 502 && response.status !== 503) return response;
     const diagnostic = await response.clone().text().catch(() => "");
     if (!PREVIEW_REFUSAL.test(diagnostic)) return response;
     await response.body?.cancel().catch(() => undefined);
