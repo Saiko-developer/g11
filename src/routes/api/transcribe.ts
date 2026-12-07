@@ -1,3 +1,4 @@
+import { validPopupTranscript } from "@/lib/popup-transcript";
 import { providerUnavailable } from "@/lib/ai-provider.server";
 import { withAiCredit } from "@/lib/ai-credit.server";
 import { validateGrade11Speaking } from "@/lib/grade11SpeakingSessions.server";
@@ -63,6 +64,7 @@ export const Route = createFileRoute("/api/transcribe")({
           }
           const lang = String(form.get("language") ?? "").toLowerCase() === "en" ? "en" : "my";
           const grade = form.get("grade");
+          const popup = form.get("context") === "popup" && lang === "my";
           const isSpeaking = String(form.get("context") ?? "") === "speaking";
           // Burmese/mixed speech → Google Gemini (much stronger Myanmar training data);
           // English speaking practice stays on the OpenAI transcriber.
@@ -95,6 +97,7 @@ export const Route = createFileRoute("/api/transcribe")({
             );
           }
 
+          if (popup) upstreamForm.set("prompt", String(upstreamForm.get("prompt") ?? "") + "\nOutput only the actual spoken Burmese in Myanmar Unicode and spoken English in Latin letters, with ordinary punctuation and digits. Never use Devanagari or another script for Burmese sounds. Do not guess unclear words or exercise numbers. If unclear, return empty text.");
           const upstream = key
             ? await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
                 method: "POST",
@@ -106,9 +109,18 @@ export const Route = createFileRoute("/api/transcribe")({
 
           if (request.signal.aborted)
             return new Response("Transcription cancelled", { status: 499 });
-          const data = upstream?.ok
+          let data = upstream?.ok
             ? ((await upstream.json().catch(() => null)) as { text?: string } | null)
             : null;
+          if (popup && data && typeof data.text === "string" && data.text.trim() && !validPopupTranscript(data.text)) {
+            // At most one retry of the original recording, not a translation of corrupted text.
+            const retry = key ? await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
+              method: "POST", headers: { Authorization: `Bearer ${key}` }, body: upstreamForm,
+              signal: AbortSignal.any([request.signal, AbortSignal.timeout(12000)]),
+            }).catch(() => null) : null;
+            const corrected = retry?.ok ? await retry.json().catch(() => null) : null;
+            data = { text: typeof corrected?.text === "string" && validPopupTranscript(corrected.text) ? corrected.text : "" };
+          }
           const invalid = !!upstream?.ok && (!data || typeof data.text !== "string");
           if (!upstream || invalid || (!upstream.ok && shouldUseGeminiFallback(upstream.status))) {
             const text = await geminiDirectTranscribe(
@@ -119,7 +131,7 @@ export const Route = createFileRoute("/api/transcribe")({
               request.signal,
             );
             if (text !== null) {
-              return new Response(JSON.stringify({ text }), {
+              return new Response(JSON.stringify({ text: popup && !validPopupTranscript(text) ? "" : text }), {
                 headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
               });
             }

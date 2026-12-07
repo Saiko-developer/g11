@@ -20,6 +20,7 @@ import {
   voxCloudProfile,
   resolveVoxCloudLimit,
 } from "@/lib/permanent-audio/vox-cloud-profile.server";
+import { VOX_CLOUD_DEFAULTS } from "@/lib/permanent-audio/vox-cloud-settings";
 import { splitVoxCloudPart } from "@/lib/permanent-audio/vox-cloud-script";
 import {
   parseTutorReply,
@@ -48,6 +49,7 @@ const ticketSchema = z.object({
   sentenceEnd: z.boolean(),
   profileKey: z.string(),
   steady: z.literal(true).optional(),
+  popup: z.literal(true).optional(),
   anchor: z
     .object({
       file: z.string().regex(/^[\w-]{43}$/),
@@ -78,8 +80,14 @@ function tutorEnabled(settings: Record<string, unknown>) {
     voxCloudConfigured(settings) && settings.tutorEnabled === true && (secret()?.length ?? 0) >= 32
   );
 }
-const profileKey = (settings: unknown) =>
-  sign(JSON.stringify(["tutor-v1", voxCloudProfile(settings)]));
+// Approved Audio Manager reference, content-addressed and pinned for conversational speech.
+// Keep the original profile/cache identity when the stored profile already matches.
+const masterVoice = (settings: unknown) => voxCloudProfile({ ...(settings as object),
+  instruction: VOX_CLOUD_DEFAULTS.instruction, speed: 1, pauseMs: 500, referenceEnabled: true,
+  reference: "669dda5cfc48c9d59fe10e3bfa0db423bd0b9e465d3ca6e73a6858536002e819",
+});
+const profileKey = (settings: unknown, popup = false) =>
+  sign(JSON.stringify([popup ? "popup-quality-v2" : "tutor-v1", masterVoice(settings)]));
 
 function speechShape(text: string) {
   const myanmar = (text.match(/[က-အ]/gu) ?? []).length;
@@ -104,7 +112,7 @@ export async function issueTutorVoiceTicket(
   if (!tutorEnabled(settings)) return { reason: "unconfigured" };
   const id = identity?.id ?? randomUUID();
   const exp = identity?.exp ?? Date.now() + 24 * 60 * 60 * 1000;
-  const key = profileKey(settings);
+  const key = profileKey(settings, !!popupScenes);
   const reply = parseTutorReply(raw);
   const scenes = popupScenes ?? tutorSpokenScenes(reply, recovered);
   const legacyNote = /<ui_display\s*>/i.test(raw);
@@ -136,6 +144,7 @@ export async function issueTutorVoiceTicket(
                 exp,
                 profileKey: key,
                 steady: true,
+                ...(popupScenes ? { popup: true } : {}),
                 anchor: index ? anchor : undefined,
               }),
             ).toString("base64url");
@@ -203,7 +212,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     return audio(existing);
   }
   if (ticket.exp <= Date.now()) return Response.json({ state: "expired" }, { status: 410 });
-  if (ticket.profileKey !== profileKey(settings))
+  if (ticket.profileKey !== profileKey(settings, ticket.popup === true))
     return Response.json({ state: "voice_settings_changed" }, { status: 409 });
   const { state, token: lease } = await rpc<{ state: string; token?: string }>("tutor_vox_claim", {
     p_id: id,
@@ -227,7 +236,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
 
   const begin = Date.now();
   const deadline = AbortSignal.timeout(6 * 60 * 1000);
-  const profile = voxCloudProfile(settings);
+  const profile = masterVoice(settings);
   let cooldown = 0;
   let submissions = 0;
   let completed = 0;
@@ -331,7 +340,7 @@ export async function tutorVoiceRequest(owner: string, token: string, resume = f
     const rate = parts[0].rate;
     if (parts.some((part) => part.rate !== rate)) throw Error("Inconsistent VoxCPM2 sample rate.");
     let speed = profile.speed;
-    if (ticket.anchor && anchorAudio) {
+    if (ticket.anchor && anchorAudio && !ticket.popup) {
       const shape = speechShape(ticket.text);
       if (
         shape.units >= 12 &&

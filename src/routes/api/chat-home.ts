@@ -14,7 +14,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, streamText, type UIMessage } from "ai";
 import { randomUUID } from "node:crypto";
 import { issueTutorVoiceTicket } from "@/lib/tutor/voice.server";
-import { takeSpeakableChunks } from "@/lib/voice-sentences";
+import { takePopupVoiceChunks } from "@/lib/popup-transcript";
 import type { TutorVoiceData } from "@/lib/tutor/adaptive";
 import { getLovableChatModel } from "@/lib/ai-gateway.server";
 
@@ -236,8 +236,7 @@ export const Route = createFileRoute("/api/chat-home")({
                     if (disabled || request.signal.aborted) return;
                     const body = raw.split("@@")[0];
                     // Leave a trailing partial delimiter or decimal unspoken until the next delta.
-                    const stable = final || notes ? body : body.slice(0, Math.max(0, body.length - 1));
-                    const parts = takeSpeakableChunks(stable, offset, final || notes, offset === 0 ? 140 : 500);
+                    const parts = takePopupVoiceChunks(body, offset, final || notes);
                     offset = parts.next;
                     for (const oral of parts.chunks) scenes.push({ oral, board: "" });
                     if (!scenes.length || (!parts.chunks.length && !final)) return;
