@@ -106,7 +106,7 @@ const TEXT_PROMPT = `${BASE_PROMPT}
 // The presentation envelope only; teaching instructions come from the original Popup.
 const TUTOR_POPUP_VOICE_FORMAT = `
 Begin with <voice_only> and place the complete natural spoken teaching explanation inside
-<voice_only>...</voice_only> blocks. For detailed replies close the first block after a complete useful teaching point, then continue in further complete spoken blocks. Short replies need only one block. A written-only answer cannot satisfy a voice request.
+<voice_only>...</voice_only> blocks. For detailed replies close the first block after one or two complete useful teaching sentences, and continue in complete spoken blocks of natural length. Never add filler or omit teaching to meet a block length. Short replies need only one block. A written-only answer cannot satisfy a voice request.
 If useful, follow the final spoken block with one <board>...</board> containing only the key rule, exact full English example
 or correction, and at most three short notes. Omit the board for a simple conversational reply.
 Never use the board as a transcript. Keep the oral explanation complete; do not shorten it for the board.
@@ -208,18 +208,26 @@ export const Route = createFileRoute("/api/chat")({
                     const userPromise = requireUser(request, { reportServiceErrors: true, enforceAccountStatus: true });
                     let preview: Awaited<ReturnType<typeof issueTutorVoiceTicket>> | undefined;
                     let prefix = "";
+                    let emittedLength = 0;
+                    let prefixDisabled = false;
                     // Consume a separate SDK text-stream branch while the UI stream is sent.
                     // Only complete, explicitly tagged spoken blocks may be sent to TTS.
                     for await (const delta of result.textStream) {
                       prefix += delta;
-                      if (!preview) {
-                        const first = /^\s*<voice_only>[\s\S]*?<\/voice_only>/i.exec(prefix)?.[0];
-                        if (first && /<voice_only>/i.test(prefix.slice(first.length))) {
-                          const user = await userPromise;
-                          if (!(user instanceof Response) && !request.signal.aborted) {
-                            preview = await issueTutorVoiceTicket(user.userId, first, undefined, identity).catch(() => undefined);
-                            if (preview && "ticket" in preview) {
-                              writer.write({ type: "data-tutor-voice-prefix", id: identity.id, data: preview.ticket, transient: true });
+                      // Only a contiguous prefix of fully closed spoken blocks is eligible.
+                      // Never send partial words, board text, or unsigned text to the voice service.
+                      const closed = /^\s*(?:<voice_only>[^<]*<\/voice_only>\s*)+/i.exec(prefix)?.[0].trimEnd();
+                      if (!prefixDisabled && closed && closed.length > emittedLength && /<voice_only>/i.test(prefix.slice(closed.length))) {
+                        emittedLength = closed.length;
+                        const user = await userPromise;
+                        if (!(user instanceof Response) && !request.signal.aborted) {
+                          const next = await issueTutorVoiceTicket(user.userId, closed, undefined, identity).catch(() => undefined);
+                          if (next && "ticket" in next) {
+                            if (preview && "ticket" in preview && preview.ticket.chunks.some((chunk, index) => chunk.token !== next.ticket.chunks[index]?.token)) {
+                              prefixDisabled = true;
+                            } else {
+                              preview = next;
+                              writer.write({ type: "data-tutor-voice-prefix", id: identity.id, data: next.ticket, transient: true });
                             }
                           }
                         }
@@ -236,7 +244,7 @@ export const Route = createFileRoute("/api/chat")({
                       // index with a different signed script. Use a fresh identity if necessary.
                       if (early && "ticket" in early && "ticket" in voice) {
                         const finalChunks = voice.ticket.chunks;
-                        if (early.ticket.chunks.slice(0, 2).some((chunk, index) => chunk.token !== finalChunks[index]?.token)) {
+                        if (early.ticket.chunks.some((chunk, index) => chunk.token !== finalChunks[index]?.token)) {
                           voice = await issueTutorVoiceTicket(user.userId, raw);
                         }
                       }

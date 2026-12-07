@@ -78,6 +78,8 @@ export type TutorSpeechChunk = { text: string; scene: number; sentenceEnd: boole
 export type TutorVoiceTicket = {
   id: string;
   teacherNarration?: true;
+  /** Client-only state: more signed chunks may follow. */
+  incremental?: boolean;
   chunks: { token: string; scene: number; examples?: string[] }[];
 };
 

@@ -213,6 +213,7 @@ function Index({
   const lesson = chatId ? undefined : lessonParam;
   const [transport] = useState(() => new DefaultChatTransport({ api: "/api/chat", fetch: tutorFetch }));
   const earlyVoiceRef = useRef<(ticket: TutorVoiceData["tutor-voice-prefix"]) => void>(() => {});
+  const [streamTicket, setStreamTicket] = useState<TutorVoiceData["tutor-voice-prefix"] | null>(null);
   const { messages, sendMessage, status, error, clearError, regenerate } = useChat<TutorMessage>({
     transport,
     messages: initialMessages as TutorMessage[],
@@ -272,14 +273,15 @@ function Index({
     if (status === "ready") textareaRef.current?.focus();
   }, [status]);
 
-  const { state: playback, start: playVoice, stop: stopSpeaking, pauseOrResume, prewarm } = useTutorVoice();
+  const { state: playback, start: playVoice, stop: stopSpeaking, pauseOrResume, append } = useTutorVoice();
   earlyVoiceRef.current = (ticket) => {
-    if (replyModeRef.current === "voice") prewarm(ticket);
+    if (replyModeRef.current === "voice") setStreamTicket(ticket);
   };
   const questionAt = useRef<number | undefined>(undefined);
   const speaking = playback && ["playing", "buffering", "preparing", "paused", "tap"].includes(playback.phase);
   const interruptVoice = useCallback(() => {
     stopSpeaking();
+    setStreamTicket(null);
     questionAt.current = performance.now();
   }, [stopSpeaking]);
 
@@ -355,17 +357,46 @@ function Index({
 
 
   const spokenIdRef = useRef<string | null>(null);
+  const activeStream = useRef<{ message: string; ticket: string } | null>(null);
   useEffect(() => {
-    if (status !== "ready" && status !== "streaming") return;
+    if (status !== "ready" && status !== "streaming" && status !== "error") return;
     const last = messages.at(-1);
-    if (!last || last.role !== "assistant" || spokenIdRef.current === last.id) return;
-    const ticket = voiceTicket(last);
-    if (!ticket) return;
-    spokenIdRef.current = last.id;
-    if (voiceMode && replyModeRef.current === "voice") {
-      void playVoice(last.id, ticket, questionAt.current);
+    if (!last || last.role !== "assistant" || !voiceMode || replyModeRef.current !== "voice") return;
+    const final = voiceTicket(last);
+    if (final) {
+      if (activeStream.current?.message === last.id) {
+        if (append(last.id, final, true)) {
+          activeStream.current = null;
+          spokenIdRef.current = last.id;
+          return;
+        }
+        // If the final ticket changed, never silently replay a spoken prefix.
+        stopSpeaking();
+        activeStream.current = null;
+        spokenIdRef.current = last.id;
+        return;
+      }
+      if (spokenIdRef.current !== last.id) {
+        spokenIdRef.current = last.id;
+        void playVoice(last.id, final, questionAt.current);
+      }
+      return;
     }
-  }, [voiceMode, status, messages, playVoice]);
+    if (status !== "streaming") {
+      if (activeStream.current?.message === last.id) {
+        stopSpeaking();
+        activeStream.current = null;
+      }
+      return;
+    }
+    if (!streamTicket || spokenIdRef.current === last.id) return;
+    if (activeStream.current?.message === last.id) {
+      append(last.id, streamTicket, false);
+    } else {
+      activeStream.current = { message: last.id, ticket: streamTicket.id };
+      void playVoice(last.id, { ...streamTicket, incremental: true }, questionAt.current);
+    }
+  }, [voiceMode, status, messages, streamTicket, playVoice, append, stopSpeaking]);
 
   // Auto-send an explanation request when a lesson is selected from /lessons
   const autoSentRef = useRef<string | null>(null);
@@ -523,6 +554,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                     .join("");
                   const reply = parseTutorReply(raw);
                   const ticket = voiceTicket(m, reply);
+                  const earlyTicket = activeStream.current?.message === m.id ? streamTicket : null;
                   const current = playback?.id === m.id ? playback : null;
                   const streamingVoice = m.id === lastMessage?.id && isLoading &&
                     voiceMode && replyModeRef.current === "voice";
@@ -541,7 +573,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                     current?.scene ??
                     (m.id !== lastMessage?.id || !voiceMode ? reply.scenes.length - 1 : 0);
                   const examples = current
-                    ? (ticket?.chunks[current.chunk]?.examples ??
+                    ? ((ticket ?? earlyTicket)?.chunks[current.chunk]?.examples ??
                       (/<ui_display\s*>/i.test(raw)
                         ? tutorChunkExamples(reply.scenes[current.scene]?.oral ?? "")
                         : undefined))
