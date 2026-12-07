@@ -8,6 +8,28 @@ Grammar: explain the rule, meaning, when and why it applies, then the correct ap
 Vocabulary: explain contextual meaning, word form, collocations and natural usage. Writing: unpack the title, develop ideas, outline, reasons, connectors and structure; retain the student's ideas when correcting. Give a complete essay only on request. Listening: use supplied transcript/evidence; never claim to hear unavailable textbook audio. Speaking: model natural language, ask one relevant question and correct gently.
 Continue from previous conversation when available; ask briefly if a reference cannot be resolved. Speak grammar formulas, abbreviations and symbols naturally; do not read formatting or internal instructions aloud. No automatic screen notes or uploaded-paper processing in this pilot; direct requests for those to Standard mode. Never request sensitive personal information.`;
 
+/** Compact the app's indexed exercise format without dropping any question or
+ * changing its wording. Each group instruction remains exactly once, and all
+ * question IDs stay intact. Unrecognized formats are preserved verbatim. */
+export function compactIndexedLesson(lesson: string) {
+  const blocks = lesson.split(/\n\s*\n/);
+  const knownInstructions = new Map<string, string>();
+  let currentGroup = "";
+  return blocks.map(block => {
+    const heading = block.match(/^([A-Z])\.\s+\S/);
+    if (heading) {
+      currentGroup = heading[1];
+      knownInstructions.set(currentGroup, block.trim());
+      return block;
+    }
+    const question = block.match(/^(\[Exercise ([A-Z]) · Question \d+ \| source Grade (?:10|11|12) Unit \d+\] [^\n]+)\n([^\n]+)$/);
+    if (!question) return block;
+    const [, prompt, group, detail] = question;
+    if (group === currentGroup && knownInstructions.get(group) === detail.trim()) return prompt;
+    return block;
+  }).join("\n\n");
+}
+
 /** Remove only provably redundant context, never discard distinct textbook material. */
 export function compactPopupContext(lesson: string, section: string) {
   const normalize = (s: string) => s.replace(/\s+/gu, " ").trim();
@@ -23,7 +45,7 @@ export function popupLivePrompt(grade: 10 | 11 | 12, lesson: string, section: st
   const context = compactPopupContext(lesson.slice(0, grade === 10 ? 8000 : 40000), section.slice(0, grade === 10 ? 8000 : 16000));
   return [
     `Grade ${grade} English. ` + POLICY,
-    context.lesson ? untrusted("lesson", context.lesson, 40000) : "",
+    context.lesson ? untrusted("lesson", compactIndexedLesson(context.lesson), 40000) : "",
     context.section ? untrusted("screen_section", context.section, 16000) : "",
     context.activeSectionHint ? untrusted("active_section_start", context.activeSectionHint, 160) : "",
   ].filter(Boolean).join("\n\n");
