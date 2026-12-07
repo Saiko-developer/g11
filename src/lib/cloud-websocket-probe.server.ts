@@ -2,6 +2,53 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { assertActiveAdmin } from "./admin-account-service.server";
 
+async function verifyAdmin(token: string) {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) throw new Error("Unavailable");
+  const db = createClient<Database>(url, key, {
+    global: { headers: { Authorization: "Bearer " + token } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await db.auth.getClaims(token);
+  if (error || !data?.claims?.sub) throw new Error("Unauthorized");
+  await assertActiveAdmin(db);
+}
+
+/** Non-provider diagnostic: verify the actual deployed server entry and streaming response. */
+export async function cloudHttpProbe(request: Request): Promise<Response> {
+  const headers = { "Cache-Control": "no-store", "Content-Type": "application/json" };
+  if (request.method !== "GET") return new Response(null, { status: 405, headers });
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) return new Response(null, { status: 403, headers });
+  const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
+  if (!token || token.length > 8192 || token.split(".").length !== 3) return new Response(null, { status: 401, headers });
+  try { await verifyAdmin(token); } catch { return new Response(null, { status: 403, headers }); }
+  const capabilities = {
+    diagnostic: "cloud-http-v2",
+    websocketPair: typeof (globalThis as unknown as { WebSocketPair?: unknown }).WebSocketPair === "function",
+    websocketConstructor: typeof WebSocket === "function",
+    readableStream: typeof ReadableStream === "function",
+    fetch: typeof fetch === "function",
+  };
+  if (new URL(request.url).searchParams.get("stream") !== "1") return new Response(JSON.stringify(capabilities), { headers });
+  const encoder = new TextEncoder();
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let count = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const emit = () => {
+        controller.enqueue(encoder.encode(JSON.stringify({ sequence: ++count, elapsed: (count - 1) * 750 }) + "\n"));
+        if (count === 3) { clearInterval(timer); controller.close(); }
+      };
+      emit();
+      timer = setInterval(emit, 750);
+    },
+    cancel() { clearInterval(timer); },
+  });
+  return new Response(stream, { headers: { ...headers, "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" } });
+}
+
 type Pair = { 0: WebSocket; 1: WebSocket & { accept(): void } };
 type PairConstructor = new () => Pair;
 
@@ -37,17 +84,7 @@ export function cloudWebSocketProbe(request: Request): Response {
       try {
         const frame = JSON.parse(event.data) as { token?: unknown };
         if (typeof frame.token !== "string" || frame.token.split(".").length !== 3) throw new Error("Unauthorized");
-        const token = frame.token;
-        const url = process.env.SUPABASE_URL;
-        const key = process.env.SUPABASE_PUBLISHABLE_KEY;
-        if (!url || !key) throw new Error("Unavailable");
-        const db = createClient<Database>(url, key, {
-          global: { headers: { Authorization: "Bearer " + token } },
-          auth: { persistSession: false, autoRefreshToken: false },
-        });
-        const { data, error } = await db.auth.getClaims(token);
-        if (error || !data?.claims?.sub) throw new Error("Unauthorized");
-        await assertActiveAdmin(db);
+        await verifyAdmin(frame.token);
         if ((phase as string) !== "verifying") return;
         phase = "ready";
         server.send("ready");
