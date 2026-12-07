@@ -95,13 +95,14 @@ export async function issueTutorVoiceTicket(
   owner: string,
   raw: string,
   recovered?: string,
+  identity?: { id: string; exp: number },
 ): Promise<{ ticket: TutorVoiceTicket } | { reason: TutorVoiceUnavailableReason }> {
   if ((secret()?.length ?? 0) < 32) return { reason: "unconfigured" };
   if (!allowedForPilot(owner)) return { reason: "restricted" };
   const settings = await voiceSettings();
   if (!tutorEnabled(settings)) return { reason: "unconfigured" };
-  const id = randomUUID();
-  const exp = Date.now() + 24 * 60 * 60 * 1000;
+  const id = identity?.id ?? randomUUID();
+  const exp = identity?.exp ?? Date.now() + 24 * 60 * 60 * 1000;
   const key = profileKey(settings);
   const reply = parseTutorReply(raw);
   const scenes = tutorSpokenScenes(reply, recovered);
