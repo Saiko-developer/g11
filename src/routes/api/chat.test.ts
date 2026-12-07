@@ -27,7 +27,7 @@ const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
   outputTokens: { total: 1, text: 1, reasoning: undefined },
 };
-const createModel = (text: string, recovered?: string) =>
+const createModel = (text: string | string[], recovered?: string) =>
   new MockLanguageModelV3({
     doGenerate:
       recovered === undefined
@@ -42,7 +42,7 @@ const createModel = (text: string, recovered?: string) =>
       stream: simulateReadableStream<LanguageModelV3StreamPart>({
         chunks: [
           { type: "text-start", id: "block" },
-          { type: "text-delta", id: "block", delta: text },
+          ...(typeof text === "string" ? [text] : text).map((delta): LanguageModelV3StreamPart => ({ type: "text-delta", id: "block", delta })),
           { type: "text-end", id: "block" },
           {
             type: "finish",
@@ -181,7 +181,7 @@ it("uses the original Grade 12 Popup voice teaching rules for Tutor voice only",
 it("prewarms the first closed spoken block with the same reply identity as the final ticket", async () => {
   const first = "<voice_only>ပထမ အချက်ကို ရှင်းပြမယ်။</voice_only>";
   const answer = first + "<voice_only>ဒုတိယ အချက်ကို ရှင်းပြမယ်။</voice_only>";
-  mocks.model.mockReturnValue(createModel(answer));
+  mocks.model.mockReturnValue(createModel([first, "<voice_only>", "ဒုတိယ အချက်ကို ရှင်းပြမယ်။</voice_only>"]));
   mocks.prewarm.mockResolvedValue(new Response(null, { status: 202 }));
   await (await invoke({ mode: "voice", adaptiveTutor: true })).text();
   expect(mocks.ticket).toHaveBeenCalledWith("student", first, undefined, expect.any(Object));
