@@ -34,6 +34,7 @@ import {
 import { splitPopupReply, validPopupTranscript } from "@/lib/popup-transcript";
 import { cleanForSpeech, takeSpeakableChunks } from "@/lib/voice-sentences";
 import { useTutorVoice } from "@/hooks/use-tutor-voice";
+import { usePopupLiveVoice } from "@/hooks/use-popup-live-voice";
 import type { TutorVoiceData, TutorVoiceTicket } from "@/lib/tutor/adaptive";
 import type { UIMessage } from "ai";
 type PopupMessage = UIMessage<unknown, TutorVoiceData>;
@@ -102,6 +103,11 @@ async function fetchSpeech(
 
 function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: SayaOwlHomeProps) {
   const drag = useDraggable("sayaowl-pos");
+  const { access } = useAuth();
+  const live = usePopupLiveVoice();
+  const [liveMode, setLiveMode] = useState(false);
+  const [standardOnly, setStandardOnly] = useState(false);
+  const liveEligible = !paperOnly && access?.is_admin === true;
   // Exam-paper mode: the student asks first (text or voice); replies in Burmese, voice optional.
   const [paper, setPaper] = useState<Attachment | null>(null);
   const unsentPaperRef = useRef<Attachment | null>(null);
@@ -608,10 +614,18 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
 
   const openCall = () => {
     setOpen(true);
+    if (liveEligible && !standardOnly) {
+      endCall();
+      setLiveMode(true);
+      void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readActiveSectionText() ?? "" });
+      return;
+    }
     if (startCall()) void listenOnce();
   };
 
   const closeCall = () => {
+    live.stop();
+    setLiveMode(false);
     endCall();
     setOpen(false);
     paperModeRef.current = false;
@@ -1202,6 +1216,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     );
   }
 
+  const livePhase: Phase = live.state === "connecting" ? "thinking" : live.state === "idle" ? "idle" : live.muted ? "muted" : live.speaking ? "speaking" : "listening";
   const fullVoiceReply = splitPopupReply(
     [...messages]
       .reverse()
@@ -1214,8 +1229,18 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       className="fixed bottom-20 right-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-4"
       style={{ paddingBottom: "env(safe-area-inset-bottom)", ...drag.style }}
     >
-      {open && <TutorQuotaBar lowOnly />}
-      {open && voiceIssue && (
+      {open && !liveMode && <TutorQuotaBar lowOnly />}
+      {open && liveMode && (
+        <div className="w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-3 text-sm shadow-md">
+          <p role="status" className="font-medium">Gemini 4 Live · Admin test</p>
+          <p className="mt-1 text-xs text-muted-foreground">{live.error || (live.state === "idle" ? "Live session ended." : statusLabel[livePhase])}</p>
+          {live.tokens !== null && <p className="text-xs text-muted-foreground">Reported context tokens: {live.tokens}</p>}
+          <p className="mt-1 text-xs text-muted-foreground">Use only your own non-sensitive test speech. Google receives audio and lesson context. Screen notes remain in Standard mode.</p>
+          <button type="button" className="mt-2 rounded-lg border px-3 py-1.5 text-primary" onClick={() => { live.stop(); setLiveMode(false); setStandardOnly(true); if (startCall()) void listenOnce(); }}>Use standard Saya Owl</button>
+          {live.state === "idle" && <button type="button" className="ml-2 mt-2 rounded-lg border px-3 py-1.5" onClick={() => void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readActiveSectionText() ?? "" })}>Retry Live</button>}
+        </div>
+      )}
+      {open && !liveMode && voiceIssue && (
         <div className="w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-3 text-sm shadow-md">
           <p role="status">{voiceIssue}</p>
           {vox.state?.phase === "unavailable" && voxTurn.current && status === "ready" && (() => {
@@ -1240,7 +1265,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
           </p>
         </div>
       )}
-      {open && callError && (
+      {open && !liveMode && callError && (
         <p
           role="alert"
           className="max-w-[260px] rounded-2xl bg-card px-3 py-2 text-sm text-destructive shadow-md"
@@ -1248,7 +1273,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
           {callError}
         </p>
       )}
-      {open && (subtitle || phase !== "idle") && (
+      {open && !liveMode && (subtitle || phase !== "idle") && (
         <p className="line-clamp-2 max-w-[260px] rounded-2xl bg-card/95 px-3 py-1.5 text-xs leading-relaxed text-foreground shadow-md">
           {(phase === "speaking" || (grade !== 10 && phase === "listening")) && subtitle
             ? subtitle
@@ -1260,11 +1285,11 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       <div className="relative cursor-grab active:cursor-grabbing" {...drag.handleProps}>
         <button
           type="button"
-          onClick={open ? tapOwl : openCall}
-          aria-label={open ? statusLabel[phase] : "Talk to Sayar Owl"}
+          onClick={open ? (liveMode ? () => { if (live.state === "live") live.toggleMute(); } : tapOwl) : openCall}
+          aria-label={open ? statusLabel[liveMode ? livePhase : phase] : "Talk to Sayar Owl"}
           className="rounded-full transition active:scale-95"
         >
-          <SayaOwlAvatar state={open ? phase : "idle"} size={open ? 64 : 56} />
+          <SayaOwlAvatar state={open ? (liveMode ? livePhase : phase) : "idle"} size={open ? 64 : 56} />
         </button>
         {open && (
           <button
