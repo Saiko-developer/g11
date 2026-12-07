@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { assertActiveAdmin } from "./admin-account-service.server";
-import { popupLivePrompt } from "./popup-live-prompt.server";
+import { popupLivePrompt, popupLiveRetrievalPrompt } from "./popup-live-prompt.server";
+import { createTextbookLookup, textbookDeclaration } from "./popup-live-retrieval.server";
 import { z } from "zod";
 
 const schema = z.object({ grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
@@ -82,8 +83,11 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   if (request.signal.aborted) return reply(400);
   if (owners.has(owner) || sessions.size >= 10) return reply(429);
   const id = crypto.randomUUID() + crypto.randomUUID();
-  const prompt = popupLivePrompt(popup.grade, popup.lesson, popup.section);
-  const setup = { model: "models/gemini-4-live", realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks." }] } };
+  // Emergency opt-out retains the previous full-context path without a client change.
+  const retrievalEnabled = process.env.POPUP_LIVE_DYNAMIC_CONTEXT !== "false";
+  const lookup = createTextbookLookup(popup.grade, popup.lesson, popup.section);
+  const prompt = retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
+  const setup = { model: "models/gemini-4-live", ...(retrievalEnabled ? { tools: [{ functionDeclarations: [textbookDeclaration] }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: true } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks." }] } };
   let socket: WebSocket;
   try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch { return reply(502); }
   socket.binaryType = "arraybuffer";
@@ -110,12 +114,23 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       request.signal.addEventListener("abort", close, { once: true });
       emit({ relaySession: id, setupChars: setup.systemInstruction.parts[0].text.length });
       socket.addEventListener("open", () => { try { socket.send(JSON.stringify({ setup })); } catch { fail("Gemini setup send failed."); } });
+      let toolCalls = 0;
       socket.addEventListener("message", event => {
         if (closed) return;
         try {
           const raw = typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data);
           const message = JSON.parse(raw);
           if (message.setupComplete && !session.ready) { session.ready = true; clearTimeout(timer); timer = setTimeout(close, 4 * 60000); }
+          const calls = message.toolCall?.functionCalls;
+          if (Array.isArray(calls) && calls.length) {
+            if (!retrievalEnabled || calls.length > 8 || (toolCalls += calls.length) > 40) { fail("Textbook lookup limit reached."); return; }
+            const functionResponses = calls.map((call: { id?: string; name?: string; args?: unknown }) => ({
+              id: call.id,
+              name: call.name,
+              response: call.name === "get_textbook_context" ? lookup(call.args) : { error: "Unknown tool" },
+            }));
+            socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
+          }
           if ((controller.desiredSize ?? 0) < -128) { fail("Audio consumer too slow."); return; }
           emit(message);
         } catch { fail("Invalid Gemini response."); }
