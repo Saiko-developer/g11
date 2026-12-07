@@ -213,7 +213,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
           description: "အသံစနစ် အလုပ်များနေပါတယ်။ ခဏနေ ပြန်မေးပါ။",
         });
       }
-      listenRef.current();
+      setPhase("idle");
     }
   };
 
@@ -561,9 +561,8 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     }, 100);
     vadRef.current = { ctx, timer };
   };
-  const relisten = () => (paperModeRef.current ? setPhase("idle") : listenRef.current());
-  const listenRef = useRef<() => void>(() => {});
-  listenRef.current = () => void listenOnce();
+  // A new question always requires an explicit tap, including after silence or failed transcription.
+  const relisten = () => setPhase("idle");
 
   /* ------------------------------ call ------------------------------- */
   const endCall = () => {
@@ -690,6 +689,10 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
   };
 
   const tapOwl = () => {
+    if (phase === "idle" && !turnRef.current.active && !voxTurn.current && status !== "submitted" && status !== "streaming") {
+      if (startCall()) void listenOnce();
+      return;
+    }
     if (!activeRef.current) {
       if (startCall()) void listenOnce();
       return;
@@ -1216,7 +1219,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     );
   }
 
-  const livePhase: Phase = live.state === "connecting" ? "thinking" : live.state === "idle" ? "idle" : live.muted ? "muted" : live.speaking ? "speaking" : "listening";
+  const livePhase: Phase = live.state === "idle" ? "idle" : live.speaking ? "speaking" : live.state === "connecting" || live.awaitingReply ? "thinking" : live.muted ? "muted" : "listening";
   const fullVoiceReply = splitPopupReply(
     [...messages]
       .reverse()
@@ -1233,11 +1236,11 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       {open && liveMode && (
         <div className="w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-3 text-sm shadow-md">
           <p role="status" className="font-medium">Gemini 4 Live · Admin test</p>
-          <p className="mt-1 text-xs text-muted-foreground">{live.error || (live.state === "idle" ? "Live session ended." : statusLabel[livePhase])}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{live.error || (live.state === "idle" ? "နောက်ထပ် မေးရန် ဆရာဇီးကွက်ကို နှိပ်ပါ။" : statusLabel[livePhase])}</p>
           {live.tokens !== null && <p className="text-xs text-muted-foreground">Reported context tokens: {live.tokens}</p>}
           <p className="mt-1 text-xs text-muted-foreground">Use only your own non-sensitive test speech. Google receives audio and lesson context. Screen notes remain in Standard mode.</p>
           <button type="button" className="mt-2 rounded-lg border px-3 py-1.5 text-primary" onClick={() => { live.stop(); setLiveMode(false); setStandardOnly(true); if (startCall()) void listenOnce(); }}>Use standard Saya Owl</button>
-          {live.state === "idle" && <button type="button" className="ml-2 mt-2 rounded-lg border px-3 py-1.5" onClick={() => void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readActiveSectionText() ?? "" })}>Retry Live</button>}
+          {live.state === "idle" && <button type="button" className="ml-2 mt-2 rounded-lg border px-3 py-1.5" onClick={() => void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readActiveSectionText() ?? "" })}>Ask again</button>}
         </div>
       )}
       {open && !liveMode && voiceIssue && (
@@ -1285,7 +1288,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       <div className="relative cursor-grab active:cursor-grabbing" {...drag.handleProps}>
         <button
           type="button"
-          onClick={open ? (liveMode ? () => { if (live.state === "live") live.toggleMute(); } : tapOwl) : openCall}
+          onClick={open ? (liveMode ? () => { if (live.state === "idle") void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readActiveSectionText() ?? "" }); else if (livePhase === "listening" || livePhase === "muted") live.stop(); } : tapOwl) : openCall}
           aria-label={open ? statusLabel[liveMode ? livePhase : phase] : "Talk to Sayar Owl"}
           className="rounded-full transition active:scale-95"
         >

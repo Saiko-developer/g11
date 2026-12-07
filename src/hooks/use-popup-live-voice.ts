@@ -6,6 +6,8 @@ type LiveMessage = {
   setupComplete?: object;
   serverContent?: {
     interrupted?: boolean;
+    turnComplete?: boolean;
+    generationComplete?: boolean;
     modelTurn?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] };
   };
   usageMetadata?: { totalTokenCount?: number };
@@ -33,6 +35,7 @@ export function usePopupLiveVoice() {
   const [tokens, setTokens] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [awaitingReply, setAwaitingReply] = useState(false);
   const muteRef = useRef(false);
   const generation = useRef(0);
   const cleanup = useRef<(() => void) | null>(null);
@@ -42,6 +45,7 @@ export function usePopupLiveVoice() {
     cleanup.current = null;
     setState("idle");
     setSpeaking(false);
+    setAwaitingReply(false);
   }
   useEffect(() => () => {
     generation.current++;
@@ -55,6 +59,7 @@ export function usePopupLiveVoice() {
     setError("");
     setTokens(null);
     setSpeaking(false);
+    setAwaitingReply(false);
     setMuted(false);
     muteRef.current = false;
     let mic: MediaStream | undefined;
@@ -66,7 +71,30 @@ export function usePopupLiveVoice() {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let next = 0;
     let ready = false;
+    let inputEnded = false;
+    let turnComplete = false;
+    let voiced = false;
+    let voicedMs = 0;
+    let quietMs = 0;
+    let capturedMs = 0;
+    let noise = 0.01;
     const playing = new Set<AudioBufferSourceNode>();
+    function finishInput(signalEnd: boolean) {
+      if (inputEnded) return;
+      inputEnded = true;
+      if (processor) processor.onaudioprocess = null;
+      processor?.disconnect();
+      input?.disconnect();
+      silent?.disconnect();
+      mic?.getTracks().forEach(t => t.stop());
+      if (current()) setAwaitingReply(true);
+      if (signalEnd && socket?.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+      }
+    }
+    function finishIfDrained() {
+      if (current() && turnComplete && !playing.size) stop();
+    }
     function clearAudio() {
       for (const source of playing) {
         try { source.stop(); } catch { /* already ended */ }
@@ -126,9 +154,21 @@ export function usePopupLiveVoice() {
             silent = ctx.createGain();
             silent.gain.value = 0;
             processor.onaudioprocess = e => {
-              if (!current() || !ready || muteRef.current || socket?.readyState !== WebSocket.OPEN) return;
+              if (!current() || !ready || inputEnded || muteRef.current || socket?.readyState !== WebSocket.OPEN) return;
               if (socket.bufferedAmount > 256000) { fail("Network too slow for live audio."); return; }
-              socket.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encodePcm(e.inputBuffer.getChannelData(0), e.inputBuffer.sampleRate) } } }));
+              const samples = e.inputBuffer.getChannelData(0);
+              const ms = samples.length / e.inputBuffer.sampleRate * 1000;
+              let energy = 0;
+              for (const value of samples) energy += value * value;
+              const rms = Math.sqrt(energy / samples.length);
+              capturedMs += ms;
+              if (capturedMs <= 400) noise = Math.max(noise, rms);
+              else if (rms > Math.max(0.015, noise * 2.2)) { voicedMs += ms; quietMs = 0; if (voicedMs >= 200) voiced = true; }
+              else if (voiced) quietMs += ms;
+              else noise = noise * 0.95 + rms * 0.05;
+              socket.send(JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encodePcm(samples, e.inputBuffer.sampleRate) } } }));
+              if (voiced && (quietMs >= 1800 || capturedMs >= 45000)) finishInput(true);
+              else if (!voiced && capturedMs >= 20000) stop();
             };
             input.connect(processor);
             processor.connect(silent);
@@ -139,6 +179,7 @@ export function usePopupLiveVoice() {
           for (const part of message.serverContent?.modelTurn?.parts ?? []) {
             const audio = part.inlineData;
             if (!audio?.data || !audio.mimeType?.startsWith("audio/pcm")) continue;
+            finishInput(false); // Never capture or upload the teacher’s own spoken reply.
             const raw = atob(audio.data);
             if (raw.length % 2) continue;
             const rate = Number(/rate=(\d+)/.exec(audio.mimeType)?.[1] ?? 24000);
@@ -153,14 +194,16 @@ export function usePopupLiveVoice() {
             source.buffer = buffer;
             source.connect(ctx.destination);
             playing.add(source);
-            source.onended = () => { playing.delete(source); source.disconnect(); if (current() && !playing.size) setSpeaking(false); };
+            source.onended = () => { playing.delete(source); source.disconnect(); if (current() && !playing.size) setSpeaking(false); finishIfDrained(); };
+            setAwaitingReply(false);
             setSpeaking(true);
             next = Math.max(next, ctx.currentTime + 0.03);
             source.start(next);
             next += buffer.duration;
           }
           if (typeof message.usageMetadata?.totalTokenCount === "number") setTokens(message.usageMetadata.totalTokenCount);
-          if (message.goAway) fail("Google requested the session to end. Start again to continue.");
+          if (message.serverContent?.turnComplete) { finishInput(false); turnComplete = true; finishIfDrained(); }
+          if (message.goAway && current()) fail("Google requested the session to end. Start again to continue.");
         } catch { fail("Unable to process Live audio response."); }
       };
     } catch (e) {
@@ -168,5 +211,5 @@ export function usePopupLiveVoice() {
     }
   }
 
-  return { state, speaking, muted, error, tokens, start, stop, toggleMute: () => { muteRef.current = !muteRef.current; setMuted(muteRef.current); } };
+  return { state, speaking, awaitingReply, muted, error, tokens, start, stop, toggleMute: () => { muteRef.current = !muteRef.current; setMuted(muteRef.current); } };
 }
