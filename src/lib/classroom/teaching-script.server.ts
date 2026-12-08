@@ -148,7 +148,7 @@ export async function teachingScriptRequest(request: Request) {
       if (result.reason === "invalid_output")
         return error(
           "Gemini returned incomplete narration, mismatched textbook questions or unsupported punctuation. Try a smaller textbook portion.",
-          502,
+          422,
         );
       return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
     } catch (err) {
@@ -158,20 +158,20 @@ export async function teachingScriptRequest(request: Request) {
       // Log only classification, never the provider body, prompts or credentials.
       console.warn("[teacher-script] draft generation failed", { status: status ?? null, name });
       if (status === 429) return error("Gemini quota or rate limit reached. Check the Hydrogen model quota in Google AI Studio.", 429);
-      if (status === 401 || status === 403) return error("Gemini denied API credentials or access to the configured teaching model.", 502);
-      if (status === 404) return error("Configured teaching model is unavailable to this Gemini API key. Check GEMINI_TEACHING_SCRIPT_MODEL and Google model access.", 502);
-      if (status === 400 || status === 422) return error("Gemini rejected the teaching generation request. Check model support for structured JSON output.", 502);
-      if (status === 402) return error("Gemini billing or credits are unavailable.", 502);
+      if (status === 401 || status === 403) return error("Gemini denied API credentials or access to the configured teaching model.", 424);
+      if (status === 404) return error("Configured teaching model is unavailable to this Gemini API key. Check GEMINI_TEACHING_SCRIPT_MODEL and Google model access.", 424);
+      if (status === 400 || status === 422) return error("Gemini rejected the teaching generation request. Check model support for structured JSON output.", 424);
+      if (status === 402) return error("Gemini billing or credits are unavailable.", 424);
       if (name === "TimeoutError" || name === "AbortError" || failure?.cause?.name === "TimeoutError")
-        return error("Gemini generation timed out or was cancelled. Try a smaller textbook portion.", 504);
+        return error("Gemini generation timed out or was cancelled. Try a smaller textbook portion.", 408);
       if (/NoObjectGenerated|NoOutputGenerated|JSONParse|TypeValidation/i.test(name))
-        return error("Gemini returned incomplete or invalid structured narration. No clips were saved.", 502);
+        return error("Gemini returned incomplete or invalid structured narration. No clips were saved.", 422);
       if (status && status >= 500)
         return Response.json(
           { error: "Gemini provider unavailable (HTTP " + status + "). No clips were saved by this request.", state: "retryable" },
           { status: 429, headers: { "Retry-After": "60", "Cache-Control": "private, no-store" } },
         );
-      return error("Teaching draft failed (" + (["Error", "TypeError", "FetchError"].includes(name) ? name : "unexpected error") + "). Check server logs for the classified failure.", 502);
+      return error("Teaching draft failed (" + (["Error", "TypeError", "FetchError"].includes(name) ? name : "unexpected error") + "). Check server logs for the classified failure.", 424);
     }
   }
   if (!skill.success || !canGenerateTeachingScript(grade, unit, skill.data))
@@ -213,7 +213,7 @@ export async function teachingScriptRequest(request: Request) {
         if (result.reason === "invalid_output")
           return error(
             "Gemini returned incomplete narration or unsupported punctuation. Try generating this selection again.",
-            502,
+            422,
           );
         return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
       } catch (err) {
@@ -221,7 +221,7 @@ export async function teachingScriptRequest(request: Request) {
         if (status === 429)
           return error("Gemini is rate limited. Wait before generating again.", 429);
         if (status === 401 || status === 403)
-          return error("Gemini rejected the configured API credentials.", 502);
+          return error("Gemini rejected the configured API credentials.", 424);
         if (status && status >= 500)
           return Response.json(
             { error: "Gemini is busy right now (high demand). Nothing was saved — please wait a minute and try again.", state: "retryable" },
@@ -229,7 +229,7 @@ export async function teachingScriptRequest(request: Request) {
           );
         return error(
           "Gemini could not finish this draft. Try again after checking provider availability.",
-          502,
+          424,
         );
       }
     }

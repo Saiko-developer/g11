@@ -298,14 +298,14 @@ export function TeachingScriptEditor({
             data = await readAudioResponse(response, "Could not generate a draft. No clips were saved.", false);
           } catch (err) {
             if (controller.signal.aborted) throw err;
-            if (![429, 500, 502, 503, 504].includes(response.status)) throw err;
+            if (![408, 422, 424, 429, 500, 502, 503, 504].includes(response.status)) throw err;
             failures.push(labels[choice] + ": HTTP " + response.status);
             continue;
           }
           if (!response.ok) {
             const reason = typeof data.error === "string" ? data.error : "HTTP " + response.status;
             // Invalid scope/auth requests are not fixed by changing model.
-            if (![429, 500, 502, 503, 504].includes(response.status)) throw Error(reason);
+            if (![408, 422, 424, 429, 500, 502, 503, 504].includes(response.status)) throw Error(reason);
             failures.push(labels[choice] + ": " + reason);
             continue;
           }
