@@ -298,7 +298,7 @@ function exerciseWordKey(text: string) {
 }
 
 function selectedExercise(unit: TextbookUnitNumber, skill: GeneratedTeachingSkill, focus: string) {
-  const match = /^(?:comprehension\s+)?exercise\s+([a-z])\s*$/i.exec(focus.trim());
+  const match = /^(?:comprehension\s+)?exercise\s*([a-z])\s*$/i.exec(focus.trim());
   if (!match) return undefined;
   return textbookUnits[unit].exercises[skill].find(group =>
     group.instruction.trim().toUpperCase().startsWith(match[1].toUpperCase() + "."),
@@ -333,11 +333,18 @@ export async function generateSupplementalTeachingClips(
   if (!examples.length) return { reason: "missing_reference" } as const;
   const exercise = selectedExercise(unit, skill, focus);
   if (exercise === null) return { reason: "invalid_focus" } as const;
+  const source = sectionSource(unit, skill);
+  const scopedExercise = exercise ? {
+    instruction: exercise.instruction,
+    reference: exercise.reference,
+    items: exercise.items.map(({ text, choices }, index) => ({ number: index + 1, text, choices })),
+  } : undefined;
+  const deadline = AbortSignal.timeout(80000);
   const { output } = await generateText({
     model,
-    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(80000)]),
+    abortSignal: AbortSignal.any([signal, deadline]),
     maxRetries: 0,
-    maxOutputTokens: 12000,
+    maxOutputTokens: exercise ? Math.min(12000, Math.max(2500, exercise.items.length * 650 + 1200)) : 12000,
     output: Output.object({
       schema: z.object({ clips: z.array(z.string()).min(1).max(12) }),
     }),
@@ -346,7 +353,7 @@ export async function generateSupplementalTeachingClips(
       "Match the format of the saved Grade 12 same section examples in teaching sequence, rhythm, tone, bilingual presentation and explanation depth. The examples govern delivery only. Use the target textbook for lesson facts, wording and exercises.",
       "Teach the method a student can reuse. For any assigned exercise, never give the answer, complete a blank, identify the correct option, or tell the student where to find the answer. Avoid giveaways that narrow the choices to one, including quotations, paragraph numbers and timestamps. Guide the student with a reasoning step and invite them to try.",
       "Use answer keys and worked solutions only to understand the intended skill. This rule takes priority over examples, the selected focus and a draft being regenerated. Teach passage meaning and language when the focus is the lesson itself. During an exercise, use a different example to model the same reasoning.",
-      ...supplementalTeachingGuidance[skill],
+      ...(exercise && !revise && skill === "reading" ? ["Explain only this exercise in natural Burmese. One concise teaching clip per question, with the original question, its meaning and a useful reasoning method. State the instruction and shared choices once at the beginning. Never reveal a match or answer."] : supplementalTeachingGuidance[skill]),
       "Cover the selected textbook portion. With an empty focus, begin with the opening topic. Never invent textbook material. The current unit source is authoritative; prior unit scripts are delivery references only and must never override exercise letters, question counts, wording or order.",
       ...(exercise && !revise ? ["The exact_selected_exercise block defines the complete requested scope. Cover all its questions in this batch, reading each original English question continuously before the Burmese explanation. Use Burmese ကွက်လပ် for blanks. No unrelated exercise, no partial batch."] : []),
       "For comprehension and other exercises, read the actual instruction and every selected original question in order, followed by its Burmese meaning and reasoning guidance. Preserve all options and blanks without solving them. Do not substitute invented questions even when examples use a different exercise format. If the requested exercise does not exist, return no invented narration.",
@@ -360,12 +367,21 @@ export async function generateSupplementalTeachingClips(
       speechRules,
     ].join("\n"),
     prompt: [
-      untrusted("target_grade12_textbook", sectionSource(unit, skill), 150000),
-      untrusted("saved_grade12_same_skill_format", examples, 28000),
+      untrusted("target_grade12_textbook", exercise ? {
+        topic: source.topic,
+        // Keep passage context for reading comprehension but omit every other exercise,
+        // answer key, translation table and unrelated teaching reference.
+        ...(skill === "reading" ? { passage: source.passage, ...(unit === 4 ? { unit4Strategies } : {}) } : {}),
+        ...(skill === "listening" ? { transcript: source.transcript } : {}),
+      } : source, 150000),
+      untrusted("saved_grade12_same_skill_format", exercise ? examples.slice(0, 1).map(example => ({ unit: example.unit, clips: example.clips.slice(0, 2).map(clip => clip.slice(0, 700)) })) : examples, 28000),
       untrusted("requested_textbook_portion", focus, 240),
-      ...(exercise ? [untrusted("exact_selected_exercise", exercise, 60000)] : []),
+      ...(scopedExercise ? [untrusted("exact_selected_exercise", scopedExercise, 60000)] : []),
       ...(revise ? [untrusted("draft_clip_to_regenerate", revise, GEMINI_TEACHING_CLIP_MAX)] : []),
     ].join("\n"),
+  }).catch((err: unknown) => {
+    if (deadline.aborted && !signal.aborted) throw new DOMException("Teaching script deadline exceeded", "TimeoutError");
+    throw err;
   });
   const parts = output.clips.map(splitGeneratedClip);
   const clips = parts.flat();

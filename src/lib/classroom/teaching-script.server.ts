@@ -145,11 +145,22 @@ export async function teachingScriptRequest(request: Request) {
         );
       return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
     } catch (err) {
-      if ((err as { statusCode?: number })?.statusCode === 429)
-        return error("Gemini is rate limited. Wait before generating again.", 429);
-      if ((err as { name?: string })?.name === "TimeoutError")
-        return error("Gemini took too long. Choose a smaller textbook portion and try again.", 504);
-      return error("Could not prepare the Gemini draft. Try again in a moment.", 502);
+      const failure = err as { statusCode?: number; name?: string; cause?: { statusCode?: number; name?: string } };
+      const status = failure?.statusCode ?? failure?.cause?.statusCode;
+      const name = failure?.name ?? "";
+      // Log only classification, never the provider body, prompts or credentials.
+      console.warn("[teacher-script] draft generation failed", { status: status ?? null, name });
+      if (status === 429) return error("Gemini quota or rate limit reached. Check the Hydrogen model quota in Google AI Studio.", 429);
+      if (status === 401 || status === 403) return error("Gemini denied API credentials or access to the configured teaching model.", 502);
+      if (status === 404) return error("Configured teaching model is unavailable to this Gemini API key. Check GEMINI_TEACHING_SCRIPT_MODEL and Google model access.", 502);
+      if (status === 400 || status === 422) return error("Gemini rejected the teaching generation request. Check model support for structured JSON output.", 502);
+      if (status === 402) return error("Gemini billing or credits are unavailable.", 502);
+      if (name === "TimeoutError" || name === "AbortError" || failure?.cause?.name === "TimeoutError")
+        return error("Gemini generation timed out or was cancelled. Try a smaller textbook portion.", 504);
+      if (/NoObjectGenerated|NoOutputGenerated|JSONParse|TypeValidation/i.test(name))
+        return error("Gemini returned incomplete or invalid structured narration. No clips were saved.", 502);
+      if (status && status >= 500) return error("Gemini provider temporarily unavailable (HTTP " + status + ").", 502);
+      return error("Teaching draft failed (" + (["Error", "TypeError", "FetchError"].includes(name) ? name : "unexpected error") + "). Check server logs for the classified failure.", 502);
     }
   }
   if (!skill.success || !canGenerateTeachingScript(grade, unit, skill.data))

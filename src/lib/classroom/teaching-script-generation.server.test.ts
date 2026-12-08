@@ -285,3 +285,14 @@ it("rejects an exercise letter absent from the selected section", async () => {
   await expect(generateSupplementalTeachingClips(4, "reading", "Exercise Z", [{ unit: 3, clips: ["စာသား။"] }], new AbortController().signal)).resolves.toEqual({ reason: "invalid_focus" });
   expect(m.generate).not.toHaveBeenCalled();
 });
+
+
+it("accepts ExerciseA without whitespace and sends only the selected exercise", async () => {
+  m.generate.mockResolvedValue({ output: { clips: ["Paragraph 1 မြန်မာလို။ Paragraph 2 မြန်မာလို။ Paragraph 3 မြန်မာလို။ Paragraph 4 မြန်မာလို။ Paragraph 5 မြန်မာလို။"] } });
+  const result = await generateSupplementalTeachingClips(4, "reading", "ExerciseA", [{ unit: 3, clips: ["စာသား။"] }], new AbortController().signal);
+  expect(result.clips).toHaveLength(1);
+  const [{ prompt, maxOutputTokens }] = m.generate.mock.calls[0];
+  expect(prompt).toContain('label="exact_selected_exercise"');
+  expect(prompt).not.toContain("Complete the sentences with the appropriate answers");
+  expect(maxOutputTokens).toBeLessThan(12000);
+});
