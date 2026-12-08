@@ -1,7 +1,7 @@
 import { withEnglishEducationSafety } from "@/lib/tutor/english-education-safety";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { assertActiveAdmin } from "./admin-account-service.server";
+
 import { generalLiveTutorPrompt, popupLivePrompt, popupLiveRetrievalPrompt } from "./popup-live-prompt.server";
 import { createTextbookLookup, textbookDeclaration } from "./popup-live-retrieval.server";
 import { z } from "zod";
@@ -82,7 +82,8 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
     const db = createClient<Database>(url, publicKey, { global: { headers: { Authorization: "Bearer " + token } }, auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await db.auth.getClaims(token);
     if (error || !data?.claims?.sub) return reply(401);
-    await assertActiveAdmin(db);
+    const { data: access, error: accessError } = await db.rpc("my_access");
+    if (accessError || (access as { status?: string } | null)?.status !== "active") return reply(403);
     owner = data.claims.sub;
   } catch { return reply(403); }
   let popup: z.infer<typeof schema>;

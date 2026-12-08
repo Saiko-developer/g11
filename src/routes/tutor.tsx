@@ -269,13 +269,14 @@ function Index({
 
   const [voiceDiagnosticsOpen, setVoiceDiagnosticsOpen] = useState(false);
   const [voiceMode, setVoiceMode] = useState(false);
-  const [nativeEnabled, setNativeEnabled] = useState(false);
+  const [nativeEnabled, setNativeEnabled] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [nativeAllowed, setNativeAllowed] = useState(false);
   const [nativeQuestion, setNativeQuestion] = useState("");
   const [nativeFallback, setNativeFallback] = useState("");
   const nativeLive = useTutorNativeLive();
   const nativeBusy = ["connecting", "waiting", "playing"].includes(nativeLive.state.phase);
-  useEffect(() => { let mounted = true; void supabase.rpc("my_access").then(({ data, error }) => { if (mounted && !error && (data as { status?: string; is_admin?: boolean } | null)?.status === "active" && (data as { is_admin?: boolean } | null)?.is_admin === true) { setNativeAllowed(true); } }); return () => { mounted = false; }; }, []);
+  useEffect(() => { let mounted = true; void supabase.rpc("my_access").then(({ data, error }) => { if (mounted && !error) { const access = data as { status?: string; is_admin?: boolean } | null; setNativeAllowed(access?.status === "active"); setIsAdmin(access?.status === "active" && access.is_admin === true); } }); return () => { mounted = false; }; }, []);
   const replyModeRef = useRef<"voice" | "text">("voice");
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   useEffect(() => {
@@ -531,11 +532,11 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
             <p className="truncate text-xs text-muted-foreground">{t("tutor.subtitle")}</p>
           </div>
           {historyButton}
-          {nativeAllowed && <Button type="button" size="sm" variant={nativeEnabled ? "default" : "outline"} aria-pressed={nativeEnabled} disabled={nativeBusy || !!speaking || status !== "ready"} onClick={() => { setNativeEnabled(value => !value); setVoiceMode(true); }} title="Admin Live Tutor pilot">Live Tutor</Button>}
-          <Button type="button" variant="outline" size="sm" title="Voice Diagnostics" aria-label="Voice Diagnostics" aria-expanded={voiceDiagnosticsOpen} aria-controls="tutor-voice-diagnostics" onClick={() => setVoiceDiagnosticsOpen(value => !value)}>
+          {isAdmin && nativeAllowed && <Button type="button" size="sm" variant={nativeEnabled ? "default" : "outline"} aria-pressed={nativeEnabled} disabled={nativeBusy || !!speaking || status !== "ready"} onClick={() => { setNativeEnabled(value => !value); setVoiceMode(true); }} title="Admin Live Tutor pilot">Live Tutor</Button>}
+          {isAdmin && <Button type="button" variant="outline" size="sm" title="Voice Diagnostics" aria-label="Voice Diagnostics" aria-expanded={voiceDiagnosticsOpen} aria-controls="tutor-voice-diagnostics" onClick={() => setVoiceDiagnosticsOpen(value => !value)}>
             <Activity className="h-4 w-4" />
             <span className="ml-1 hidden sm:inline">Voice Diagnostics</span>
-          </Button>
+          </Button>}
           <Button asChild type="button" variant="outline" size="sm" title="Back to Home">
             <Link to="/">
               <Home className="h-4 w-4" />
@@ -543,7 +544,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
             </Link>
           </Button>
         </div>
-        {voiceDiagnosticsOpen && (
+        {isAdmin && voiceDiagnosticsOpen && (
           <section id="tutor-voice-diagnostics" aria-label="Tutor voice diagnostics" className="mx-auto max-w-5xl px-4 pb-3 sm:px-6">
             <div className="rounded-xl border bg-muted/30 p-3 text-xs break-words">
               <div className="mb-2 flex items-center justify-between gap-2"><strong className="text-sm">Voice Diagnostics</strong><button type="button" className="p-1" aria-label="Close voice diagnostics" onClick={() => setVoiceDiagnosticsOpen(false)}><X className="h-4 w-4" /></button></div>
@@ -690,7 +691,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                                   voiceStatus?.reason ? t(`tutor.voiceStatus.${voiceStatus.reason}`) :
                                   current?.phase === "unavailable" || (!streamingVoice && !ticket) ? "အသံမရသေးပါ။ ရှင်းလင်းချက်ကို ဖတ်နိုင်ပါတယ်။" : ""}
                               </span>
-                              {current?.diagnostic && (
+                              {isAdmin && current?.diagnostic && (
                                 <details className="basis-full text-muted-foreground">
                                   <summary className="cursor-pointer">Voice usage details · {current.diagnostic.model}</summary>
                                   <div className="mt-1 space-y-0.5 break-words">
@@ -762,7 +763,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                 )}
               </div>
             )}
-            {nativeQuestion && <section className="grid gap-3"><div className="self-end rounded-xl bg-muted p-3 text-sm">{nativeQuestion}</div><TutorTeachingBoard scenes={nativeLive.state.boards.map(board => ({ oral: "", board }))} visibleThrough={nativeLive.state.boards.length - 1} activeScene={nativeLive.state.boards.length - 1} playing={nativeLive.state.phase === "playing"} /><div role="status" className="text-sm text-muted-foreground">Gemini 4 Live · {nativeLive.state.phase}</div>{nativeLive.state.transcript && <details><summary>Live transcript</summary><p className="whitespace-pre-wrap">{nativeLive.state.transcript}</p></details>}<Button type="button" variant="outline" size="sm" onClick={() => { nativeLive.stop(); setNativeQuestion(""); }}>Stop Live</Button></section>}
+            {nativeQuestion && <section className="grid gap-3"><div className="self-end rounded-xl bg-muted p-3 text-sm">{nativeQuestion}</div><TutorTeachingBoard scenes={nativeLive.state.boards.map(board => ({ oral: "", board }))} visibleThrough={nativeLive.state.boards.length - 1} activeScene={nativeLive.state.boards.length - 1} playing={nativeLive.state.phase === "playing"} /><div role="status" className="text-sm text-muted-foreground">{isAdmin ? "Gemini 4 Live · " + nativeLive.state.phase : nativeLive.state.phase === "playing" ? "ဆရာ ရှင်းပြနေပါတယ်…" : "ဆရာ အဖြေပြင်ဆင်နေပါတယ်…"}</div>{isAdmin && nativeLive.state.transcript && <details><summary>Live transcript</summary><p className="whitespace-pre-wrap">{nativeLive.state.transcript}</p></details>}<Button type="button" variant="outline" size="sm" onClick={() => { nativeLive.stop(); setNativeQuestion(""); }}>Stop Live</Button></section>}
           </ConversationContent>
           <ConversationScrollButton aria-label={t("tutor.jumpToLatest")} />
         </Conversation>
