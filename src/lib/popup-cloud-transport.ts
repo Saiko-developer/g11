@@ -61,7 +61,11 @@ export class PopupCloudTransport {
       while (this.queue.length && !this.abort.signal.aborted) {
         const batch = this.queue.splice(0, 8);
         const response = await fetch(this.endpoint + "send", { method: "POST", headers: { "x-popup-session": this.id, "Content-Type": "application/json" }, body: "[" + batch.join(",") + "]", signal: this.abort.signal });
-        if (!response.ok) throw new Error(response.status === 409 ? "Cloud session unavailable on this runtime instance." : "Cloud audio upload failed (HTTP " + response.status + ").");
+        if (!response.ok) {
+          const detail = await response.json().catch(() => null) as { code?: string } | null;
+          const code = detail?.code && /^[A-Z_]{1,32}$/.test(detail.code) ? " [" + detail.code + "]" : "";
+          throw new Error("Cloud audio upload failed (HTTP " + response.status + ")" + code + ".");
+        }
         this.bufferedAmount -= batch.reduce((sum, frame) => sum + frame.length, 0);
       }
     } catch (error) { if (!this.abort.signal.aborted) this.fail(error instanceof Error ? error.message : "Cloud upload failed."); }

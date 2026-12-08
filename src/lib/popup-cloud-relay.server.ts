@@ -13,7 +13,7 @@ const boardDeclaration = { name: "show_teaching_board", description: "Display a 
 const boardSchema = z.object({ markdown: z.string().trim().min(1).max(4000) }).strict();
 const schema = z.object({ tutor: z.object({ question: z.string().trim().min(1).max(8000), history: z.string().max(12000) }).optional(), grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" };
-const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; active: boolean; retrieval: ReturnType<typeof createRetrievalMetrics>; transcript: string; turnLookups: number }>();
+const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; active: boolean; retrieval: ReturnType<typeof createRetrievalMetrics>; transcript: string; turnLookups: number; outbound: string[]; queuedBytes: number; closing: boolean }>();
 const owners = new Set<string>();
 // Some hosting adapters reconstruct even empty responses with a body stream.
 // Use a body-permitting status for successful audio/close acknowledgements.
@@ -44,9 +44,9 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   if (action === "send" || action === "close") {
     const id = request.headers.get("x-popup-session") ?? "";
     const session = sessions.get(id);
-    if (!session) return reply(action === "close" ? 200 : 409);
-    if (action === "close") { session.close(); return reply(200); }
-    if (!session.ready || session.socket.readyState !== WebSocket.OPEN) return reply(409);
+    if (!session) return action === "close" ? reply(200) : rejectLive(409, "SESSION_MISSING");
+    if (action === "close") { session.closing = true; return reply(200); }
+    if (!session.ready || session.closing) return rejectLive(409, "SESSION_NOT_READY");
     try {
       const frames = await body(request, 100000) as unknown;
       const parsed = z.array(z.union([
@@ -54,7 +54,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
         z.object({ realtimeInput: z.object({ activityStart: z.object({}).strict() }).strict() }).strict(),
         z.object({ realtimeInput: z.object({ activityEnd: z.object({}).strict() }).strict() }).strict()
       ])).min(1).max(8).parse(frames);
-      if (sessions.get(id) !== session || session.socket.readyState !== WebSocket.OPEN) return reply(409);
+      if (sessions.get(id) !== session || !session.ready || session.closing) return rejectLive(409, "SESSION_NOT_READY");
       // Validate the whole batch before forwarding any frame, preserving turn boundaries.
       let active = session.active;
       for (const { realtimeInput: input } of parsed) {
@@ -62,17 +62,20 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
         else if ("activityEnd" in input) { if (!active) return reply(400); active = false; }
         else if (!active) return reply(400);
       }
-      for (const frame of parsed) {
-        if ("activityStart" in frame.realtimeInput) { session.retrieval.beginTurn(); session.transcript = ""; session.turnLookups = 0; }
-        if ("audio" in frame.realtimeInput) {
-          session.bytes += frame.realtimeInput.audio.data.length;
-          if (session.bytes > 11000000 || session.socket.bufferedAmount > 256000) { session.close(); return reply(429); }
-        }
-        session.socket.send(JSON.stringify(frame));
+      const encoded = parsed.map(frame => JSON.stringify(frame));
+      const size = encoded.reduce((total, frame) => total + frame.length, 0);
+      const audioBytes = parsed.reduce((total, frame) => total + ("audio" in frame.realtimeInput ? frame.realtimeInput.audio.data.length : 0), 0);
+      if (session.bytes + audioBytes > 11000000 || session.queuedBytes + size > 256000) {
+        session.closing = true;
+        return rejectLive(429, "UPLOAD_CAPACITY");
       }
+      // Do not access a WebSocket or stream controller owned by another request.
+      session.bytes += audioBytes;
+      session.queuedBytes += size;
+      session.outbound.push(...encoded);
       session.active = active;
       return reply(200);
-    } catch { return reply(400); }
+    } catch { return rejectLive(400, "UPLOAD_INVALID"); }
   }
   if (action !== "start") return reply(404);
   const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
@@ -117,18 +120,36 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       let closed = false;
       let timer: ReturnType<typeof setTimeout>;
       let tutorRetryTimer: ReturnType<typeof setTimeout> | undefined;
+      let uploadTimer: ReturnType<typeof setInterval> | undefined;
       const emit = (value: unknown) => { if (!closed) controller.enqueue(encoder.encode(JSON.stringify(value) + "\n")); };
       const close = () => {
         if (closed) return;
-        closed = true; clearTimeout(timer); clearTimeout(tutorRetryTimer); sessions.delete(id); owners.delete(owner);
+        closed = true; clearTimeout(timer); clearTimeout(tutorRetryTimer); clearInterval(uploadTimer); sessions.delete(id); owners.delete(owner);
         request.signal.removeEventListener("abort", close);
         try { socket.close(); } catch {}
         try { controller.close(); } catch {}
       };
       cleanup = close;
       const fail = (message: string) => { if (closed) return; console.warn("[live-relay] provider/session failure", message.replace(/\s+/g, " ").slice(0, 160)); try { emit({ relayError: message }); } finally { close(); } };
-      const session = { socket, close, ready: false, bytes: 0, active: false, retrieval: createRetrievalMetrics(), transcript: "", turnLookups: 0 };
+      const session = { socket, close, ready: false, bytes: 0, active: false, retrieval: createRetrievalMetrics(), transcript: "", turnLookups: 0, outbound: [] as string[], queuedBytes: 0, closing: false };
       sessions.set(id, session);
+      // This timer belongs to the same request as the upstream socket and response stream.
+      uploadTimer = setInterval(() => {
+        if (closed) return;
+        if (session.closing) { close(); return; }
+        if (!session.ready || !session.outbound.length) return;
+        try {
+          if (socket.readyState !== WebSocket.OPEN) { fail("Gemini audio socket closed."); return; }
+          if (socket.bufferedAmount > 256000) { fail("Gemini audio upload congested."); return; }
+          const batch = session.outbound.splice(0, 8);
+          for (const encoded of batch) {
+            const frame = JSON.parse(encoded) as { realtimeInput: { activityStart?: unknown } };
+            if ("activityStart" in frame.realtimeInput) { session.retrieval.beginTurn(); session.transcript = ""; session.turnLookups = 0; }
+            socket.send(encoded);
+            session.queuedBytes -= encoded.length;
+          }
+        } catch { fail("Gemini audio forwarding failed."); }
+      }, 25);
       timer = setTimeout(() => fail("Gemini setup timed out."), 20000);
       request.signal.addEventListener("abort", close, { once: true });
       emit({ relaySession: id, setupChars: setup.systemInstruction.parts[0].text.length });

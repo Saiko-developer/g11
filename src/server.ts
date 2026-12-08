@@ -56,8 +56,13 @@ export default {
         return await cloudHttpProbe(request);
       }
       if (new URL(request.url).pathname === "/api/popup-live-relay") {
-        const { popupCloudRelay } = await import("./lib/popup-cloud-relay.server");
-        return await popupCloudRelay(request);
+        try {
+          const { popupCloudRelay } = await import("./lib/popup-cloud-relay.server");
+          return await popupCloudRelay(request);
+        } catch (error) {
+          console.error("[live-relay] unhandled", error instanceof Error ? error.name : "Unknown");
+          return Response.json({ code: "RELAY_INTERNAL" }, { status: 500, headers: { "Cache-Control": "no-store" } });
+        }
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
