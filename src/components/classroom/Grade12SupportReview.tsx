@@ -129,7 +129,7 @@ export function Grade12SupportReview({
     if (!activeBatch.length || manualTiming) return;
     const ids = activeBatch;
     const controller = new AbortController();
-    let failed = false;
+    let completedIds: string[] = [];
     setDraftErrors(current => ({ ...current, ...Object.fromEntries(ids.map(id => [id, ""])) }));
     void fetch(url, {
       method: "POST",
@@ -141,34 +141,34 @@ export function Grade12SupportReview({
         const data = await response.json();
         if (controller.signal.aborted) return;
         setAttempts(Array.isArray(data.attempts) ? data.attempts : []);
-        if (!response.ok) { setGenerationResult("Batch failed · no new drafts saved"); throw Error(data.error); }
-        const rows: { clip: string; narrationHash: string; support: unknown }[] = ids.length === 1
+        const rows: { clip: string; narrationHash: string; support: unknown }[] = !response.ok ? (data.drafts ?? []) : ids.length === 1
           ? [{ clip: ids[0], narrationHash: data.narrationHash, support: data.support }] : data.drafts;
-        if (!Array.isArray(rows) || rows.length !== ids.length ||
-            new Set(rows.map(row => row.clip)).size !== ids.length ||
+        if (!Array.isArray(rows) || (response.ok && rows.length !== ids.length) ||
+            new Set(rows.map(row => row.clip)).size !== rows.length ||
             rows.some(row => !ids.includes(row.clip) || typeof row.narrationHash !== "string"))
           throw Error("Incomplete whiteboard batch.");
         const validated = rows.map(row => ({ ...row, support: boardSupportSchema.parse(row.support) }));
-        setGenerationResult(`${validated.length} validated drafts saved`);
-        if (splitReading && ids.length === 1) setLastGeneratedClip(ids[0]);
+        completedIds = validated.map(row => row.clip);
+        setGenerationResult(`${validated.length} validated drafts saved${response.ok ? "" : " · remaining clips paused"}`);
+        if (splitReading && ids.length === 1 && completedIds.length) setLastGeneratedClip(ids[0]);
         setClips(current => current?.map(clip => { const row = validated.find(item => item.clip === clip.id && item.narrationHash === clip.narrationHash); return row ? { ...clip, generatedDraft: row.support } : clip; }) ?? null);
         setDrafts(current => ({ ...current, ...Object.fromEntries(validated.map(row => [
           row.clip, { narrationHash: row.narrationHash, support: row.support, revision: (current[row.clip]?.revision ?? Date.now()) + 1 },
         ])) }));
+        if (!response.ok) throw Error(data.error ?? "Could not draft remaining support.");
       })
       .catch(error => {
         if (controller.signal.aborted) return;
-        failed = true;
         setPaused(true);
         setError(error instanceof Error ? error.message : "Could not draft support.");
-        setDraftErrors(current => ({ ...current, ...Object.fromEntries(ids.map(id => [id, error instanceof Error ? error.message : "Could not draft support."])) }));
+        setDraftErrors(current => ({ ...current, ...Object.fromEntries(ids.filter(id => !completedIds.includes(id)).map(id => [id, error instanceof Error ? error.message : "Could not draft support."])) }));
         // Keep failed clips queued for explicit resume; never burn the remaining quota.
       })
       .finally(() => {
         if (controller.signal.aborted) return;
-        if (!failed) {
-          ids.forEach(id => finishedRef.current?.(id));
-          setManualRequests(current => current.filter(clip => !ids.includes(clip)));
+        if (completedIds.length) {
+          completedIds.forEach(id => finishedRef.current?.(id));
+          setManualRequests(current => current.filter(clip => !completedIds.includes(clip)));
           setRefresh(current => current + 1);
         }
         setActiveBatch([]);
