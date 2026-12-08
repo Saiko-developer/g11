@@ -1,3 +1,4 @@
+import { NativeSpeakingPractice } from "@/components/lesson/NativeSpeakingPractice";
 import { getAdditionalRoleplay } from "@/data/grade12/additionalRoleplay";
 import { grade12Unit4Roleplay } from "@/data/grade12/unit4-roleplay";
 import { getGrade12Unit3SpeakingCard } from "@/data/grade12/unit3-roleplay";
@@ -76,7 +77,7 @@ async function callRoleplay(body: object, signal?: AbortSignal) {
   return data;
 }
 
-export function Grade11RolePlay({
+function LegacyGrade11RolePlay({
   unit,
   exercise,
 }: {
@@ -863,4 +864,10 @@ export function Grade11RolePlay({
       </div>
     </section>
   );
+}
+
+export function Grade11RolePlay({unit,exercise}: {unit:number; exercise?:Grade11RoleplayExercise}) {
+  const card = isGrade12Unit1RoleplayExercise(exercise) ? grade12Unit1Roleplay[exercise] : exercise === grade12Unit4Roleplay.id ? grade12Unit4Roleplay : (getGrade12Unit3SpeakingCard(exercise) ?? getAdditionalRoleplay(exercise));
+  const title = card?.label ?? G11_SYLLABUS.filter(node=>node.type==="unit").find(node=>node.number===unit)?.title ?? "English speaking";
+  return <NativeSpeakingPractice key={unit+":"+exercise} grade={card ? 12 : 11} unit={unit} title={title} exercise={exercise}/>;
 }

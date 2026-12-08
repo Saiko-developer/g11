@@ -1,3 +1,4 @@
+import { NativeSpeakingPractice } from "@/components/lesson/NativeSpeakingPractice";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Mic, Phone, PhoneOff, Play, Square } from "lucide-react";
 import { toast } from "sonner";
@@ -39,7 +40,7 @@ export function SpeakingPractice({ unit, src, script, original }: Props) {
         ))}
       </div>
       <div className={mode === "lesson" ? "" : "p-4"}>
-        {mode === "lesson" ? original : mode === "shadow" ? <Shadowing src={src} script={script} /> : <RolePlay unit={unit} />}
+        {mode === "lesson" ? original : mode === "shadow" ? <Shadowing src={src} script={script} /> : <NativeSpeakingPractice key={unit} grade={10} unit={unit} title={getSyllabusUnit(unit)?.title ?? "English speaking"} />}
       </div>
     </section>
   );

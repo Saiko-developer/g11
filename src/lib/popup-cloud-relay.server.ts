@@ -1,3 +1,7 @@
+import { prepareGrade11Speaking, completeGrade11Speaking, endGrade11Speaking } from "./grade11SpeakingSessions.server";
+import { startSpeakingSession } from "./speaking-session.server";
+import { GRADE11_ROLEPLAY_EXERCISES } from "./grade11RoleplayExercises";
+import { speakingLiveContext } from "./speaking-live-context.server";
 import { withEnglishEducationSafety } from "@/lib/tutor/english-education-safety";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -11,7 +15,7 @@ import { createRetrievalMetrics, liveCompression } from "./popup-live-memory";
 import { untrusted } from "./api-guard.server";
 const boardDeclaration = { name: "show_teaching_board", description: "Display a useful teaching board for the next concept before explaining it aloud. Use exact English examples, rules and formulas in concise Markdown. Do not speak formatting.", parameters: { type: "OBJECT", properties: { markdown: { type: "STRING" } }, required: ["markdown"] } };
 const boardSchema = z.object({ markdown: z.string().trim().min(1).max(4000) }).strict();
-const schema = z.object({ tutor: z.object({ question: z.string().trim().min(1).max(8000), history: z.string().max(12000) }).optional(), grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
+const schema = z.object({ speaking: z.object({ unit: z.number().int().min(1).max(12), exercise: z.enum(GRADE11_ROLEPLAY_EXERCISES).optional(), backup: z.boolean().optional() }).optional(), tutor: z.object({ question: z.string().trim().min(1).max(8000), history: z.string().max(12000) }).optional(), grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" };
 const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; active: boolean; retrieval: ReturnType<typeof createRetrievalMetrics>; transcript: string; turnLookups: number; outbound: string[]; queuedBytes: number; closing: boolean }>();
 const owners = new Set<string>();
@@ -100,17 +104,51 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   if (request.signal.aborted) return reply(400);
   if (owners.has(owner)) return rejectLive(429, "SESSION_BUSY");
   if (sessions.size >= 10) return rejectLive(429, "CAPACITY");
+  if (popup.speaking && popup.tutor) return reply(400);
+  if (popup.speaking?.exercise && !popup.speaking.exercise.startsWith(popup.speaking.unit + "D-")) return reply(400);
+  if (popup.speaking && process.env.SPEAKING_NATIVE_LIVE === "false") return rejectLive(503, "SPEAKING_DISABLED");
+  let speakingSession = "";
+  let speakingDeadline = 240000;
+  let speakingReservation: { requestId: string; claim: string } | undefined;
+  let speakingContext = "";
+  if (popup.speaking) {
+    const spec = popup.speaking;
+    try { speakingContext = popup.grade === 10 ? "Grade 10 Unit " + spec.unit + ": " + popup.lesson.slice(0, 500) : speakingLiveContext(spec); }
+    catch { return rejectLive(400, "EXERCISE_INVALID"); }
+    // Acquire the owner lock before awaiting the reservation.
+    owners.add(owner);
+    if (popup.grade === 10) {
+      const started = await startSpeakingSession(request, spec.unit, { reportServiceErrors: true });
+      if (started instanceof Response) { owners.delete(owner); return started; }
+      speakingSession = started.session;
+    } else {
+      const requestId = crypto.randomUUID(), claim = crypto.randomUUID();
+      const prepared = await prepareGrade11Speaking(request, spec, requestId, claim);
+      if (prepared instanceof Response) { owners.delete(owner); return prepared; }
+      if (typeof prepared.session !== "string") { owners.delete(owner); return rejectLive(503, "SESSION_INVALID"); }
+      speakingSession = prepared.session;
+      if (prepared.cached) {
+        const remaining = Date.parse(String(prepared.expiresAt)) - Date.parse(String(prepared.serverNow));
+        if (!Number.isFinite(remaining) || remaining <= 0) { owners.delete(owner); return rejectLive(410, "SESSION_EXPIRED"); }
+        speakingDeadline = Math.min(240000, remaining);
+      } else speakingReservation = { requestId, claim };
+    }
+  }
   const id = crypto.randomUUID() + crypto.randomUUID();
   // Emergency opt-out retains the previous full-context path without a client change.
-  const retrievalEnabled = process.env.POPUP_LIVE_DYNAMIC_CONTEXT !== "false";
+  const retrievalEnabled = !popup.speaking && process.env.POPUP_LIVE_DYNAMIC_CONTEXT !== "false";
   const lookup = createTextbookLookup(popup.grade, popup.lesson, popup.section);
-  const prompt = popup.tutor ? generalLiveTutorPrompt() : retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
+  const prompt = popup.speaking ? "You are Saya Owl, an encouraging English speaking partner. Speak only natural English, one or two short sentences and one question at a time. Follow the textbook task below, take only your own role, accept natural paraphrases, and let the learner finish. Briefly correct important English mistakes without interrupting. Do not request personal information or discuss unrelated topics. Begin with a friendly opening question. When the learner asks for feedback, give one strength and one practical improvement.\n" + speakingContext : popup.tutor ? generalLiveTutorPrompt() : retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
   const compressionEnabled = process.env.POPUP_LIVE_COMPRESSION !== "false";
   const tutorPrompt = popup.tutor ? "\nTutor classroom: screen notes are allowed via show_teaching_board before concepts needing written examples, corrections, formulas or writing structure. Keep boards concise and aligned with spoken examples; never read formatting aloud. No board for simple greetings. No XML tags.\n" + untrusted("prior_conversation", popup.tutor.history, 12000) : "";
   const declarations = [...(retrievalEnabled && (!popup.tutor || popup.lesson.trim() || popup.section.trim()) ? [textbookDeclaration] : []), ...(popup.tutor ? [boardDeclaration] : [])];
-  const setup = { model: "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: !popup.tutor } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: withEnglishEducationSafety(prompt + tutorPrompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks.") }] } };
+  const setup = { model: popup.speaking ? (popup.speaking.backup ? "models/gemini-3.1-flash-live-preview" : "models/gemini-3.8-live") : "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: !popup.tutor } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: popup.speaking ? "Kore" : "Sadaltager" } } } }, systemInstruction: { parts: [{ text: withEnglishEducationSafety(prompt + tutorPrompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks.") }] } };
   let socket: WebSocket;
-  try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch { return reply(502); }
+  try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch {
+    owners.delete(owner);
+    if (speakingReservation) await completeGrade11Speaking(request, speakingReservation.requestId, speakingReservation.claim, false, {}, []);
+    return reply(502);
+  }
   socket.binaryType = "arraybuffer";
   owners.add(owner);
   const encoder = new TextEncoder();
@@ -126,6 +164,11 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
         if (closed) return;
         closed = true; clearTimeout(timer); clearTimeout(tutorRetryTimer); clearInterval(uploadTimer); sessions.delete(id); owners.delete(owner);
         request.signal.removeEventListener("abort", close);
+        if (speakingReservation) {
+          const reservation = speakingReservation; speakingReservation = undefined;
+          void completeGrade11Speaking(request, reservation.requestId, reservation.claim, false, {}, []);
+        }
+        if (popup.speaking && popup.grade !== 10 && speakingSession && session.ready) void endGrade11Speaking(request, speakingSession);
         try { socket.close(); } catch {}
         try { controller.close(); } catch {}
       };
@@ -157,12 +200,25 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       let toolCalls = 0;
       let tutorAudioFrames = 0, tutorEmptyRetries = 0;
 
-      socket.addEventListener("message", event => {
+      socket.addEventListener("message", async event => {
         if (closed) return;
         try {
           const raw = typeof event.data === "string" ? event.data : new TextDecoder().decode(event.data);
           const message = JSON.parse(raw);
-          if (message.setupComplete && !session.ready) { session.ready = true; clearTimeout(timer); timer = setTimeout(close, 4 * 60000); if (popup.tutor) { session.transcript = popup.tutor.question; socket.send(JSON.stringify({ realtimeInput: { text: popup.tutor.question } })); } }
+          if (message.setupComplete && !session.ready) {
+            if (speakingReservation) {
+              const reservation = speakingReservation;
+              const completed = await completeGrade11Speaking(request, reservation.requestId, reservation.claim, true, { reply: "", partner: "Saya Owl" }, []);
+              if (closed) return;
+              if (completed instanceof Response) { fail("Speaking allowance unavailable."); return; }
+              speakingReservation = undefined;
+              const remaining = Date.parse(String(completed.expiresAt)) - Date.parse(String(completed.serverNow));
+              if (!Number.isFinite(remaining) || remaining <= 0) { fail("Speaking allowance expired."); return; }
+              speakingDeadline = Math.min(speakingDeadline, remaining);
+            }
+            session.ready = true; clearTimeout(timer); timer = setTimeout(close, popup.speaking ? speakingDeadline : 4 * 60000);
+            if (popup.speaking) emit({ speakingReady: true, durationMs: speakingDeadline, model: setup.model });
+            if (popup.tutor) { session.transcript = popup.tutor.question; socket.send(JSON.stringify({ realtimeInput: { text: popup.tutor.question } })); } }
           const heard = message.serverContent?.inputTranscription?.text;
           if (typeof heard === "string") session.transcript = (session.transcript + heard).slice(-8000);
           const calls = message.toolCall?.functionCalls;

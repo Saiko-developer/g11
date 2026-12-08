@@ -1,6 +1,6 @@
 import { cleanMicConstraints, createSpeechGate } from "@/lib/voice-input";
 import { useEffect, useRef, useState } from "react";
-import { PopupCloudTransport } from "@/lib/popup-cloud-transport";
+import { PopupCloudTransport, type PopupCloudContext } from "@/lib/popup-cloud-transport";
 
 type LiveMessage = {
   setupComplete?: object;
@@ -64,7 +64,7 @@ export function usePopupLiveVoice() {
     cleanup.current = null;
     resumeTurn.current = null;
   }, []);
-  async function start(popup: { grade: 10 | 11 | 12; lesson: string; section: string }) {
+  async function start(popup: PopupCloudContext) {
     const key = JSON.stringify(popup);
     if (cleanup.current) {
       if (!resumeTurn.current) return;
@@ -145,6 +145,7 @@ export function usePopupLiveVoice() {
         setSpeaking(false);
         setState("idle");
         resumeTurn.current = nextQuestion;
+        if (popup.speaking) void nextQuestion();
       }
     }
     function clearAudio() {
@@ -229,7 +230,7 @@ export function usePopupLiveVoice() {
           pendingQuiet = [];
           finishInput(true);
         }
-        else if (!voiced && capturedMs >= 20000) stop();
+        else if (!voiced && capturedMs >= 20000 && !popup.speaking) stop();
       };
       highpass = ctx.createBiquadFilter(); highpass.type = "highpass"; highpass.frequency.value = 90;
       lowpass = ctx.createBiquadFilter(); lowpass.type = "lowpass"; lowpass.frequency.value = 7600;
