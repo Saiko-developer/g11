@@ -568,7 +568,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
       try {
         const { generateGrade12BoardBatch } = await import("./teaching-script-generation.server");
         const boards = await generateGrade12BoardBatch(ready, skill, request.signal, unit, undefined, recordAttempt);
-        if (!boards) return Response.json({ error: "The existing GEMINI_API_KEY is required." }, { status: 503 });
+        if (!boards) return Response.json({ error: "Configure a server-side whiteboard provider and model." }, { status: 503 });
         const drafts = boards.map(board => ({
           clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash,
           support: board.support,
@@ -598,7 +598,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
         const support = await generateGrade12BoardSupport(entry.text, skill, request.signal, unit, recordAttempt);
         if (!support)
           return Response.json(
-            { error: "The existing GEMINI_API_KEY is required." },
+            { error: "Configure a server-side whiteboard provider and model." },
             { status: 503 },
           );
         await persistGeneratedBoards([{ clip: entry.id, narrationHash: entry.narrationHash, support }], unit, skill, userId);
