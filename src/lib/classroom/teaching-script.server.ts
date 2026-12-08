@@ -159,7 +159,11 @@ export async function teachingScriptRequest(request: Request) {
         return error("Gemini generation timed out or was cancelled. Try a smaller textbook portion.", 504);
       if (/NoObjectGenerated|NoOutputGenerated|JSONParse|TypeValidation/i.test(name))
         return error("Gemini returned incomplete or invalid structured narration. No clips were saved.", 502);
-      if (status && status >= 500) return error("Gemini provider temporarily unavailable (HTTP " + status + ").", 502);
+      if (status && status >= 500)
+        return Response.json(
+          { error: "Gemini is busy right now (high demand). Nothing was saved — please wait a minute and try again.", state: "retryable" },
+          { status: 429, headers: { "Retry-After": "60", "Cache-Control": "private, no-store" } },
+        );
       return error("Teaching draft failed (" + (["Error", "TypeError", "FetchError"].includes(name) ? name : "unexpected error") + "). Check server logs for the classified failure.", 502);
     }
   }
