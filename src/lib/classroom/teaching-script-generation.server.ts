@@ -340,7 +340,14 @@ export async function generateSupplementalTeachingClips(
     items: exercise.items.map(({ text, choices }, index) => ({ number: index + 1, text, choices })),
   } : undefined;
   const deadline = AbortSignal.timeout(80000);
-  const { output } = await generateText({
+  const timedOut = () => new DOMException("Teaching script deadline exceeded", "TimeoutError");
+  // Hard stop: the provider may ignore abort for a while, and the preview kills
+  // requests after ~120s, so never wait past the deadline for a reply.
+  let hardStop: ReturnType<typeof setTimeout> | undefined;
+  const hardDeadline = new Promise<never>((_, reject) => {
+    hardStop = setTimeout(() => reject(timedOut()), 85000);
+  });
+  const pending = generateText({
     model,
     abortSignal: AbortSignal.any([signal, deadline]),
     maxRetries: 0,
@@ -379,10 +386,18 @@ export async function generateSupplementalTeachingClips(
       ...(scopedExercise ? [untrusted("exact_selected_exercise", scopedExercise, 60000)] : []),
       ...(revise ? [untrusted("draft_clip_to_regenerate", revise, GEMINI_TEACHING_CLIP_MAX)] : []),
     ].join("\n"),
-  }).catch((err: unknown) => {
-    if (deadline.aborted && !signal.aborted) throw new DOMException("Teaching script deadline exceeded", "TimeoutError");
-    throw err;
   });
+  pending.catch(() => undefined);
+  let output: { clips: string[] };
+  try {
+    ({ output } = await Promise.race([pending, hardDeadline]));
+    if (!output) throw timedOut();
+  } catch (err) {
+    if (deadline.aborted && !signal.aborted) throw timedOut();
+    throw err;
+  } finally {
+    clearTimeout(hardStop);
+  }
   const parts = output.clips.map(splitGeneratedClip);
   const clips = parts.flat();
   if (
