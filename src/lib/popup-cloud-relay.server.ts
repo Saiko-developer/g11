@@ -1,3 +1,4 @@
+import { getSyllabusUnit } from "./localData";
 import { prepareGrade11Speaking, completeGrade11Speaking, endGrade11Speaking } from "./grade11SpeakingSessions.server";
 import { startSpeakingSession } from "./speaking-session.server";
 import { GRADE11_ROLEPLAY_EXERCISES } from "./grade11RoleplayExercises";
@@ -113,7 +114,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   let speakingContext = "";
   if (popup.speaking) {
     const spec = popup.speaking;
-    try { speakingContext = popup.grade === 10 ? "Grade 10 Unit " + spec.unit + ": " + popup.lesson.slice(0, 500) : speakingLiveContext(spec); }
+    try { speakingContext = popup.grade === 10 ? (() => { const unit = getSyllabusUnit(spec.unit); if (!unit) throw new Error("Unknown unit"); return `Grade 10 Unit ${unit.number}: ${unit.title}\nTextbook speaking task: ${unit.skills.find(skill => skill.kind === "speaking")?.detail ?? ""}`; })() : speakingLiveContext(spec); }
     catch { return rejectLive(400, "EXERCISE_INVALID"); }
     // Acquire the owner lock before awaiting the reservation.
     owners.add(owner);
@@ -138,11 +139,11 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   // Emergency opt-out retains the previous full-context path without a client change.
   const retrievalEnabled = !popup.speaking && process.env.POPUP_LIVE_DYNAMIC_CONTEXT !== "false";
   const lookup = createTextbookLookup(popup.grade, popup.lesson, popup.section);
-  const prompt = popup.speaking ? "You are Saya Owl, an encouraging English speaking partner. Speak only natural English, one or two short sentences and one question at a time. Follow the textbook task below, take only your own role, accept natural paraphrases, and let the learner finish. Briefly correct important English mistakes without interrupting. Do not request personal information or discuss unrelated topics. Begin with a friendly opening question. When the learner asks for feedback, give one strength and one practical improvement.\n" + speakingContext : popup.tutor ? generalLiveTutorPrompt() : retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
+  const prompt = popup.speaking ? "You are Saya Owl, an encouraging English speaking partner. Speak only natural English, one or two short sentences and one question at a time. Follow the textbook task below, take only your own role, accept natural paraphrases, and let the learner finish. Briefly correct important English mistakes without interrupting. Do not request personal information or discuss unrelated topics. Start with a friendly English greeting and one question explicitly about the selected textbook speaking task. Never select a different topic or random role-play. When the learner asks for feedback, give one strength and one practical improvement.\n" + speakingContext : popup.tutor ? generalLiveTutorPrompt() : retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
   const compressionEnabled = process.env.POPUP_LIVE_COMPRESSION !== "false";
   const tutorPrompt = popup.tutor ? "\nTutor classroom: screen notes are allowed via show_teaching_board before concepts needing written examples, corrections, formulas or writing structure. Keep boards concise and aligned with spoken examples; never read formatting aloud. No board for simple greetings. No XML tags.\n" + untrusted("prior_conversation", popup.tutor.history, 12000) : "";
   const declarations = [...(retrievalEnabled && (!popup.tutor || popup.lesson.trim() || popup.section.trim()) ? [textbookDeclaration] : []), ...(popup.tutor ? [boardDeclaration] : [])];
-  const setup = { model: popup.speaking ? (popup.speaking.backup ? "models/gemini-3.1-flash-live-preview" : "models/gemini-3.8-live") : "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: !popup.tutor } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: popup.speaking ? "Kore" : "Sadaltager" } } } }, systemInstruction: { parts: [{ text: withEnglishEducationSafety(prompt + tutorPrompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks.") }] } };
+  const setup = { model: popup.speaking ? (popup.speaking.backup ? "models/gemini-3.1-flash-live-preview" : "models/gemini-3.8-live") : "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: !popup.tutor } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: popup.speaking ? "Kore" : "Sadaltager" } } } }, systemInstruction: { parts: [{ text: withEnglishEducationSafety(prompt + tutorPrompt + (popup.speaking ? "\nThe learner is your conversation partner. Stay strictly on the textbook speaking task throughout the call." : "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks.")) }] } };
   let socket: WebSocket;
   try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch {
     owners.delete(owner);
@@ -260,6 +261,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
           }
           if ((controller.desiredSize ?? 0) < -128) { fail("Audio consumer too slow."); return; }
           emit(message);
+          if (popup.speaking && message.setupComplete) socket.send(JSON.stringify({ realtimeInput: { text: "Begin the selected textbook speaking exercise now. Greet the learner and ask the first relevant question aloud in English." } }));
           if (calls?.length || message.serverContent?.turnComplete) emit({ relayRetrieval: session.retrieval.snapshot() });
         } catch { fail("Invalid Gemini response."); }
       });

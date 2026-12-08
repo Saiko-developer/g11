@@ -4,6 +4,8 @@ import { PopupCloudTransport, type PopupCloudContext } from "@/lib/popup-cloud-t
 
 type LiveMessage = {
   setupComplete?: object;
+  speakingReady?: boolean;
+  durationMs?: number;
   relayRetrieval?: { totalCalls: number; totalChars: number; turnCalls: number; turnChars: number; repeatedCalls: number; last?: { requested?: string; actual?: string; reason?: string } };
   serverContent?: {
     interrupted?: boolean;
@@ -36,6 +38,8 @@ export function usePopupLiveVoice() {
   const [error, setError] = useState("");
   const [tokens, setTokens] = useState<number | null>(null);
   const [usage, setUsage] = useState<{ input?: number; output?: number; audio?: number; setupChars?: number; sentAudioMs?: number; firstAudioMs?: number; inputTranscript?: string; outputTranscript?: string; retrieval?: LiveMessage["relayRetrieval"]; cached?: number; toolPrompt?: number }>({});
+  const [sessionSeconds, setSessionSeconds] = useState(240);
+  const [history, setHistory] = useState<{role:"student"|"ai";text:string}[]>([]);
   const resumeTurn = useRef<(() => Promise<void>) | null>(null);
   const contextKey = useRef("");
   const [muted, setMuted] = useState(false);
@@ -80,6 +84,8 @@ export function usePopupLiveVoice() {
     setError("");
     setTokens(null);
     setUsage({});
+    setHistory([]);
+    setSessionSeconds(240);
     setSpeaking(false);
     setAwaitingReply(false);
     setMuted(false);
@@ -104,6 +110,8 @@ export function usePopupLiveVoice() {
     let sentAudioMs = 0;
     let questionEnd = 0;
     let firstAudio = false;
+    let studentText = "", assistantText = "";
+    let responseTimeout: ReturnType<typeof setTimeout> | undefined;
     let restarting = false;
     let activityStarted = false;
     let preRoll: string[] = [];
@@ -137,13 +145,14 @@ export function usePopupLiveVoice() {
       if (signalEnd && activityStarted && socket?.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
         activityStarted = false;
+        if (popup.speaking) responseTimeout = setTimeout(() => fail("No Live audio response. Please retry or use the backup model."), 20000);
       }
     }
     function finishIfDrained() {
       if (current() && turnComplete && !playing.size && ready) {
         setAwaitingReply(false);
         setSpeaking(false);
-        setState("idle");
+        if (!popup.speaking) setState("idle");
         resumeTurn.current = nextQuestion;
         if (popup.speaking) void nextQuestion();
       }
@@ -159,6 +168,7 @@ export function usePopupLiveVoice() {
     }
     cleanup.current = () => {
       clearTimeout(timeout);
+      clearTimeout(responseTimeout);
       ready = false;
       inputEnded = true;
       releaseCapture();
@@ -262,14 +272,19 @@ export function usePopupLiveVoice() {
         try {
           const message = JSON.parse(event.data) as LiveMessage;
           if (message.relayRetrieval) setUsage(old => ({ ...old, retrieval: message.relayRetrieval }));
+          if (message.speakingReady && typeof message.durationMs === "number") setSessionSeconds(Math.ceil(message.durationMs / 1000));
           if (message.setupComplete && !ready) {
             ready = true;
             clearTimeout(timeout);
             timeout = setTimeout(() => { if (current()) stop(); }, 4 * 60000);
-            beginCapture();
+            if (popup.speaking) {
+              inputEnded = true; questionEnd = performance.now(); releaseCapture(); setState("live"); setAwaitingReply(true);
+              responseTimeout = setTimeout(() => fail("No opening Live audio received. Try the backup model."), 20000);
+            } else beginCapture();
           }
           const inputText = message.serverContent?.inputTranscription?.text;
           const outputText = message.serverContent?.outputTranscription?.text;
+          if (popup.speaking) { if (inputText) studentText += inputText; if (outputText) assistantText += outputText; }
           if (inputText || outputText) setUsage(old => ({ ...old,
             inputTranscript: inputText ? ((old.inputTranscript ?? "") + inputText).slice(-8000) : old.inputTranscript,
             outputTranscript: outputText ? ((old.outputTranscript ?? "") + outputText).slice(-8000) : old.outputTranscript,
@@ -282,7 +297,7 @@ export function usePopupLiveVoice() {
             if (!inputEnded || activityStarted) continue;
             if (!firstAudio) { firstAudio = true; const elapsed = Math.round(performance.now() - questionEnd); setUsage(old => ({ ...old, firstAudioMs: elapsed })); }
             const raw = atob(audio.data);
-            if (raw.length % 2) continue;
+            if (raw.length < 2 || raw.length % 2) continue;
             const rate = Number(/rate=(\d+)/.exec(audio.mimeType)?.[1] ?? 24000);
             if (rate < 8000 || rate > 48000) continue;
             const buffer = ctx.createBuffer(1, raw.length / 2, rate);
@@ -291,6 +306,8 @@ export function usePopupLiveVoice() {
               const v = raw.charCodeAt(2*i) | (raw.charCodeAt(2*i+1) << 8);
               samples[i] = (v >= 32768 ? v - 65536 : v) / 32768;
             }
+            if (popup.speaking && !samples.some(v => Math.abs(v) > 0.0001)) continue;
+            clearTimeout(responseTimeout);
             const source = ctx.createBufferSource();
             source.buffer = buffer;
             source.connect(ctx.destination);
@@ -305,7 +322,7 @@ export function usePopupLiveVoice() {
           const meta = message.usageMetadata;
           if (typeof meta?.totalTokenCount === "number") setTokens(meta.totalTokenCount);
           if (meta) setUsage(old => ({ ...old, input: meta.promptTokenCount ?? old.input, output: meta.responseTokenCount ?? old.output, cached: meta.cachedContentTokenCount ?? old.cached, toolPrompt: meta.toolUsePromptTokenCount ?? old.toolPrompt, audio: meta.promptTokensDetails?.find(x => x.modality === "AUDIO")?.tokenCount ?? old.audio }));
-          if (message.serverContent?.turnComplete) { finishInput(false); turnComplete = true; finishIfDrained(); }
+          if (message.serverContent?.turnComplete) { if (popup.speaking) { clearTimeout(responseTimeout); if (!firstAudio) { fail("Live model returned no audio. Try the backup model."); return; } const lines: {role:"student"|"ai";text:string}[] = []; if (studentText.trim()) lines.push({role:"student",text:studentText.trim()}); if (assistantText.trim()) lines.push({role:"ai",text:assistantText.trim()}); setHistory(old=>[...old,...lines]); studentText=""; assistantText=""; } finishInput(false); turnComplete = true; finishIfDrained(); }
           if (message.goAway && current()) fail("Google requested the session to end. Start again to continue.");
         } catch { fail("Unable to process Live audio response."); }
       };
@@ -314,5 +331,5 @@ export function usePopupLiveVoice() {
     }
   }
 
-  return { state, speaking, awaitingReply, micTracks, uploading, muted, error, tokens, usage, start, stop, toggleMute: () => { muteRef.current = !muteRef.current; setMuted(muteRef.current); } };
+  return { state, speaking, awaitingReply, sessionSeconds, history, micTracks, uploading, muted, error, tokens, usage, start, stop, toggleMute: () => { muteRef.current = !muteRef.current; setMuted(muteRef.current); } };
 }
