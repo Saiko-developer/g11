@@ -37,6 +37,7 @@ type CatalogRow = AudioCatalogRow & {
   latest: { script_text: string | null }[];
 };
 const digest = (input: string) => createHash("sha256").update(input).digest("hex");
+const generatedDraftHash = (clip: string, hash: string) => digest(JSON.stringify(["g12-generated-board-draft-v1", clip, hash]));
 const narrationWords = (text: string) => text.trim().replace(/\s+/gu, " ");
 const sheetsByVersion = new Map(
   readingSheets.map((sheet) => [
@@ -283,11 +284,13 @@ export async function grade12BoardSection(
       (prepared.narrationHash === narrationHash ||
         (reviewSplitScripts && prepared.narrationHash === digest(base.text) &&
           narrationWords(base.text) === narrationWords(text)));
+    const generatedDraft = review && !support ? notes.get(grade12BoardSupportKey(id, generatedDraftHash(id, narrationHash))) : undefined;
     return {
       id,
       text,
       narrationHash,
       support,
+      ...(generatedDraft ? { generatedDraft } : {}),
       ...(prepared && (matchingDraft
         ? { preparedDraft: boardSupportSchema.parse(prepared.support) }
         : { preparedDraftOutdated: true as const })),
@@ -394,6 +397,17 @@ const update = z.object({
   narrationHash: z.string().regex(/^[a-f0-9]{64}$/),
   support: boardSupportSchema,
 });
+const bulkApproval = z.object({ action: z.literal("approve-generated-batch"), drafts: z.array(update).min(1).max(100) });
+type GeneratedBoard = { clip: string; narrationHash: string; support: z.infer<typeof boardSupportSchema> };
+async function persistGeneratedBoards(drafts: GeneratedBoard[], unit: number, skill: Grade12Skill, userId: string) {
+  const { error } = await audioDb().from("grade12_classroom_board_support").upsert(
+    drafts.map(draft => ({
+      clip_id: draft.clip, narration_hash: generatedDraftHash(draft.clip, draft.narrationHash),
+      unit, section: skill, support: draft.support, reviewed_by: userId, reviewed_at: new Date().toISOString(),
+    })), { onConflict: "clip_id,narration_hash" },
+  );
+  if (error) throw Error("Generated draft storage failed.");
+}
 export async function grade12SupportReview(request: Request, userId: string) {
   if (!(await classroomAdmin(request)))
     return Response.json({ error: "forbidden" }, { status: 403 });
@@ -409,8 +423,28 @@ export async function grade12SupportReview(request: Request, userId: string) {
         { headers },
       );
     const raw = await request.text();
-    if (raw.length > 24000) return Response.json({ error: "invalid_support" }, { status: 400 });
+    if (raw.length > 1200000) return Response.json({ error: "invalid_support" }, { status: 400 });
     const input: unknown = await new Response(raw).json().catch(() => null);
+    const bulk = bulkApproval.safeParse(input);
+    if (bulk.success) {
+      if (unit === 1 && skill === "reading" && !splitReading)
+        return Response.json({ error: "Use the original timing review controls." }, { status: 409 });
+      const drafts = bulk.data.drafts;
+      if (new Set(drafts.map(draft => draft.clip)).size !== drafts.length)
+        return Response.json({ error: "Duplicate clip IDs." }, { status: 400 });
+      if (drafts.some(draft => !entries.some(entry => entry.id === draft.clip && entry.registered &&
+          entry.narrationHash === draft.narrationHash && !entry.support)))
+        return Response.json({ error: "A clip changed or is already approved. Reload before bulk approval." }, { status: 409 });
+      // Insert only: never overwrite an approval made concurrently by another admin.
+      const { error } = await audioDb().from("grade12_classroom_board_support").upsert(
+        drafts.map(draft => ({
+          clip_id: draft.clip, narration_hash: draft.narrationHash, unit, section: skill,
+          support: draft.support, reviewed_by: userId, reviewed_at: new Date().toISOString(),
+        })), { onConflict: "clip_id,narration_hash", ignoreDuplicates: true },
+      );
+      if (error) return Response.json({ error: "Bulk approval could not be saved." }, { status: 503 });
+      return Response.json({ ok: true, approved: drafts.length }, { headers });
+    }
     const timingRequest = timingUpdate.safeParse(input);
     if (timingRequest.success) {
       const { clip, narrationHash, versionId, cueVersion, times, action } = timingRequest.data;
@@ -504,8 +538,9 @@ export async function grade12SupportReview(request: Request, userId: string) {
           onMetrics: value => { metrics = value; },
         });
         if (!boards) throw Error("Gemini unavailable");
-        return Response.json({ limits, metrics, requested: ids.length, valid: boards.length, durationMs: Date.now() - started,
-          drafts: boards.map(board => ({ clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash, support: board.support })) }, { headers });
+        const drafts = boards.map(board => ({ clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash, support: board.support }));
+        await persistGeneratedBoards(drafts, unit, skill, userId);
+        return Response.json({ limits, metrics, requested: ids.length, valid: boards.length, durationMs: Date.now() - started, drafts }, { headers });
       } catch (error) {
         const limited = (error as { statusCode?: number })?.statusCode === 429;
         return Response.json({ error: limited ? "Gemini rate limit reached." : "Benchmark did not return a complete valid batch. Try a smaller size.",
@@ -528,10 +563,12 @@ export async function grade12SupportReview(request: Request, userId: string) {
         const { generateGrade12BoardBatch } = await import("./teaching-script-generation.server");
         const boards = await generateGrade12BoardBatch(ready, skill, request.signal, unit);
         if (!boards) return Response.json({ error: "The existing GEMINI_API_KEY is required." }, { status: 503 });
-        return Response.json({ drafts: boards.map(board => ({
+        const drafts = boards.map(board => ({
           clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash,
           support: board.support,
-        })) }, { headers });
+        }));
+        await persistGeneratedBoards(drafts, unit, skill, userId);
+        return Response.json({ drafts }, { headers });
       } catch (error) {
         const limited = (error as { statusCode?: number })?.statusCode === 429;
         return Response.json({ error: limited ? "Gemini is rate limited. Completed drafts are retained. Try again later." : "Gemini could not draft this batch. Try again or generate individual clips." }, { status: limited ? 429 : 502 });
@@ -558,6 +595,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
             { error: "The existing GEMINI_API_KEY is required." },
             { status: 503 },
           );
+        await persistGeneratedBoards([{ clip: entry.id, narrationHash: entry.narrationHash, support }], unit, skill, userId);
         return Response.json({ narrationHash: entry.narrationHash, support }, { headers });
       } catch (error) {
         const limited = (error as { statusCode?: number })?.statusCode === 429;

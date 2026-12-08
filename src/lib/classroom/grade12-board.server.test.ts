@@ -232,7 +232,7 @@ it("generates an unapproved whiteboard draft from the current saved clip only", 
     support,
   });
   expect(mock.generate).toHaveBeenCalledExactlyOnceWith(saved, "speaking", req.signal, 12);
-  expect(mock.write).not.toHaveBeenCalled();
+  expect(mock.write).toHaveBeenCalledWith([expect.objectContaining({ clip_id: id, support, narration_hash: expect.not.stringMatching(new RegExp(createHash("sha256").update(saved).digest("hex"))) })], { onConflict: "clip_id,narration_hash" });
 });
 
 it("keeps timing drafts private and reloads approved timings only for the matching recording", async () => {
@@ -500,4 +500,28 @@ it("loads Unit 3 Reading prepared notes only for matching narration and preserve
   const [changed] = await grade12BoardSection(3, "reading", true);
   expect(changed).toHaveProperty("preparedDraftOutdated", true);
   expect(changed).not.toHaveProperty("preparedDraft");
+});
+
+it("reloads generated drafts without publishing them and supports explicit bulk approval", async () => {
+  const rows: { clip_id: string; narration_hash: string; support: typeof support }[] = [];
+  mock.support.mockImplementation(() => ({ data: rows }));
+  mock.generate.mockResolvedValue(support);
+  mock.write.mockImplementation(async (records) => {
+    for (const record of Array.isArray(records) ? records : [records]) {
+      const index = rows.findIndex(item => item.clip_id === record.clip_id && item.narration_hash === record.narration_hash);
+      if (index < 0) rows.push(record); else rows[index] = record;
+    }
+    return { error: null };
+  });
+  const url = "https://test.invalid/api/teaching-script?mode=board-support&unit=12&skill=speaking";
+  const submit = (body: object) => grade12SupportReview(new Request(url, { method: "POST", body: JSON.stringify(body) }), "teacher");
+  expect((await submit({ action: "generate", clip: id })).status).toBe(200);
+  expect(rows[0].narration_hash).not.toBe(narrationHash);
+  expect(await grade12PublishedBoard(12, "speaking")).toBeNull();
+  const listing = await grade12SupportReview(new Request(url), "teacher");
+  expect((await listing.json()).clips[0]).toMatchObject({ support: null, generatedDraft: support });
+  expect((await submit({ action: "approve-generated-batch", drafts: [{ clip: id, narrationHash: "a".repeat(64), support }] })).status).toBe(409);
+  expect((await submit({ action: "approve-generated-batch", drafts: [{ clip: id, narrationHash, support }] })).status).toBe(200);
+  expect((await grade12PublishedBoard(12, "speaking"))?.support).toEqual([support]);
+  expect((await submit({ action: "approve-generated-batch", drafts: [{ clip: id, narrationHash, support }] })).status).toBe(409);
 });

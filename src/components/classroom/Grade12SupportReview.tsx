@@ -12,6 +12,7 @@ type Clip = {
   narrationHash: string;
   support: Grade12BoardSupport | null;
   preparedDraft?: Grade12BoardSupport;
+  generatedDraft?: Grade12BoardSupport;
   preparedDraftOutdated?: boolean;
   audioApproved: boolean;
   registered: boolean;
@@ -45,6 +46,8 @@ export function Grade12SupportReview({
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [drafts, setDrafts] = useState<Record<string, SupportDraft>>({});
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkMessage, setBulkMessage] = useState("");
   const [draftErrors, setDraftErrors] = useState<Record<string, string>>({});
   const [manualRequests, setManualRequests] = useState<string[]>([]);
   const [refresh, setRefresh] = useState(0);
@@ -74,11 +77,11 @@ export function Grade12SupportReview({
   useEffect(() => () => benchmarkAbort.current?.abort(), [url]);
 
   useEffect(() => {
-    if (!activeBatch.length && nextClip && !paused && !benchmarkBusy) {
+    if (!activeBatch.length && nextClip && !paused && !benchmarkBusy && !bulkBusy) {
       const narration = new Map((clips ?? []).map(clip => [clip.id, clip.text]));
       setActiveBatch(whiteboardBatchPlan(pending.map(id => ({ id, text: narration.get(id) })), batchMaximum).ids);
     }
-  }, [activeBatch, nextClip, paused, pending, clips, batchMaximum, benchmarkBusy]);
+  }, [activeBatch, nextClip, paused, pending, clips, batchMaximum, benchmarkBusy, bulkBusy]);
 
   useEffect(() => {
     if (!cacheKey) return;
@@ -157,16 +160,63 @@ export function Grade12SupportReview({
       .then(async (r) => {
         if (!r.ok) throw Error();
         const { clips } = (await r.json()) as { clips: Clip[] };
-        if (!abort.signal.aborted) setClips(clips);
+        if (!abort.signal.aborted) {
+          setClips(clips);
+          setDrafts(current => {
+            const next = { ...current };
+            for (const clip of clips) {
+              if (clip.support && next[clip.id]?.approved) continue;
+              if (clip.generatedDraft && (!next[clip.id] || next[clip.id].narrationHash !== clip.narrationHash))
+                next[clip.id] = { narrationHash: clip.narrationHash, support: boardSupportSchema.parse(clip.generatedDraft), revision: Date.now() };
+            }
+            return next;
+          });
+        }
       })
       .catch(() => {
         if (!abort.signal.aborted) setError("Could not load support notes.");
       });
     return () => abort.abort();
   }, [open, url, revision, refresh, splitRevision]);
-  const missing = (clips ?? []).filter(clip => clip.registered && !clip.support && !clip.preparedDraft && drafts[clip.id]?.narrationHash !== clip.narrationHash);
+  const missing = (clips ?? []).filter(clip => clip.registered && !clip.support && !clip.preparedDraft && !clip.generatedDraft && drafts[clip.id]?.narrationHash !== clip.narrationHash);
+  const approvable = (clips ?? []).flatMap(clip => {
+    const draft = drafts[clip.id];
+    const support = draft?.narrationHash === clip.narrationHash && !draft.approved ? draft.support : clip.generatedDraft;
+    return clip.registered && !clip.support && !draft?.approved && support
+      ? [{ clip: clip.id, narrationHash: clip.narrationHash, support }] : [];
+  });
+  async function approveGenerated() {
+    if (bulkBusy || benchmarkBusy || activeBatch.length || pending.length || !approvable.length) return;
+    if (!window.confirm(`Approve all ${approvable.length} generated whiteboards for this section? This approves the saved generated drafts, not unsaved edits inside individual cards.`)) return;
+    setBulkBusy(true);
+    setBulkMessage("");
+    let count = 0;
+    try {
+      for (let offset = 0; offset < approvable.length; offset += 100) {
+        const batch = approvable.slice(offset, offset + 100);
+        const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "approve-generated-batch", drafts: batch }) });
+        const data = await response.json();
+        if (!response.ok) throw Error(data.error ?? "Could not approve generated drafts.");
+        count += batch.length;
+        setDrafts(current => ({ ...current, ...Object.fromEntries(batch.map(draft => [draft.clip, {
+          ...draft, revision: (current[draft.clip]?.revision ?? Date.now()) + 1, approved: true,
+        }])) }));
+        setClips(current => current?.map(clip => {
+          const approved = batch.find(draft => draft.clip === clip.id);
+          return approved ? { ...clip, support: approved.support, generatedDraft: undefined } : clip;
+        }) ?? null);
+      }
+      setBulkMessage(`${count} generated whiteboards approved.`);
+    } catch (error) {
+      setBulkMessage(`${count} approved. ${error instanceof Error ? error.message : "Approval failed."}`);
+    } finally {
+      setBulkBusy(false);
+      setRefresh(current => current + 1);
+    }
+  }
   async function runBenchmark() {
-    if (benchmarkAbort.current || benchmarkBusy || pending.length || activeBatch.length || missing.length < benchmarkSize) return;
+    if (benchmarkAbort.current || benchmarkBusy || bulkBusy || pending.length || activeBatch.length || missing.length < benchmarkSize) return;
     const ids = missing.slice(0, benchmarkSize).map(clip => clip.id);
     const controller = new AbortController();
     benchmarkAbort.current = controller;
@@ -226,7 +276,7 @@ export function Grade12SupportReview({
             <Button
               variant="outline"
               className="ml-2"
-              disabled={benchmarkBusy}
+              disabled={bulkBusy || benchmarkBusy}
               onClick={() => {
                 setClips(null);
                 setError("");
@@ -242,7 +292,7 @@ export function Grade12SupportReview({
             </Button>
           )}
           {!manualTiming && <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" disabled={benchmarkBusy || !missing.length || activeBatch.length > 0 || pending.length > 0} onClick={() => { setError(""); setPaused(false); setManualRequests(missing.map(clip => clip.id)); }}>
+            <Button type="button" disabled={bulkBusy || benchmarkBusy || !missing.length || activeBatch.length > 0 || pending.length > 0} onClick={() => { setError(""); setPaused(false); setManualRequests(missing.map(clip => clip.id)); }}>
               Generate all missing whiteboards ({missing.length})
             </Button>
             <label className="text-xs text-muted-foreground">Maximum batch <select className="ml-1 rounded border bg-background p-1" value={batchMaximum} disabled={activeBatch.length > 0} onChange={event => setBatchMaximum(Number(event.target.value))}>{[5, 10, 20, WHITEBOARD_BATCH_SIZE].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
@@ -250,13 +300,20 @@ export function Grade12SupportReview({
             {activeBatch.length > 0 && <span role="status" className="text-xs">Generating {activeBatch.length} clips in this request · {new Set(pending).size} queued</span>}
             {paused && <Button type="button" variant="outline" onClick={() => { setError(""); setPaused(false); }}>Resume generation</Button>}
           </div>}
+          {!manualTiming && <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" disabled={bulkBusy || benchmarkBusy || activeBatch.length > 0 || pending.length > 0 || !approvable.length} onClick={() => void approveGenerated()}>
+              {bulkBusy ? "Approving…" : `Approve all generated whiteboards (${approvable.length})`}
+            </Button>
+            <span className="text-xs text-muted-foreground">Generated drafts are saved on the server. Review before bulk approval; individual unsaved edits are not included.</span>
+            {bulkMessage && <p role="status" className="text-sm">{bulkMessage}</p>}
+          </div>}
           {!manualTiming && <details className="space-y-2 rounded-lg border p-3">
             <summary className="cursor-pointer font-medium">Whiteboard Batch Capacity Test (Admin)</summary>
             <p className="text-xs text-muted-foreground">One experimental Gemini generation request per test, plus a model metadata lookup. Uses missing saved clips only; successful drafts enter normal review. No automatic retries or approval. Normal maximum remains 30. A test may consume quota even if it fails.</p>
             <label className="text-sm">Test size <select className="rounded border bg-background p-1" value={benchmarkSize} disabled={benchmarkBusy} onChange={event => setBenchmarkSize(Number(event.target.value))}>
               {[30, 40, 50, 75, 100].map(size => <option key={size} value={size}>{size}</option>)}
             </select></label>
-            <Button type="button" disabled={benchmarkBusy || pending.length > 0 || activeBatch.length > 0 || missing.length < benchmarkSize} onClick={() => void runBenchmark()}>
+            <Button type="button" disabled={bulkBusy || benchmarkBusy || pending.length > 0 || activeBatch.length > 0 || missing.length < benchmarkSize} onClick={() => void runBenchmark()}>
               {benchmarkBusy ? "Testing…" : "Run one capacity test"}
             </Button>
             <p className="text-xs">{missing.length} eligible missing clips. Each test needs the exact selected number.</p>
@@ -300,7 +357,7 @@ export function Grade12SupportReview({
                 allowPreparedReplacement={unit === 3 && skill === "reading"}
                 draft={draft?.support}
                 draftError={draftErrors[clip.id]}
-                preparing={benchmarkBusy || (!paused && pending.includes(clip.id))}
+                preparing={bulkBusy || benchmarkBusy || (!paused && pending.includes(clip.id))}
                 onApproved={() => {
                   if (candidate)
                     setDrafts((current) => ({
