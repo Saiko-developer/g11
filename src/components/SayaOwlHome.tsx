@@ -1,3 +1,4 @@
+import { cleanMicConstraints, createSpeechGate } from "@/lib/voice-input";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
@@ -477,12 +478,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          channelCount: 1,
-        },
+        audio: cleanMicConstraints,
       });
     } catch {
       toast.error("မိုက်ခရိုဖုန်း ခွင့်ပြုချက် မရပါ", {
@@ -548,30 +544,16 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     ctx.createMediaStreamSource(stream).connect(hp);
     hp.connect(lp);
     lp.connect(analyser);
-    const data = new Uint8Array(analyser.fftSize);
+    const data = new Float32Array(analyser.fftSize);
     const startedAt = Date.now();
     let lastVoice = Date.now();
-    let noise = 0.01;
-    let voicedMs = 0;
+    const gate = createSpeechGate();
     const timer = window.setInterval(() => {
-      analyser.getByteTimeDomainData(data);
-      let sum = 0;
-      for (const v of data) sum += ((v - 128) / 128) ** 2;
-      const rms = Math.sqrt(sum / data.length);
+      analyser.getFloatTimeDomainData(data);
       const now = Date.now();
-      if (now - startedAt < 400) {
-        noise = Math.max(noise, rms);
-        return;
-      }
-      if (!spoke && rms < noise * 1.5) noise = noise * 0.95 + rms * 0.05;
-      if (rms > Math.max(0.02, noise * 2.2)) {
-        lastVoice = now;
-        voicedMs += 100;
-        if (!spoke && voicedMs >= 250) {
-          spoke = true;
-          setHeardSpeech(true);
-        }
-      }
+      const detected = gate.push(data, 100, ctx.sampleRate);
+      if (detected.candidate) lastVoice = now;
+      if (!spoke && detected.heard) { spoke = true; setHeardSpeech(true); }
       if (
         (spoke && now - lastVoice > (grade !== 10 ? 3000 : SILENCE_MS)) ||
         now - startedAt > 45000 ||

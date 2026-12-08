@@ -1,3 +1,4 @@
+import { cleanMicConstraints, createSpeechGate } from "@/lib/voice-input";
 import { useEffect, useRef, useState } from "react";
 import { PopupCloudTransport } from "@/lib/popup-cloud-transport";
 
@@ -95,10 +96,11 @@ export function usePopupLiveVoice() {
     let inputEnded = false;
     let turnComplete = false;
     let voiced = false;
-    let voicedMs = 0;
+    let gate = createSpeechGate();
     let quietMs = 0;
     let capturedMs = 0;
-    let noise = 0.01;
+    let highpass: BiquadFilterNode | undefined;
+    let lowpass: BiquadFilterNode | undefined;
     let sentAudioMs = 0;
     let questionEnd = 0;
     let firstAudio = false;
@@ -110,10 +112,10 @@ export function usePopupLiveVoice() {
     function releaseCapture() {
       // Gate uploads before touching Web Audio; always release tracks even if a node fails to disconnect.
       if (processor) processor.onaudioprocess = null;
-      for (const node of [processor, input, silent]) {
+      for (const node of [processor, input, silent, highpass, lowpass]) {
         try { node?.disconnect(); } catch { /* already disconnected */ }
       }
-      processor = undefined; input = undefined; silent = undefined;
+      processor = undefined; input = undefined; silent = undefined; highpass = undefined; lowpass = undefined;
       const tracks = mic?.getTracks() ?? [];
       for (const track of tracks) { track.enabled = false; track.stop(); }
       mic = undefined;
@@ -176,10 +178,10 @@ export function usePopupLiveVoice() {
       setError("");
       try {
         await ctx.resume();
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: cleanMicConstraints });
         if (!current()) { stream.getTracks().forEach(t => t.stop()); return; }
         registerMic(stream);
-        inputEnded = false; turnComplete = false; voiced = false; voicedMs = 0; quietMs = 0; capturedMs = 0; noise = 0.01; sentAudioMs = 0; questionEnd = 0; firstAudio = false; activityStarted = false; preRoll = []; pendingQuiet = [];
+        inputEnded = false; turnComplete = false; voiced = false; gate = createSpeechGate(); quietMs = 0; capturedMs = 0; sentAudioMs = 0; questionEnd = 0; firstAudio = false; activityStarted = false; preRoll = []; pendingQuiet = [];
         setTokens(null);
         setMuted(false); muteRef.current = false;
         setUsage(old => ({ setupChars: old.setupChars, retrieval: old.retrieval ? { ...old.retrieval, turnCalls: 0, turnChars: 0 } : undefined }));
@@ -198,14 +200,10 @@ export function usePopupLiveVoice() {
         if (socket.bufferedAmount > 256000) { fail("Network too slow for live audio."); return; }
         const samples = e.inputBuffer.getChannelData(0);
         const ms = samples.length / e.inputBuffer.sampleRate * 1000;
-        let energy = 0;
-        for (const value of samples) energy += value * value;
-        const rms = Math.sqrt(energy / samples.length);
         capturedMs += ms;
-        if (capturedMs <= 400) noise = Math.max(noise, rms);
-        else if (rms > Math.max(0.015, noise * 2.2)) { voicedMs += ms; quietMs = 0; if (voicedMs >= 200) voiced = true; }
-        else if (voiced) quietMs += ms;
-        else noise = noise * 0.95 + rms * 0.05;
+        const detected = gate.push(samples, ms, e.inputBuffer.sampleRate);
+        voiced = detected.heard;
+        quietMs = detected.quietMs;
         const frame = JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encodePcm(samples, e.inputBuffer.sampleRate) } } });
         if (!activityStarted) {
           preRoll.push(frame);
@@ -232,7 +230,9 @@ export function usePopupLiveVoice() {
         }
         else if (!voiced && capturedMs >= 20000) stop();
       };
-      input.connect(processor);
+      highpass = ctx.createBiquadFilter(); highpass.type = "highpass"; highpass.frequency.value = 90;
+      lowpass = ctx.createBiquadFilter(); lowpass.type = "lowpass"; lowpass.frequency.value = 7600;
+      input.connect(highpass); highpass.connect(lowpass); lowpass.connect(processor);
       processor.connect(silent);
       silent.connect(ctx.destination);
       setUploading(true);
@@ -242,7 +242,7 @@ export function usePopupLiveVoice() {
       ctx = new AudioContext();
       await ctx.resume();
       if (!current()) return;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: cleanMicConstraints });
       if (!current()) { stream.getTracks().forEach(t => t.stop()); return; }
       registerMic(stream);
       socket = new PopupCloudTransport(popup);

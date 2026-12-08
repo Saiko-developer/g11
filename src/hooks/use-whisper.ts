@@ -1,3 +1,4 @@
+import { cleanMicConstraints, createSpeechGate } from "@/lib/voice-input";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -129,7 +130,7 @@ export function useWhisperRecognition(opts: {
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: cleanMicConstraints,
       });
     } catch (err) {
       console.warn("[whisper] mic denied", err);
@@ -172,11 +173,10 @@ export function useWhisperRecognition(opts: {
     ctx.createMediaStreamSource(stream).connect(hp);
     hp.connect(lp);
     lp.connect(analyser);
-    const buf = new Uint8Array(analyser.fftSize);
+    const buf = new Float32Array(analyser.fftSize);
     const startedAt = Date.now();
-    let noise = 0.01;
+    const gate = createSpeechGate();
     let lastVoice = 0;
-    let voicedMs = 0;
 
     const endUtterance = async () => {
       if (busyRef.current) return;
@@ -194,32 +194,17 @@ export function useWhisperRecognition(opts: {
 
     timerRef.current = window.setInterval(() => {
       if (run !== runRef.current) return;
-      analyser.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (let i = 0; i < buf.length; i++) {
-        const v = (buf[i] - 128) / 128;
-        sum += v * v;
-      }
-      const rms = Math.sqrt(sum / buf.length);
+      analyser.getFloatTimeDomainData(buf);
       const now = Date.now();
-      // Calibrate background noise during the first 400ms.
-      if (now - startedAt < 400) {
-        noise = Math.max(noise, rms);
-        return;
-      }
-      // Slowly track the background level while nobody is talking.
-      if (!capturingRef.current && rms < noise * 1.5) noise = noise * 0.95 + rms * 0.05;
-      const loud = rms > Math.max(0.02, noise * 2.2);
-      if (loud) {
-        voicedMs += 100;
-        lastVoice = now;
-        if (voicedMs >= 200 && !capturingRef.current) {
-          capturingRef.current = true;
-          cbRef.current.onInterim?.("…");
-        }
+      const detected = gate.push(buf, 100, ctx.sampleRate);
+      if (detected.candidate) lastVoice = now;
+      if (detected.heard && !capturingRef.current) {
+        capturingRef.current = true;
+        cbRef.current.onInterim?.("…");
       }
       const tooLong = now - startedAt > 60000;
       if (capturingRef.current && (now - lastVoice >= silenceMs || tooLong)) void endUtterance();
+      else if (!capturingRef.current && now - startedAt >= 20000) { teardown(); setListening(false); }
     }, 100);
   }, [teardown, finishRecording, transcribe, silenceMs]);
 
