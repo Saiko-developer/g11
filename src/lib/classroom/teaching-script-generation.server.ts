@@ -801,6 +801,7 @@ export async function generateGrade12BoardBatch(
   unit?: number,
   benchmark?: { maxOutputTokens: number; onMetrics: (metrics: WhiteboardBenchmarkMetrics) => void; onLimits?: (limits: NonNullable<Awaited<ReturnType<typeof whiteboardBenchmarkModel>>>) => void },
   onAttempt?: (attempt: WhiteboardAttempt) => void,
+  onCompleted?: (boards: { id: string; support: Grade12BoardSupport }[]) => Promise<void>,
 ) {
   if (!entries.length || entries.length > (benchmark ? 100 : WHITEBOARD_BATCH_SIZE) || new Set(entries.map(e => e.id)).size !== entries.length)
     throw Error("Invalid whiteboard batch");
@@ -820,6 +821,18 @@ export async function generateGrade12BoardBatch(
       .map(({ english }) => english) : [];
     return { id, text, textbook, clip };
   });
+  const completed = new Map<string, Grade12BoardSupport>();
+  const finishBoard = (id: string, support: Grade12BoardSupport) => {
+    const input = inputs.find(item => item.id === id)!;
+    return unitOneReading ? refineUnit1ReadingBoard(support, input.clip, input.textbook) : support;
+  };
+  const saveCompleted = async (boards: { id: string; support: Grade12BoardSupport }[]) => {
+    if (!onCompleted || benchmark) return;
+    const fresh = boards.filter(board => !completed.has(board.id));
+    if (!fresh.length) return;
+    await onCompleted(fresh.map(board => ({ id: board.id, support: finishBoard(board.id, board.support) })));
+    for (const board of fresh) completed.set(board.id, board.support);
+  };
   const started = Date.now();
   const generated = await withWhiteboardModel(model, signal, async selected => {
     let maxOutputTokens = benchmark?.maxOutputTokens ?? plan.outputTokens;
@@ -864,7 +877,11 @@ export async function generateGrade12BoardBatch(
     return { ...result, output: { boards: result.output.boards.map(board => ({ id: board.id, support: boardSupportSchema.parse(board.support) })) } };
     };
     const requestSmaller = async (group: typeof inputs): ReturnType<typeof requestBatch> => {
-      try { return await requestBatch(group); }
+      try {
+        const response = await requestBatch(group);
+        await saveCompleted(response.output.boards);
+        return response;
+      }
       catch (error) {
         if (!isIndependentBoardModel(selected) || group.length < 2 ||
             ((error as {statusCode?: number})?.statusCode !== 413 && !/Invalid structured JSON|Model returned fewer boards|Model returned unexpected or duplicate/.test(whiteboardFailureReason(error)))) throw error;
@@ -876,17 +893,21 @@ export async function generateGrade12BoardBatch(
       }
     };
     let result: Awaited<ReturnType<typeof requestBatch>>;
+    const remaining = inputs.filter(input => !completed.has(input.id));
+    if (!remaining.length) return { output: { boards: [...completed].map(([id, support]) => ({ id, support })) } };
     if (isIndependentBoardModel(selected)) {
-      const combined: { id: string; support: Grade12BoardSupport }[] = [];
+      const combined: { id: string; support: Grade12BoardSupport }[] = [...completed].map(([id, support]) => ({ id, support }));
       const groupSize = selected.provider.startsWith("openrouter") ? 1 : 3;
-      for (let i = 0; i < inputs.length; i += groupSize) {
+      for (let i = 0; i < remaining.length; i += groupSize) {
         signal.throwIfAborted();
-        const part = await requestSmaller(inputs.slice(i, i + groupSize));
+        const part = await requestSmaller(remaining.slice(i, i + groupSize));
         combined.push(...part.output.boards);
       }
       result = { output: { boards: combined } };
     } else {
-      result = await requestBatch(inputs);
+      result = await requestBatch(remaining);
+      await saveCompleted(result.output.boards);
+      if (completed.size) result = { ...result, output: { boards: [...completed].map(([id, support]) => ({ id, support })) } };
     }
     benchmark?.onMetrics({ modelId: selected.modelId, durationMs: Date.now() - started, inputTokens: result.usage?.inputTokens ?? null, outputTokens: result.usage?.outputTokens ?? null, finishReason: result.finishReason ?? null });
     return result;
