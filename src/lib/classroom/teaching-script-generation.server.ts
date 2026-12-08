@@ -144,7 +144,7 @@ export async function generateTeachingClips(
   ];
   const { output } = await generateText({
     model,
-    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(100000)]),
+    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(80000)]),
     maxRetries: 0,
     maxOutputTokens: Math.max(1600, indexes.length * 500),
     output: Output.object({
@@ -547,7 +547,7 @@ export async function generateGrade12BoardBatch(
   const started = Date.now();
   const generated = await generateText({
     model,
-    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(100000)]),
+    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(80000)]),
     maxRetries: 0,
     maxOutputTokens: benchmark?.maxOutputTokens ?? plan.outputTokens,
     output: Output.object({
