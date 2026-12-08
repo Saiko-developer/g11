@@ -527,6 +527,34 @@ function refineUnit1ReadingBoard(support: Grade12BoardSupport, clip: string, tex
   return { ...support, notes, focus, example, incorrect };
 }
 
+// Whiteboard-only fallback. Never use the Lovable gateway or retry a malformed request.
+export const WHITEBOARD_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"] as const;
+type BoardModel = NonNullable<ReturnType<typeof getDirectGeminiChatModel>>;
+async function withWhiteboardModel<T>(primary: BoardModel, signal: AbortSignal, run: (model: BoardModel) => Promise<T>): Promise<T> {
+  const tried = new Set<string>();
+  let model: BoardModel | null = primary;
+  let last: unknown;
+  const alternatives = [...WHITEBOARD_FALLBACK_MODELS];
+  while (model) {
+    signal.throwIfAborted();
+    tried.add(model.modelId.replace(/^models\//, ""));
+    try { return await run(model); }
+    catch (error) {
+      signal.throwIfAborted();
+      last = error;
+      const status = (error as { statusCode?: number } | null)?.statusCode;
+      if (status !== 429 && status !== 404 && status !== 503) throw error;
+      console.warn("[whiteboard] model unavailable", { model: model.modelId, status });
+    }
+    model = null;
+    while (alternatives.length && !model) {
+      const id = alternatives.shift()!;
+      if (!tried.has(id)) model = getDirectGeminiChatModel(id);
+    }
+  }
+  throw last;
+}
+
 export async function generateGrade12BoardSupport(
   narration: string,
   skill: Grade12Skill,
@@ -542,8 +570,8 @@ export async function generateGrade12BoardSupport(
         .filter(({ id, english }) => id.startsWith("p") && clip.includes(readingBoardKey(english)))
         .map(({ english }) => english)
     : [];
-  const { output } = await generateText({
-    model,
+  const { output } = await withWhiteboardModel(model, signal, selected => generateText({
+    model: selected,
     abortSignal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
     maxRetries: 0,
     maxOutputTokens: 2600,
@@ -569,7 +597,7 @@ export async function generateGrade12BoardSupport(
       untrusted("saved_teaching_narration", narration, 20000),
       ...(textbook.length ? [untrusted("textbook_lines_already_spoken_in_this_clip", textbook, 5000)] : []),
     ].join("\n\n"),
-  });
+  }));
   const support = boardSupportSchema.parse(output);
   return unitOneReading ? refineUnit1ReadingBoard(support, clip, textbook) : support;
 }
@@ -582,8 +610,8 @@ export type WhiteboardBenchmarkMetrics = {
   finishReason: string | null;
 };
 
-export async function whiteboardBenchmarkModel(signal: AbortSignal) {
-  const model = getDirectGeminiChatModel();
+export async function whiteboardBenchmarkModel(signal: AbortSignal, selected?: BoardModel) {
+  const model = selected ?? getDirectGeminiChatModel();
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!model || !key) return null;
   const id = model.modelId.replace(/^models\//, "");
@@ -591,7 +619,7 @@ export async function whiteboardBenchmarkModel(signal: AbortSignal) {
     headers: { "x-goog-api-key": key },
     signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
   });
-  if (!response.ok) throw Error("Gemini model metadata unavailable");
+  if (!response.ok) throw Object.assign(Error("Gemini model metadata unavailable"), { statusCode: response.status });
   const data = await response.json() as { inputTokenLimit?: number; outputTokenLimit?: number };
   if (!Number.isSafeInteger(data.inputTokenLimit) || !Number.isSafeInteger(data.outputTokenLimit) ||
       !data.inputTokenLimit || !data.outputTokenLimit || data.inputTokenLimit < 1 || data.outputTokenLimit < 1)
@@ -605,7 +633,7 @@ export async function generateGrade12BoardBatch(
   skill: Grade12Skill,
   signal: AbortSignal,
   unit?: number,
-  benchmark?: { maxOutputTokens: number; onMetrics: (metrics: WhiteboardBenchmarkMetrics) => void },
+  benchmark?: { maxOutputTokens: number; onMetrics: (metrics: WhiteboardBenchmarkMetrics) => void; onLimits?: (limits: NonNullable<Awaited<ReturnType<typeof whiteboardBenchmarkModel>>>) => void },
 ) {
   if (!entries.length || entries.length > (benchmark ? 100 : WHITEBOARD_BATCH_SIZE) || new Set(entries.map(e => e.id)).size !== entries.length)
     throw Error("Invalid whiteboard batch");
@@ -626,11 +654,19 @@ export async function generateGrade12BoardBatch(
     return { id, text, textbook, clip };
   });
   const started = Date.now();
-  const generated = await generateText({
-    model,
+  const generated = await withWhiteboardModel(model, signal, async selected => {
+    let maxOutputTokens = benchmark?.maxOutputTokens ?? plan.outputTokens;
+    if (benchmark && selected !== model && benchmark.onLimits) {
+      const limits = await whiteboardBenchmarkModel(signal, selected);
+      if (!limits) throw Error("Gemini unavailable");
+      benchmark.onLimits(limits);
+      maxOutputTokens = Math.min(maxOutputTokens, limits.outputTokenLimit);
+    }
+    const result = await generateText({
+    model: selected,
     abortSignal: AbortSignal.any([signal, AbortSignal.timeout(80000)]),
     maxRetries: 0,
-    maxOutputTokens: benchmark?.maxOutputTokens ?? plan.outputTokens,
+    maxOutputTokens,
     output: Output.object({
       schema: z.object({ boards: z.array(z.object({
         id: z.string(),
@@ -651,7 +687,9 @@ export async function generateGrade12BoardBatch(
       untrusted("saved_clip", { id, narration: text.slice(0, 20000), textbook }, 50000)
     ).join("\n\n"),
   });
-  benchmark?.onMetrics({ modelId: model.modelId, durationMs: Date.now() - started, inputTokens: generated.usage?.inputTokens ?? null, outputTokens: generated.usage?.outputTokens ?? null, finishReason: generated.finishReason ?? null });
+    benchmark?.onMetrics({ modelId: selected.modelId, durationMs: Date.now() - started, inputTokens: result.usage?.inputTokens ?? null, outputTokens: result.usage?.outputTokens ?? null, finishReason: result.finishReason ?? null });
+    return result;
+  });
   const output = generated.output;
   const requested = new Set(entries.map(e => e.id));
   const result = new Map<string, Grade12BoardSupport>();

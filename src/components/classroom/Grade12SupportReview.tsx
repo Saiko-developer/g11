@@ -326,7 +326,7 @@ export function Grade12SupportReview({
           </div>}
           {!manualTiming && <details className="space-y-2 rounded-lg border p-3">
             <summary className="cursor-pointer font-medium">Whiteboard Batch Capacity Test (Admin)</summary>
-            <p className="text-xs text-muted-foreground">One experimental Gemini generation request per test, plus a model metadata lookup. Uses missing saved clips only; successful drafts enter normal review. No automatic retries or approval. Normal maximum remains 30. A test may consume quota even if it fails.</p>
+            <p className="text-xs text-muted-foreground">Uses the configured direct Gemini model first, then Flash Lite and Flash 3.8 if rate limited or unavailable. Each model is attempted at most once per test. Uses missing saved clips only; successful drafts enter normal review. No automatic approval. Normal maximum remains 30. A test may consume quota even if it fails.</p>
             <label className="text-sm">Test size <select className="rounded border bg-background p-1" value={benchmarkSize} disabled={benchmarkBusy} onChange={event => setBenchmarkSize(Number(event.target.value))}>
               {[30, 40, 50, 75, 100].map(size => <option key={size} value={size}>{size}</option>)}
             </select></label>
@@ -339,7 +339,7 @@ export function Grade12SupportReview({
               {result.error && <p role="alert">{result.error}</p>}
               <p>Valid: {result.valid ?? 0}/{result.requested ?? size} · {result.durationMs == null ? "—" : (result.durationMs / 1000).toFixed(1) + " s"}</p>
               {result.limits && <p>Model: {result.limits.modelId} · Input limit: {result.limits.inputTokenLimit} · Output limit: {result.limits.outputTokenLimit}</p>}
-              {result.metrics && <p>Input tokens: {result.metrics.inputTokens ?? "Unavailable"} · Output tokens: {result.metrics.outputTokens ?? "Unavailable"} · Finish: {result.metrics.finishReason ?? "Unavailable"}</p>}
+              {result.metrics && <p>Used model: {result.metrics.modelId} · Input tokens: {result.metrics.inputTokens ?? "Unavailable"} · Output tokens: {result.metrics.outputTokens ?? "Unavailable"} · Finish: {result.metrics.finishReason ?? "Unavailable"}</p>}
             </div>)}
           </details>}
           {error && <p role="alert">{error}</p>}

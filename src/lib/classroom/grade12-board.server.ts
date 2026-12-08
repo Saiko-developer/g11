@@ -538,6 +538,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
         const boards = await generateGrade12BoardBatch(ready, skill, request.signal, unit, {
           maxOutputTokens: Math.min(limits.outputTokenLimit, 65000),
           onMetrics: value => { metrics = value; },
+          onLimits: value => { limits = value; },
         });
         if (!boards) throw Error("Gemini unavailable");
         const drafts = boards.map(board => ({ clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash, support: board.support }));

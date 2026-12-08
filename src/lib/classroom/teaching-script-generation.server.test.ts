@@ -331,3 +331,28 @@ it("uses full-sentence translation and one clip for a pasted exercise question",
   await expect(generatePastedTeachingClips("1. He hates injustice.", "exercise", 0, "", new AbortController().signal)).resolves.toMatchObject({ completedQuestions: 1, nextOffset: null });
   expect(m.generate.mock.calls[0][0].system).toContain("NEVER translate phrase by phrase");
 });
+
+
+it("falls back to direct Flash Lite on a whiteboard rate limit", async () => {
+  m.model.mockImplementation((id?: string) => ({ modelId: id ?? "gemini-3.5-flash" }));
+  const support = { title: "Point", notes: ["Note"], focus: [], formulas: [] };
+  m.generate.mockRejectedValueOnce(Object.assign(new Error("quota"), { statusCode: 429 }))
+    .mockResolvedValueOnce({ output: support });
+  await expect(generateGrade12BoardSupport("Saved narration", "writing", new AbortController().signal, 4)).resolves.toEqual(support);
+  expect(m.generate.mock.calls.map(call => call[0].model.modelId)).toEqual(["gemini-3.5-flash", "gemini-3.5-flash-lite"]);
+});
+it("tries both direct fallback models for a rate-limited batch", async () => {
+  m.model.mockImplementation((id?: string) => ({ modelId: id ?? "gemini-3.5-flash" }));
+  const entries = [{ id: "a", text: "First" }, { id: "b", text: "Second" }];
+  const support = { title: "Point", notes: ["Note"], focus: [], formulas: [] };
+  m.generate.mockRejectedValueOnce(Object.assign(new Error("quota"), { statusCode: 429 }))
+    .mockRejectedValueOnce(Object.assign(new Error("busy"), { statusCode: 503 }))
+    .mockResolvedValueOnce({ output: { boards: entries.map(({id}) => ({id,support})) } });
+  await expect(generateGrade12BoardBatch(entries, "writing", new AbortController().signal, 3)).resolves.toHaveLength(2);
+  expect(m.generate.mock.calls.map(call => call[0].model.modelId)).toEqual(["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"]);
+});
+it("does not switch models on invalid requests", async () => {
+  m.generate.mockRejectedValueOnce(Object.assign(new Error("invalid"), { statusCode: 400 }));
+  await expect(generateGrade12BoardSupport("Saved narration", "writing", new AbortController().signal, 4)).rejects.toThrow("invalid");
+  expect(m.generate).toHaveBeenCalledTimes(1);
+});
