@@ -1,3 +1,4 @@
+import { withEnglishEducationSafety } from "@/lib/tutor/english-education-safety";
 import {
   POPUP_TEACHING_POLICY,
   popupThinkingOptions,
@@ -232,7 +233,7 @@ export const Route = createFileRoute("/api/chat-home")({
               request.signal,
               AbortSignal.timeout(mode === "voice" ? 45000 : 60000),
             ]),
-            system: withTone(system),
+            system: withEnglishEducationSafety(withTone(system)),
             messages: await convertToModelMessages(messages as UIMessage[]),
           });
 

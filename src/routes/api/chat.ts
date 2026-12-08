@@ -1,3 +1,4 @@
+import { withEnglishEducationSafety } from "@/lib/tutor/english-education-safety";
 import {
   POPUP_TEACHING_POLICY,
   popupThinkingOptions,
@@ -191,7 +192,7 @@ export const Route = createFileRoute("/api/chat")({
               request.signal,
               AbortSignal.timeout(mode === "voice" ? 45000 : 60000),
             ]),
-            system: withTone(system) + adaptiveResponseFormat,
+            system: withEnglishEducationSafety(withTone(system) + adaptiveResponseFormat),
             messages: await convertToModelMessages(messages as UIMessage[]),
           });
 
@@ -273,7 +274,7 @@ export const Route = createFileRoute("/api/chat")({
                             request.signal,
                             AbortSignal.timeout(35000),
                           ]),
-                          system: withTone(system) + TUTOR_ORAL_RECOVERY_FORMAT,
+                          system: withEnglishEducationSafety(withTone(system) + TUTOR_ORAL_RECOVERY_FORMAT),
                           prompt: [
                             `Write exactly ${sections} spoken block(s), one per section in order.`,
                             untrusted("student_question", question, 3000),

@@ -1,3 +1,4 @@
+import { withEnglishEducationSafety } from "@/lib/tutor/english-education-safety";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { assertActiveAdmin } from "./admin-account-service.server";
@@ -97,7 +98,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   const compressionEnabled = process.env.POPUP_LIVE_COMPRESSION !== "false";
   const tutorPrompt = popup.tutor ? "\nYou are in the full Tutor classroom. The no-screen-notes rule does not apply here. Answer the actual question in natural spoken Burmese with English examples. Use show_teaching_board before explaining each concept that benefits from written examples, corrections, formulas or writing structure. Keep boards concise, use exact examples from the oral teaching, and never read Markdown formatting aloud. Simple greetings need no board. No XML tags. Do not invent textbook content.\n" + untrusted("prior_conversation", popup.tutor.history, 12000) : "";
   const declarations = [...(retrievalEnabled && (!popup.tutor || popup.lesson.trim() || popup.section.trim()) ? [textbookDeclaration] : []), ...(popup.tutor ? [boardDeclaration] : [])];
-  const setup = { model: "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: !popup.tutor } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: prompt + tutorPrompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks." }] } };
+  const setup = { model: "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: !popup.tutor } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Sadaltager" } } } }, systemInstruction: { parts: [{ text: withEnglishEducationSafety(prompt + tutorPrompt + "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks.") }] } };
   let socket: WebSocket;
   try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch { return reply(502); }
   socket.binaryType = "arraybuffer";
@@ -167,7 +168,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
               emit({ tutorRetry: "Empty provider turn; requesting spoken answer once" });
               tutorRetryTimer = setTimeout(() => {
                 if (closed || tutorAudioFrames > 0) return;
-                try { socket.send(JSON.stringify({ realtimeInput: { text: "Please answer the learner's last question aloud now in natural Burmese. Continue any teaching board already displayed; do not repeat tool calls unnecessarily." } })); } catch { fail("Tutor retry send failed."); }
+                try { socket.send(JSON.stringify({ realtimeInput: { text: "Please answer the learner's last question aloud now in natural Burmese. Continue any appropriate teaching board already displayed; do not repeat tool calls unnecessarily. Follow the mandatory English education safety policy; if the request is restricted, give only the brief spoken refusal." } })); } catch { fail("Tutor retry send failed."); }
               }, 300);
               // Suppress only the first empty completion so the client does not fall back prematurely.
               return;
