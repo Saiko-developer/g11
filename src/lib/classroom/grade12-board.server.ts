@@ -400,6 +400,8 @@ const update = z.object({
 const bulkApproval = z.object({ action: z.literal("approve-generated-batch"), drafts: z.array(update).min(1).max(100) });
 type GeneratedBoard = { clip: string; narrationHash: string; support: z.infer<typeof boardSupportSchema> };
 async function persistGeneratedBoards(drafts: GeneratedBoard[], unit: number, skill: Grade12Skill, userId: string) {
+  const active = await audioDb().from("lesson_mp3_catalog").select("id").in("id", drafts.map(draft => draft.clip)).eq("removed_from_lesson", false);
+  if (active.error || active.data?.length !== drafts.length) throw Error("A clip was removed during generation.");
   const { error } = await audioDb().from("grade12_classroom_board_support").upsert(
     drafts.map(draft => ({
       clip_id: draft.clip, narration_hash: generatedDraftHash(draft.clip, draft.narrationHash),

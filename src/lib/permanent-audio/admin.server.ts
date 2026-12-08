@@ -907,17 +907,49 @@ export async function audioManagerPost(request: Request) {
       if (register.error) throw Error("Could not register the selected clips.");
       const removed = action === "remove-script";
       const updated: string[] = [];
+      const cleanupFailed: string[] = [];
       for (let offset = 0; offset < requested.length; offset += 40) {
         const batch = requested.slice(offset, offset + 40);
-        const change = audioDb().from("lesson_mp3_catalog").update({ removed_from_lesson: removed });
+        const change = audioDb().from("lesson_mp3_catalog").update(removed
+          ? { removed_from_lesson: true, approved_version: null }
+          : { removed_from_lesson: false });
         const { data, error } = await change.in("id", batch).select("id");
         const matched = new Set((data ?? []).map((row) => row.id));
-        updated.push(...batch.filter((id) => matched.has(id)));
+        if (!error && removed) {
+          for (const id of batch.filter(id => matched.has(id))) {
+            try {
+              const db = audioDb();
+              // Prevent all three worker types from completing a removed clip.
+              const jobs = await db.from("lesson_mp3_jobs").update({
+                state: "interrupted", token: null, lease_until: null, allow_generation: false,
+                updated_at: new Date().toISOString(),
+              }).eq("clip_id", id).in("state", ["queued", "running", "failed", "interrupted"]);
+              if (jobs.error) throw Error("Queue cancellation failed.");
+              const rejected = await db.from("lesson_mp3_versions").update({
+                status: "rejected", updated_at: new Date().toISOString(),
+              }).eq("clip_id", id).in("status", ["queued", "generating", "failed", "pending", "approved"]);
+              if (rejected.error) throw Error("Audio unpublication failed.");
+              const clip = byId.get(id)!;
+              if (clip.grade === 12) {
+                const board = await db.from("grade12_classroom_board_support").delete().eq("clip_id", id);
+                if (board.error) throw Error("Whiteboard cleanup failed.");
+              }
+              const assets = await db.from("lesson_mp3_versions").select("id,storage_path,raw_path")
+                .eq("clip_id", id).or("storage_path.not.is.null,raw_path.not.is.null");
+              if (assets.error) throw Error("Audio lookup failed.");
+              for (const asset of assets.data ?? []) await deleteAudioVersion(asset.id, access.userId);
+            } catch {
+              cleanupFailed.push(id);
+            }
+          }
+        }
+        updated.push(...batch.filter((id) => matched.has(id) && !cleanupFailed.includes(id)));
         if (error || batch.some((id) => !matched.has(id))) return Response.json({
           error: "Could not update all selected clips. Review your remaining selection and retry.",
           updated,
         }, { status: 503 });
       }
+      if (cleanupFailed.length) return Response.json({ error: "Clips hidden; cleanup incomplete for some clips. Retry removal from Teacher Setup.", updated, cleanupFailed }, { status: 503 });
       return Response.json({ ok: true, action, updated });
     }
     if (action === "save-script" || action === "queue-script") {

@@ -350,7 +350,7 @@ export function TeachingScriptEditor({
         action === "add-script"
           ? "Clip added. Audio preparation is available in Audio Manager."
           : action === "restore-script"
-            ? "Clip restored."
+            ? "Clip restored. Generate new audio and whiteboard support if needed."
             : `${updated.size} ${updated.size === 1 ? "clip" : "clips"} removed.`,
       );
       if (action === "add-script") {
@@ -876,8 +876,7 @@ export function TeachingScriptEditor({
           <p>
             Remove {completeSelections.length} whole{" "}
             {completeSelections.length === 1 ? "title" : "titles"} and {individualCount} individual{" "}
-            {individualCount === 1 ? "clip" : "clips"}? {confirming.length} clips total. Audio and
-            version history will stay recoverable.
+            {individualCount === 1 ? "clip" : "clips"}? {confirming.length} clips total. Associated generated audio and whiteboard support will be deleted. Restoring a clip restores its script only; audio and whiteboards must be regenerated.
           </p>
           <ul className="max-h-32 list-disc overflow-auto pl-5 text-sm">
             {groups.flatMap(({ title, rows }) =>
