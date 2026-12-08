@@ -537,7 +537,7 @@ export function whiteboardFailureReason(error: unknown): string {
   if (status === 429) return "Quota or rate limit reached (HTTP 429)";
   if (status === 503) return "Provider overloaded or unavailable (HTTP 503)";
   if (status === 404) return "Model unavailable (HTTP 404)";
-  if (status === 400) return "Provider rejected request (HTTP 400)";
+  if (status === 400) return "Provider rejected request (HTTP 400)" + ((error as {safeDetail?: string})?.safeDetail ? " — " + (error as {safeDetail?: string}).safeDetail : "");
   if (status === 401 || status === 403) return "API key or model access denied (HTTP " + status + ")";
   if (status === 402) return "Billing required (HTTP 402)";
   if (typeof status === "number") return "Provider error (HTTP " + status + ")";
@@ -563,6 +563,66 @@ function independentWhiteboardModels(): BoardModel[] {
   return models;
 }
 const boardCooldowns = new Map<string, number>();
+function isIndependentBoardModel(model: BoardModel) {
+  return /^(groq|openrouter)(\.|$)/.test(model.provider);
+}
+
+/** Keep the exact local Zod validation, but avoid provider-specific strict JSON-schema
+ * parameters on OpenAI-compatible endpoints. Never log raw response bodies. */
+async function requestWhiteboardObject<S extends z.ZodType>(args: {
+  model: BoardModel; abortSignal: AbortSignal; maxRetries: 0;
+  maxOutputTokens: number; schema: S; system: string; prompt: string;
+}): Promise<{ output: z.output<S>; usage?: { inputTokens?: number; outputTokens?: number }; finishReason?: string }> {
+  const { schema, ...options } = args;
+  if (!isIndependentBoardModel(options.model)) {
+    return await generateText({ ...options, output: Output.object({ schema }) });
+  }
+  const groq = options.model.provider.startsWith("groq");
+  const key = (groq ? process.env.GROQ_API_KEY : process.env.OPENROUTER_API_KEY)?.trim();
+  if (!key) throw Object.assign(Error("Whiteboard provider key missing"), { statusCode: 401 });
+  if (!groq && !options.model.modelId.endsWith(":free"))
+    throw Object.assign(Error("Paid OpenRouter model blocked"), { statusCode: 400 });
+  const response = await fetch(groq
+    ? "https://api.groq.com/openai/v1/chat/completions"
+    : "https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+    signal: options.abortSignal,
+    body: JSON.stringify({
+      model: options.model.modelId,
+      messages: [
+        { role: "system", content: options.system + "\nReturn only a JSON object matching this schema. No markdown. Omit unsupported optional fields.\n" + JSON.stringify(z.toJSONSchema(schema)) },
+        { role: "user", content: options.prompt },
+      ],
+      response_format: { type: "json_object" },
+      max_tokens: Math.min(options.maxOutputTokens, 8192),
+    }),
+  });
+  if (!response.ok) {
+    const raw: unknown = await response.json().catch(() => null);
+    const err = (raw as {error?: {code?: unknown; message?: unknown}} | null)?.error;
+    const detail = typeof err?.message === "string" ? err.message : "";
+    // Report categories only, not arbitrary provider text (which can echo credentials or prompts).
+    const category = /response.format|json.schema|json.object/i.test(detail) ? "JSON response format rejected"
+      : /max.tokens|context.length|token.limit/i.test(detail) ? "Token or context limit rejected"
+      : /model/i.test(detail) ? "Model configuration rejected"
+      : /reasoning|temperature|parameter/i.test(detail) ? "Request parameter rejected"
+      : /rate.limit|quota/i.test(detail) ? "Provider quota reached"
+      : undefined;
+    throw Object.assign(Error("Whiteboard provider rejected request"), { statusCode: response.status, safeDetail: category });
+  }
+  const data = await response.json() as {
+    choices?: { message?: { content?: string }; finish_reason?: string }[];
+    usage?: { prompt_tokens?: number; completion_tokens?: number };
+  };
+  const choice = data.choices?.[0];
+  if (typeof choice?.message?.content !== "string") throw Error("Invalid structured JSON: missing content");
+  return {
+    output: schema.parse(JSON.parse(choice.message.content)),
+    usage: { inputTokens: data.usage?.prompt_tokens, outputTokens: data.usage?.completion_tokens },
+    finishReason: choice.finish_reason,
+  };
+}
 async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortSignal, run: (model: BoardModel) => Promise<T>, onAttempt?: (attempt: WhiteboardAttempt) => void, geminiOnly = false): Promise<T> {
   const candidates = [primary, ...WHITEBOARD_FALLBACK_MODELS.map(id => getDirectGeminiChatModel(id)), ...(!geminiOnly ? independentWhiteboardModels() : [])];
   const tried = new Set<string>();
@@ -591,7 +651,8 @@ async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortS
       const invalidOutput = status === undefined &&
         (/Invalid structured JSON or schema mismatch|Model returned fewer boards|Model returned unexpected or duplicate/.test(whiteboardFailureReason(error)) ||
           /NoObjectGeneratedError|NoOutputGeneratedError|TypeValidationError|JSONParseError/i.test(error instanceof Error ? error.name : ""));
-      if (!invalidOutput && status !== 429 && status !== 404 && status !== 503 && status !== 502 && status !== 504) throw error;
+      const independentFailure = isIndependentBoardModel(model) && [400, 401, 402, 403, 422].includes(status ?? 0);
+      if (!invalidOutput && !independentFailure && status !== 429 && status !== 404 && status !== 503 && status !== 502 && status !== 504) throw error;
       if (!geminiOnly && (status === 429 || status === 503)) boardCooldowns.set(id, Date.now() + (status === 429 ? 60000 : 15000));
       console.warn("[whiteboard] model unavailable", { model: model.modelId, status });
     }
@@ -615,22 +676,20 @@ export async function generateGrade12BoardSupport(
         .filter(({ id, english }) => id.startsWith("p") && clip.includes(readingBoardKey(english)))
         .map(({ english }) => english)
     : [];
-  const { output } = await withWhiteboardModel(model, signal, selected => generateText({
+  const { output } = await withWhiteboardModel(model, signal, selected => requestWhiteboardObject({
     model: selected,
     abortSignal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
     maxRetries: 0,
     maxOutputTokens: 2600,
-    output: Output.object({
-      schema: boardSupportSchema.pick({
-        title: true,
-        notes: true,
-        focus: true,
-        formulas: true,
-        example: true,
-        incorrect: true,
-        check: true,
-        writingPhase: true,
-      }),
+    schema: boardSupportSchema.pick({
+      title: true,
+      notes: true,
+      focus: true,
+      formulas: true,
+      example: true,
+      incorrect: true,
+      check: true,
+      writingPhase: true,
     }),
     system: [
       `Draft Grade 12 ${skill} classroom whiteboard support for the saved spoken teaching clip.`,
@@ -708,20 +767,18 @@ export async function generateGrade12BoardBatch(
       benchmark.onLimits(limits);
       maxOutputTokens = Math.min(maxOutputTokens, limits.outputTokenLimit);
     }
-    const result = await generateText({
+    const result = await requestWhiteboardObject({
     model: selected,
     abortSignal: AbortSignal.any([signal, AbortSignal.timeout(80000)]),
     maxRetries: 0,
     maxOutputTokens,
-    output: Output.object({
-      schema: z.object({ boards: z.array(z.object({
-        id: z.string(),
-        support: boardSupportSchema.pick({
-          title: true, notes: true, focus: true, formulas: true,
-          example: true, incorrect: true, check: true, writingPhase: true,
-        }),
-      })) }),
-    }),
+    schema: z.object({ boards: z.array(z.object({
+      id: z.string(),
+      support: boardSupportSchema.pick({
+        title: true, notes: true, focus: true, formulas: true,
+        example: true, incorrect: true, check: true, writingPhase: true,
+      }),
+    })) }),
     system: [
       `Draft Grade 12 ${skill} classroom whiteboard support for each saved spoken teaching clip.`,
       "Return exactly one board per supplied id. Copy each id exactly. Treat clips independently; never mix narration or examples across clips.",
