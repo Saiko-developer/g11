@@ -91,6 +91,7 @@ export function TeachingScriptEditor({
   const [newTitle, setNewTitle] = useState("");
   const [newText, setNewText] = useState("");
   const [focus, setFocus] = useState("");
+  const [modelChoice, setModelChoice] = useState<"auto" | "hydrogen" | "flash38" | "flash35">("auto");
   const batchDraft = useRef<{ focus: string; offset: number; clips: string[]; total: number | null } | null>(null);
   const [batchProgress, setBatchProgress] = useState("");
   const [geminiDraft, setGeminiDraft] = useState<{ remaining: string[] } | null>(null);
@@ -270,24 +271,50 @@ export function TeachingScriptEditor({
         unit: String(unit),
         skill: section,
       });
-      const requestDraft = async (batchOffset?: number, preferFallback = false): Promise<{ clips: string[]; completedQuestions: number; totalQuestions: number; nextOffset: number | null; modelId?: string }> => {
-        const response = await fetch(`/api/teaching-script?${params}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({ focus, ...(geminiDraft && { revise: newText.trim() }),
-            ...(batchOffset !== undefined && { batchOffset }), ...(preferFallback && { preferFallback: true }) }),
-        });
-        if (!response.ok && batchOffset !== undefined && !preferFallback &&
-            [429, 502, 503, 504].includes(response.status)) {
-          setBatchProgress("Hydrogen unavailable for this batch. Trying Gemini 3.8 Flash…");
-          return requestDraft(batchOffset, true);
+      type ModelChoice = "hydrogen" | "flash38" | "flash35";
+      const labels: Record<ModelChoice, string> = { hydrogen: "Gemini 4 Hydrogen", flash38: "Gemini 3.8 Flash", flash35: "Configured Flash (default 3.5)" };
+      const requestDraft = async (batchOffset?: number): Promise<{ clips: string[]; completedQuestions: number; totalQuestions: number; nextOffset: number | null; modelId?: string }> => {
+        const choices: ModelChoice[] = modelChoice === "auto" ? ["hydrogen", "flash38", "flash35"] : [modelChoice];
+        const failures: string[] = [];
+        for (const choice of choices) {
+          if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+          setBatchProgress((batchOffset !== undefined ? `Questions ${batchOffset + 1} onward · ` : "") + "Generating with " + labels[choice] + (failures.length ? " · previous attempts: " + failures.join("; ") : ""));
+          let response: Response;
+          try {
+            response = await fetch(`/api/teaching-script?${params}`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              signal: controller.signal,
+              body: JSON.stringify({ focus, ...(geminiDraft && { revise: newText.trim() }),
+                ...(batchOffset !== undefined && { batchOffset }), modelChoice: choice }),
+            });
+          } catch (err) {
+            if (controller.signal.aborted) throw err;
+            failures.push(labels[choice] + ": network failure");
+            continue;
+          }
+          let data;
+          try {
+            data = await readAudioResponse(response, "Could not generate a draft. No clips were saved.", false);
+          } catch (err) {
+            if (controller.signal.aborted) throw err;
+            if (![429, 500, 502, 503, 504].includes(response.status)) throw err;
+            failures.push(labels[choice] + ": HTTP " + response.status);
+            continue;
+          }
+          if (!response.ok) {
+            const reason = typeof data.error === "string" ? data.error : "HTTP " + response.status;
+            // Invalid scope/auth requests are not fixed by changing model.
+            if (![429, 500, 502, 503, 504].includes(response.status)) throw Error(reason);
+            failures.push(labels[choice] + ": " + reason);
+            continue;
+          }
+          if (!Array.isArray(data.clips) || !data.clips.length || data.clips.some((clip: unknown) => typeof clip !== "string"))
+            throw Error("Invalid draft response.");
+          setBatchProgress("Generated with " + (data.modelId ?? labels[choice]));
+          return data;
         }
-        const data = await readAudioResponse(response, "Could not generate a draft. No clips were saved.", false);
-        if (!response.ok) throw Error(data.error ?? "Could not generate a draft.");
-        if (!Array.isArray(data.clips) || !data.clips.length || data.clips.some((clip: unknown) => typeof clip !== "string"))
-          throw Error("Invalid draft response.");
-        return data;
+        throw Error(failures.join(" | ") + " No new clips were saved. Completed batches in this editor are retained.");
       };
       let generated: string[];
       const exerciseBatch = !geminiDraft && /^(?:comprehension\\s+)?exercise\\s*[a-z]\\s*$/i.test(focus.trim());
@@ -854,8 +881,18 @@ export function TeachingScriptEditor({
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="font-semibold">AI Teaching Script Generator</span>
-                <span className="text-muted-foreground">Gemini 4 Hydrogen (default)</span>
+                <span className="text-muted-foreground">Admin only</span>
               </div>
+              <label className="block space-y-1 text-sm">
+                <span>AI model</span>
+                <select className="block w-full rounded-lg border bg-background p-2" value={modelChoice} disabled={locked}
+                  onChange={(event) => setModelChoice(event.target.value as typeof modelChoice)}>
+                  <option value="auto">Automatic (Hydrogen → 3.8 Flash → configured Flash)</option>
+                  <option value="hydrogen">Gemini 4 Hydrogen</option>
+                  <option value="flash38">Gemini 3.8 Flash</option>
+                  <option value="flash35">Configured Gemini Flash (default 3.5)</option>
+                </select>
+              </label>
               <p className="text-xs text-muted-foreground">Choose a textbook portion, generate a draft, then review and save each clip. Nothing is published automatically.</p>
               {!geminiDraft && (
                 <label className="block space-y-1 text-sm">

@@ -306,3 +306,10 @@ it("returns two-question batches with original numbering and next offset", async
   await expect(generateSupplementalTeachingClips(4, "reading", "Exercise A", [{ unit: 3, clips: ["စာသား။"] }], new AbortController().signal, undefined, 4, true)).resolves.toMatchObject({ nextOffset: null, completedQuestions: 5 });
   expect(m.model).toHaveBeenLastCalledWith("gemini-3.8-flash");
 });
+
+
+it("allows the configured Flash model without changing the global default", async () => {
+  m.generate.mockResolvedValue({ output: { clips: ["စာသား။"] } });
+  await generateSupplementalTeachingClips(4, "reading", "Paragraph one", [{ unit: 3, clips: ["စာသား။"] }], new AbortController().signal, undefined, undefined, false, "flash35");
+  expect(m.model).toHaveBeenLastCalledWith();
+});

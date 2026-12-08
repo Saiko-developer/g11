@@ -329,8 +329,12 @@ export async function generateSupplementalTeachingClips(
   revise?: string,
   batchOffset?: number,
   preferFallback = false,
+  modelChoice?: "hydrogen" | "flash38" | "flash35",
 ) {
-  const model = preferFallback ? getDirectGeminiChatModel("gemini-3.8-flash") : teachingModel();
+  const model = modelChoice === "flash35" ? getDirectGeminiChatModel()
+    : modelChoice === "flash38" || (!modelChoice && preferFallback) ? getDirectGeminiChatModel("gemini-3.8-flash")
+    : modelChoice === "hydrogen" ? getDirectGeminiChatModel("gemini-4-hydrogen")
+    : teachingModel();
   if (!model) return { reason: "missing_gemini" } as const;
   if (!examples.length) return { reason: "missing_reference" } as const;
   const exercise = selectedExercise(unit, skill, focus);
@@ -416,7 +420,7 @@ export async function generateSupplementalTeachingClips(
     clips.some((clip) => clip.length > GEMINI_TEACHING_CLIP_MAX || !isValidTeachingClip(clip))
   )
     return { reason: "invalid_output" } as const;
-  return batched ? { clips, nextOffset: offset + items!.length < exercise!.items.length ? offset + items!.length : null, totalQuestions: exercise!.items.length, completedQuestions: offset + items!.length, modelId: model.modelId } : { clips };
+  return batched ? { clips, nextOffset: offset + items!.length < exercise!.items.length ? offset + items!.length : null, totalQuestions: exercise!.items.length, completedQuestions: offset + items!.length, modelId: model.modelId } : modelChoice ? { clips, modelId: model.modelId } : { clips };
 }
 
 const readingBoardRules = [

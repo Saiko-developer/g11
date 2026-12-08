@@ -99,6 +99,7 @@ export async function teachingScriptRequest(request: Request) {
         revise: z.string().trim().min(1).max(GEMINI_TEACHING_CLIP_MAX).optional(),
         batchOffset: z.number().int().min(0).max(1000).optional(),
         preferFallback: z.boolean().optional(),
+        modelChoice: z.enum(["hydrogen", "flash38", "flash35"]).optional(),
       })
       .safeParse(await new Response(raw).json().catch(() => null));
     if (!body.success) return error("Invalid textbook portion.", 400);
@@ -134,6 +135,7 @@ export async function teachingScriptRequest(request: Request) {
         body.data.revise,
         body.data.batchOffset,
         body.data.preferFallback,
+        body.data.modelChoice,
       );
       if (result.reason === "missing_reference")
         return error(
@@ -166,7 +168,7 @@ export async function teachingScriptRequest(request: Request) {
         return error("Gemini returned incomplete or invalid structured narration. No clips were saved.", 502);
       if (status && status >= 500)
         return Response.json(
-          { error: "Gemini is busy right now (high demand). Nothing was saved — please wait a minute and try again.", state: "retryable" },
+          { error: "Gemini provider unavailable (HTTP " + status + "). No clips were saved by this request.", state: "retryable" },
           { status: 429, headers: { "Retry-After": "60", "Cache-Control": "private, no-store" } },
         );
       return error("Teaching draft failed (" + (["Error", "TypeError", "FetchError"].includes(name) ? name : "unexpected error") + "). Check server logs for the classified failure.", 502);

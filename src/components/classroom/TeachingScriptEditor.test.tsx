@@ -9,7 +9,7 @@ it("loads a Gemini batch into the existing add form and saves each clip explicit
   const boardRequested = vi.fn();
   const fetchDraft = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.startsWith("/api/teaching-script")) {
-      expect(JSON.parse(String(init?.body))).toEqual({ focus: "Paragraph one" });
+      expect(JSON.parse(String(init?.body))).toEqual({ focus: "Paragraph one", modelChoice: "hydrogen" });
       return Response.json({ clips: ["ပထမအပိုင်းပါ။", "ဒုတိယအပိုင်းပါ။"] });
     }
     if (init?.method === "POST") {
@@ -73,7 +73,7 @@ it("pauses an active Gemini request, resumes with a fresh request, and regenerat
   await screen.findByDisplayValue("First draft");
   fireEvent.click(screen.getByRole("button", { name: "Regenerate draft clip" }));
   await screen.findByDisplayValue("Regenerated draft");
-  expect(generations).toEqual([{ focus: "" }, { focus: "" }, { focus: "", revise: "First draft" }]);
+  expect(generations).toEqual([{ focus: "", modelChoice: "hydrogen" }, { focus: "", modelChoice: "hydrogen" }, { focus: "", revise: "First draft", modelChoice: "hydrogen" }]);
   expect(screen.getByText(/2 draft clips left/)).toBeVisible();
 });
 
@@ -87,7 +87,7 @@ it("shows a separate AI entry point and keeps manual entry independent", async (
   expect(screen.queryByLabelText("Textbook portion for Gemini")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   fireEvent.click(screen.getByRole("button", { name: "Generate with AI" }));
-  expect(screen.getByText("Gemini 4 Hydrogen (default)")).toBeVisible();
+  expect(screen.getByLabelText("AI model")).toHaveValue("auto");
   expect(screen.getByLabelText("Textbook portion for Gemini")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Save clip" })).toBeNull();
 });
@@ -108,10 +108,29 @@ it("retains completed exercise batches and retries only the failed offset", asyn
   fireEvent.click(screen.getByRole("button", { name: "Generate with AI" }));
   fireEvent.change(screen.getByLabelText("Textbook portion for Gemini"), { target: { value: "Exercise A" } });
   fireEvent.click(screen.getByRole("button", { name: "Generate with Gemini" }));
-  await screen.findByText("Busy");
+  await screen.findByText(/No new clips were saved/);
   fail = false;
   fireEvent.click(screen.getByRole("button", { name: "Regenerate with Gemini" }));
   await screen.findByDisplayValue("First draft");
-  expect(offsets).toEqual([0, 2, 2, 2]);
+  expect(offsets).toEqual([0, 2, 2, 2, 2]);
   expect(screen.getByText(/2 draft clips left/)).toBeVisible();
+});
+
+
+it("tries all three models in order in automatic mode and permits direct model selection", async () => {
+  const attempts: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (!url.startsWith("/api/teaching-script")) return Response.json({ clips: [] });
+    const body = JSON.parse(String(init?.body));
+    attempts.push(body.modelChoice);
+    return body.modelChoice === "flash35" ? Response.json({ clips: ["Draft"], modelId: "configured-flash" }) : Response.json({ error: "Unavailable" }, { status: 503 });
+  }));
+  render(<TeachingScriptEditor editable scope={{ grade: 12, unit: 4, section: "reading" }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Generate with AI" }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate with Gemini" }));
+  await screen.findByDisplayValue("Draft");
+  expect(attempts).toEqual(["hydrogen", "flash38", "flash35"]);
+  fireEvent.change(screen.getByLabelText("AI model"), { target: { value: "flash35" } });
+  fireEvent.click(screen.getByRole("button", { name: "Regenerate draft clip" }));
+  await waitFor(() => expect(attempts).toEqual(["hydrogen", "flash38", "flash35", "flash35"]));
 });
