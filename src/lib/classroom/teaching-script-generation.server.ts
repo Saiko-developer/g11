@@ -529,8 +529,27 @@ function refineUnit1ReadingBoard(support: Grade12BoardSupport, clip: string, tex
 
 // Whiteboard-only fallback. Never use the Lovable gateway or retry a malformed request.
 export const WHITEBOARD_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"] as const;
+export type WhiteboardAttempt = { modelId: string; outcome: "success" | "failed"; durationMs: number; statusCode?: number; reason: string };
+export function whiteboardFailureReason(error: unknown): string {
+  const status = (error as {statusCode?:number}|null)?.statusCode;
+  if (status === 429) return "Quota or rate limit reached (HTTP 429)";
+  if (status === 503) return "Provider overloaded or unavailable (HTTP 503)";
+  if (status === 404) return "Model unavailable (HTTP 404)";
+  if (status === 400) return "Provider rejected request (HTTP 400)";
+  if (status === 401 || status === 403) return "API key or model access denied (HTTP " + status + ")";
+  if (status === 402) return "Billing required (HTTP 402)";
+  if (typeof status === "number") return "Provider error (HTTP " + status + ")";
+  const name = error instanceof Error ? error.name : "";
+  const message = error instanceof Error ? error.message : "";
+  if (/timeout|timed out|abort/i.test(name + " " + message)) return "Generation timed out or was cancelled";
+  if (/Incomplete whiteboard batch/i.test(message)) return "Model returned fewer boards than requested";
+  if (/Unexpected or duplicate whiteboard id/i.test(message)) return "Model returned unexpected or duplicate clip IDs";
+  if (/Generated draft storage failed/i.test(message)) return "Valid output could not be saved to the database";
+  if (/json|schema|parse|object|validation|zod/i.test(name + " " + message)) return "Invalid structured JSON or schema mismatch";
+  return "Generation failed; provider did not return a recognized status";
+}
 type BoardModel = NonNullable<ReturnType<typeof getDirectGeminiChatModel>>;
-async function withWhiteboardModel<T>(primary: BoardModel, signal: AbortSignal, run: (model: BoardModel) => Promise<T>): Promise<T> {
+async function withWhiteboardModel<T>(primary: BoardModel, signal: AbortSignal, run: (model: BoardModel) => Promise<T>, onAttempt?: (attempt: WhiteboardAttempt) => void): Promise<T> {
   const tried = new Set<string>();
   let model: BoardModel | null = primary;
   let last: unknown;
@@ -538,8 +557,10 @@ async function withWhiteboardModel<T>(primary: BoardModel, signal: AbortSignal, 
   while (model) {
     signal.throwIfAborted();
     tried.add(model.modelId.replace(/^models\//, ""));
-    try { return await run(model); }
+    const started = Date.now();
+    try { const result = await run(model); onAttempt?.({ modelId: model.modelId, outcome: "success", durationMs: Date.now()-started, reason: "Model response received" }); return result; }
     catch (error) {
+      onAttempt?.({ modelId: model.modelId, outcome: "failed", durationMs: Date.now()-started, statusCode: (error as {statusCode?:number}|null)?.statusCode, reason: whiteboardFailureReason(error) });
       signal.throwIfAborted();
       last = error;
       const status = (error as { statusCode?: number } | null)?.statusCode;
@@ -560,6 +581,7 @@ export async function generateGrade12BoardSupport(
   skill: Grade12Skill,
   signal: AbortSignal,
   unit?: number,
+  onAttempt?: (attempt: WhiteboardAttempt) => void,
 ) {
   const model = getDirectGeminiChatModel();
   if (!model) return null;
@@ -597,7 +619,7 @@ export async function generateGrade12BoardSupport(
       untrusted("saved_teaching_narration", narration, 20000),
       ...(textbook.length ? [untrusted("textbook_lines_already_spoken_in_this_clip", textbook, 5000)] : []),
     ].join("\n\n"),
-  }));
+  }), onAttempt);
   const support = boardSupportSchema.parse(output);
   return unitOneReading ? refineUnit1ReadingBoard(support, clip, textbook) : support;
 }
@@ -634,11 +656,12 @@ export async function generateGrade12BoardBatch(
   signal: AbortSignal,
   unit?: number,
   benchmark?: { maxOutputTokens: number; onMetrics: (metrics: WhiteboardBenchmarkMetrics) => void; onLimits?: (limits: NonNullable<Awaited<ReturnType<typeof whiteboardBenchmarkModel>>>) => void },
+  onAttempt?: (attempt: WhiteboardAttempt) => void,
 ) {
   if (!entries.length || entries.length > (benchmark ? 100 : WHITEBOARD_BATCH_SIZE) || new Set(entries.map(e => e.id)).size !== entries.length)
     throw Error("Invalid whiteboard batch");
   if (entries.length === 1) {
-    const support = await generateGrade12BoardSupport(entries[0].text, skill, signal, unit);
+    const support = await generateGrade12BoardSupport(entries[0].text, skill, signal, unit, onAttempt);
     return support ? [{ id: entries[0].id, support }] : null;
   }
   const model = getDirectGeminiChatModel();
@@ -689,7 +712,7 @@ export async function generateGrade12BoardBatch(
   });
     benchmark?.onMetrics({ modelId: selected.modelId, durationMs: Date.now() - started, inputTokens: result.usage?.inputTokens ?? null, outputTokens: result.usage?.outputTokens ?? null, finishReason: result.finishReason ?? null });
     return result;
-  });
+  }, onAttempt);
   const output = generated.output;
   const requested = new Set(entries.map(e => e.id));
   const result = new Map<string, Grade12BoardSupport>();

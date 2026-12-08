@@ -1,3 +1,4 @@
+import { whiteboardFailureReason, type WhiteboardAttempt } from "./teaching-script-generation.server";
 import unit2ReadingDrafts from "@/data/classroom/grade12-unit2-reading-board-drafts.json";
 import unit3ReadingDrafts from "@/data/classroom/grade12-unit3-reading-board-drafts.json";
 import splitBoardDrafts from "@/data/classroom/grade12-unit1-reading-split-board-drafts.json";
@@ -514,6 +515,8 @@ export async function grade12SupportReview(request: Request, userId: string) {
       if (error) throw Error("The timing could not be saved.");
       return Response.json({ ok: true }, { headers });
     }
+    const attempts: WhiteboardAttempt[] = [];
+    const recordAttempt = (attempt: WhiteboardAttempt) => attempts.push(attempt);
     const benchmark = benchmarkBatch.safeParse(input);
     if (benchmark.success) {
       if (unit === 1 && skill === "reading" && !splitReading)
@@ -539,15 +542,15 @@ export async function grade12SupportReview(request: Request, userId: string) {
           maxOutputTokens: Math.min(limits.outputTokenLimit, 65000),
           onMetrics: value => { metrics = value; },
           onLimits: value => { limits = value; },
-        });
+        }, recordAttempt);
         if (!boards) throw Error("Gemini unavailable");
         const drafts = boards.map(board => ({ clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash, support: board.support }));
         await persistGeneratedBoards(drafts, unit, skill, userId);
-        return Response.json({ limits, metrics, requested: ids.length, valid: boards.length, durationMs: Date.now() - started, drafts }, { headers });
+        return Response.json({ limits, metrics, attempts, requested: ids.length, valid: boards.length, durationMs: Date.now() - started, drafts }, { headers });
       } catch (error) {
         const limited = (error as { statusCode?: number })?.statusCode === 429;
-        return Response.json({ error: limited ? "Gemini rate limit reached." : "Benchmark did not return a complete valid batch. Try a smaller size.",
-          limits, metrics, requested: ids.length, valid: 0, durationMs: Date.now() - started }, { status: limited ? 429 : 422 });
+        return Response.json({ error: whiteboardFailureReason(error),
+          limits, metrics, attempts, requested: ids.length, valid: 0, durationMs: Date.now() - started }, { status: limited ? 429 : 422 });
       }
     }
     const batch = generateBatch.safeParse(input);
@@ -564,17 +567,17 @@ export async function grade12SupportReview(request: Request, userId: string) {
         return Response.json({ error: "Batch exceeds the estimated narration budget. Resume with a smaller batch." }, { status: 413 });
       try {
         const { generateGrade12BoardBatch } = await import("./teaching-script-generation.server");
-        const boards = await generateGrade12BoardBatch(ready, skill, request.signal, unit);
+        const boards = await generateGrade12BoardBatch(ready, skill, request.signal, unit, undefined, recordAttempt);
         if (!boards) return Response.json({ error: "The existing GEMINI_API_KEY is required." }, { status: 503 });
         const drafts = boards.map(board => ({
           clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash,
           support: board.support,
         }));
         await persistGeneratedBoards(drafts, unit, skill, userId);
-        return Response.json({ drafts }, { headers });
+        return Response.json({ drafts, attempts }, { headers });
       } catch (error) {
         const limited = (error as { statusCode?: number })?.statusCode === 429;
-        return Response.json({ error: limited ? "Gemini is rate limited. Completed drafts are retained. Try again later." : "Gemini could not draft this batch. Try again or generate individual clips." }, { status: limited ? 429 : 422 });
+        return Response.json({ error: whiteboardFailureReason(error) + ". Completed drafts are retained.", attempts }, { status: limited ? 429 : 422 });
       }
     }
     const draft = generate.safeParse(input);
@@ -592,21 +595,19 @@ export async function grade12SupportReview(request: Request, userId: string) {
         );
       try {
         const { generateGrade12BoardSupport } = await import("./teaching-script-generation.server");
-        const support = await generateGrade12BoardSupport(entry.text, skill, request.signal, unit);
+        const support = await generateGrade12BoardSupport(entry.text, skill, request.signal, unit, recordAttempt);
         if (!support)
           return Response.json(
             { error: "The existing GEMINI_API_KEY is required." },
             { status: 503 },
           );
         await persistGeneratedBoards([{ clip: entry.id, narrationHash: entry.narrationHash, support }], unit, skill, userId);
-        return Response.json({ narrationHash: entry.narrationHash, support }, { headers });
+        return Response.json({ narrationHash: entry.narrationHash, support, attempts }, { headers });
       } catch (error) {
         const limited = (error as { statusCode?: number })?.statusCode === 429;
         return Response.json(
           {
-            error: limited
-              ? "Gemini is rate limited. Try again later."
-              : "Gemini could not draft whiteboard support. Try again.",
+            error: whiteboardFailureReason(error), attempts,
           },
           { status: limited ? 429 : 422 },
         );
