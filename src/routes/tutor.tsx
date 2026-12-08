@@ -72,13 +72,13 @@ export const Route = createFileRoute("/tutor")({
   }),
   head: () => ({
     meta: [
-      { title: "Sayar Owl — English Tutor for Grade 10 Myanmar Students" },
+      { title: "Sayar Owl — Your Personal AI English Teacher" },
       {
         name: "description",
         content:
-          "A patient AI English teacher for Grade 10 students in Myanmar. Get grammar explanations, sentence breakdowns, and Myanmar translations.",
+          "A patient AI English teacher for everyone learning English, from beginner to advanced. Get grammar explanations, sentence breakdowns, and Myanmar translations.",
       },
-      { property: "og:title", content: "Sayar Owl — English Tutor for Grade 10 Myanmar Students" },
+      { property: "og:title", content: "Sayar Owl — Your Personal AI English Teacher" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       {
@@ -431,7 +431,7 @@ function Index({
     if (messages.length > 0) return;
     autoSentRef.current = lesson;
     setVoiceMode(true); // auto-enable voice when arriving from a lesson
-    const prompt = `Please explain the lesson "${lesson}"${category ? ` (${category})` : ""} for a Grade 10 student in Myanmar.
+    const prompt = `Please explain the lesson "${lesson}"${category ? ` (${category})` : ""} for an English learner. Adapt to their level and explain in natural Burmese unless English practice is requested.
 
 Please teach this as a spoken lesson — natural conversational voice, short sentences, warm Burmese explanation mixed with the key English terms. Do not use tables, diagrams, bullet points, brackets, or grammar tags. End with a short spoken practice question.`;
     replyModeRef.current = "voice";

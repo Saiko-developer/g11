@@ -29,6 +29,7 @@ import {
 } from "@/lib/tutor/adaptive";
 import { issueTutorVoiceTicket } from "@/lib/tutor/voice.server";
 import { randomUUID } from "node:crypto";
+import { GENERAL_TUTOR_SCOPE } from "@/lib/tutor/general-scope";
 import { tutorPopupVoicePrompt } from "@/lib/tutor/popup-voice-prompt.server";
 
 const BASE_PROMPT = `သင်သည် "ဆရာဇီးကွက်" (Sayar Owl) ဖြစ်သည်။ မြန်မာနိုင်ငံ အထက်တန်း (Grade 10) ကျောင်းသားများအား အင်္ဂလိပ်စာ သင်ကြားပေးနေသော စိတ်ရှည်၍ ကြင်နာတတ်သော ဆရာတစ်ဦး၏ အသွင်ဖြင့် ဖြေကြားရမည်။
@@ -172,6 +173,10 @@ export const Route = createFileRoute("/api/chat")({
 
           if (adaptive) system += "\n\n" + ADAPTIVE_FORMAT;
           if (adaptive && mode === "voice") system = tutorPopupVoicePrompt(body);
+          if (adaptive && !body.grade) {
+            system = system.replaceAll("မြန်မာနိုင်ငံ အထက်တန်း (Grade 10) ကျောင်းသားများအား အင်္ဂလိပ်စာ သင်ကြားပေးနေသော", "အင်္ဂလိပ်စာ လေ့လာလိုသူတိုင်းအား သင်ယူသူ၏ အဆင့်နှင့် ရည်ရွယ်ချက်အလိုက် သင်ကြားပေးနေသော").replaceAll("Grade 10 အဆင့်", "သင်ယူသူ၏ အဆင့်နှင့် ကိုက်ညီသော");
+            system += "\n\n" + GENERAL_TUTOR_SCOPE;
+          }
           const adaptiveResponseFormat = adaptive
             ? mode === "voice"
               ? TUTOR_POPUP_VOICE_FORMAT

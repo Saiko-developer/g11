@@ -69,7 +69,7 @@ const en: Dict = {
   "cat.Reading & Speaking": "Reading & Speaking",
 
   // Tutor
-  "tutor.subtitle": "English tutor for Grade 10 students in Myanmar",
+  "tutor.subtitle": "Your personal AI English teacher",
   "tutor.voiceOn": "Voice on",
   "tutor.voiceUnavailable": "Voice unavailable",
   "tutor.voiceStatus.signIn": "Sign in again to hear voice replies.",
@@ -85,7 +85,7 @@ const en: Dict = {
   "tutor.jumpToLatest": "Jump to latest reply",
   "tutor.greet.title": "Mingalaba! I'm Sayar Owl 🦉",
   "tutor.greet.desc":
-    "Ask me about any English sentence, grammar rule, or word. I'll explain the why — and add Myanmar translation when it helps.",
+    "Ask anything about English, from beginner to advanced. Learn grammar, vocabulary, writing and everyday conversation at your own pace.",
   "tutor.thinking": "Sayar Owl is thinking…",
   "tutor.error.title": "Sayar Owl couldn't reply.",
   "tutor.error.gatewayKey": "Lovable AI Gateway isn't configured for this environment. Add LOVABLE_API_KEY to .env.local, then restart the dev server.",
@@ -159,7 +159,7 @@ const my: Dict = {
   "cat.Writing": "အရေးအသား",
   "cat.Reading & Speaking": "အဖတ်နှင့်အပြော",
 
-  "tutor.subtitle": "မြန်မာ Grade 10 ကျောင်းသားများအတွက် အင်္ဂလိပ်ဆရာ",
+  "tutor.subtitle": "အင်္ဂလိပ်စာ လေ့လာလိုသူတိုင်းအတွက် AI ဆရာ",
   "tutor.voiceOn": "အသံဖွင့်ထား",
   "tutor.voiceUnavailable": "အသံ မရနိုင်သေးပါ",
   "tutor.voiceStatus.signIn": "အသံဖြင့် နားထောင်ရန် အကောင့် ပြန်ဝင်ပါ။",
@@ -175,7 +175,7 @@ const my: Dict = {
   "tutor.jumpToLatest": "နောက်ဆုံးအဖြေသို့ သွားရန်",
   "tutor.greet.title": "မင်္ဂလာပါ! ကျွန်တော် ဆရာဇီးကွက် 🦉",
   "tutor.greet.desc":
-    "မည်သည့်အင်္ဂလိပ်ဝါကျ၊ သဒ္ဒါစည်းမျဉ်း သို့မဟုတ် စကားလုံးကိုမဆို မေးနိုင်ပါသည်။ အကြောင်းရင်းကို ရှင်းပြပြီး လိုအပ်လျှင် မြန်မာဘာသာပြန်ထည့်ပေးပါမည်။",
+    "ဆရာ့ကို ဘာများ မေးချင်ပါသလဲ။ အင်္ဂလိပ်စာနဲ့ ပတ်သက်ပြီး နားမလည်တာ၊ သိချင်တာ၊ လေ့ကျင့်ချင်တာရှိရင် လွတ်လွတ်လပ်လပ် မေးနိုင်ပါတယ်နော်။",
   "tutor.thinking": "ဆရာဇီးကွက် တွေးနေပါသည်…",
   "tutor.error.title": "ဆရာဇီးကွက် ပြန်မဖြေနိုင်ခဲ့ပါ။",
   "tutor.error.gatewayKey": "ဤပတ်ဝန်းကျင်တွင် Lovable AI Gateway ကို မသတ်မှတ်ရသေးပါ။ .env.local ဖိုင်တွင် LOVABLE_API_KEY ကို ထည့်ပြီး dev server ကို ပြန်စပါ။",

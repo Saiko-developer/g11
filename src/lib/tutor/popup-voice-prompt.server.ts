@@ -1,5 +1,6 @@
 // Exact teaching templates and voice instructions reused from chat-home.ts.
 // Only Tutor voice calls this module; Popup and Tutor text retain their existing paths.
+import { GENERAL_TUTOR_SCOPE } from "./general-scope";
 import { GRADE11_HOME_PROMPT } from "@/lib/grade11TutorPrompt.server";
 import { untrusted } from "@/lib/api-guard.server";
 import { POPUP_TEACHING_POLICY } from "@/lib/popup-tutor.server";
@@ -99,5 +100,9 @@ export function tutorPopupVoicePrompt(body: { grade?: 10 | 11 | 12; lessonContex
           }
 
 
+  if (!body.grade) {
+    system = system.replaceAll("မြန်မာနိုင်ငံ အထက်တန်း (Grade 10) ကျောင်းသားများအား အင်္ဂလိပ်စာ သင်ကြားပေးနေသော", "အင်္ဂလိပ်စာ လေ့လာလိုသူတိုင်းအား သင်ယူသူ၏ အဆင့်နှင့် ရည်ရွယ်ချက်အလိုက် သင်ကြားပေးနေသော").replaceAll("Grade 10 ကျောင်းသား နားလည်လွယ်စေရန်", "သင်ယူသူ၏ အဆင့်နှင့် ကိုက်ညီစေရန်");
+    system += "\n\n" + GENERAL_TUTOR_SCOPE;
+  }
   return system + "\n\n" + POPUP_TEACHING_POLICY;
 }

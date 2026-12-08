@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { assertActiveAdmin } from "./admin-account-service.server";
-import { popupLivePrompt, popupLiveRetrievalPrompt } from "./popup-live-prompt.server";
+import { generalLiveTutorPrompt, popupLivePrompt, popupLiveRetrievalPrompt } from "./popup-live-prompt.server";
 import { createTextbookLookup, textbookDeclaration } from "./popup-live-retrieval.server";
 import { z } from "zod";
 import { detectReference } from "./popup-live-reference";
@@ -93,7 +93,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   // Emergency opt-out retains the previous full-context path without a client change.
   const retrievalEnabled = process.env.POPUP_LIVE_DYNAMIC_CONTEXT !== "false";
   const lookup = createTextbookLookup(popup.grade, popup.lesson, popup.section);
-  const prompt = retrievalEnabled && (!popup.tutor || popup.lesson.trim() || popup.section.trim()) ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
+  const prompt = popup.tutor ? generalLiveTutorPrompt() : retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
   const compressionEnabled = process.env.POPUP_LIVE_COMPRESSION !== "false";
   const tutorPrompt = popup.tutor ? "\nYou are in the full Tutor classroom. The no-screen-notes rule does not apply here. Answer the actual question in natural spoken Burmese with English examples. Use show_teaching_board before explaining each concept that benefits from written examples, corrections, formulas or writing structure. Keep boards concise, use exact examples from the oral teaching, and never read Markdown formatting aloud. Simple greetings need no board. No XML tags. Do not invent textbook content.\n" + untrusted("prior_conversation", popup.tutor.history, 12000) : "";
   const declarations = [...(retrievalEnabled && (!popup.tutor || popup.lesson.trim() || popup.section.trim()) ? [textbookDeclaration] : []), ...(popup.tutor ? [boardDeclaration] : [])];
