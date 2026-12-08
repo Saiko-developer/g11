@@ -546,7 +546,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
       } catch (error) {
         const limited = (error as { statusCode?: number })?.statusCode === 429;
         return Response.json({ error: limited ? "Gemini rate limit reached." : "Benchmark did not return a complete valid batch. Try a smaller size.",
-          limits, metrics, requested: ids.length, valid: 0, durationMs: Date.now() - started }, { status: limited ? 429 : 502 });
+          limits, metrics, requested: ids.length, valid: 0, durationMs: Date.now() - started }, { status: limited ? 429 : 422 });
       }
     }
     const batch = generateBatch.safeParse(input);
@@ -573,7 +573,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
         return Response.json({ drafts }, { headers });
       } catch (error) {
         const limited = (error as { statusCode?: number })?.statusCode === 429;
-        return Response.json({ error: limited ? "Gemini is rate limited. Completed drafts are retained. Try again later." : "Gemini could not draft this batch. Try again or generate individual clips." }, { status: limited ? 429 : 502 });
+        return Response.json({ error: limited ? "Gemini is rate limited. Completed drafts are retained. Try again later." : "Gemini could not draft this batch. Try again or generate individual clips." }, { status: limited ? 429 : 422 });
       }
     }
     const draft = generate.safeParse(input);
@@ -607,7 +607,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
               ? "Gemini is rate limited. Try again later."
               : "Gemini could not draft whiteboard support. Try again.",
           },
-          { status: limited ? 429 : 502 },
+          { status: limited ? 429 : 422 },
         );
       }
     }

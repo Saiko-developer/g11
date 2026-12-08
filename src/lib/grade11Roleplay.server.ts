@@ -241,7 +241,7 @@ export async function handleGrade11Roleplay(request: Request): Promise<Response>
     await completeGrade11Speaking(request, requestId, claim, false, {}, []);
     console.error("[g11-roleplay]", error instanceof Error ? error.message : "Generation failed");
     const message = error instanceof Error ? error.message : "";
-    const status = /\b402\b/.test(message) ? 402 : /\b429\b/.test(message) ? 429 : 502;
+    const status = /\b402\b/.test(message) ? 402 : /\b429\b/.test(message) ? 429 : 422;
     return Response.json(
       {
         error:

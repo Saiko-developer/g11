@@ -178,7 +178,7 @@ export async function postUnitCourse(request: Request) {
             prompt: `${untrusted("unit_tasks", JSON.stringify(unitHomework), 7000)}\n${untrusted("submitted_homework", JSON.stringify(homework.answers), 16000)}`,
           });
           if (!result.text.trim())
-            return Response.json({ error: "empty_feedback" }, { status: 502 });
+            return Response.json({ error: "empty_feedback" }, { status: 422 });
           const saved = await supabaseAdmin
             .from("unit_homework" as never)
             .update({ feedback: { ...homework.feedback, teacherFeedback: result.text } } as never)
