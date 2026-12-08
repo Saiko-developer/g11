@@ -249,3 +249,18 @@ it("generates multiple independently identified whiteboards in one request", asy
   m.generate.mockResolvedValue({ output: { boards: [{ id: "a", support }] } });
   await expect(generateGrade12BoardBatch(entries, "writing", new AbortController().signal, 3)).rejects.toThrow("Incomplete");
 });
+
+it("allows a benchmark above the regular batch limit with one generation call", async () => {
+  const entries = Array.from({ length: 40 }, (_, i) => ({ id: String(i), text: "Saved narration" }));
+  const support = { title: "Point", notes: ["Note"], focus: [], formulas: [] };
+  m.generate.mockResolvedValue({ output: { boards: entries.map(({ id }) => ({ id, support })) },
+    usage: { inputTokens: 2000, outputTokens: 4000 }, finishReason: "stop" });
+  const onMetrics = vi.fn();
+  await expect(generateGrade12BoardBatch(entries, "writing", new AbortController().signal, 3)).rejects.toThrow("Invalid whiteboard batch");
+  expect(m.generate).not.toHaveBeenCalled();
+  const result = await generateGrade12BoardBatch(entries, "writing", new AbortController().signal, 3, { maxOutputTokens: 32000, onMetrics });
+  expect(result).toHaveLength(40);
+  expect(m.generate).toHaveBeenCalledTimes(1);
+  expect(m.generate.mock.calls[0][0].maxOutputTokens).toBe(32000);
+  expect(onMetrics).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 2000, outputTokens: 4000, finishReason: "stop" }));
+});

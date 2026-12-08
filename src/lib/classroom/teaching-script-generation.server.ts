@@ -409,14 +409,40 @@ export async function generateGrade12BoardSupport(
   return unitOneReading ? refineUnit1ReadingBoard(support, clip, textbook) : support;
 }
 
+export type WhiteboardBenchmarkMetrics = {
+  modelId: string;
+  durationMs: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  finishReason: string | null;
+};
+
+export async function whiteboardBenchmarkModel(signal: AbortSignal) {
+  const model = getDirectGeminiChatModel();
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!model || !key) return null;
+  const id = model.modelId.replace(/^models\//, "");
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(id), {
+    headers: { "x-goog-api-key": key },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+  });
+  if (!response.ok) throw Error("Gemini model metadata unavailable");
+  const data = await response.json() as { inputTokenLimit?: number; outputTokenLimit?: number };
+  if (!Number.isSafeInteger(data.inputTokenLimit) || !Number.isSafeInteger(data.outputTokenLimit) ||
+      !data.inputTokenLimit || !data.outputTokenLimit || data.inputTokenLimit < 1 || data.outputTokenLimit < 1)
+    throw Error("Gemini did not return valid token limits");
+  return { modelId: model.modelId, inputTokenLimit: data.inputTokenLimit, outputTokenLimit: data.outputTokenLimit };
+}
+
 /** One structured Gemini call; every board remains bound to its own saved clip. */
 export async function generateGrade12BoardBatch(
   entries: readonly { id: string; text: string }[],
   skill: Grade12Skill,
   signal: AbortSignal,
   unit?: number,
+  benchmark?: { maxOutputTokens: number; onMetrics: (metrics: WhiteboardBenchmarkMetrics) => void },
 ) {
-  if (!entries.length || entries.length > WHITEBOARD_BATCH_SIZE || new Set(entries.map(e => e.id)).size !== entries.length)
+  if (!entries.length || entries.length > (benchmark ? 100 : WHITEBOARD_BATCH_SIZE) || new Set(entries.map(e => e.id)).size !== entries.length)
     throw Error("Invalid whiteboard batch");
   if (entries.length === 1) {
     const support = await generateGrade12BoardSupport(entries[0].text, skill, signal, unit);
@@ -426,7 +452,7 @@ export async function generateGrade12BoardBatch(
   if (!model) return null;
   const unitOneReading = unit === 1 && skill === "reading";
   const plan = whiteboardBatchPlan(entries);
-  if (plan.ids.length !== entries.length) throw Error("Whiteboard batch exceeds estimated generation budget");
+  if (!benchmark && plan.ids.length !== entries.length) throw Error("Whiteboard batch exceeds estimated generation budget");
   const inputs = entries.map(({ id, text }) => {
     const clip = unitOneReading ? readingBoardKey(text) : "";
     const textbook = unitOneReading ? grade12Unit1Lessons.reading.segments
@@ -434,11 +460,12 @@ export async function generateGrade12BoardBatch(
       .map(({ english }) => english) : [];
     return { id, text, textbook, clip };
   });
-  const { output } = await generateText({
+  const started = Date.now();
+  const generated = await generateText({
     model,
     abortSignal: AbortSignal.any([signal, AbortSignal.timeout(100000)]),
     maxRetries: 0,
-    maxOutputTokens: plan.outputTokens,
+    maxOutputTokens: benchmark?.maxOutputTokens ?? plan.outputTokens,
     output: Output.object({
       schema: z.object({ boards: z.array(z.object({
         id: z.string(),
@@ -459,6 +486,8 @@ export async function generateGrade12BoardBatch(
       untrusted("saved_clip", { id, narration: text.slice(0, 20000), textbook }, 50000)
     ).join("\n\n"),
   });
+  benchmark?.onMetrics({ modelId: model.modelId, durationMs: Date.now() - started, inputTokens: generated.usage?.inputTokens ?? null, outputTokens: generated.usage?.outputTokens ?? null, finishReason: generated.finishReason ?? null });
+  const output = generated.output;
   const requested = new Set(entries.map(e => e.id));
   const result = new Map<string, Grade12BoardSupport>();
   for (const board of output.boards) {

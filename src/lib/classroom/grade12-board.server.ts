@@ -388,6 +388,7 @@ const timingUpdate = z.object({
 });
 const generate = z.object({ action: z.literal("generate"), clip: z.string().min(1).max(150) });
 const generateBatch = z.object({ action: z.literal("generate-batch"), clips: z.array(z.string().min(1).max(150)).min(2).max(WHITEBOARD_BATCH_SIZE) });
+const benchmarkBatch = z.object({ action: z.literal("benchmark-batch"), clips: z.array(z.string().min(1).max(150)).min(30).max(100) });
 const update = z.object({
   clip: z.string().min(1).max(150),
   narrationHash: z.string().regex(/^[a-f0-9]{64}$/),
@@ -408,7 +409,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
         { headers },
       );
     const raw = await request.text();
-    if (raw.length > 16000) return Response.json({ error: "invalid_support" }, { status: 400 });
+    if (raw.length > 24000) return Response.json({ error: "invalid_support" }, { status: 400 });
     const input: unknown = await new Response(raw).json().catch(() => null);
     const timingRequest = timingUpdate.safeParse(input);
     if (timingRequest.success) {
@@ -476,6 +477,40 @@ export async function grade12SupportReview(request: Request, userId: string) {
         );
       if (error) throw Error("The timing could not be saved.");
       return Response.json({ ok: true }, { headers });
+    }
+    const benchmark = benchmarkBatch.safeParse(input);
+    if (benchmark.success) {
+      if (unit === 1 && skill === "reading" && !splitReading)
+        return Response.json({ error: "Use split Reading clips." }, { status: 409 });
+      const ids = benchmark.data.clips;
+      if (![30, 40, 50, 75, 100].includes(ids.length) || new Set(ids).size !== ids.length)
+        return Response.json({ error: "Choose an exact benchmark size with unique clips." }, { status: 400 });
+      const selected = ids.map(id => entries.find(entry => entry.id === id && entry.registered && !entry.support && !entry.preparedDraft));
+      if (selected.some(entry => !entry))
+        return Response.json({ error: "Benchmark requires saved clips without approved or prepared whiteboards." }, { status: 409 });
+      const ready = selected.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+      const started = Date.now();
+      let limits: { modelId: string; inputTokenLimit: number; outputTokenLimit: number } | null = null;
+      let metrics: import("./teaching-script-generation.server").WhiteboardBenchmarkMetrics | null = null;
+      try {
+        const { whiteboardBenchmarkModel, generateGrade12BoardBatch } = await import("./teaching-script-generation.server");
+        limits = await whiteboardBenchmarkModel(request.signal);
+        if (!limits) return Response.json({ error: "The existing GEMINI_API_KEY is required." }, { status: 503 });
+        // Bounded experimental payload. No silent truncation of saved scripts.
+        if (ready.some(entry => entry.text.length > 20000) || ready.reduce((sum, entry) => sum + entry.text.length, 0) > 200000)
+          return Response.json({ error: "Benchmark narration exceeds the experimental input safety budget." }, { status: 413 });
+        const boards = await generateGrade12BoardBatch(ready, skill, request.signal, unit, {
+          maxOutputTokens: Math.min(limits.outputTokenLimit, 65000),
+          onMetrics: value => { metrics = value; },
+        });
+        if (!boards) throw Error("Gemini unavailable");
+        return Response.json({ limits, metrics, requested: ids.length, valid: boards.length, durationMs: Date.now() - started,
+          drafts: boards.map(board => ({ clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash, support: board.support })) }, { headers });
+      } catch (error) {
+        const limited = (error as { statusCode?: number })?.statusCode === 429;
+        return Response.json({ error: limited ? "Gemini rate limit reached." : "Benchmark did not return a complete valid batch. Try a smaller size.",
+          limits, metrics, requested: ids.length, valid: 0, durationMs: Date.now() - started }, { status: limited ? 429 : 502 });
+      }
     }
     const batch = generateBatch.safeParse(input);
     if (batch.success) {

@@ -63,13 +63,22 @@ export function Grade12SupportReview({
   const finishedRef = useRef(onRequestFinished);
   finishedRef.current = onRequestFinished;
   const [lastGeneratedClip, setLastGeneratedClip] = useState<string | null>(null);
+  const [benchmarkSize, setBenchmarkSize] = useState(30);
+  const [benchmarkBusy, setBenchmarkBusy] = useState(false);
+  const benchmarkAbort = useRef<AbortController | null>(null);
+  const [benchmarkResults, setBenchmarkResults] = useState<Record<number, {
+    error?: string; requested?: number; valid?: number; durationMs?: number;
+    limits?: { modelId: string; inputTokenLimit: number; outputTokenLimit: number } | null;
+    metrics?: { modelId: string; durationMs: number; inputTokens: number | null; outputTokens: number | null; finishReason: string | null } | null;
+  }>>({});
+  useEffect(() => () => benchmarkAbort.current?.abort(), [url]);
 
   useEffect(() => {
-    if (!activeBatch.length && nextClip && !paused) {
+    if (!activeBatch.length && nextClip && !paused && !benchmarkBusy) {
       const narration = new Map((clips ?? []).map(clip => [clip.id, clip.text]));
       setActiveBatch(whiteboardBatchPlan(pending.map(id => ({ id, text: narration.get(id) })), batchMaximum).ids);
     }
-  }, [activeBatch, nextClip, paused, pending, clips, batchMaximum]);
+  }, [activeBatch, nextClip, paused, pending, clips, batchMaximum, benchmarkBusy]);
 
   useEffect(() => {
     if (!cacheKey) return;
@@ -156,6 +165,39 @@ export function Grade12SupportReview({
     return () => abort.abort();
   }, [open, url, revision, refresh, splitRevision]);
   const missing = (clips ?? []).filter(clip => clip.registered && !clip.support && !clip.preparedDraft && drafts[clip.id]?.narrationHash !== clip.narrationHash);
+  async function runBenchmark() {
+    if (benchmarkAbort.current || benchmarkBusy || pending.length || activeBatch.length || missing.length < benchmarkSize) return;
+    const ids = missing.slice(0, benchmarkSize).map(clip => clip.id);
+    const controller = new AbortController();
+    benchmarkAbort.current = controller;
+    setBenchmarkBusy(true);
+    const started = Date.now();
+    try {
+      const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "benchmark-batch", clips: ids }), signal: controller.signal });
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok) {
+        setBenchmarkResults(current => ({ ...current, [benchmarkSize]: { ...data, error: data.error ?? "Benchmark failed." } }));
+        return;
+      }
+      const rows = data.drafts as { clip: string; narrationHash: string; support: unknown }[];
+      if (!Array.isArray(rows) || rows.length !== ids.length || new Set(rows.map(row => row.clip)).size !== ids.length ||
+        rows.some(row => !ids.includes(row.clip) || typeof row.narrationHash !== "string")) throw Error("Invalid benchmark output");
+      const validated = rows.map(row => ({ ...row, support: boardSupportSchema.parse(row.support) }));
+      setDrafts(current => ({ ...current, ...Object.fromEntries(validated.map(row => [row.clip, {
+        narrationHash: row.narrationHash, support: row.support, revision: (current[row.clip]?.revision ?? Date.now()) + 1,
+      }])) }));
+      setBenchmarkResults(current => ({ ...current, [benchmarkSize]: { requested: data.requested, valid: data.valid, durationMs: data.durationMs, limits: data.limits, metrics: data.metrics } }));
+    } catch (error) {
+      if (!controller.signal.aborted) setBenchmarkResults(current => ({ ...current, [benchmarkSize]: { error: "Benchmark response failed or timed out.", requested: ids.length, valid: 0, durationMs: Date.now() - started } }));
+    } finally {
+      if (benchmarkAbort.current === controller) {
+        benchmarkAbort.current = null;
+        setBenchmarkBusy(false);
+      }
+    }
+  }
   return (
     <details
       className="space-y-3 rounded-xl border p-4"
@@ -184,6 +226,7 @@ export function Grade12SupportReview({
             <Button
               variant="outline"
               className="ml-2"
+              disabled={benchmarkBusy}
               onClick={() => {
                 setClips(null);
                 setError("");
@@ -199,7 +242,7 @@ export function Grade12SupportReview({
             </Button>
           )}
           {!manualTiming && <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" disabled={!missing.length || activeBatch.length > 0 || pending.length > 0} onClick={() => { setError(""); setPaused(false); setManualRequests(missing.map(clip => clip.id)); }}>
+            <Button type="button" disabled={benchmarkBusy || !missing.length || activeBatch.length > 0 || pending.length > 0} onClick={() => { setError(""); setPaused(false); setManualRequests(missing.map(clip => clip.id)); }}>
               Generate all missing whiteboards ({missing.length})
             </Button>
             <label className="text-xs text-muted-foreground">Maximum batch <select className="ml-1 rounded border bg-background p-1" value={batchMaximum} disabled={activeBatch.length > 0} onChange={event => setBatchMaximum(Number(event.target.value))}>{[5, 10, 20, WHITEBOARD_BATCH_SIZE].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
@@ -207,6 +250,24 @@ export function Grade12SupportReview({
             {activeBatch.length > 0 && <span role="status" className="text-xs">Generating {activeBatch.length} clips in this request · {new Set(pending).size} queued</span>}
             {paused && <Button type="button" variant="outline" onClick={() => { setError(""); setPaused(false); }}>Resume generation</Button>}
           </div>}
+          {!manualTiming && <details className="space-y-2 rounded-lg border p-3">
+            <summary className="cursor-pointer font-medium">Whiteboard Batch Capacity Test (Admin)</summary>
+            <p className="text-xs text-muted-foreground">One experimental Gemini generation request per test, plus a model metadata lookup. Uses missing saved clips only; successful drafts enter normal review. No automatic retries or approval. Normal maximum remains 30. A test may consume quota even if it fails.</p>
+            <label className="text-sm">Test size <select className="rounded border bg-background p-1" value={benchmarkSize} disabled={benchmarkBusy} onChange={event => setBenchmarkSize(Number(event.target.value))}>
+              {[30, 40, 50, 75, 100].map(size => <option key={size} value={size}>{size}</option>)}
+            </select></label>
+            <Button type="button" disabled={benchmarkBusy || pending.length > 0 || activeBatch.length > 0 || missing.length < benchmarkSize} onClick={() => void runBenchmark()}>
+              {benchmarkBusy ? "Testing…" : "Run one capacity test"}
+            </Button>
+            <p className="text-xs">{missing.length} eligible missing clips. Each test needs the exact selected number.</p>
+            {Object.entries(benchmarkResults).map(([size, result]) => <div key={size} className="rounded border p-2 text-sm">
+              <strong>{size} clips: {result.error ? "Failed" : "Valid JSON — review teaching quality"}</strong>
+              {result.error && <p role="alert">{result.error}</p>}
+              <p>Valid: {result.valid ?? 0}/{result.requested ?? size} · {result.durationMs == null ? "—" : (result.durationMs / 1000).toFixed(1) + " s"}</p>
+              {result.limits && <p>Model: {result.limits.modelId} · Input limit: {result.limits.inputTokenLimit} · Output limit: {result.limits.outputTokenLimit}</p>}
+              {result.metrics && <p>Input tokens: {result.metrics.inputTokens ?? "Unavailable"} · Output tokens: {result.metrics.outputTokens ?? "Unavailable"} · Finish: {result.metrics.finishReason ?? "Unavailable"}</p>}
+            </div>)}
+          </details>}
           {error && <p role="alert">{error}</p>}
           {clips?.length === 0 && <p>Add your narration in Teaching Setup first.</p>}
           {clips?.map((clip) => {
@@ -239,7 +300,7 @@ export function Grade12SupportReview({
                 allowPreparedReplacement={unit === 3 && skill === "reading"}
                 draft={draft?.support}
                 draftError={draftErrors[clip.id]}
-                preparing={!paused && pending.includes(clip.id)}
+                preparing={benchmarkBusy || (!paused && pending.includes(clip.id))}
                 onApproved={() => {
                   if (candidate)
                     setDrafts((current) => ({
