@@ -565,19 +565,27 @@ export async function grade12SupportReview(request: Request, userId: string) {
       const ready = selected.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
       if (whiteboardBatchPlan(ready).ids.length !== ready.length)
         return Response.json({ error: "Batch exceeds the estimated narration budget. Resume with a smaller batch." }, { status: 413 });
+      const saved = new Map<string, GeneratedBoard>();
       try {
         const { generateGrade12BoardBatch } = await import("./teaching-script-generation.server");
-        const boards = await generateGrade12BoardBatch(ready, skill, request.signal, unit, undefined, recordAttempt);
+        const boards = await generateGrade12BoardBatch(ready, skill, request.signal, unit, undefined, recordAttempt, async completed => {
+          const drafts = completed.map(board => ({
+            clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash, support: board.support,
+          }));
+          await persistGeneratedBoards(drafts, unit, skill, userId);
+          for (const draft of drafts) saved.set(draft.clip, draft);
+        });
         if (!boards) return Response.json({ error: "Configure a server-side whiteboard provider and model." }, { status: 503 });
         const drafts = boards.map(board => ({
           clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash,
           support: board.support,
         }));
-        await persistGeneratedBoards(drafts, unit, skill, userId);
+        const remaining = drafts.filter(draft => !saved.has(draft.clip));
+        if (remaining.length) await persistGeneratedBoards(remaining, unit, skill, userId);
         return Response.json({ drafts, attempts }, { headers });
       } catch (error) {
         const limited = (error as { statusCode?: number })?.statusCode === 429;
-        return Response.json({ error: whiteboardFailureReason(error) + ". Completed drafts are retained.", attempts }, { status: limited ? 429 : 422 });
+        return Response.json({ error: whiteboardFailureReason(error) + ". Completed drafts are retained.", attempts, drafts: [...saved.values()] }, { status: limited ? 429 : 422 });
       }
     }
     const draft = generate.safeParse(input);
