@@ -11,7 +11,7 @@ import authored from "@/data/classroom/grade12-board-notes.json";
 import { grade12Publication, orderedClips } from "./grade12-review.server";
 import type { ReadingLesson } from "./types";
 import { buildGrade12BoardLesson } from "./grade12-board-lesson";
-import { boardSupportSchema, grade12BoardSupportKey } from "./grade12-board";
+import { WHITEBOARD_BATCH_SIZE, whiteboardBatchPlan, boardSupportSchema, grade12BoardSupportKey } from "./grade12-board";
 import { audioCatalog, supplementalClip } from "@/lib/permanent-audio/catalog.server";
 import { clipDisplayPositions } from "@/lib/permanent-audio/clip-order";
 import { audioDb, stored } from "@/lib/permanent-audio/store.server";
@@ -387,7 +387,7 @@ const timingUpdate = z.object({
   times: z.array(z.number().finite().nullable()).max(100),
 });
 const generate = z.object({ action: z.literal("generate"), clip: z.string().min(1).max(150) });
-const generateBatch = z.object({ action: z.literal("generate-batch"), clips: z.array(z.string().min(1).max(150)).min(2).max(10) });
+const generateBatch = z.object({ action: z.literal("generate-batch"), clips: z.array(z.string().min(1).max(150)).min(2).max(WHITEBOARD_BATCH_SIZE) });
 const update = z.object({
   clip: z.string().min(1).max(150),
   narrationHash: z.string().regex(/^[a-f0-9]{64}$/),
@@ -487,6 +487,8 @@ export async function grade12SupportReview(request: Request, userId: string) {
       if (selected.some(entry => !entry))
         return Response.json({ error: "Save every clip before generating support." }, { status: 409 });
       const ready = selected.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+      if (whiteboardBatchPlan(ready).ids.length !== ready.length)
+        return Response.json({ error: "Batch exceeds the estimated narration budget. Resume with a smaller batch." }, { status: 413 });
       try {
         const { generateGrade12BoardBatch } = await import("./teaching-script-generation.server");
         const boards = await generateGrade12BoardBatch(ready, skill, request.signal, unit);

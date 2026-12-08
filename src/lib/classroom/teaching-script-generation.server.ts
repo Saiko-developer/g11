@@ -44,7 +44,7 @@ import {
 } from "./teaching-script";
 import { activitiesForGrade, getUnitLesson } from "./unit-course";
 import { spokenStepAt } from "./types";
-import { boardSupportSchema, type Grade12BoardSupport } from "./grade12-board";
+import { WHITEBOARD_BATCH_SIZE, whiteboardBatchPlan, boardSupportSchema, type Grade12BoardSupport } from "./grade12-board";
 
 const speechRules =
   'Never put any of these characters in spoken narration: : " ( ) { } [ ] / -. Say their relationships naturally in words, preserving meaningful words inside punctuation. Use Burmese sentence endings and natural punctuation. Avoid markdown, labels and stage directions.';
@@ -416,7 +416,7 @@ export async function generateGrade12BoardBatch(
   signal: AbortSignal,
   unit?: number,
 ) {
-  if (!entries.length || entries.length > 10 || new Set(entries.map(e => e.id)).size !== entries.length)
+  if (!entries.length || entries.length > WHITEBOARD_BATCH_SIZE || new Set(entries.map(e => e.id)).size !== entries.length)
     throw Error("Invalid whiteboard batch");
   if (entries.length === 1) {
     const support = await generateGrade12BoardSupport(entries[0].text, skill, signal, unit);
@@ -425,6 +425,8 @@ export async function generateGrade12BoardBatch(
   const model = getDirectGeminiChatModel();
   if (!model) return null;
   const unitOneReading = unit === 1 && skill === "reading";
+  const plan = whiteboardBatchPlan(entries);
+  if (plan.ids.length !== entries.length) throw Error("Whiteboard batch exceeds estimated generation budget");
   const inputs = entries.map(({ id, text }) => {
     const clip = unitOneReading ? readingBoardKey(text) : "";
     const textbook = unitOneReading ? grade12Unit1Lessons.reading.segments
@@ -436,7 +438,7 @@ export async function generateGrade12BoardBatch(
     model,
     abortSignal: AbortSignal.any([signal, AbortSignal.timeout(100000)]),
     maxRetries: 0,
-    maxOutputTokens: 2600 * entries.length,
+    maxOutputTokens: plan.outputTokens,
     output: Output.object({
       schema: z.object({ boards: z.array(z.object({
         id: z.string(),

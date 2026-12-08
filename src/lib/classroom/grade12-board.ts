@@ -42,4 +42,30 @@ export function classroomBoardVersion(lesson: { id: string; version: string }) {
   return parseGrade12BoardId(lesson.id) ? { boardVersion: lesson.version } : {};
 }
 
-export const WHITEBOARD_BATCH_SIZE = 10;
+export const WHITEBOARD_BATCH_SIZE = 30;
+// Conservative application estimates, not provider tokenizer counts or quota guarantees.
+export const WHITEBOARD_BATCH_OUTPUT_LIMIT = 52000;
+export const WHITEBOARD_BATCH_INPUT_CHARS = 60000;
+export function whiteboardClipOutputBudget(text: string | undefined) {
+  // Unknown narration keeps the previous per-clip allowance.
+  return text === undefined ? 2600 : Math.min(2600, Math.max(1400, 1000 + Math.ceil(text.length * 1.2)));
+}
+export function whiteboardBatchPlan(entries: readonly { id: string; text?: string }[], maximum = WHITEBOARD_BATCH_SIZE) {
+  const selected: string[] = [];
+  let outputTokens = 0;
+  let inputChars = 0;
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (seen.has(entry.id)) continue;
+    const tokens = whiteboardClipOutputBudget(entry.text);
+    const chars = entry.text?.length ?? 6000;
+    if (selected.length && (selected.length >= Math.min(WHITEBOARD_BATCH_SIZE, Math.max(1, maximum)) ||
+      outputTokens + tokens > WHITEBOARD_BATCH_OUTPUT_LIMIT ||
+      inputChars + chars > WHITEBOARD_BATCH_INPUT_CHARS)) break;
+    selected.push(entry.id);
+    seen.add(entry.id);
+    outputTokens += tokens;
+    inputChars += chars;
+  }
+  return { ids: selected, outputTokens: Math.min(WHITEBOARD_BATCH_OUTPUT_LIMIT, outputTokens), inputChars };
+}

@@ -2,7 +2,7 @@ import { Grade12ReadingTiming } from "./Grade12ReadingTiming";
 import type { ReadingTiming } from "@/lib/classroom/reading-cues";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { WHITEBOARD_BATCH_SIZE, boardSupportSchema, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
+import { WHITEBOARD_BATCH_SIZE, whiteboardBatchPlan, boardSupportSchema, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import type { Grade12Skill } from "@/data/grade12/syllabus";
 
 type Clip = {
@@ -56,6 +56,7 @@ export function Grade12SupportReview({
     ? []
     : [...(unitOneReading ? [] : (requestedClips ?? [])), ...manualRequests];
   const [paused, setPaused] = useState(false);
+  const [batchMaximum, setBatchMaximum] = useState(WHITEBOARD_BATCH_SIZE);
   const nextClip = pending[0];
   const cacheKey = draftOwner ? `teaching-whiteboard-draft:${draftOwner}:${unit}:${skill}` : null;
   const [activeBatch, setActiveBatch] = useState<string[]>([]);
@@ -64,8 +65,11 @@ export function Grade12SupportReview({
   const [lastGeneratedClip, setLastGeneratedClip] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!activeBatch.length && nextClip && !paused) setActiveBatch([...new Set(pending)].slice(0, WHITEBOARD_BATCH_SIZE));
-  }, [activeBatch, nextClip, paused, pending]);
+    if (!activeBatch.length && nextClip && !paused) {
+      const narration = new Map((clips ?? []).map(clip => [clip.id, clip.text]));
+      setActiveBatch(whiteboardBatchPlan(pending.map(id => ({ id, text: narration.get(id) })), batchMaximum).ids);
+    }
+  }, [activeBatch, nextClip, paused, pending, clips, batchMaximum]);
 
   useEffect(() => {
     if (!cacheKey) return;
@@ -186,6 +190,7 @@ export function Grade12SupportReview({
                 setManualRequests([]);
                 setActiveBatch([]);
                 setPaused(false);
+                setBatchMaximum(WHITEBOARD_BATCH_SIZE);
                 setLastGeneratedClip(null);
                 setSplitReading(!splitReading);
               }}
@@ -197,7 +202,9 @@ export function Grade12SupportReview({
             <Button type="button" disabled={!missing.length || activeBatch.length > 0 || pending.length > 0} onClick={() => { setError(""); setPaused(false); setManualRequests(missing.map(clip => clip.id)); }}>
               Generate all missing whiteboards ({missing.length})
             </Button>
-            <span className="text-xs text-muted-foreground">Up to {WHITEBOARD_BATCH_SIZE} clips per Gemini request. Review each draft before approval.</span>
+            <label className="text-xs text-muted-foreground">Maximum batch <select className="ml-1 rounded border bg-background p-1" value={batchMaximum} disabled={activeBatch.length > 0} onChange={event => setBatchMaximum(Number(event.target.value))}>{[5, 10, 20, WHITEBOARD_BATCH_SIZE].map(size => <option key={size} value={size}>{size}</option>)}</select></label>
+            <span className="text-xs text-muted-foreground">Smart batch: up to {batchMaximum} clips per request, adjusted for narration length. Review each draft before approval.</span>
+            {activeBatch.length > 0 && <span role="status" className="text-xs">Generating {activeBatch.length} clips in this request · {new Set(pending).size} queued</span>}
             {paused && <Button type="button" variant="outline" onClick={() => { setError(""); setPaused(false); }}>Resume generation</Button>}
           </div>}
           {error && <p role="alert">{error}</p>}

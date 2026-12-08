@@ -6,6 +6,8 @@ import {
   grade12BoardId,
   parseGrade12BoardId,
   classroomBoardVersion,
+  whiteboardBatchPlan,
+  WHITEBOARD_BATCH_OUTPUT_LIMIT,
 } from "./grade12-board";
 import { buildGrade12BoardLesson } from "./grade12-board-lesson";
 import { lessonClipCount, spokenStepAt } from "./types";
@@ -47,4 +49,15 @@ describe("Grade 12 whiteboard support", () => {
     expect(classroomBoardVersion(edited)).toEqual(classroomBoardVersion(original));
     expect(classroomBoardVersion({ id: "g10-u1-reading", version: "v1" })).toEqual({});
   });
+});
+
+it("plans up to 30 short boards while keeping long or unknown clips within the estimated output budget", () => {
+  const entries = Array.from({ length: 40 }, (_, i) => ({ id: String(i), text: "Short narration" }));
+  expect(whiteboardBatchPlan(entries).ids).toEqual(entries.slice(0, 30).map(e => e.id));
+  const long = entries.map(e => ({ ...e, text: "x".repeat(2000) }));
+  expect(whiteboardBatchPlan(long).ids).toHaveLength(20);
+  expect(whiteboardBatchPlan(long).outputTokens).toBe(WHITEBOARD_BATCH_OUTPUT_LIMIT);
+  expect(whiteboardBatchPlan(entries.map(({ id }) => ({ id }))).ids).toHaveLength(10);
+  expect(whiteboardBatchPlan(entries, 5).ids).toHaveLength(5);
+  expect(whiteboardBatchPlan([entries[0], entries[0], entries[1]]).ids).toEqual(["0", "1"]);
 });
