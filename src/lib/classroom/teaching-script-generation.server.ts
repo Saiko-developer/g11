@@ -588,7 +588,10 @@ async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortS
       onAttempt?.({ modelId: model.modelId, outcome: "failed", durationMs: Date.now()-started, statusCode: status, reason: whiteboardFailureReason(error) });
       signal.throwIfAborted();
       last = error;
-      if (status !== 429 && status !== 404 && status !== 503 && status !== 502 && status !== 504) throw error;
+      const invalidOutput = status === undefined &&
+        (/Invalid structured JSON or schema mismatch|Model returned fewer boards|Model returned unexpected or duplicate/.test(whiteboardFailureReason(error)) ||
+          /NoObjectGeneratedError|NoOutputGeneratedError|TypeValidationError|JSONParseError/i.test(error instanceof Error ? error.name : ""));
+      if (!invalidOutput && status !== 429 && status !== 404 && status !== 503 && status !== 502 && status !== 504) throw error;
       if (!geminiOnly && (status === 429 || status === 503)) boardCooldowns.set(id, Date.now() + (status === 429 ? 60000 : 15000));
       console.warn("[whiteboard] model unavailable", { model: model.modelId, status });
     }
@@ -730,6 +733,14 @@ export async function generateGrade12BoardBatch(
       untrusted("saved_clip", { id, narration: text.slice(0, 20000), textbook }, 50000)
     ).join("\n\n"),
   });
+    const expectedIds = new Set(entries.map(entry => entry.id));
+    const seenIds = new Set<string>();
+    for (const board of result.output.boards) {
+      if (!expectedIds.has(board.id) || seenIds.has(board.id)) throw Error("Unexpected or duplicate whiteboard id");
+      seenIds.add(board.id);
+      boardSupportSchema.parse(board.support);
+    }
+    if (seenIds.size !== expectedIds.size) throw Error("Incomplete whiteboard batch");
     benchmark?.onMetrics({ modelId: selected.modelId, durationMs: Date.now() - started, inputTokens: result.usage?.inputTokens ?? null, outputTokens: result.usage?.outputTokens ?? null, finishReason: result.finishReason ?? null });
     return result;
   }, onAttempt, Boolean(benchmark));
