@@ -1,4 +1,6 @@
 import { generateText, Output } from "ai";
+import { createOpenAI } from "@ai-sdk/openai";
+import type { LanguageModelV3 } from "@ai-sdk/provider";
 import { z } from "zod";
 import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
 import core from "@/data/grade12/unit1-core.json";
@@ -548,29 +550,47 @@ export function whiteboardFailureReason(error: unknown): string {
   if (/json|schema|parse|object|validation|zod/i.test(name + " " + message)) return "Invalid structured JSON or schema mismatch";
   return "Generation failed; provider did not return a recognized status";
 }
-type BoardModel = NonNullable<ReturnType<typeof getDirectGeminiChatModel>>;
-async function withWhiteboardModel<T>(primary: BoardModel, signal: AbortSignal, run: (model: BoardModel) => Promise<T>, onAttempt?: (attempt: WhiteboardAttempt) => void): Promise<T> {
+type BoardModel = LanguageModelV3;
+function independentWhiteboardModels(): BoardModel[] {
+  const models: BoardModel[] = [];
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  const groqId = process.env.GROQ_WHITEBOARD_MODEL?.trim();
+  if (groqKey && groqId) models.push(createOpenAI({ name: "groq", baseURL: "https://api.groq.com/openai/v1", apiKey: groqKey }).chat(groqId));
+  const routerKey = process.env.OPENROUTER_API_KEY?.trim();
+  const routerId = process.env.OPENROUTER_WHITEBOARD_MODEL?.trim();
+  // Explicit free variants only; no automatic paid routing.
+  if (routerKey && routerId?.endsWith(":free")) models.push(createOpenAI({ name: "openrouter", baseURL: "https://openrouter.ai/api/v1", apiKey: routerKey }).chat(routerId));
+  return models;
+}
+const boardCooldowns = new Map<string, number>();
+async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortSignal, run: (model: BoardModel) => Promise<T>, onAttempt?: (attempt: WhiteboardAttempt) => void, geminiOnly = false): Promise<T> {
+  const candidates = [primary, ...WHITEBOARD_FALLBACK_MODELS.map(id => getDirectGeminiChatModel(id)), ...(!geminiOnly ? independentWhiteboardModels() : [])];
   const tried = new Set<string>();
-  let model: BoardModel | null = primary;
-  let last: unknown;
-  const alternatives = [...WHITEBOARD_FALLBACK_MODELS];
-  while (model) {
+  let last: unknown = Error("No configured whiteboard model available");
+  for (const model of candidates) {
+    if (!model) continue;
     signal.throwIfAborted();
-    tried.add(model.modelId.replace(/^models\//, ""));
+    const id = model.provider + ":" + model.modelId.replace(/^models\//, "");
+    if (tried.has(id)) continue;
+    tried.add(id);
     const started = Date.now();
-    try { const result = await run(model); onAttempt?.({ modelId: model.modelId, outcome: "success", durationMs: Date.now()-started, reason: "Model response received" }); return result; }
-    catch (error) {
-      onAttempt?.({ modelId: model.modelId, outcome: "failed", durationMs: Date.now()-started, statusCode: (error as {statusCode?:number}|null)?.statusCode, reason: whiteboardFailureReason(error) });
+    if (!geminiOnly && (boardCooldowns.get(id) ?? 0) > started) {
+      onAttempt?.({ modelId: model.modelId, outcome: "failed", durationMs: 0, reason: "Provider cooling down after rate limit or overload" });
+      continue;
+    }
+    try {
+      const result = await run(model);
+      boardCooldowns.delete(id);
+      onAttempt?.({ modelId: model.modelId, outcome: "success", durationMs: Date.now()-started, reason: "Model response received" });
+      return result;
+    } catch (error) {
+      const status = (error as {statusCode?:number}|null)?.statusCode;
+      onAttempt?.({ modelId: model.modelId, outcome: "failed", durationMs: Date.now()-started, statusCode: status, reason: whiteboardFailureReason(error) });
       signal.throwIfAborted();
       last = error;
-      const status = (error as { statusCode?: number } | null)?.statusCode;
-      if (status !== 429 && status !== 404 && status !== 503) throw error;
+      if (status !== 429 && status !== 404 && status !== 503 && status !== 502 && status !== 504) throw error;
+      if (!geminiOnly && (status === 429 || status === 503)) boardCooldowns.set(id, Date.now() + (status === 429 ? 60000 : 15000));
       console.warn("[whiteboard] model unavailable", { model: model.modelId, status });
-    }
-    model = null;
-    while (alternatives.length && !model) {
-      const id = alternatives.shift()!;
-      if (!tried.has(id)) model = getDirectGeminiChatModel(id);
     }
   }
   throw last;
@@ -584,7 +604,7 @@ export async function generateGrade12BoardSupport(
   onAttempt?: (attempt: WhiteboardAttempt) => void,
 ) {
   const model = getDirectGeminiChatModel();
-  if (!model) return null;
+  if (!model && !independentWhiteboardModels().length) return null;
   const unitOneReading = unit === 1 && skill === "reading";
   const clip = unitOneReading ? readingBoardKey(narration) : "";
   const textbook = unitOneReading
@@ -665,7 +685,7 @@ export async function generateGrade12BoardBatch(
     return support ? [{ id: entries[0].id, support }] : null;
   }
   const model = getDirectGeminiChatModel();
-  if (!model) return null;
+  if (!model && (benchmark || !independentWhiteboardModels().length)) return null;
   const unitOneReading = unit === 1 && skill === "reading";
   const plan = whiteboardBatchPlan(entries);
   if (!benchmark && plan.ids.length !== entries.length) throw Error("Whiteboard batch exceeds estimated generation budget");
@@ -712,7 +732,7 @@ export async function generateGrade12BoardBatch(
   });
     benchmark?.onMetrics({ modelId: selected.modelId, durationMs: Date.now() - started, inputTokens: result.usage?.inputTokens ?? null, outputTokens: result.usage?.outputTokens ?? null, finishReason: result.finishReason ?? null });
     return result;
-  }, onAttempt);
+  }, onAttempt, Boolean(benchmark));
   const output = generated.output;
   const requested = new Set(entries.map(e => e.id));
   const result = new Map<string, Grade12BoardSupport>();
