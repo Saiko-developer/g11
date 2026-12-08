@@ -316,32 +316,10 @@ function Grade12Home() {
                 aria-label="Grade 12 Units"
                 className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
               >
-                <ArrowLeft aria-hidden="true" className="size-4" /> Units
+                <ArrowLeft aria-hidden="true" className="size-4" /> Grade 12 Units
               </Link>
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="shrink-0 text-xs font-semibold text-primary">Unit {unit}</span>
-                <h1 className="text-base font-bold leading-snug sm:text-lg">
-                  {grade12Units[unit - 1].title}
-                </h1>
+              <div className="ml-auto flex shrink-0 items-center">
                 <UnitCompletionRing grade={12} unit={unit} />
-                <p lang="my" className="text-xs text-muted-foreground">
-                  {
-                    [
-                      "အမူအကျင့်ကောင်းများ",
-                      "ပျော်ရွှင်မှု၏ သော့ချက်",
-                      "စားသောက်ပုံနှင့် အာဟာရ",
-                      "စိတ်ခံစားမှု ကောင်းမွန်ခြင်း",
-                      "အရောင်များ",
-                      "ဉာဏ်ရည်တု",
-                      "ပတ်ဝန်းကျင်ကို ခြိမ်းခြောက်နေသော ညစ်ညမ်းမှု",
-                      "ပြန်လည်ပြည့်ဖြိုးမြဲ စွမ်းအင်",
-                      "ဟယ်လင် ကယ်လာ",
-                      "ဆက်သွယ်ရေးစွမ်းရည် ဘာကြောင့် မြှင့်တင်သင့်သလဲ",
-                      "တစ်နေ့တာ စောင့်ဆိုင်းခြင်း",
-                      "ယဉ်ကျေးမှုကြား ဆက်သွယ်မှု",
-                    ][unit - 1]
-                  }
-                </p>
               </div>
             </header>
             <StartClassCard grade={12} unit={unit} compact />
