@@ -296,3 +296,13 @@ it("accepts ExerciseA without whitespace and sends only the selected exercise", 
   expect(prompt).not.toContain("Complete the sentences with the appropriate answers");
   expect(maxOutputTokens).toBeLessThan(12000);
 });
+
+
+it("returns two-question batches with original numbering and next offset", async () => {
+  m.generate.mockResolvedValue({ output: { clips: ["Paragraph 1 မြန်မာလို။", "Paragraph 2 မြန်မာလို။"] } });
+  const result = await generateSupplementalTeachingClips(4, "reading", "Exercise A", [{ unit: 3, clips: ["စာသား။"] }], new AbortController().signal, undefined, 0);
+  expect(result).toMatchObject({ nextOffset: 2, totalQuestions: 5, completedQuestions: 2 });
+  m.generate.mockResolvedValue({ output: { clips: ["Paragraph 5 မြန်မာလို။"] } });
+  await expect(generateSupplementalTeachingClips(4, "reading", "Exercise A", [{ unit: 3, clips: ["စာသား။"] }], new AbortController().signal, undefined, 4, true)).resolves.toMatchObject({ nextOffset: null, completedQuestions: 5 });
+  expect(m.model).toHaveBeenLastCalledWith("gemini-3.8-flash");
+});

@@ -91,3 +91,27 @@ it("shows a separate AI entry point and keeps manual entry independent", async (
   expect(screen.getByLabelText("Textbook portion for Gemini")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Save clip" })).toBeNull();
 });
+
+
+it("retains completed exercise batches and retries only the failed offset", async () => {
+  const offsets: number[] = [];
+  let fail = true;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (!url.startsWith("/api/teaching-script")) return Response.json({ clips: [] });
+    const body = JSON.parse(String(init?.body));
+    offsets.push(body.batchOffset);
+    if (body.batchOffset === 0) return Response.json({ clips: ["First draft"], completedQuestions: 2, totalQuestions: 3, nextOffset: 2 });
+    if (fail) return Response.json({ error: "Busy" }, { status: 503 });
+    return Response.json({ clips: ["Last draft"], completedQuestions: 3, totalQuestions: 3, nextOffset: null });
+  }));
+  render(<TeachingScriptEditor editable scope={{ grade: 12, unit: 4, section: "reading" }} />);
+  fireEvent.click(screen.getByRole("button", { name: "Generate with AI" }));
+  fireEvent.change(screen.getByLabelText("Textbook portion for Gemini"), { target: { value: "Exercise A" } });
+  fireEvent.click(screen.getByRole("button", { name: "Generate with Gemini" }));
+  await screen.findByText("Busy");
+  fail = false;
+  fireEvent.click(screen.getByRole("button", { name: "Regenerate with Gemini" }));
+  await screen.findByDisplayValue("First draft");
+  expect(offsets).toEqual([0, 2, 2, 2]);
+  expect(screen.getByText(/2 draft clips left/)).toBeVisible();
+});

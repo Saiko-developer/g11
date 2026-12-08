@@ -97,6 +97,8 @@ export async function teachingScriptRequest(request: Request) {
       .object({
         focus: z.string().trim().max(240),
         revise: z.string().trim().min(1).max(GEMINI_TEACHING_CLIP_MAX).optional(),
+        batchOffset: z.number().int().min(0).max(1000).optional(),
+        preferFallback: z.boolean().optional(),
       })
       .safeParse(await new Response(raw).json().catch(() => null));
     if (!body.success) return error("Invalid textbook portion.", 400);
@@ -109,7 +111,8 @@ export async function teachingScriptRequest(request: Request) {
         { length: Math.min(3, unit - 1) },
         (_, i) => Math.min(3, unit - 1) - i,
       );
-      const examples = (
+      const isExerciseBatch = body.data.batchOffset !== undefined && !body.data.revise && /^(?:comprehension\s+)?exercise\s*[a-z]\s*$/i.test(body.data.focus);
+      const examples = isExerciseBatch ? [{ unit, clips: ["ကဲ မေးခွန်းကို အရင်ဖတ်ကြည့်ပါ။ မေးခွန်းက ဘာကို သိချင်တာလဲဆိုတာ စဉ်းစားပြီး ကိုယ်တိုင် ဖြေကြည့်ပါ။"] }] : (
         await Promise.all(
           priorUnits.map(async (priorUnit) => {
             const saved = (await grade12BoardSection(priorUnit, section, true)).filter(
@@ -129,6 +132,8 @@ export async function teachingScriptRequest(request: Request) {
         examples,
         request.signal,
         body.data.revise,
+        body.data.batchOffset,
+        body.data.preferFallback,
       );
       if (result.reason === "missing_reference")
         return error(

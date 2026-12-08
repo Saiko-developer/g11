@@ -91,6 +91,8 @@ export function TeachingScriptEditor({
   const [newTitle, setNewTitle] = useState("");
   const [newText, setNewText] = useState("");
   const [focus, setFocus] = useState("");
+  const batchDraft = useRef<{ focus: string; offset: number; clips: string[]; total: number | null } | null>(null);
+  const [batchProgress, setBatchProgress] = useState("");
   const [geminiDraft, setGeminiDraft] = useState<{ remaining: string[] } | null>(null);
   const [generation, setGeneration] = useState<"idle" | "running" | "paused" | "failed">("idle");
   const generationRequest = useRef<AbortController | null>(null);
@@ -247,6 +249,8 @@ export function TeachingScriptEditor({
       setNewText("");
       setGeminiDraft(null);
       setGeneration("idle");
+      batchDraft.current = null;
+      setBatchProgress("");
     }
     setNewTitle(groups.find((group) => group.parent)?.key ?? "");
     if (!loaded) void loadScripts();
@@ -266,16 +270,54 @@ export function TeachingScriptEditor({
         unit: String(unit),
         skill: section,
       });
-      const response = await fetch(`/api/teaching-script?${params}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({ focus, ...(geminiDraft && { revise: newText.trim() }) }),
-      });
-      const data = await readAudioResponse(response, "Could not generate a draft.");
+      const requestDraft = async (batchOffset?: number, preferFallback = false): Promise<{ clips: string[]; completedQuestions: number; totalQuestions: number; nextOffset: number | null; modelId?: string }> => {
+        const response = await fetch(`/api/teaching-script?${params}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({ focus, ...(geminiDraft && { revise: newText.trim() }),
+            ...(batchOffset !== undefined && { batchOffset }), ...(preferFallback && { preferFallback: true }) }),
+        });
+        if (!response.ok && batchOffset !== undefined && !preferFallback &&
+            [429, 502, 503, 504].includes(response.status)) {
+          setBatchProgress("Hydrogen unavailable for this batch. Trying Gemini 3.8 Flash…");
+          return requestDraft(batchOffset, true);
+        }
+        const data = await readAudioResponse(response, "Could not generate a draft. No clips were saved.", false);
+        if (!response.ok) throw Error(data.error ?? "Could not generate a draft.");
+        if (!Array.isArray(data.clips) || !data.clips.length || data.clips.some((clip: unknown) => typeof clip !== "string"))
+          throw Error("Invalid draft response.");
+        return data;
+      };
+      let generated: string[];
+      const exerciseBatch = !geminiDraft && /^(?:comprehension\\s+)?exercise\\s*[a-z]\\s*$/i.test(focus.trim());
+      if (exerciseBatch) {
+        if (!batchDraft.current || batchDraft.current.focus !== focus)
+          batchDraft.current = { focus, offset: 0, clips: [], total: null };
+        const batch = batchDraft.current;
+        while (!controller.signal.aborted) {
+          setBatchProgress(`Generating questions ${batch.offset + 1} onward${batch.total ? " of " + batch.total : ""}… ${batch.clips.length} draft clips retained.`);
+          const data = await requestDraft(batch.offset);
+          if (controller.signal.aborted) return;
+          if (!Number.isInteger(data.completedQuestions) || !Number.isInteger(data.totalQuestions) ||
+              data.completedQuestions <= batch.offset || data.completedQuestions > data.totalQuestions ||
+              (data.nextOffset !== null && data.nextOffset !== data.completedQuestions))
+            throw Error("Invalid batch progress response. Refresh to load the latest server.");
+          batch.clips.push(...data.clips);
+          batch.total = data.totalQuestions;
+          batch.offset = data.completedQuestions;
+          setBatchProgress(`${batch.offset} of ${batch.total} questions generated · ${data.modelId ?? "Gemini"}`);
+          if (data.nextOffset === null) break;
+        }
+        if (controller.signal.aborted) return;
+        generated = batch.clips;
+        batchDraft.current = null;
+      } else {
+        const data = await requestDraft();
+        generated = data.clips;
+      }
       if (controller.signal.aborted) return;
-      if (!response.ok) throw Error(data.error ?? "Could not generate a draft.");
-      const [first, ...remaining] = data.clips as string[];
+      const [first, ...remaining] = generated;
       setNewText(first);
       setGeminiDraft({
         remaining: geminiDraft ? [...remaining, ...geminiDraft.remaining] : remaining,
@@ -300,7 +342,7 @@ export function TeachingScriptEditor({
     generationRequest.current?.abort();
     generationRequest.current = null;
     setGeneration("paused");
-    setNotice("Generation paused. Resume will start a fresh Gemini request.");
+    setNotice("Generation paused. Completed batches are retained until you leave this editor.");
   }
 
   function toggleSelection(ids: string[], checked: boolean) {
@@ -773,6 +815,8 @@ export function TeachingScriptEditor({
             onClick={() => {
               setMode(null);
               setGeneration("idle");
+              batchDraft.current = null;
+              setBatchProgress("");
               if (geminiDraft) {
                 setGeminiDraft(null);
                 setNewText("");
@@ -821,11 +865,12 @@ export function TeachingScriptEditor({
                     placeholder="For example, Reading paragraphs 1 and 2 or Exercise B"
                     value={focus}
                     maxLength={240}
-                    disabled={locked || Boolean(newText.trim())}
-                    onChange={(event) => setFocus(event.target.value)}
+                    disabled={locked || Boolean(newText.trim()) || Boolean(batchDraft.current?.clips.length)}
+                    onChange={(event) => { setFocus(event.target.value); batchDraft.current = null; setBatchProgress(""); }}
                   />
                 </label>
               )}
+              {batchProgress && <p role="status" className="text-sm text-muted-foreground">{batchProgress}</p>}
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"

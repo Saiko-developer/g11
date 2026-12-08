@@ -327,31 +327,37 @@ export async function generateSupplementalTeachingClips(
   examples: { unit: number; clips: string[] }[],
   signal: AbortSignal,
   revise?: string,
+  batchOffset?: number,
+  preferFallback = false,
 ) {
-  const model = teachingModel();
+  const model = preferFallback ? getDirectGeminiChatModel("gemini-3.8-flash") : teachingModel();
   if (!model) return { reason: "missing_gemini" } as const;
   if (!examples.length) return { reason: "missing_reference" } as const;
   const exercise = selectedExercise(unit, skill, focus);
   if (exercise === null) return { reason: "invalid_focus" } as const;
+  const batched = Boolean(exercise && !revise && batchOffset !== undefined);
+  const offset = batched ? batchOffset! : 0;
+  if (batched && (offset < 0 || offset >= exercise!.items.length)) return { reason: "invalid_focus" } as const;
+  const items = batched ? exercise!.items.slice(offset, offset + 2) : exercise?.items;
   const source = sectionSource(unit, skill);
   const scopedExercise = exercise ? {
     instruction: exercise.instruction,
     reference: exercise.reference,
-    items: exercise.items.map(({ text, choices }, index) => ({ number: index + 1, text, choices })),
+    items: items!.map(({ text, choices }, index) => ({ number: offset + index + 1, text, choices })),
   } : undefined;
-  const deadline = AbortSignal.timeout(80000);
+  const deadline = AbortSignal.timeout(batched ? 45000 : 80000);
   const timedOut = () => new DOMException("Teaching script deadline exceeded", "TimeoutError");
   // Hard stop: the provider may ignore abort for a while, and the preview kills
   // requests after ~120s, so never wait past the deadline for a reply.
   let hardStop: ReturnType<typeof setTimeout> | undefined;
   const hardDeadline = new Promise<never>((_, reject) => {
-    hardStop = setTimeout(() => reject(timedOut()), 85000);
+    hardStop = setTimeout(() => reject(timedOut()), batched ? 48000 : 85000);
   });
   const pending = generateText({
     model,
     abortSignal: AbortSignal.any([signal, deadline]),
     maxRetries: 0,
-    maxOutputTokens: exercise ? Math.min(12000, Math.max(2500, exercise.items.length * 650 + 1200)) : 12000,
+    maxOutputTokens: exercise ? Math.min(12000, Math.max(2500, items!.length * 650 + 1200)) : 12000,
     output: Output.object({
       schema: z.object({ clips: z.array(z.string()).min(1).max(12) }),
     }),
@@ -362,6 +368,7 @@ export async function generateSupplementalTeachingClips(
       "Use answer keys and worked solutions only to understand the intended skill. This rule takes priority over examples, the selected focus and a draft being regenerated. Teach passage meaning and language when the focus is the lesson itself. During an exercise, use a different example to model the same reasoning.",
       ...(exercise && !revise && skill === "reading" ? ["Explain only this exercise in natural Burmese. One concise teaching clip per question, with the original question, its meaning and a useful reasoning method. State the instruction and shared choices once at the beginning. Never reveal a match or answer."] : supplementalTeachingGuidance[skill]),
       "Cover the selected textbook portion. With an empty focus, begin with the opening topic. Never invent textbook material. The current unit source is authoritative; prior unit scripts are delivery references only and must never override exercise letters, question counts, wording or order.",
+      ...(batched ? [`This batch covers only questions ${offset + 1} through ${offset + items!.length} of ${exercise!.items.length}. Keep original numbering. ${offset ? "Do not repeat the exercise introduction or shared options already presented; continue directly with the next question." : "Read the original instruction and shared options once."}`] : []),
       ...(exercise && !revise ? ["The exact_selected_exercise block defines the complete requested scope. Cover all its questions in this batch, reading each original English question continuously before the Burmese explanation. Use Burmese ကွက်လပ် for blanks. No unrelated exercise, no partial batch."] : []),
       "For comprehension and other exercises, read the actual instruction and every selected original question in order, followed by its Burmese meaning and reasoning guidance. Preserve all options and blanks without solving them. Do not substitute invented questions even when examples use a different exercise format. If the requested exercise does not exist, return no invented narration.",
       "For passage translation, preserve every meaningful English word, including examples, qualifiers, subordinate clauses and parenthetical words. Put whitespace between English and Burmese phrases.",
@@ -403,13 +410,13 @@ export async function generateSupplementalTeachingClips(
   if (
     !parts.length ||
     (revise !== undefined && (output.clips.length !== 1 || clips.length !== 1)) ||
-    (exercise && !revise && !coversExerciseQuestions(exercise.items, clips)) ||
+    (exercise && !revise && !coversExerciseQuestions(items!, clips)) ||
     parts.some((part) => !part.length) ||
     new Set(clips).size !== clips.length ||
     clips.some((clip) => clip.length > GEMINI_TEACHING_CLIP_MAX || !isValidTeachingClip(clip))
   )
     return { reason: "invalid_output" } as const;
-  return { clips };
+  return batched ? { clips, nextOffset: offset + items!.length < exercise!.items.length ? offset + items!.length : null, totalQuestions: exercise!.items.length, completedQuestions: offset + items!.length, modelId: model.modelId } : { clips };
 }
 
 const readingBoardRules = [
