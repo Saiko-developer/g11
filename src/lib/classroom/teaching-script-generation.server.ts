@@ -335,7 +335,7 @@ export async function generateSupplementalTeachingClips(
   if (exercise === null) return { reason: "invalid_focus" } as const;
   const { output } = await generateText({
     model,
-    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(100000)]),
+    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(80000)]),
     maxRetries: 0,
     maxOutputTokens: 12000,
     output: Output.object({

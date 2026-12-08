@@ -147,6 +147,8 @@ export async function teachingScriptRequest(request: Request) {
     } catch (err) {
       if ((err as { statusCode?: number })?.statusCode === 429)
         return error("Gemini is rate limited. Wait before generating again.", 429);
+      if ((err as { name?: string })?.name === "TimeoutError")
+        return error("Gemini took too long. Choose a smaller textbook portion and try again.", 504);
       return error("Could not prepare the Gemini draft. Try again in a moment.", 502);
     }
   }

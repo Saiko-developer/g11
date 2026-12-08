@@ -521,7 +521,7 @@ export async function grade12SupportReview(request: Request, userId: string) {
       const ids = benchmark.data.clips;
       if (![30, 40, 50, 75, 100].includes(ids.length) || new Set(ids).size !== ids.length)
         return Response.json({ error: "Choose an exact benchmark size with unique clips." }, { status: 400 });
-      const selected = ids.map(id => entries.find(entry => entry.id === id && entry.registered && !entry.support && !entry.preparedDraft));
+      const selected = ids.map(id => entries.find(entry => entry.id === id && entry.registered && !entry.support && !("preparedDraft" in entry && entry.preparedDraft)));
       if (selected.some(entry => !entry))
         return Response.json({ error: "Benchmark requires saved clips without approved or prepared whiteboards." }, { status: 409 });
       const ready = selected.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
