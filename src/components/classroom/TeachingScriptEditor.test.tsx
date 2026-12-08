@@ -28,7 +28,7 @@ it("loads a Gemini batch into the existing add form and saves each clip explicit
       onGeminiClipSaved={boardRequested}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Add clip" }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate with AI" }));
   fireEvent.change(screen.getByLabelText("Textbook portion for Gemini"), {
     target: { value: "Paragraph one" },
   });
@@ -65,7 +65,7 @@ it("pauses an active Gemini request, resumes with a fresh request, and regenerat
     }),
   );
   render(<TeachingScriptEditor editable scope={{ grade: 12, unit: 5, section: "reading" }} />);
-  fireEvent.click(screen.getByRole("button", { name: "Add clip" }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate with AI" }));
   fireEvent.click(screen.getByRole("button", { name: "Generate with Gemini" }));
   fireEvent.click(screen.getByRole("button", { name: "Pause generation" }));
   expect(firstSignal?.aborted).toBe(true);
@@ -75,4 +75,19 @@ it("pauses an active Gemini request, resumes with a fresh request, and regenerat
   await screen.findByDisplayValue("Regenerated draft");
   expect(generations).toEqual([{ focus: "" }, { focus: "" }, { focus: "", revise: "First draft" }]);
   expect(screen.getByText(/2 draft clips left/)).toBeVisible();
+});
+
+
+it("shows a separate AI entry point and keeps manual entry independent", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ clips: [] })));
+  render(<TeachingScriptEditor editable scope={{ grade: 12, unit: 4, section: "reading" }} />);
+  expect(screen.getByRole("button", { name: "Generate with AI" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Add clip" }));
+  expect(screen.getByLabelText("New clip narration")).toBeVisible();
+  expect(screen.queryByLabelText("Textbook portion for Gemini")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Generate with AI" }));
+  expect(screen.getByText("Gemini 4 Hydrogen (default)")).toBeVisible();
+  expect(screen.getByLabelText("Textbook portion for Gemini")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Save clip" })).toBeNull();
 });

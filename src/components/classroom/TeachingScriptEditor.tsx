@@ -1,5 +1,5 @@
 import { readAudioResponse } from "@/lib/permanent-audio/response";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -84,7 +84,7 @@ export function TeachingScriptEditor({
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState("");
   const [error, setError] = useState("");
-  const [mode, setMode] = useState<"add" | "remove" | null>(null);
+  const [mode, setMode] = useState<"add" | "ai" | "remove" | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState<string[]>([]);
   const [showRemoved, setShowRemoved] = useState(false);
@@ -240,9 +240,14 @@ export function TeachingScriptEditor({
     return request.current;
   }
 
-  function startMode(next: "add" | "remove") {
+  function startMode(next: "add" | "ai" | "remove") {
     setNotice("");
     setMode(next);
+    if (next === "ai") {
+      setNewText("");
+      setGeminiDraft(null);
+      setGeneration("idle");
+    }
     setNewTitle(groups.find((group) => group.parent)?.key ?? "");
     if (!loaded) void loadScripts();
   }
@@ -716,6 +721,12 @@ export function TeachingScriptEditor({
           Boolean(locked || editing || splitting || mode || !loaded),
         )}
         {!lesson?.authoredNarration && <>
+        {canDraftWithGemini && editable && (
+          <Button type="button" disabled={locked || Boolean(editing || splitting) || mode !== null}
+            onClick={() => startMode("ai")}>
+            <Sparkles className="mr-1 h-4 w-4" aria-hidden="true" /> Generate with AI
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -774,7 +785,7 @@ export function TeachingScriptEditor({
           </Button>
         )}
       </div>
-      {mode === "add" && (
+      {(mode === "add" || mode === "ai") && (
         <div className="space-y-2 rounded-lg border p-3">
           {!!lesson?.segments.length && (
             <label className="block space-y-1 text-sm">
@@ -795,8 +806,13 @@ export function TeachingScriptEditor({
               </select>
             </label>
           )}
-          {canDraftWithGemini && (
+          {mode === "ai" && canDraftWithGemini && (
             <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span className="font-semibold">AI Teaching Script Generator</span>
+                <span className="text-muted-foreground">Gemini 4 Hydrogen (default)</span>
+              </div>
+              <p className="text-xs text-muted-foreground">Choose a textbook portion, generate a draft, then review and save each clip. Nothing is published automatically.</p>
               {!geminiDraft && (
                 <label className="block space-y-1 text-sm">
                   <span>Textbook portion for Gemini</span>
@@ -836,6 +852,7 @@ export function TeachingScriptEditor({
               </div>
             </div>
           )}
+          {(mode === "add" || geminiDraft) && <>
           <label className="block space-y-1 text-sm">
             <span>New clip narration</span>
             <Textarea
@@ -869,6 +886,7 @@ export function TeachingScriptEditor({
           >
             Save clip
           </Button>
+          </>}
         </div>
       )}
       {confirming.length > 0 && (

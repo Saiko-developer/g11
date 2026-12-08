@@ -171,7 +171,7 @@ export function CurriculumPreparation({ children }: { children: ReactNode }) {
           <h2 className="font-semibold">ဆရာသင်ကြားရေး ပြင်ဆင်ရန်</h2>
           <p className="mt-2">
             {grade === 12 && unit > 1
-              ? "Add clip ကိုနှိပ်ပြီး ကိုယ်တိုင်ရေးထားတဲ့ ဆရာသင်ကြားရေးစာသား ထည့်ပါ။ Audio Manager မှာ အသံကို အတည်ပြုပြီး Review whiteboard support မှာ ဘုတ်မှတ်စုတွေကို စစ်ဆေးပါ။"
+              ? "Add clip ကိုနှိပ်ပြီး ကိုယ်တိုင်ရေးထားတဲ့ ဆရာသင်ကြားရေးစာသား ထည့်ပါ။ AI အသုံးပြုနိုင်သော section များတွင် Generate with AI ကိုနှိပ်ပြီး draft clips များကို ပြင်ဆင်နိုင်ပါတယ်။ Audio Manager မှာ အသံကို အတည်ပြုပြီး Review whiteboard support မှာ ဘုတ်မှတ်စုတွေကို စစ်ဆေးပါ။"
               : "ဒီ section အတွက် automatic classroom ကို မဖွင့်ရသေးပါ။ မူရင်းစာကို တိုက်စစ်ပြီး ဆရာရှင်းပြချက်၊ ဘုတ်မှတ်စု၊ assessment နှင့် အသံကို စစ်ဆေးပြီးမှ ချိတ်ဆက်ပါမယ်။"}
           </p>
           {readingLesson?.unit === unit ? (
