@@ -26,6 +26,18 @@ type SupportDraft = {
   approved?: boolean;
 };
 
+type BoardStatus = "approved" | "draft" | "missing";
+const boardStatusLabels = { approved: "Whiteboard approved", draft: "Whiteboard draft ready", missing: "Whiteboard missing" } as const;
+const boardStatusClasses = {
+  approved: "border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  draft: "border-amber-600/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+  missing: "border-muted-foreground/30 bg-muted text-muted-foreground",
+};
+function whiteboardStatus(clip: Clip, candidate?: SupportDraft): BoardStatus {
+  if (clip.support) return "approved";
+  if (clip.generatedDraft || clip.preparedDraft || (candidate?.narrationHash === clip.narrationHash && !candidate.approved)) return "draft";
+  return "missing";
+}
 export function Grade12SupportReview({
   unit,
   skill,
@@ -42,6 +54,7 @@ export function Grade12SupportReview({
   draftOwner?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<BoardStatus | "all">("all");
   const [clips, setClips] = useState<Clip[] | null>(null);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
@@ -178,6 +191,9 @@ export function Grade12SupportReview({
       });
     return () => abort.abort();
   }, [open, url, revision, refresh, splitRevision]);
+  const statusCounts = { approved: 0, draft: 0, missing: 0 };
+  for (const clip of clips ?? []) statusCounts[whiteboardStatus(clip, drafts[clip.id])]++;
+  const visibleClips = (clips ?? []).filter(clip => manualTiming || statusFilter === "all" || whiteboardStatus(clip, drafts[clip.id]) === statusFilter);
   const missing = (clips ?? []).filter(clip => clip.registered && !clip.support && !clip.preparedDraft && !clip.generatedDraft && drafts[clip.id]?.narrationHash !== clip.narrationHash);
   const approvable = (clips ?? []).flatMap(clip => {
     const draft = drafts[clip.id];
@@ -279,6 +295,7 @@ export function Grade12SupportReview({
               disabled={bulkBusy || benchmarkBusy}
               onClick={() => {
                 setClips(null);
+                setStatusFilter("all");
                 setError("");
                 setManualRequests([]);
                 setActiveBatch([]);
@@ -326,8 +343,25 @@ export function Grade12SupportReview({
             </div>)}
           </details>}
           {error && <p role="alert">{error}</p>}
+          {clips && !manualTiming && <div className="space-y-2 rounded-lg border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong>Whiteboard approval progress</strong>
+              <span className="text-sm">{statusCounts.approved} / {clips.length} approved</span>
+            </div>
+            <progress aria-label="Whiteboard approval progress" className="h-2 w-full accent-emerald-600" value={statusCounts.approved} max={Math.max(1, clips.length)} />
+            <div className="flex flex-wrap gap-2" aria-label="Filter whiteboard status">
+              {(["all", "approved", "draft", "missing"] as const).map(status => (
+                <Button key={status} type="button" size="sm" variant={statusFilter === status ? "default" : "outline"}
+                  aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)}>
+                  {status === "all" ? `All (${clips.length})` : `${status === "approved" ? "Approved" : status === "draft" ? "Draft ready" : "Missing"} (${statusCounts[status]})`}
+                </Button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">Whiteboard approval is separate from audio approval. Filters only change this list, not generation or bulk approval scope.</p>
+          </div>}
           {clips?.length === 0 && <p>Add your narration in Teaching Setup first.</p>}
-          {clips?.map((clip) => {
+          {clips && clips.length > 0 && visibleClips.length === 0 && <p className="text-sm text-muted-foreground">No clips match this filter.</p>}
+          {visibleClips.map((clip) => {
             if (manualTiming && clip.readingTiming)
               return (
                 <Grade12ReadingTiming
@@ -349,6 +383,7 @@ export function Grade12SupportReview({
               <ReviewClip
                 key={`${clip.id}:${clip.narrationHash}:${revision}:${candidate?.revision ?? 0}`}
                 clip={clip}
+                boardStatus={whiteboardStatus(clip, candidate)}
                 allowGenerate={!manualTiming}
                 openDraft={Boolean(draft && lastGeneratedClip === clip.id)}
                 url={url}
@@ -358,7 +393,8 @@ export function Grade12SupportReview({
                 draft={draft?.support}
                 draftError={draftErrors[clip.id]}
                 preparing={bulkBusy || benchmarkBusy || (!paused && pending.includes(clip.id))}
-                onApproved={() => {
+                onApproved={(support) => {
+                  setClips(current => current?.map(item => item.id === clip.id && item.narrationHash === clip.narrationHash ? { ...item, support, generatedDraft: undefined } : item) ?? null);
                   if (candidate)
                     setDrafts((current) => ({
                       ...current,
@@ -382,6 +418,7 @@ export function Grade12SupportReview({
 
 function ReviewClip({
   clip,
+  boardStatus,
   allowGenerate,
   openDraft,
   url,
@@ -395,6 +432,7 @@ function ReviewClip({
   onApproved,
 }: {
   clip: Clip;
+  boardStatus: BoardStatus;
   allowGenerate: boolean;
   openDraft: boolean;
   url: string;
@@ -405,7 +443,7 @@ function ReviewClip({
   draftError?: string;
   preparing: boolean;
   onGenerate: () => void;
-  onApproved: () => void;
+  onApproved: (support: Grade12BoardSupport) => void;
 }) {
   const [selectedPrepared, setSelectedPrepared] = useState<Grade12BoardSupport | undefined>();
   const initial = selectedPrepared ?? draft ?? clip.support ?? clip.preparedDraft;
@@ -481,7 +519,7 @@ function ReviewClip({
       });
       if (!response.ok) throw Error((await response.json()).error);
       setMessage("Support approved for this narration.");
-      onApproved();
+      onApproved(support.data);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not approve support.");
     } finally {
@@ -494,11 +532,14 @@ function ReviewClip({
         Clip {clip.order} · {initial?.title ?? "Support needed"}
         {" · "}
         {clip.audioApproved ? "Audio approved" : "Audio pending"}
+        {" · "}
+        <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${boardStatusClasses[boardStatus]}`}>{boardStatusLabels[boardStatus]}</span>
       </summary>
       <p className="max-h-48 overflow-auto whitespace-pre-wrap rounded border p-3 text-sm">
         {clip.text}
       </p>
-      {draft && !selectedPrepared && <p className="text-sm text-muted-foreground">Gemini draft ready for review.</p>}
+      {boardStatus === "approved" && <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Whiteboard approved for this narration. Changes require saving again.</p>}
+      {draft && !selectedPrepared && <p className="text-sm text-muted-foreground">Gemini draft ready for review.{clip.support ? " The previous approved whiteboard remains active until you approve changes." : ""}</p>}
       {clip.preparedDraft && allowPreparedReplacement && (
         <Button
           type="button"
@@ -538,7 +579,7 @@ function ReviewClip({
         >
           {preparing
             ? "Preparing whiteboard draft…"
-            : draft || draftError
+            : draft || draftError || clip.support
               ? "Regenerate whiteboard draft"
               : "Generate whiteboard draft"}
         </Button>

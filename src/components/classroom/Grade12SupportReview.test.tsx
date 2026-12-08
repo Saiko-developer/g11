@@ -192,3 +192,27 @@ it("prefills the two current sentence fields and preserves both on approval", as
     support: expect.objectContaining({ currentSentence }),
   })));
 });
+
+it("shows separate whiteboard approval status and filters the current section", async () => {
+  const support = { title: "Approved note", notes: ["Example"], focus: [], formulas: [] };
+  const clips = [
+    { id: "a", order: 1, text: "First", narrationHash: "a", support, audioApproved: false, registered: true },
+    { id: "b", order: 2, text: "Second", narrationHash: "b", support: null, generatedDraft: { ...support, title: "Draft note" }, audioApproved: true, registered: true },
+    { id: "c", order: 3, text: "Third", narrationHash: "c", support: null, audioApproved: true, registered: true },
+  ];
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ clips })));
+  render(<Grade12SupportReview unit={4} skill="reading" />);
+  const panel = screen.getByText("Review whiteboard support").closest("details")!;
+  panel.open = true;
+  fireEvent(panel, new Event("toggle"));
+  expect(await screen.findByText("1 / 3 approved")).toBeInTheDocument();
+  expect(screen.getByText("Whiteboard approved")).toBeInTheDocument();
+  expect(screen.getByText("Whiteboard draft ready")).toBeInTheDocument();
+  expect(screen.getByText("Whiteboard missing")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Approved (1)" }));
+  expect(screen.getByText("Whiteboard approved")).toBeInTheDocument();
+  expect(screen.queryByText("Whiteboard missing")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Draft ready (1)" }));
+  expect(screen.getByText("Whiteboard draft ready")).toBeInTheDocument();
+  expect(screen.queryByText("Whiteboard approved")).not.toBeInTheDocument();
+});
