@@ -8,7 +8,7 @@ import type { Grade12Skill } from "@/data/grade12/syllabus";
 type ModelAttempt = { modelId: string; outcome: "success" | "failed"; durationMs: number; statusCode?: number; reason: string };
 function ModelAttempts({ attempts }: { attempts?: ModelAttempt[] }) {
   if (!attempts?.length) return null;
-  return <div className="space-y-1 rounded-lg border p-3 text-xs" aria-label="Gemini model attempts"><p className="font-semibold">Gemini model attempts</p>{attempts.map((a,i)=><div key={i} className="flex flex-wrap gap-x-2"><strong>{a.modelId}</strong><span className={a.outcome==="failed"?"text-destructive":"text-primary"}>{a.outcome==="success"?"Response received":"Failed"}</span><span>{(a.durationMs/1000).toFixed(1)} s</span><span>{a.reason}</span></div>)}</div>;
+  return <div className="space-y-1 rounded-lg border p-3 text-xs" aria-label="AI model attempts"><p className="font-semibold">AI model attempts</p>{attempts.map((a,i)=><div key={i} className="flex flex-wrap gap-x-2"><strong>{a.modelId}</strong><span className={a.outcome==="failed"?"text-destructive":"text-primary"}>{a.outcome==="success"?"Response received":"Failed"}</span><span>{(a.durationMs/1000).toFixed(1)} s</span><span>{a.reason}</span></div>)}</div>;
 }
 type Clip = {
   id: string;
@@ -553,7 +553,7 @@ function ReviewClip({
         {clip.text}
       </p>
       {boardStatus === "approved" && <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Whiteboard approved for this narration. Changes require saving again.</p>}
-      {draft && !selectedPrepared && <p className="text-sm text-muted-foreground">Gemini draft ready for review.{clip.support ? " The previous approved whiteboard remains active until you approve changes." : ""}</p>}
+      {draft && !selectedPrepared && <p className="text-sm text-muted-foreground">AI draft ready for review.{clip.support ? " The previous approved whiteboard remains active until you approve changes." : ""}</p>}
       {clip.preparedDraft && allowPreparedReplacement && (
         <Button
           type="button"
