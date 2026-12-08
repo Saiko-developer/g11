@@ -1,4 +1,5 @@
 import { generateText, Output } from "ai";
+import { jsonrepair } from "jsonrepair";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModelV3 } from "@ai-sdk/provider";
 import { z } from "zod";
@@ -548,6 +549,7 @@ export function whiteboardFailureReason(error: unknown): string {
   if (/Incomplete whiteboard batch/i.test(message)) return "Model returned fewer boards than requested";
   if (/Unexpected or duplicate whiteboard id/i.test(message)) return "Model returned unexpected or duplicate clip IDs";
   if (/Generated draft storage failed/i.test(message)) return "Valid output could not be saved to the database";
+  if (/^Invalid structured JSON or schema mismatch(?:: [a-zA-Z., ]+)?$/.test(message)) return message;
   if (/json|schema|parse|object|validation|zod/i.test(name + " " + message)) return "Invalid structured JSON or schema mismatch";
   return "Generation failed; provider did not return a recognized status";
 }
@@ -567,6 +569,55 @@ function independentWhiteboardModels(): BoardModel[] {
   return models;
 }
 const boardCooldowns = new Map<string, number>();
+
+// Normalize representation only. Never invent required titles, notes or clip IDs.
+function normalizeBoardFields(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const board = { ...value } as Record<string, unknown>;
+  for (const key of ["notes", "focus", "formulas"]) {
+    if (typeof board[key] === "string") board[key] = [board[key]];
+    if (key !== "notes" && board[key] === null) delete board[key];
+  }
+  for (const key of ["example", "incorrect", "check", "writingPhase"]) {
+    if (board[key] === null) delete board[key];
+  }
+  if (typeof board.writingPhase === "string" && /^[0-3]$/.test(board.writingPhase))
+    board.writingPhase = Number(board.writingPhase);
+  return board;
+}
+export function parseWhiteboardResponse<S extends z.ZodType>(content: string, schema: S): z.output<S> {
+  const text = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  if (!text || text.length > 250000) throw Error("Invalid structured JSON: empty or oversized response");
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); }
+  catch {
+    // Do not repair truncated objects by inventing a missing closing boundary.
+    if (!text.startsWith("{") || !text.endsWith("}")) throw Error("Invalid structured JSON: incomplete object");
+    try { parsed = JSON.parse(jsonrepair(text)); }
+    catch { throw Error("Invalid structured JSON: local repair failed"); }
+  }
+  if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && Array.isArray((parsed as Record<string, unknown>).boards)) {
+    const root = parsed as { boards: unknown[] };
+    parsed = { ...root, boards: root.boards.map(row => {
+      if (!row || typeof row !== "object" || Array.isArray(row)) return row;
+      const item = row as Record<string, unknown>;
+      return { ...item, support: normalizeBoardFields(item.support) };
+    }) };
+  } else parsed = normalizeBoardFields(parsed);
+  const validated = schema.safeParse(parsed);
+  if (!validated.success) {
+    const fields = [...new Set(validated.error.issues.map(issue => issue.path.filter(part => typeof part === "string" && ["boards","id","support","title","notes","focus","formulas","example","incorrect","check","writingPhase"].includes(part)).join(".")))].filter(Boolean).slice(0, 5);
+    throw Error("Invalid structured JSON or schema mismatch" + (fields.length ? ": " + fields.join(", ") : ""));
+  }
+  return validated.data;
+}
+function retryAfterMs(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - Date.now();
+  return Number.isFinite(ms) && ms > 0 ? Math.min(ms, 86400000) : undefined;
+}
+
 function isIndependentBoardModel(model: BoardModel) {
   return /^(groq|openrouter)(\.|$)/.test(model.provider);
 }
@@ -613,16 +664,17 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
       : /reasoning|temperature|parameter/i.test(detail) ? "Request parameter rejected"
       : /rate.limit|quota/i.test(detail) ? "Provider quota reached"
       : undefined;
-    throw Object.assign(Error("Whiteboard provider rejected request"), { statusCode: response.status, safeDetail: category });
+    throw Object.assign(Error("Whiteboard provider rejected request"), { statusCode: response.status, safeDetail: category, retryAfterMs: retryAfterMs(response.headers.get("retry-after")) });
   }
   const data = await response.json() as {
     choices?: { message?: { content?: string }; finish_reason?: string }[];
     usage?: { prompt_tokens?: number; completion_tokens?: number };
   };
   const choice = data.choices?.[0];
+  if (choice?.finish_reason === "length") throw Error("Invalid structured JSON: output token limit reached");
   if (typeof choice?.message?.content !== "string") throw Error("Invalid structured JSON: missing content");
   return {
-    output: schema.parse(JSON.parse(choice.message.content)),
+    output: parseWhiteboardResponse(choice.message.content, schema),
     usage: { inputTokens: data.usage?.prompt_tokens, outputTokens: data.usage?.completion_tokens },
     finishReason: choice.finish_reason,
   };
@@ -657,7 +709,7 @@ async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortS
           /NoObjectGeneratedError|NoOutputGeneratedError|TypeValidationError|JSONParseError/i.test(error instanceof Error ? error.name : ""));
       const independentFailure = isIndependentBoardModel(model) && [400, 401, 402, 403, 413, 422].includes(status ?? 0);
       if (!invalidOutput && !independentFailure && status !== 429 && status !== 404 && status !== 503 && status !== 502 && status !== 504) throw error;
-      if (!geminiOnly && (status === 429 || status === 503)) boardCooldowns.set(id, Date.now() + (status === 429 ? 60000 : 15000));
+      if (!geminiOnly && (status === 429 || status === 503)) boardCooldowns.set(id, Date.now() + ((error as {retryAfterMs?: number})?.retryAfterMs ?? (status === 429 ? 60000 : 15000)));
       console.warn("[whiteboard] model unavailable", { model: model.modelId, status });
     }
   }
@@ -814,7 +866,8 @@ export async function generateGrade12BoardBatch(
     const requestSmaller = async (group: typeof inputs): ReturnType<typeof requestBatch> => {
       try { return await requestBatch(group); }
       catch (error) {
-        if (!isIndependentBoardModel(selected) || group.length < 2 || (error as {statusCode?: number})?.statusCode !== 413) throw error;
+        if (!isIndependentBoardModel(selected) || group.length < 2 ||
+            ((error as {statusCode?: number})?.statusCode !== 413 && !/Invalid structured JSON|Model returned fewer boards|Model returned unexpected or duplicate/.test(whiteboardFailureReason(error)))) throw error;
         signal.throwIfAborted();
         const middle = Math.ceil(group.length / 2);
         const first = await requestSmaller(group.slice(0, middle));
@@ -825,9 +878,10 @@ export async function generateGrade12BoardBatch(
     let result: Awaited<ReturnType<typeof requestBatch>>;
     if (isIndependentBoardModel(selected)) {
       const combined: { id: string; support: Grade12BoardSupport }[] = [];
-      for (let i = 0; i < inputs.length; i += 3) {
+      const groupSize = selected.provider.startsWith("openrouter") ? 1 : 3;
+      for (let i = 0; i < inputs.length; i += groupSize) {
         signal.throwIfAborted();
-        const part = await requestSmaller(inputs.slice(i, i + 3));
+        const part = await requestSmaller(inputs.slice(i, i + groupSize));
         combined.push(...part.output.boards);
       }
       result = { output: { boards: combined } };
