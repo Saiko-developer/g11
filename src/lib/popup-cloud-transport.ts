@@ -23,7 +23,11 @@ export class PopupCloudTransport {
       const { data } = await supabase.auth.getSession();
       if (!data.session) throw new Error("Sign in required.");
       const response = await fetch(this.endpoint + "start", { method: "POST", headers: { Authorization: "Bearer " + data.session.access_token, "Content-Type": "application/json" }, body: JSON.stringify(popup), signal: this.abort.signal });
-      if (!response.ok || !response.body) throw new Error("Cloud relay start failed (HTTP " + response.status + ").");
+      if (!response.ok || !response.body) {
+        const detail = await response.json().catch(() => null) as { code?: string } | null;
+        const code = detail?.code && /^[A-Z_]{1,32}$/.test(detail.code) ? " [" + detail.code + "]" : "";
+        throw new Error("Cloud relay start failed (HTTP " + response.status + ")" + code + ".");
+      }
       const reader = response.body.getReader(); const decoder = new TextDecoder(); let pending = "";
       try {
         while (!this.abort.signal.aborted) {

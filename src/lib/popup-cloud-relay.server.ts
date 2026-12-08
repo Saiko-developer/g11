@@ -18,6 +18,10 @@ const owners = new Set<string>();
 // Some hosting adapters reconstruct even empty responses with a body stream.
 // Use a body-permitting status for successful audio/close acknowledgements.
 const reply = (status: number) => new Response("{}", { status, headers: { ...headers, "Content-Type": "application/json" } });
+const rejectLive = (status: number, code: string) => {
+  console.warn("[live-relay]", code, status);
+  return new Response(JSON.stringify({ code }), { status, headers: { ...headers, "Content-Type": "application/json" } });
+};
 async function body(request: Request, limit: number) {
   const reader = request.body?.getReader();
   if (!reader) throw new Error("Missing body");
@@ -35,7 +39,7 @@ async function body(request: Request, limit: number) {
 }
 export async function popupCloudRelay(request: Request): Promise<Response> {
   if (request.method !== "POST") return reply(405);
-  if (request.headers.get("origin") !== new URL(request.url).origin) return reply(403);
+  if (request.headers.get("origin") !== new URL(request.url).origin) return rejectLive(403, "ORIGIN");
   const action = new URL(request.url).searchParams.get("action");
   if (action === "send" || action === "close") {
     const id = request.headers.get("x-popup-session") ?? "";
@@ -75,22 +79,24 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   const url = process.env.SUPABASE_URL;
   const publicKey = process.env.SUPABASE_PUBLISHABLE_KEY;
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!token || token.length > 8192 || token.split(".").length !== 3) return reply(401);
-  if (!url || !publicKey || !key) return reply(503);
+  if (!token || token.length > 8192 || token.split(".").length !== 3) return rejectLive(401, "SIGN_IN");
+  if (!url || !publicKey || !key) return rejectLive(503, "CONFIG");
   let owner: string;
   try {
     const db = createClient<Database>(url, publicKey, { global: { headers: { Authorization: "Bearer " + token } }, auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await db.auth.getClaims(token);
-    if (error || !data?.claims?.sub) return reply(401);
+    if (error || !data?.claims?.sub) return rejectLive(401, "SIGN_IN");
     const { data: access, error: accessError } = await db.rpc("my_access");
-    if (accessError || (access as { status?: string } | null)?.status !== "active") return reply(403);
+    if (accessError) return rejectLive(503, "ACCESS_CHECK");
+    if ((access as { status?: string } | null)?.status !== "active") return rejectLive(403, "ACCOUNT_INACTIVE");
     owner = data.claims.sub;
-  } catch { return reply(403); }
+  } catch { return rejectLive(503, "ACCESS_CHECK"); }
   let popup: z.infer<typeof schema>;
   try { popup = schema.parse(await body(request, 250000)); } catch { return reply(400); }
   if (popup.tutor && process.env.TUTOR_NATIVE_LIVE === "false") return reply(503);
   if (request.signal.aborted) return reply(400);
-  if (owners.has(owner) || sessions.size >= 10) return reply(429);
+  if (owners.has(owner)) return rejectLive(429, "SESSION_BUSY");
+  if (sessions.size >= 10) return rejectLive(429, "CAPACITY");
   const id = crypto.randomUUID() + crypto.randomUUID();
   // Emergency opt-out retains the previous full-context path without a client change.
   const retrievalEnabled = process.env.POPUP_LIVE_DYNAMIC_CONTEXT !== "false";
@@ -120,7 +126,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
         try { controller.close(); } catch {}
       };
       cleanup = close;
-      const fail = (message: string) => { try { emit({ relayError: message }); } finally { close(); } };
+      const fail = (message: string) => { if (closed) return; console.warn("[live-relay] provider/session failure", message.replace(/\s+/g, " ").slice(0, 160)); try { emit({ relayError: message }); } finally { close(); } };
       const session = { socket, close, ready: false, bytes: 0, active: false, retrieval: createRetrievalMetrics(), transcript: "", turnLookups: 0 };
       sessions.set(id, session);
       timer = setTimeout(() => fail("Gemini setup timed out."), 20000);

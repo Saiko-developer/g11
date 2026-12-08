@@ -291,9 +291,11 @@ function Index({
   const speaking = playback && ["playing", "buffering", "preparing", "paused", "tap"].includes(playback.phase);
   const interruptVoice = useCallback(() => {
     stopSpeaking();
+    activeStream.current = null;
+    spokenIdRef.current = messages.at(-1)?.id ?? null;
     setStreamTicket(null);
     questionAt.current = performance.now();
-  }, [stopSpeaking]);
+  }, [stopSpeaking, messages]);
 
   const sendTutorText = useCallback((text: string, mode: "voice" | "text") => {
     if (!nativeEnabled || !nativeAllowed || mode !== "voice") { void sendMessage({ text }, tutorBody(mode)); return; }
@@ -385,7 +387,7 @@ function Index({
   const spokenIdRef = useRef<string | null>(null);
   const activeStream = useRef<{ message: string; ticket: string } | null>(null);
   useEffect(() => {
-    if (status !== "ready" && status !== "streaming" && status !== "error") return;
+    if (nativeBusy || nativeQuestion || (status !== "ready" && status !== "streaming" && status !== "error")) return;
     const last = messages.at(-1);
     if (!last || last.role !== "assistant" || !voiceMode || replyModeRef.current !== "voice") return;
     const final = voiceTicket(last);
@@ -422,7 +424,7 @@ function Index({
       activeStream.current = { message: last.id, ticket: streamTicket.id };
       void playVoice(last.id, { ...streamTicket, incremental: true }, questionAt.current, 0, false, true);
     }
-  }, [voiceMode, status, messages, streamTicket, playVoice, append, stopSpeaking]);
+  }, [voiceMode, status, messages, streamTicket, playVoice, append, stopSpeaking, nativeBusy, nativeQuestion]);
 
   // Auto-send an explanation request when a lesson is selected from /lessons
   const autoSentRef = useRef<string | null>(null);
@@ -568,10 +570,10 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
       </header>
 
       <main className="flex min-h-0 w-full flex-1 flex-col">
-        <Conversation aria-label={t("tutor.conversation")} className="min-h-0 overscroll-y-contain">
+        <Conversation aria-label={t("tutor.conversation")} className="min-h-0 overscroll-y-contain" resize="instant">
           <ConversationContent
-            className="mx-auto w-full max-w-5xl gap-4 px-4 py-4 sm:px-6 sm:py-6"
-            scrollClassName="max-sm:[scrollbar-width:thin]"
+            className="mx-auto w-full max-w-5xl gap-4 px-4 pt-4 pb-12 sm:px-6 sm:pt-6"
+            scrollClassName="min-h-0 scroll-pb-12 max-sm:[scrollbar-width:thin]"
           >
             {messages.length === 0 && !nativeQuestion ? (
               <ConversationEmptyState
@@ -604,7 +606,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                 </div>
               </ConversationEmptyState>
             ) : (
-              <div className="min-w-0 space-y-5 pb-8 sm:space-y-6">
+              <div className="min-w-0 space-y-5 sm:space-y-6">
                 {messages.map((m: UIMessage) => {
                   const raw = m.parts
                     .map((p) => (p.type === "text" ? p.text : ""))
@@ -613,12 +615,12 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                   const ticket = voiceTicket(m, reply);
                   const earlyTicket = activeStream.current?.message === m.id ? streamTicket : null;
                   const current = playback?.id === m.id ? playback : null;
-                  const streamingVoice = m.id === lastMessage?.id && isLoading &&
+                  const streamingVoice = m.role === "assistant" && m.id === lastMessage?.id && status === "streaming" && !nativeBusy && !nativeQuestion &&
                     voiceMode && replyModeRef.current === "voice";
                   const voiceStatus = unavailableVoice(m);
                   const fallback =
                     voiceStatus ||
-                    (m.id === lastMessage?.id &&
+                    (m.id === lastMessage?.id && !nativeBusy && !nativeQuestion &&
                       voiceMode &&
                       replyModeRef.current === "voice" &&
                       reply.tagged &&
@@ -628,7 +630,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                     current?.phase !== "unavailable" && current?.phase !== "stopped";
                   const lastBoard =
                     current?.scene ??
-                    (m.id !== lastMessage?.id || !voiceMode ? reply.scenes.length - 1 : 0);
+                    (m.id !== lastMessage?.id || nativeBusy || nativeQuestion || !voiceMode || !streamingVoice ? reply.scenes.length - 1 : 0);
                   const examples = current
                     ? ((ticket ?? earlyTicket)?.chunks[current.chunk]?.examples ??
                       (/<ui_display\s*>/i.test(raw)
@@ -763,7 +765,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                 )}
               </div>
             )}
-            {nativeQuestion && <section className="grid gap-3"><div className="self-end rounded-xl bg-muted p-3 text-sm">{nativeQuestion}</div><TutorTeachingBoard scenes={nativeLive.state.boards.map(board => ({ oral: "", board }))} visibleThrough={nativeLive.state.boards.length - 1} activeScene={nativeLive.state.boards.length - 1} playing={nativeLive.state.phase === "playing"} /><div role="status" className="text-sm text-muted-foreground">{isAdmin ? "Gemini 4 Live · " + nativeLive.state.phase : nativeLive.state.phase === "playing" ? "ဆရာ ရှင်းပြနေပါတယ်…" : "ဆရာ အဖြေပြင်ဆင်နေပါတယ်…"}</div>{isAdmin && nativeLive.state.transcript && <details><summary>Live transcript</summary><p className="whitespace-pre-wrap">{nativeLive.state.transcript}</p></details>}<Button type="button" variant="outline" size="sm" onClick={() => { nativeLive.stop(); setNativeQuestion(""); }}>Stop Live</Button></section>}
+            {nativeQuestion && <section className="grid min-w-0 gap-3 pb-4"><div className="self-end rounded-xl bg-muted p-3 text-sm">{nativeQuestion}</div><TutorTeachingBoard scenes={nativeLive.state.boards.map(board => ({ oral: "", board }))} visibleThrough={nativeLive.state.boards.length - 1} activeScene={nativeLive.state.boards.length - 1} playing={nativeLive.state.phase === "playing"} /><div role="status" className="text-sm text-muted-foreground">{isAdmin ? "Gemini 4 Live · " + nativeLive.state.phase : nativeLive.state.phase === "playing" ? "ဆရာ ရှင်းပြနေပါတယ်…" : "ဆရာ အဖြေပြင်ဆင်နေပါတယ်…"}</div>{isAdmin && nativeLive.state.transcript && <details><summary>Live transcript</summary><p className="whitespace-pre-wrap">{nativeLive.state.transcript}</p></details>}<Button type="button" variant="outline" size="sm" onClick={() => { nativeLive.stop(); setNativeQuestion(""); }}>Stop Live</Button></section>}
           </ConversationContent>
           <ConversationScrollButton aria-label={t("tutor.jumpToLatest")} />
         </Conversation>

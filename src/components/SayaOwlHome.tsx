@@ -1239,7 +1239,8 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       {open && liveMode && (
         <div className="w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-3 text-sm shadow-md">
           <p role="status" className="font-medium">{isAdmin ? "Gemini 4 Live · Admin diagnostics" : "ဆရာဇီးကွက်နှင့် စကားပြောရန်"}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{(live.error ? (isAdmin ? live.error : "အသံ ခဏ မရနိုင်ပါ။ ပုံမှန် ဆရာဇီးကွက်ကို အသုံးပြုနိုင်ပါတယ်။") : "") || (live.state === "idle" ? "နောက်ထပ် မေးရန် ဆရာဇီးကွက်ကို နှိပ်ပါ။" : statusLabel[livePhase])}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{(live.error ? (isAdmin ? live.error : "အသံ ခဏ မရနိုင်ပါ။ ထပ်မေးနိုင်ပါတယ်။") : "") || (live.state === "idle" ? "နောက်ထပ် မေးရန် ဆရာဇီးကွက်ကို နှိပ်ပါ။" : statusLabel[livePhase])}</p>
+          {!isAdmin && live.error && <p className="mt-1 text-xs text-muted-foreground">Error: {live.error.match(/\[(SIGN_IN|CONFIG|ACCESS_CHECK|ACCOUNT_INACTIVE|SESSION_BUSY|CAPACITY|ORIGIN)\]/)?.[1] ?? (live.error.match(/HTTP (\d{3})/)?.[1] || "LIVE_CONNECTION")}</p>}
           {isAdmin && live.tokens !== null && <p className="text-xs text-muted-foreground">Reported context tokens: {live.tokens}</p>}
           {isAdmin && <details className="mt-1 text-xs text-muted-foreground"><summary>Live usage details</summary>
             <p>Microphone: {live.micTracks > 0 ? "ON" : "OFF"} · Active tracks: {live.micTracks}</p><p>Audio upload: {live.uploading && live.micTracks > 0 && !live.muted ? "Enabled" : "Stopped"}</p><p>Provider input tokens: {live.usage.input ?? "—"}</p><p>Provider output tokens: {live.usage.output ?? "—"}</p><p>Provider audio input tokens: {live.usage.audio ?? "—"}</p><p>Setup characters: {live.usage.setupChars ?? "—"}</p><p>Uploaded audio ms: {live.usage.sentAudioMs ?? "—"}</p><p>First audio latency ms (from mic cutoff): {live.usage.firstAudioMs ?? "—"}</p>

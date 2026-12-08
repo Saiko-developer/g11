@@ -167,6 +167,7 @@ export function usePopupLiveVoice() {
     };
     function fail(message: string) {
       if (!current()) return;
+      console.warn("[popup-live]", message);
       setError(message);
       stop();
     }
