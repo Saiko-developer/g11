@@ -31,8 +31,10 @@ function geminiFallbackModel(): LanguageModelV3 | null {
 }
 
 /** Admin tools that are explicitly configured to use the owner's Google API. */
-export function getDirectGeminiChatModel() {
-  return geminiFallbackModel();
+export function getDirectGeminiChatModel(modelId?: string) {
+  if (!modelId) return geminiFallbackModel();
+  const key = process.env.GEMINI_API_KEY?.trim();
+  return key ? createGoogleGenerativeAI({ apiKey: key })(modelId) : null;
 }
 
 /** Log only the status of the backup failure (never keys or bodies) so quota limits are diagnosable. */

@@ -137,9 +137,10 @@ export async function teachingScriptRequest(request: Request) {
         );
       if (result.reason === "missing_gemini")
         return error("The existing GEMINI_API_KEY is required.", 503);
+      if (result.reason === "invalid_focus") return error("This exercise is not in the selected textbook section.", 400);
       if (result.reason === "invalid_output")
         return error(
-          "Gemini returned incomplete narration or unsupported punctuation. Try a smaller textbook portion.",
+          "Gemini returned incomplete narration, mismatched textbook questions or unsupported punctuation. Try a smaller textbook portion.",
           502,
         );
       return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });

@@ -176,9 +176,9 @@ it("uses sentence-dependent explanations and the Blues example only for Reading"
   expect(reading.system).toContain("Privately identify the main clause");
   expect(reading.system).toContain("give only the English group and its Burmese meaning");
   expect(reading.system).toContain("Do not insert grammar labels, idiom definitions");
-  expect(reading.system).toContain(
-    "After translating the whole sentence, give a brief grammar usage explanation",
-  );
+  expect(reading.system).toContain("exactly two consecutive separate clips per complete textbook sentence");
+  expect(reading.system).toContain("WHY the writer uses it in THIS particular sentence");
+  expect(reading.system).toContain("After translating the whole sentence, give a brief grammar usage explanation");
   expect(reading.system).toContain(
     [
       "he or she အဲဒီလူမှာ",
@@ -263,4 +263,25 @@ it("allows a benchmark above the regular batch limit with one generation call", 
   expect(m.generate).toHaveBeenCalledTimes(1);
   expect(m.generate.mock.calls[0][0].maxOutputTokens).toBe(32000);
   expect(onMetrics).toHaveBeenCalledWith(expect.objectContaining({ inputTokens: 2000, outputTokens: 4000, finishReason: "stop" }));
+});
+
+
+it("uses Hydrogen only for teaching narration, not whiteboards", async () => {
+  m.generate.mockResolvedValue({ output: { clips: ["စိတ်ခံစားချက်ကို လေ့လာပါ။"] } });
+  await generateSupplementalTeachingClips(4, "reading", "Paragraph one", [{ unit: 3, clips: ["စာသား။"] }], new AbortController().signal);
+  expect(m.model).toHaveBeenLastCalledWith(process.env.GEMINI_TEACHING_SCRIPT_MODEL?.trim() || "gemini-4-hydrogen");
+  m.generate.mockResolvedValue({ output: { title: "Point", notes: ["Note"], focus: [], formulas: [] } });
+  await generateGrade12BoardSupport("Saved narration", "writing", new AbortController().signal, 4);
+  expect(m.model).toHaveBeenLastCalledWith();
+});
+
+it("rejects invented or incomplete Unit 4 Exercise B questions", async () => {
+  m.generate.mockResolvedValue({ output: { clips: ["Having good judgment. ရှာကြည့်ပါ။"] } });
+  await expect(generateSupplementalTeachingClips(4, "reading", "Exercise B", [{ unit: 3, clips: ["စာသား။"] }], new AbortController().signal)).resolves.toEqual({ reason: "invalid_output" });
+  expect(m.generate.mock.calls[0][0].prompt).toContain('label="exact_selected_exercise"');
+});
+
+it("rejects an exercise letter absent from the selected section", async () => {
+  await expect(generateSupplementalTeachingClips(4, "reading", "Exercise Z", [{ unit: 3, clips: ["စာသား။"] }], new AbortController().signal)).resolves.toEqual({ reason: "invalid_focus" });
+  expect(m.generate).not.toHaveBeenCalled();
 });
