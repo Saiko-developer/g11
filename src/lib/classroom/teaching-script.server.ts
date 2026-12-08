@@ -215,6 +215,11 @@ export async function teachingScriptRequest(request: Request) {
           return error("Gemini is rate limited. Wait before generating again.", 429);
         if (status === 401 || status === 403)
           return error("Gemini rejected the configured API credentials.", 502);
+        if (status && status >= 500)
+          return Response.json(
+            { error: "Gemini is busy right now (high demand). Nothing was saved — please wait a minute and try again.", state: "retryable" },
+            { status: 429, headers: { "Retry-After": "60", "Cache-Control": "private, no-store" } },
+          );
         return error(
           "Gemini could not finish this draft. Try again after checking provider availability.",
           502,
