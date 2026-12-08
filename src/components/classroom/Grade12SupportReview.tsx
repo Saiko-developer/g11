@@ -1,8 +1,8 @@
 import { Grade12ReadingTiming } from "./Grade12ReadingTiming";
 import type { ReadingTiming } from "@/lib/classroom/reading-cues";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { boardSupportSchema, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
+import { WHITEBOARD_BATCH_SIZE, boardSupportSchema, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import type { Grade12Skill } from "@/data/grade12/syllabus";
 
 type Clip = {
@@ -55,14 +55,17 @@ export function Grade12SupportReview({
   const pending = manualTiming
     ? []
     : [...(unitOneReading ? [] : (requestedClips ?? [])), ...manualRequests];
+  const [paused, setPaused] = useState(false);
   const nextClip = pending[0];
   const cacheKey = draftOwner ? `teaching-whiteboard-draft:${draftOwner}:${unit}:${skill}` : null;
-  const [activeClip, setActiveClip] = useState<string | null>(null);
+  const [activeBatch, setActiveBatch] = useState<string[]>([]);
+  const finishedRef = useRef(onRequestFinished);
+  finishedRef.current = onRequestFinished;
   const [lastGeneratedClip, setLastGeneratedClip] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!activeClip && nextClip) setActiveClip(nextClip);
-  }, [activeClip, nextClip]);
+    if (!activeBatch.length && nextClip && !paused) setActiveBatch([...new Set(pending)].slice(0, WHITEBOARD_BATCH_SIZE));
+  }, [activeBatch, nextClip, paused, pending]);
 
   useEffect(() => {
     if (!cacheKey) return;
@@ -87,47 +90,52 @@ export function Grade12SupportReview({
   }, [cacheKey, clips, drafts]);
 
   useEffect(() => {
-    if (!activeClip || manualTiming) return;
-    const id = activeClip;
+    if (!activeBatch.length || manualTiming) return;
+    const ids = activeBatch;
     const controller = new AbortController();
-    setDraftErrors((current) => ({ ...current, [id]: "" }));
+    let failed = false;
+    setDraftErrors(current => ({ ...current, ...Object.fromEntries(ids.map(id => [id, ""])) }));
     void fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "generate", clip: id }),
+      body: JSON.stringify(ids.length === 1 ? { action: "generate", clip: ids[0] } : { action: "generate-batch", clips: ids }),
       signal: controller.signal,
     })
-      .then(async (response) => {
+      .then(async response => {
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (!response.ok) throw Error(data.error);
-        const support = boardSupportSchema.parse(data.support);
-        if (splitReading) setLastGeneratedClip(id);
-        setDrafts((current) => ({
-          ...current,
-          [id]: {
-            narrationHash: data.narrationHash,
-            support,
-            revision: (current[id]?.revision ?? Date.now()) + 1,
-          },
-        }));
+        const rows: { clip: string; narrationHash: string; support: unknown }[] = ids.length === 1
+          ? [{ clip: ids[0], narrationHash: data.narrationHash, support: data.support }] : data.drafts;
+        if (!Array.isArray(rows) || rows.length !== ids.length ||
+            new Set(rows.map(row => row.clip)).size !== ids.length ||
+            rows.some(row => !ids.includes(row.clip) || typeof row.narrationHash !== "string"))
+          throw Error("Incomplete whiteboard batch.");
+        const validated = rows.map(row => ({ ...row, support: boardSupportSchema.parse(row.support) }));
+        if (splitReading && ids.length === 1) setLastGeneratedClip(ids[0]);
+        setDrafts(current => ({ ...current, ...Object.fromEntries(validated.map(row => [
+          row.clip, { narrationHash: row.narrationHash, support: row.support, revision: (current[row.clip]?.revision ?? Date.now()) + 1 },
+        ])) }));
       })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted)
-          setDraftErrors((current) => ({
-            ...current,
-            [id]: error instanceof Error ? error.message : "Could not draft support.",
-          }));
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        failed = true;
+        setPaused(true);
+        setError(error instanceof Error ? error.message : "Could not draft support.");
+        setDraftErrors(current => ({ ...current, ...Object.fromEntries(ids.map(id => [id, error instanceof Error ? error.message : "Could not draft support."])) }));
+        // Keep failed clips queued for explicit resume; never burn the remaining quota.
       })
       .finally(() => {
         if (controller.signal.aborted) return;
-        onRequestFinished?.(id);
-        setManualRequests((current) => current.filter((clip) => clip !== id));
-        setRefresh((current) => current + 1);
-        setActiveClip(null);
+        if (!failed) {
+          ids.forEach(id => finishedRef.current?.(id));
+          setManualRequests(current => current.filter(clip => !ids.includes(clip)));
+          setRefresh(current => current + 1);
+        }
+        setActiveBatch([]);
       });
     return () => controller.abort();
-  }, [activeClip, manualTiming, onRequestFinished, splitReading, url]);
+  }, [activeBatch, manualTiming, splitReading, url]);
 
   useEffect(() => {
     if (!open) return;
@@ -143,13 +151,14 @@ export function Grade12SupportReview({
       });
     return () => abort.abort();
   }, [open, url, revision, refresh, splitRevision]);
+  const missing = (clips ?? []).filter(clip => clip.registered && !clip.support && !clip.preparedDraft && drafts[clip.id]?.narrationHash !== clip.narrationHash);
   return (
     <details
       className="space-y-3 rounded-xl border p-4"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
       <summary className="cursor-pointer font-semibold">
-        Review whiteboard support{pending.length > 0 ? " · Preparing draft" : ""}
+        Review whiteboard support{paused ? " · Generation paused" : pending.length > 0 ? " · Preparing draft" : ""}
       </summary>
       {open && (
         <>
@@ -175,7 +184,8 @@ export function Grade12SupportReview({
                 setClips(null);
                 setError("");
                 setManualRequests([]);
-                setActiveClip(null);
+                setActiveBatch([]);
+                setPaused(false);
                 setLastGeneratedClip(null);
                 setSplitReading(!splitReading);
               }}
@@ -183,6 +193,13 @@ export function Grade12SupportReview({
               {splitReading ? "View original clip timings" : "Review split clips"}
             </Button>
           )}
+          {!manualTiming && <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" disabled={!missing.length || activeBatch.length > 0 || pending.length > 0} onClick={() => { setError(""); setPaused(false); setManualRequests(missing.map(clip => clip.id)); }}>
+              Generate all missing whiteboards ({missing.length})
+            </Button>
+            <span className="text-xs text-muted-foreground">Up to {WHITEBOARD_BATCH_SIZE} clips per Gemini request. Review each draft before approval.</span>
+            {paused && <Button type="button" variant="outline" onClick={() => { setError(""); setPaused(false); }}>Resume generation</Button>}
+          </div>}
           {error && <p role="alert">{error}</p>}
           {clips?.length === 0 && <p>Add your narration in Teaching Setup first.</p>}
           {clips?.map((clip) => {
@@ -215,7 +232,7 @@ export function Grade12SupportReview({
                 allowPreparedReplacement={unit === 3 && skill === "reading"}
                 draft={draft?.support}
                 draftError={draftErrors[clip.id]}
-                preparing={pending.includes(clip.id)}
+                preparing={!paused && pending.includes(clip.id)}
                 onApproved={() => {
                   if (candidate)
                     setDrafts((current) => ({

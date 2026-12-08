@@ -387,6 +387,7 @@ const timingUpdate = z.object({
   times: z.array(z.number().finite().nullable()).max(100),
 });
 const generate = z.object({ action: z.literal("generate"), clip: z.string().min(1).max(150) });
+const generateBatch = z.object({ action: z.literal("generate-batch"), clips: z.array(z.string().min(1).max(150)).min(2).max(10) });
 const update = z.object({
   clip: z.string().min(1).max(150),
   narrationHash: z.string().regex(/^[a-f0-9]{64}$/),
@@ -475,6 +476,29 @@ export async function grade12SupportReview(request: Request, userId: string) {
         );
       if (error) throw Error("The timing could not be saved.");
       return Response.json({ ok: true }, { headers });
+    }
+    const batch = generateBatch.safeParse(input);
+    if (batch.success) {
+      if (unit === 1 && skill === "reading" && !splitReading)
+        return Response.json({ error: "Use the prepared Reading cues in Teacher Setup." }, { status: 409 });
+      if (new Set(batch.data.clips).size !== batch.data.clips.length)
+        return Response.json({ error: "Duplicate clip IDs." }, { status: 400 });
+      const selected = batch.data.clips.map(id => entries.find(item => item.id === id && item.registered));
+      if (selected.some(entry => !entry))
+        return Response.json({ error: "Save every clip before generating support." }, { status: 409 });
+      const ready = selected.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+      try {
+        const { generateGrade12BoardBatch } = await import("./teaching-script-generation.server");
+        const boards = await generateGrade12BoardBatch(ready, skill, request.signal, unit);
+        if (!boards) return Response.json({ error: "The existing GEMINI_API_KEY is required." }, { status: 503 });
+        return Response.json({ drafts: boards.map(board => ({
+          clip: board.id, narrationHash: ready.find(entry => entry.id === board.id)!.narrationHash,
+          support: board.support,
+        })) }, { headers });
+      } catch (error) {
+        const limited = (error as { statusCode?: number })?.statusCode === 429;
+        return Response.json({ error: limited ? "Gemini is rate limited. Completed drafts are retained. Try again later." : "Gemini could not draft this batch. Try again or generate individual clips." }, { status: limited ? 429 : 502 });
+      }
     }
     const draft = generate.safeParse(input);
     if (draft.success) {

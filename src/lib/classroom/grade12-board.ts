@@ -41,3 +41,5 @@ export const grade12BoardSupportKey = (clip: string, narrationHash: string) =>
 export function classroomBoardVersion(lesson: { id: string; version: string }) {
   return parseGrade12BoardId(lesson.id) ? { boardVersion: lesson.version } : {};
 }
+
+export const WHITEBOARD_BATCH_SIZE = 10;

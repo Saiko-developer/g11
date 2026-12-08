@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   generateGrade12BoardSupport,
+  generateGrade12BoardBatch,
   generateSupplementalTeachingClips,
   generateTeachingClips,
 } from "./teaching-script-generation.server";
@@ -232,4 +233,19 @@ it("keeps one spoken sentence and drops invented examples only in the Unit 1 Rea
     await expect(generateGrade12BoardSupport(narration, "reading", signal, 2))
       .resolves.toMatchObject({ example, focus: ["invented"] });
   }
+});
+
+it("generates multiple independently identified whiteboards in one request", async () => {
+  const support = { title: "Point", notes: ["Note"], focus: [], formulas: [] };
+  m.generate.mockResolvedValue({ output: { boards: [{ id: "b", support }, { id: "a", support }] } });
+  const entries = [{ id: "a", text: "First narration" }, { id: "b", text: "Second narration" }];
+  expect(await generateGrade12BoardBatch(entries, "writing", new AbortController().signal, 3))
+    .toEqual([{ id: "a", support }, { id: "b", support }]);
+  expect(m.generate).toHaveBeenCalledTimes(1);
+  expect(m.generate.mock.calls[0][0].maxRetries).toBe(0);
+  expect(m.generate.mock.calls[0][0].prompt).toContain("Second narration");
+  m.generate.mockResolvedValue({ output: { boards: [{ id: "a", support }, { id: "a", support }] } });
+  await expect(generateGrade12BoardBatch(entries, "writing", new AbortController().signal, 3)).rejects.toThrow("duplicate");
+  m.generate.mockResolvedValue({ output: { boards: [{ id: "a", support }] } });
+  await expect(generateGrade12BoardBatch(entries, "writing", new AbortController().signal, 3)).rejects.toThrow("Incomplete");
 });
