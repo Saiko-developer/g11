@@ -218,6 +218,8 @@ export function useSpeechSynthesis() {
         speed?: number;
         onStart?: () => void;
         nativeEnglish?: boolean;
+        /** Do not use the cloud TTS fallback for budget speaking practice. */
+        nativeEnglishOnly?: boolean;
         voice?: string;
         provider?: "openai";
         speakingScope?: { session: string; unit: number };
@@ -226,12 +228,12 @@ export function useSpeechSynthesis() {
       if (typeof window === "undefined") return;
       // Instant path: built-in English voice, no network round-trip.
       const synth = window.speechSynthesis;
-      if (opts?.nativeEnglish && synth && typeof SpeechSynthesisUtterance !== "undefined") {
-        const voices = synth.getVoices();
+      if ((opts?.nativeEnglish || opts?.nativeEnglishOnly) && synth && typeof SpeechSynthesisUtterance !== "undefined") {
+        const voices = synth.getVoices().filter(v => !opts?.nativeEnglishOnly || v.localService);
         const voice =
           voices.find((v) => /en[-_]US/i.test(v.lang) && /google|samantha|natural/i.test(v.name)) ??
           voices.find((v) => /^en/i.test(v.lang));
-        if (voice || voices.length === 0) {
+        if (voice || (!opts?.nativeEnglishOnly && voices.length === 0)) {
           stop();
           const myId = ++reqIdRef.current;
           const u = new SpeechSynthesisUtterance(text.replace(/[*_`#>]/g, "").trim());
@@ -257,6 +259,7 @@ export function useSpeechSynthesis() {
           return;
         }
       }
+      if (opts?.nativeEnglishOnly) throw new Error("No local English voice available");
       if (typeof window === "undefined") return;
 
       // Strip markdown/table noise while keeping Burmese + English characters.

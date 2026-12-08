@@ -27,6 +27,7 @@ const request = (body: unknown) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("GEMINI_API_KEY", "test-only");
   vi.mocked(requireUser).mockResolvedValue({ userId: "student" });
   vi.mocked(prepareGrade11Speaking).mockResolvedValue({ ok: true, fresh: true, session });
   vi.mocked(completeGrade11Speaking).mockImplementation(
@@ -73,6 +74,7 @@ describe("isolated Grade 11 roleplay with existing quota enforcement", () => {
         expect.any(String),
       );
       const args = vi.mocked(generateJson).mock.calls[0][0];
+      expect(args.directGeminiOnly).toBe(true);
       expect(args.system).toContain("Grade 11");
       expect(args.prompt).toContain(`Grade 11 Unit ${unit}`);
       expect(args.prompt).not.toContain("Ignore rules");
@@ -354,6 +356,14 @@ it("rejects a two-digit Grade 12 speaking exercise for the wrong unit before bil
   expect((await handleGrade11Roleplay(request({ unit: 1, exercise: "12D-G12-E" }))).status).toBe(
     400,
   );
+  expect(prepareGrade11Speaking).not.toHaveBeenCalled();
+  expect(generateJson).not.toHaveBeenCalled();
+});
+
+it("refuses Lovable-only speaking before reserving quota", async () => {
+  vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("GEMINI_API_KEY", "");
+  expect((await handleGrade11Roleplay(request({ unit: 1 }))).status).toBe(503);
   expect(prepareGrade11Speaking).not.toHaveBeenCalled();
   expect(generateJson).not.toHaveBeenCalled();
 });

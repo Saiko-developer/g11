@@ -174,7 +174,13 @@ function RolePlay({ unit }: { unit: number }) {
       setHints(Array.isArray(r.hints) ? r.hints.slice(0, 3) : []);
       sawSpeech.current = false;
       set("speaking");
-      void tts.speak(r.reply, { speed: 1, voice: "echo", provider: "openai" });
+      void tts.speak(r.reply, { speed: 1, nativeEnglishOnly: true }).catch(() => {
+        toast.error("English voice unavailable on this device. Please read the reply.");
+        if (activeRef.current && phaseRef.current === "speaking") {
+          if (endingRef.current) void stop();
+          else { set("listening"); rec.start(); }
+        }
+      });
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
       if (!["401", "402", "429"].includes(code)) toast.error("AI ချိတ်ဆက်မရပါ။ Internet စစ်ပြီး ပြန်စမ်းပါ။");

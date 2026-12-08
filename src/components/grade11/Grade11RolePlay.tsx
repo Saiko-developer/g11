@@ -245,8 +245,7 @@ export function Grade11RolePlay({
         try {
           await tts.speak(r.reply, {
             speed: 1,
-            voice: "echo",
-            provider: "openai",
+            nativeEnglishOnly: true,
             speakingScope: { session: sessionRef.current, unit },
           });
         } catch {

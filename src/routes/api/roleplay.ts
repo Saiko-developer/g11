@@ -41,6 +41,7 @@ export const Route = createFileRoute("/api/roleplay")({
           const denied = await requireActiveAccount(request);
           if (denied) return denied;
         }
+        if (!process.env.GEMINI_API_KEY?.trim()) return Response.json({ error: "ai_not_configured" }, { status: 503 });
         const body = (await request.json()) as Body;
         const turns = Array.isArray(body.turns) ? body.turns.slice(-20) : [];
         let session = typeof body.session === "string" ? body.session : "";
@@ -64,6 +65,8 @@ export const Route = createFileRoute("/api/roleplay")({
           if (body.finish) {
             const out = await generateJson<RoleplaySummary>({
               system: SYSTEM,
+              directGeminiOnly: true,
+              maxOutputTokens: 1024,
               prompt: `Theme: ${theme}\nConversation:\n${history}\n\nThe call ended. Give short feedback on the STUDENT lines only as JSON {"feedbackMy": "2-3 warm sentences in Burmese: one thing done well and one thing to improve next time"}.`,
             });
             return Response.json(out);
@@ -71,6 +74,8 @@ export const Route = createFileRoute("/api/roleplay")({
           const first = turns.length === 0;
           const out = await generateJson<RoleplayReply>({
             system: SYSTEM,
+              directGeminiOnly: true,
+              maxOutputTokens: 1024,
             prompt: body.goodbye
               ? `Theme: ${theme}\nConversation so far:\n${history}\n\nThe student has gone quiet, so end the call now. JSON {"reply": "one short warm goodbye line, no question", "emotion": "calm", "replyMy": "Burmese translation", "hints": []}.`
               : first

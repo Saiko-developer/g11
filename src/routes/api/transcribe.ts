@@ -65,7 +65,7 @@ export const Route = createFileRoute("/api/transcribe")({
           const lang = String(form.get("language") ?? "").toLowerCase() === "en" ? "en" : "my";
           const grade = form.get("grade");
           const popup = form.get("context") === "popup" && lang === "my";
-          const isSpeaking = String(form.get("context") ?? "") === "speaking";
+          const isSpeaking = form.get("context") === "speaking" || form.has("grade11SpeakingSession");
           // Burmese/mixed speech → Google Gemini (much stronger Myanmar training data);
           // English speaking practice stays on the OpenAI transcriber.
           upstreamForm.append(
@@ -98,6 +98,14 @@ export const Route = createFileRoute("/api/transcribe")({
           }
 
           if (popup) upstreamForm.set("prompt", String(upstreamForm.get("prompt") ?? "") + "\nOutput only the actual spoken Burmese in Myanmar Unicode and spoken English in Latin letters, with ordinary punctuation and digits. Never use Devanagari or another script for Burmese sounds. Do not guess unclear words or exercise numbers. If unclear, return empty text.");
+          // Speaking never uses Lovable, even when the direct provider fails.
+          if (isSpeaking) {
+            const text = await geminiDirectTranscribe(file, type,
+              "Transcribe only the student's actual spoken English. Preserve mistakes; do not translate, correct grammar, or invent words. Return empty text for silence.",
+              fetch, request.signal);
+            if (request.signal.aborted) return new Response("Transcription cancelled", { status: 499 });
+            return text === null ? providerUnavailable() : Response.json({ text }, { headers: { "Cache-Control": "no-store" } });
+          }
           const upstream = key
             ? await fetch("https://ai.gateway.lovable.dev/v1/audio/transcriptions", {
                 method: "POST",

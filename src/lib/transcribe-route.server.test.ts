@@ -102,3 +102,16 @@ it("validates speaking session ownership before either provider", async () => {
   expect(fetch).not.toHaveBeenCalled();
   expect(m.direct).not.toHaveBeenCalled();
 });
+
+it("routes speaking audio directly to Gemini even with Lovable configured", async () => {
+  const result = await m.post({ request: request({ language: "en", context: "speaking" }) });
+  expect(result.status).toBe(200);
+  expect(m.direct).toHaveBeenCalledTimes(1);
+  expect(fetch).not.toHaveBeenCalled();
+});
+it("does not fall back to Lovable when direct speaking transcription fails", async () => {
+  m.direct.mockResolvedValue(null);
+  const result = await m.post({ request: request({ language: "en", context: "speaking" }) });
+  expect(result.status).toBe(503);
+  expect(fetch).not.toHaveBeenCalled();
+});

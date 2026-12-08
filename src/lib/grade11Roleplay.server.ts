@@ -8,7 +8,6 @@ import {
   grade12Unit1Roleplay,
   isGrade12Unit1RoleplayExercise,
 } from "@/data/grade12/unit1-roleplay";
-import { hasAiProvider } from "@/lib/ai-provider.server";
 import { GRADE11_ROLEPLAY_EXERCISES } from "./grade11RoleplayExercises";
 import { UNIT2_SECTIONS } from "./grade11Unit2";
 import { UNIT3_SECTIONS, UNIT3_KEYS } from "./grade11Unit3";
@@ -88,7 +87,7 @@ export async function handleGrade11Roleplay(request: Request): Promise<Response>
     return result instanceof Response ? result : Response.json(result);
   }
   // Require at least one provider before opening/charging a speaking session.
-  if (!hasAiProvider())
+  if (!process.env.GEMINI_API_KEY?.trim())
     return Response.json(
       {
         error: "ai_not_configured",
@@ -204,6 +203,8 @@ export async function handleGrade11Roleplay(request: Request): Promise<Response>
       const out = z.object({ feedbackMy: z.string().min(1).max(3000) }).parse(
         await generateJson({
           signal: controller.signal,
+          directGeminiOnly: true,
+          maxOutputTokens: 1024,
           system,
           prompt: `${context}\n${conversation}\nThe call ended. Evaluate only the student's English. Return {"feedbackMy":"2-3 Burmese sentences: one strength and one practical improvement"}.`,
         }),
@@ -220,6 +221,8 @@ export async function handleGrade11Roleplay(request: Request): Promise<Response>
     const out = reply.parse(
       await generateJson({
         signal: controller.signal,
+          directGeminiOnly: true,
+          maxOutputTokens: 1024,
         system,
         prompt: `${context}\n${conversation}\n${task}`,
       }),
