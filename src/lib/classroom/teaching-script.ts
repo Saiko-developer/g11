@@ -46,3 +46,31 @@ export type TeachingScriptState = {
   prepared: boolean;
   published: boolean;
 };
+
+
+export type PastedTeachingKind = "passage" | "exercise" | "explanation";
+export function planPastedTeachingText(raw: string, kind: PastedTeachingKind) {
+  const clean = raw.replace(/\r\n?/g, "\n")
+    .replace(/^\s*\*{0,2}Check Answer\s*Reveal answer\*{0,2}\s*$/gim, "")
+    .replace(/^\s*\*{0,2}(?:Check Answer|Reveal answer)\*{0,2}\s*$/gim, "")
+    .replace(/^\s*#{1,6}\s+/gm, "")
+    .replace(/\\_/g, "_").trim();
+  if (!clean) return [];
+  if (kind === "exercise") {
+    const matches = [...clean.matchAll(/^\s*(\d+)[.)]\s+/gm)];
+    if (!matches.length) return [{ text: clean, clips: 1, intro: false }];
+    const heading = clean.slice(0, matches[0].index).trim();
+    return [
+      ...(heading ? [{ text: heading, clips: 1, intro: true }] : []),
+      ...matches.map((match, i) => ({
+        text: clean.slice(match.index, matches[i + 1]?.index ?? clean.length).trim(),
+        clips: 1, intro: false,
+      })),
+    ];
+  }
+  if (kind === "passage") {
+    return Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(clean),
+      ({ segment }) => ({ text: segment.trim(), clips: 2, intro: false })).filter(item => item.text);
+  }
+  return [{ text: clean, clips: 1, intro: false }];
+}

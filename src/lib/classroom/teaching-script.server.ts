@@ -92,7 +92,7 @@ export async function teachingScriptRequest(request: Request) {
       return error("Section unavailable.", 404);
     if (request.method !== "POST") return error("Method unavailable.", 405);
     const raw = await request.text();
-    if (raw.length > 15000) return error("Draft request too large.", 413);
+    if (raw.length > 48000) return error("Draft request too large.", 413);
     const body = z
       .object({
         focus: z.string().trim().max(240),
@@ -100,12 +100,13 @@ export async function teachingScriptRequest(request: Request) {
         batchOffset: z.number().int().min(0).max(1000).optional(),
         preferFallback: z.boolean().optional(),
         modelChoice: z.enum(["hydrogen", "flash38", "flash35"]).optional(),
+        pasted: z.object({ source: z.string().trim().min(1).max(20000), kind: z.enum(["passage", "exercise", "explanation"]), reference: z.string().trim().max(4000).default("") }).optional(),
       })
       .safeParse(await new Response(raw).json().catch(() => null));
     if (!body.success) return error("Invalid textbook portion.", 400);
     try {
       const { grade12BoardSection } = await import("./grade12-board.server");
-      const { generateSupplementalTeachingClips } =
+      const { generateSupplementalTeachingClips, generatePastedTeachingClips } =
         await import("./teaching-script-generation.server");
       const section = skill.data;
       const priorUnits = Array.from(
@@ -113,7 +114,7 @@ export async function teachingScriptRequest(request: Request) {
         (_, i) => Math.min(3, unit - 1) - i,
       );
       const isExerciseBatch = body.data.batchOffset !== undefined && !body.data.revise && /^(?:comprehension\s+)?exercise\s*[a-z]\s*$/i.test(body.data.focus);
-      const examples = isExerciseBatch ? [{ unit, clips: ["ကဲ မေးခွန်းကို အရင်ဖတ်ကြည့်ပါ။ မေးခွန်းက ဘာကို သိချင်တာလဲဆိုတာ စဉ်းစားပြီး ကိုယ်တိုင် ဖြေကြည့်ပါ။"] }] : (
+      const examples = body.data.pasted ? [] : isExerciseBatch ? [{ unit, clips: ["ကဲ မေးခွန်းကို အရင်ဖတ်ကြည့်ပါ။ မေးခွန်းက ဘာကို သိချင်တာလဲဆိုတာ စဉ်းစားပြီး ကိုယ်တိုင် ဖြေကြည့်ပါ။"] }] : (
         await Promise.all(
           priorUnits.map(async (priorUnit) => {
             const saved = (await grade12BoardSection(priorUnit, section, true)).filter(
@@ -126,7 +127,7 @@ export async function teachingScriptRequest(request: Request) {
           }),
         )
       ).filter(({ clips }) => clips.length);
-      const result = await generateSupplementalTeachingClips(
+      const result = body.data.pasted ? await generatePastedTeachingClips(body.data.pasted.source, body.data.pasted.kind, body.data.batchOffset ?? 0, body.data.pasted.reference, request.signal, body.data.modelChoice, body.data.revise) : await generateSupplementalTeachingClips(
         unit as TextbookUnitNumber,
         section,
         body.data.focus,
@@ -144,7 +145,7 @@ export async function teachingScriptRequest(request: Request) {
         );
       if (result.reason === "missing_gemini")
         return error("The existing GEMINI_API_KEY is required.", 503);
-      if (result.reason === "invalid_focus") return error("This exercise is not in the selected textbook section.", 400);
+      if (result.reason === "invalid_focus") return error("Invalid textbook portion or pasted text. Use a smaller source with clear question numbering.", 400);
       if (result.reason === "invalid_output")
         return error(
           "Gemini returned incomplete narration, mismatched textbook questions or unsupported punctuation. Try a smaller textbook portion.",

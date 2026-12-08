@@ -91,6 +91,10 @@ export function TeachingScriptEditor({
   const [newTitle, setNewTitle] = useState("");
   const [newText, setNewText] = useState("");
   const [focus, setFocus] = useState("");
+  const [sourceMode, setSourceMode] = useState<"textbook" | "paste">("textbook");
+  const [pastedSource, setPastedSource] = useState("");
+  const [pastedKind, setPastedKind] = useState<"passage" | "exercise" | "explanation">("passage");
+  const [pastedReference, setPastedReference] = useState("");
   const [modelChoice, setModelChoice] = useState<"auto" | "hydrogen" | "flash38" | "flash35">("auto");
   const batchDraft = useRef<{ focus: string; offset: number; clips: string[]; total: number | null } | null>(null);
   const [batchProgress, setBatchProgress] = useState("");
@@ -286,7 +290,8 @@ export function TeachingScriptEditor({
               headers: { "Content-Type": "application/json" },
               signal: controller.signal,
               body: JSON.stringify({ focus, ...(geminiDraft && { revise: newText.trim() }),
-                ...(batchOffset !== undefined && { batchOffset }), modelChoice: choice }),
+                ...(batchOffset !== undefined && { batchOffset }), modelChoice: choice,
+                ...(sourceMode === "paste" && { pasted: { source: pastedSource, kind: pastedKind, reference: pastedReference } }) }),
             });
           } catch (err) {
             if (controller.signal.aborted) throw err;
@@ -317,13 +322,14 @@ export function TeachingScriptEditor({
         throw Error(failures.join(" | ") + " No new clips were saved. Completed batches in this editor are retained.");
       };
       let generated: string[];
-      const exerciseBatch = !geminiDraft && /^(?:comprehension\\s+)?exercise\\s*[a-z]\\s*$/i.test(focus.trim());
+      const exerciseBatch = !geminiDraft && (sourceMode === "paste" || /^(?:comprehension\s+)?exercise\s*[a-z]\s*$/i.test(focus.trim()));
+      const batchKey = sourceMode === "paste" ? JSON.stringify([pastedSource, pastedKind, pastedReference]) : focus;
       if (exerciseBatch) {
-        if (!batchDraft.current || batchDraft.current.focus !== focus)
-          batchDraft.current = { focus, offset: 0, clips: [], total: null };
+        if (!batchDraft.current || batchDraft.current.focus !== batchKey)
+          batchDraft.current = { focus: batchKey, offset: 0, clips: [], total: null };
         const batch = batchDraft.current;
         while (!controller.signal.aborted) {
-          setBatchProgress(`Generating questions ${batch.offset + 1} onward${batch.total ? " of " + batch.total : ""}… ${batch.clips.length} draft clips retained.`);
+          setBatchProgress(`Generating ${sourceMode === "paste" ? "items" : "questions"} ${batch.offset + 1} onward${batch.total ? " of " + batch.total : ""}… ${batch.clips.length} draft clips retained.`);
           const data = await requestDraft(batch.offset);
           if (controller.signal.aborted) return;
           if (!Number.isInteger(data.completedQuestions) || !Number.isInteger(data.totalQuestions) ||
@@ -333,7 +339,7 @@ export function TeachingScriptEditor({
           batch.clips.push(...data.clips);
           batch.total = data.totalQuestions;
           batch.offset = data.completedQuestions;
-          setBatchProgress(`${batch.offset} of ${batch.total} questions generated · ${data.modelId ?? "Gemini"}`);
+          setBatchProgress(`${batch.offset} of ${batch.total} ${sourceMode === "paste" ? "items" : "questions"} generated · ${data.modelId ?? "Gemini"}`);
           if (data.nextOffset === null) break;
         }
         if (controller.signal.aborted) return;
@@ -894,7 +900,41 @@ export function TeachingScriptEditor({
                 </select>
               </label>
               <p className="text-xs text-muted-foreground">Choose a textbook portion, generate a draft, then review and save each clip. Nothing is published automatically.</p>
-              {!geminiDraft && (
+              {!geminiDraft && <>
+                <label className="block space-y-1 text-sm">
+                  <span>Source mode</span>
+                  <select className="block w-full rounded-lg border bg-background p-2" value={sourceMode}
+                    disabled={locked || Boolean(batchDraft.current?.clips.length)}
+                    onChange={event => { setSourceMode(event.target.value as typeof sourceMode); batchDraft.current = null; setBatchProgress(""); }}>
+                    <option value="textbook">Select textbook portion</option>
+                    <option value="paste">Paste text</option>
+                  </select>
+                </label>
+                {sourceMode === "paste" && <>
+                  <label className="block space-y-1 text-sm">
+                    <span>Teaching format</span>
+                    <select className="block w-full rounded-lg border bg-background p-2" value={pastedKind}
+                      disabled={locked || Boolean(batchDraft.current?.clips.length)}
+                      onChange={event => { setPastedKind(event.target.value as typeof pastedKind); batchDraft.current = null; }}>
+                      <option value="passage">Paragraph / sentence — phrase translation + grammar</option>
+                      <option value="exercise">Exercise — full sentence translation + reasoning</option>
+                      <option value="explanation">Other explanation — full sentence translation</option>
+                    </select>
+                  </label>
+                  <label className="block space-y-1 text-sm">
+                    <span>Paste textbook text</span>
+                    <Textarea rows={8} maxLength={20000} value={pastedSource} disabled={locked || Boolean(batchDraft.current?.clips.length)}
+                      onChange={event => { setPastedSource(event.target.value); batchDraft.current = null; setBatchProgress(""); }} />
+                  </label>
+                  <label className="block space-y-1 text-sm">
+                    <span>Optional reference (word list or previous exercise)</span>
+                    <Textarea rows={3} maxLength={4000} value={pastedReference} disabled={locked || Boolean(batchDraft.current?.clips.length)}
+                      onChange={event => { setPastedReference(event.target.value); batchDraft.current = null; }} />
+                  </label>
+                  <p className="text-xs text-muted-foreground">{pastedSource.length.toLocaleString()} / 20,000 characters. Number each exercise question on a new line.</p>
+                </>}
+              </>}
+              {!geminiDraft && sourceMode === "textbook" && (
                 <label className="block space-y-1 text-sm">
                   <span>Textbook portion for Gemini</span>
                   <input
@@ -913,7 +953,7 @@ export function TeachingScriptEditor({
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={locked || (geminiDraft ? !newText.trim() : Boolean(newText.trim()))}
+                  disabled={locked || (geminiDraft ? !newText.trim() : Boolean(newText.trim()) || (sourceMode === "paste" && !pastedSource.trim()))}
                   onClick={() => void generateDraft()}
                 >
                   {generatingDraft

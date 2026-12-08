@@ -1,3 +1,5 @@
+import { planPastedTeachingText } from "./teaching-script";
+import { generatePastedTeachingClips } from "./teaching-script-generation.server";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   generateGrade12BoardSupport,
@@ -312,4 +314,20 @@ it("allows the configured Flash model without changing the global default", asyn
   m.generate.mockResolvedValue({ output: { clips: ["စာသား။"] } });
   await generateSupplementalTeachingClips(4, "reading", "Paragraph one", [{ unit: 3, clips: ["စာသား။"] }], new AbortController().signal, undefined, undefined, false, "flash35");
   expect(m.model).toHaveBeenLastCalledWith();
+});
+
+
+it("plans pasted exercise instruction and numbered questions while removing copied UI controls", () => {
+  const items = planPastedTeachingText("### E. Complete the sentences.\n1. His skill is the main \\_\\_ in solving problems.\n**Check AnswerReveal answer**\n2. He hates injustice.", "exercise");
+  expect(items).toHaveLength(3);
+  expect(items[0]).toMatchObject({ intro: true, clips: 1 });
+  expect(items[1].text).not.toContain("Check Answer");
+  expect(items[1].text).toContain("__");
+  expect(planPastedTeachingText("He is tired. She is happy.", "passage")).toHaveLength(2);
+});
+
+it("uses full-sentence translation and one clip for a pasted exercise question", async () => {
+  m.generate.mockResolvedValue({ output: { clips: ["He hates injustice. သူ မတရားမှုကို မုန်းပါတယ်။ စဉ်းစားပါ။"] } });
+  await expect(generatePastedTeachingClips("1. He hates injustice.", "exercise", 0, "", new AbortController().signal)).resolves.toMatchObject({ completedQuestions: 1, nextOffset: null });
+  expect(m.generate.mock.calls[0][0].system).toContain("NEVER translate phrase by phrase");
 });
