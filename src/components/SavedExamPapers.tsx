@@ -134,7 +134,7 @@ function ExamPaperList({
     void (async () => {
       try {
         const start = page * EXAM_PAPERS_PAGE_SIZE;
-        let query = supabase.from("exam_generations").select(columns).eq("user_id", userId);
+        let query = supabase.from("exam_generations").select(columns).eq("user_id", userId).or("paper->>configKey.is.null,paper->>configKey.not.like.*|practice-set:*");
         if (grade) {
           query = query.or(
             `paper->>grade.eq.${grade},and(paper->>grade.is.null,paper->>configKey.like.g${grade}-v*)`,

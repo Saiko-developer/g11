@@ -31,6 +31,7 @@ type Body = {
   count?: number;
   grade?: number;
   practiceTopic?: string;
+  practiceSection?: string;
 };
 export type ExamQuota = { role: string; limit: number; used: number; extra?: number };
 
@@ -101,7 +102,9 @@ export const Route = createFileRoute("/api/mock-exam")({
         const config = normalizeConfig(body, Number(body.unit ?? 1));
         const requestedTopic=body.practiceTopic;
         if(requestedTopic!==undefined&&(config.grade!==12||config.sections.length!==1||config.sections[0]!=="III"||!(EXAM_GRAMMAR_TOPICS as readonly string[]).includes(requestedTopic)))return Response.json({error:"Invalid grammar practice topic."},{status:400});
-        const key = configKey(config)+(requestedTopic?"|practice-topic:"+requestedTopic:"");
+        const practiceSection=body.practiceSection;
+        if(practiceSection!==undefined&&(config.grade!==12||config.sections.length!==1||!["I","II","III","IV-A","IV-B","V","VI","VII","VIII","IX"].includes(practiceSection)||config.sections[0]!==practiceSection.split("-")[0]))return Response.json({error:"Invalid practice section."},{status:400});
+        const key = configKey(config)+(requestedTopic?"|practice-topic:"+requestedTopic:"")+(practiceSection?"|practice-set:"+practiceSection:"");
         const gradeNo = config.grade ?? 10;
         const matriculation = gradeNo !== 10;
         const limits = WRITING_LIMITS[gradeNo];
