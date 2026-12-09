@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LanguageProvider } from "../lib/i18n";
 import { AuthGate } from "@/components/AuthGate";
+import { GlobalCompanion } from "@/components/grade12/Grade12Companion";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Toaster } from "@/components/ui/sonner";
 import { OfflineBanner } from "@/components/Offline";
@@ -157,6 +158,7 @@ function RootComponent() {
               <Toaster richColors position="top-center" />
             </div>
             <MobileBottomNav />
+            <GlobalCompanion />
           </LessonCompletionProvider>
         </AuthGate>
       </LanguageProvider>

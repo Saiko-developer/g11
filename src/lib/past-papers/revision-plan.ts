@@ -7,7 +7,7 @@ export function due(entry:ReviewEntry,now:number){return !entry.mastered||now-en
 export function makePlan(date:string,minutes:15|30|60,entries:ReviewEntry[],bank:TopicItem[],poetry:TopicItem[],now:number):RevisionDay{
  const limit=minutes===15?6:minutes===30?12:24;
  const tasks:RevisionTask[]=[];const used=new Set<string>();
- const add=(id:string,title:string,pool:TopicItem[],count:number)=>{const items=pool.filter(q=>!used.has(q.id)&&!!q.answer.trim()&&q.category!=="writing").slice(0,count);for(const q of items)used.add(q.id);if(items.length)tasks.push({id,title,minutes:0,items});};
+ const add=(id:string,title:string,pool:TopicItem[],count:number)=>{const items=pool.filter(q=>!used.has(q.id)&&!!q.answer.trim()&&q.category!=="writing").slice(0,Math.max(0,Math.min(count,limit-used.size)));for(const q of items)used.add(q.id);if(items.length)tasks.push({id,title,minutes:0,items});};
  const pending=entries.filter(e=>!e.mastered).sort((a,b)=>b.misses-a.misses||a.updatedAt-b.updatedAt);
  const mastered=entries.filter(e=>e.mastered&&due(e,now)).sort((a,b)=>a.updatedAt-b.updatedAt);
  // Rotate source questions each day; do not generate content.
@@ -15,10 +15,11 @@ export function makePlan(date:string,minutes:15|30|60,entries:ReviewEntry[],bank
  add("mistakes","Review weak questions",pending.map(e=>e.question),Math.ceil(limit/2));
  add("spaced","Spaced repetition",mastered.map(e=>e.question),Math.max(1,Math.floor(limit/4)));
  const weak=new Set(pending.map(e=>e.question.topic));
+ const prioritize=(items:TopicItem[])=>[...items.filter(q=>weak.has(q.topic)),...items.filter(q=>!weak.has(q.topic))];
  const grammar=rotate(bank.filter(q=>q.category==="grammar"));
  add("grammar","Grammar practice",[...grammar.filter(q=>weak.has(q.topic)),...grammar.filter(q=>!weak.has(q.topic))],Math.max(1,Math.floor((limit-used.size)/2)));
- add("reading","Reading & vocabulary",rotate(bank.filter(q=>["reading","vocabulary"].includes(q.category))),Math.max(1,Math.floor((limit-used.size)/2)));
- add("poetry","Poetry practice",rotate(poetry),Math.max(1,limit-used.size));
+ add("reading","Reading & vocabulary",prioritize(rotate(bank.filter(q=>["reading","vocabulary"].includes(q.category)))),Math.max(1,Math.floor((limit-used.size)/2)));
+ add("poetry","Poetry practice",prioritize(rotate(poetry)),Math.max(1,limit-used.size));
  if(used.size<limit)add("mixed","Mixed revision",rotate(bank),limit-used.size);
  const total=tasks.reduce((s,t)=>s+t.items.length,0);let remaining=minutes;
  tasks.forEach((t,i)=>{t.minutes=i===tasks.length-1?remaining:Math.min(remaining-(tasks.length-i-1),Math.max(1,Math.round(minutes*t.items.length/total)));remaining-=t.minutes;});
