@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type CompanionLiveContext = {profile: import('./companion').LearningProfile};
+export type CompanionLiveContext = {profile: import('./companion').LearningProfile;wake?:boolean};
 
 // WebSocket-shaped adapter; HTTP stream receives provider frames, ordered POSTs send audio.
 export class CompanionLiveTransport {
