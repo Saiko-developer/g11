@@ -1,4 +1,5 @@
 import { canGenerateTeachingScript, type GeneratedTeachingSkill } from "@/lib/classroom/teaching-script";
+import { PastPaperManager } from "@/components/admin/PastPaperManager";
 import { AudioManager } from "@/components/admin/AudioManager";
 import { TeachingSetup } from "@/components/classroom/TeachingSetup";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -162,6 +163,7 @@ function Dashboard({
       onSignOut={onSignOut}
       onAction={onAction}
       panels={{
+        pastPapers: <PastPaperManager />,
         teaching: <TeachingSetup />,
         audio: <AudioManager teachingSkill={teachingSkill} />,
         ai: (

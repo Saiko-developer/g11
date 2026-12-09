@@ -54,8 +54,10 @@ type Section =
   | "support"
   | "announcements"
   | "teaching"
-  | "audio";
+  | "audio"
+  | "pastPapers";
 const NAV = [
+  { id: "pastPapers", label: "Past Paper Manager", icon: BookOpen, subtitle: "Prepare and review Grade 12 English past papers." },
   {
     id: "audio",
     label: "Audio Manager",
@@ -176,6 +178,7 @@ export function AdminDashboard({
   panels: Record<"payments" | "ai" | "requests" | "support" | "announcements", ReactNode> & {
     teaching?: ReactNode;
     audio?: ReactNode;
+    pastPapers?: ReactNode;
   };
 }) {
   const [section, setSection] = useState<Section>(initialSection);
