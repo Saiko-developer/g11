@@ -16,3 +16,8 @@ export function approveReviewedSection(paper:PastPaperImport,sectionIndex:number
  const chosen=new Set(numbers);
  return pastPaperImportSchema.parse({...paper,sections:paper.sections.map((s,i)=>i!==sectionIndex?s:{...s,questions:s.questions.map(q=>chosen.has(q.number)&&hasAnswer(q)?{...q,aiAnswerPending:false}:q)})});
 }
+
+// Explicit admin confirmation is required by the UI; never generate or change answer content here.
+export function approveAllReviewedAnswers(paper:PastPaperImport){
+ return pastPaperImportSchema.parse({...paper,sections:paper.sections.map(s=>({...s,questions:s.questions.map(q=>q.aiAnswerPending&&hasAnswer(q)?{...q,aiAnswerPending:false}:q)}))});
+}
