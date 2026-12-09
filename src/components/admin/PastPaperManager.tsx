@@ -1,4 +1,6 @@
 import { useState } from "react";
+import {generatePastPaperAnswers} from "@/lib/past-papers/answers.functions";
+import {applySuggestion} from "@/lib/past-papers/answers";
 import {PastPaperAIImport} from "./PastPaperAIImport";
 import {useAuth} from "@/components/AuthGate";
 import { useServerFn } from "@tanstack/react-start";
@@ -19,6 +21,8 @@ export function PastPaperManager() {
   const [selected,setSelected]=useState<{id:string;revision:number;publishedAt:string|null}|null>(null);
   const [dirty,setDirty]=useState(false);
   const [checks,setChecks]=useState([false,false,false]);
+  const generateAnswers=useServerFn(generatePastPaperAnswers);
+  const [answerProgress,setAnswerProgress]=useState("");
   const update=useServerFn(updatePastPaperDraft), remove=useServerFn(deletePastPaperDraft), publish=useServerFn(reviewPublishPastPaper), unpublish=useServerFn(unpublishPastPaper);
   async function act(kind:"update"|"delete"|"publish"|"unpublish"){
     if(!selected||busy)return;
@@ -68,8 +72,35 @@ export function PastPaperManager() {
   }
   function editQuestion(si:number,qi:number,patch:Partial<PastPaperImport["sections"][number]["questions"][number]>) {
     if(!paper||busy||selected?.publishedAt)return;
-    const next={...paper,sections:paper.sections.map((s,i)=>i===si?{...s,questions:s.questions.map((q,j)=>j===qi?{...q,...patch}:q)}:s)};
+    const next={...paper,sections:paper.sections.map((s,i)=>i===si?{...s,questions:s.questions.map((q,j)=>j===qi?{...q,...patch,...(patch.text!==undefined?{aiAnswerPending:q.aiAnswerPending||!!q.explanation}:{} )}:q)}:s)};
     setPaper(next);setRaw(JSON.stringify(next,null,2));setDirty(true);setChecks([false,false,false]);setError("");
+  }
+  function editSection(si:number,patch:Partial<Pick<PastPaperImport["sections"][number],"key"|"instructions">>) {
+    if(!paper||busy||selected?.publishedAt)return;
+    const next={...paper,sections:paper.sections.map((s,i)=>i===si?{...s,...patch,questions:s.questions.map(q=>({...q,aiAnswerPending:q.aiAnswerPending||!!q.explanation}))}:s)};
+    setPaper(next);setRaw(JSON.stringify(next,null,2));setDirty(true);setChecks([false,false,false]);
+  }
+  async function generate(si?:number,qi?:number){
+    if(!paper||busy||selected?.publishedAt)return;
+    let next:PastPaperImport;
+    try{next=parsePastPaperImport(raw);}catch{setError("Validate and correct the draft before generating answers.");return;}
+    const jobs=next.sections.flatMap((s,i)=>si!==undefined&&si!==i?[]:s.questions.flatMap((q,j)=>qi!==undefined&&qi!==j?[]:qi===undefined&&(q.acceptedAnswers.length||q.markingCriteria)?[]:[{i,j}]));
+    if(!jobs.length){setAnswerProgress("No unanswered questions in this selection.");return;}
+    if(qi!==undefined&&!window.confirm("Generate an unverified suggestion? Existing answers will be replaced only if generation succeeds."))return;
+    setBusy(true);setChecks([false,false,false]);setError("");let nextRevision=selected?.revision??0;let completed=0;const failures:string[]=[];
+    try{
+      for(let offset=0;offset<jobs.length;){
+        const first=jobs[offset];const batch=jobs.slice(offset,offset+5).filter(j=>j.i===first.i);offset+=batch.length;
+        const s=next.sections[first.i];setAnswerProgress("Generating "+Math.min(offset,jobs.length)+" / "+jobs.length+" questions…");
+        try{
+          const r=await generateAnswers({data:{sectionKey:s.key,instructions:s.instructions,passages:s.passages,questions:batch.map(({j})=>{const q=s.questions[j];return {number:q.number,text:q.text,marks:q.marks,passageKey:q.passageKey};})}});
+          for(const {j} of batch){const q=s.questions[j];const suggestion=r.suggestions.find(a=>a.number===q.number);if(!suggestion)continue;const updated=applySuggestion(q,suggestion);if(updated===q){failures.push(s.key+" / "+q.number+": "+(suggestion.reason||"Needs manual review"));continue;}s.questions[j]=updated;completed++;}
+          next={...next,sections:[...next.sections]};setPaper(structuredClone(next));setRaw(JSON.stringify(next,null,2));setDirty(true);
+          // Persist completed batches to the existing private draft using optimistic revision checks.
+          if(selected&&completed>0){const saved=await update({data:{id:selected.id,revision:nextRevision,raw:JSON.stringify(next)}});nextRevision=saved.revision;setSelected({...selected,revision:nextRevision});setDirty(false);}
+        }catch(e){failures.push(s.key+": "+(e instanceof Error?e.message:"Generation failed"));if(selected&&failures.at(-1)?.includes("Update failed"))break;}
+      }
+    }finally{setBusy(false);setAnswerProgress(completed+" / "+jobs.length+" suggestions generated. Review individually. "+(selected?"Completed batches were checkpointed when save succeeded.":"Save this draft to retain results."));if(failures.length)setError(failures.join("\n"));await drafts.refetch();}
   }
   function download() {
     if (!paper) return;
@@ -103,7 +134,8 @@ export function PastPaperManager() {
       <h2 className="flex items-center gap-2 font-semibold"><CheckCircle2 className="size-5 text-primary" /> Validated draft — not source verified</h2>
       <p className="text-sm">{paper.year} · {paper.region} · {paper.paperCode} · {paper.paperType}</p>
       <p className="break-words text-xs text-muted-foreground">Source: {paper.sourceReference}</p>
-      {paper.sections.map((s,si)=><details key={s.key} className="rounded-xl border p-3"><summary className="cursor-pointer font-medium">{s.key} · {s.questions.length} questions</summary><p className="mt-2 whitespace-pre-wrap text-sm">{s.instructions}</p>{s.passages.map(p=><p key={p.key} className="mt-3 whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">{p.key}: {p.text}</p>)}{s.questions.map((q,qi)=><div key={q.number} className="mt-3 border-t pt-3 text-sm"><p className="font-medium">{q.number}.</p>{selected?.publishedAt?<p className="whitespace-pre-wrap">{q.text}</p>:<label className="block text-xs">Question text<textarea disabled={busy} className="block w-full rounded-lg border bg-background p-2 text-sm" rows={3} value={q.text} onChange={e=>editQuestion(si,qi,{text:e.target.value})}/></label>}<p className="mt-1 text-xs text-muted-foreground">Marks: {q.marks??"Not recorded"} · {q.topics.join(", ")||"Unclassified"}</p>{selected?.publishedAt?<p className="mt-2 whitespace-pre-wrap">Answers: {q.acceptedAnswers.join("\n")||"Not supplied"}</p>:<label className="mt-2 block text-xs">Answers (one per line)<textarea disabled={busy} className="block w-full rounded-lg border bg-background p-2 text-sm" rows={3} value={q.acceptedAnswers.join("\n")} onChange={e=>editQuestion(si,qi,{acceptedAnswers:e.target.value.split("\n")})}/></label>}{q.markingCriteria&&<p className="mt-1 whitespace-pre-wrap">{q.markingCriteria}</p>}</div>)}</details>)}
+      {!selected?.publishedAt&&<div className="rounded-xl border p-3 space-y-2"><h3 className="font-semibold">AI Answer & Review</h3><p className="text-sm">AI suggestions are not official answers. Existing answers are preserved in batch mode. Review every suggestion before publishing.</p><Button disabled={busy} onClick={()=>void generate()}>Generate all missing answers</Button><p className="text-sm" role="status">{answerProgress}</p></div>}
+      {paper.sections.map((s,si)=><details key={si} className="rounded-xl border p-3"><summary className="cursor-pointer font-medium">{s.key} · {s.questions.length} questions</summary>{selected?.publishedAt?<p className="mt-2 whitespace-pre-wrap text-sm">{s.instructions}</p>:<div className="mt-2 space-y-2"><label className="block text-xs">Section identifier<input disabled={busy} className="block w-full rounded border bg-background p-2" value={s.key} onChange={e=>editSection(si,{key:e.target.value})}/></label><label className="block text-xs">Original instructions<textarea disabled={busy} className="block w-full rounded border bg-background p-2" value={s.instructions} onChange={e=>editSection(si,{instructions:e.target.value})}/></label><Button variant="outline" disabled={busy} onClick={()=>void generate(si)}>Generate section missing answers</Button></div>}{s.passages.map(p=><p key={p.key} className="mt-3 whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">{p.key}: {p.text}</p>)}{s.questions.map((q,qi)=><div key={q.number} className="mt-3 border-t pt-3 text-sm"><p className="font-medium">{q.number}.</p>{selected?.publishedAt?<p className="whitespace-pre-wrap">{q.text}</p>:<label className="block text-xs">Question text<textarea disabled={busy} className="block w-full rounded-lg border bg-background p-2 text-sm" rows={3} value={q.text} onChange={e=>editQuestion(si,qi,{text:e.target.value})}/></label>}<p className="mt-1 text-xs text-muted-foreground">Marks: {q.marks??"Not recorded"} · {q.topics.join(", ")||"Unclassified"}</p>{selected?.publishedAt?<p className="mt-2 whitespace-pre-wrap">Answers: {q.acceptedAnswers.join("\n")||"Not supplied"}</p>:<label className="mt-2 block text-xs">Answers (one per line)<textarea disabled={busy} className="block w-full rounded-lg border bg-background p-2 text-sm" rows={3} value={q.acceptedAnswers.join("\n")} onChange={e=>editQuestion(si,qi,{acceptedAnswers:e.target.value.split("\n").filter(x=>x.trim())})}/></label>}{selected?.publishedAt?<>{q.markingCriteria&&<p>{q.markingCriteria}</p>}{q.explanation&&<p>{q.explanation}</p>}</>:<div className="mt-2 space-y-2"><label className="block text-xs">Suggested marking criteria<textarea disabled={busy} className="block w-full rounded border bg-background p-2" value={q.markingCriteria??""} onChange={e=>editQuestion(si,qi,{markingCriteria:e.target.value||undefined,aiAnswerPending:true})}/></label><label className="block text-xs">Explanation (Burmese)<textarea disabled={busy} className="block w-full rounded border bg-background p-2" value={q.explanation??""} onChange={e=>editQuestion(si,qi,{explanation:e.target.value||undefined,aiAnswerPending:true})}/></label><Button size="sm" variant="outline" disabled={busy} onClick={()=>void generate(si,qi)}>Generate answer</Button>{q.aiAnswerPending&&<div className="rounded border p-2"><p className="text-xs">Unverified AI suggestion</p><Button size="sm" variant="outline" disabled={busy} onClick={()=>{if(window.confirm("I have checked this answer and rubric against the question and reliable references."))editQuestion(si,qi,{aiAnswerPending:false});}}>Mark answer reviewed</Button></div>}</div>}</div>)}</details>)}
       {selected&&!selected.publishedAt&&!dirty&&<div className="space-y-2 rounded-xl border p-3">{["I compared the questions with the original source.","I reviewed the answers and marking criteria.","I confirmed permission to use this paper."].map((label,i)=><label key={label} className="flex items-start gap-2 text-sm"><input type="checkbox" checked={checks[i]} disabled={busy} onChange={e=>setChecks(old=>old.map((v,j)=>j===i?e.target.checked:v))}/>{label}</label>)}</div>}
       <div className="flex flex-wrap gap-2">{!selected?<Button disabled={busy} onClick={()=>void persist()}>Save new draft</Button>:selected.publishedAt?<Button disabled={busy} onClick={()=>void act("unpublish")}>Unpublish</Button>:<><Button disabled={busy||!dirty} onClick={()=>void act("update")}>Update saved draft</Button><Button disabled={busy||dirty||!checks.every(Boolean)} onClick={()=>void act("publish")}>Approve & publish</Button><Button variant="destructive" disabled={busy} onClick={()=>void act("delete")}>Delete draft</Button></>}</div>
     </section>}

@@ -12,6 +12,8 @@ const question = z.strictObject({
   topics: z.array(required).max(30).default([]),
   acceptedAnswers: z.array(original).max(30).default([]),
   markingCriteria: original.optional(),
+  explanation: original.optional(),
+  aiAnswerPending: z.boolean().optional(),
 });
 const section = z.strictObject({
   key: required,
