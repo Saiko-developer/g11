@@ -64,6 +64,10 @@ export default {
           return Response.json({ code: "RELAY_INTERNAL" }, { status: 500, headers: { "Cache-Control": "no-store" } });
         }
       }
+      if (new URL(request.url).pathname === "/api/companion-live-relay") {
+        const { companionLiveRelay } = await import("./lib/companion/live-relay.server");
+        return await companionLiveRelay(request);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
