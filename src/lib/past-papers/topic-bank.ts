@@ -12,15 +12,16 @@ const arr=(v:unknown):unknown[]=>Array.isArray(v)?v:[];
 const str=(v:unknown)=>typeof v==="string"?v:"";
 const strings=(v:unknown)=>arr(v).filter((x):x is string=>typeof x==="string"&&!!x.trim());
 export function topicName(s:string){const t=grammarTopic(s);return t===UNKNOWN_GRAMMAR_TOPIC?s.trim():t;}
-function topic(category:string,title:string,instruction:string){if(category!=="grammar")return title||category;const t=grammarTopic(instruction);return t===UNKNOWN_GRAMMAR_TOPIC?topicName(title||instruction):t;}
+function topic(category:string,title:string,instruction:string,text:string){if(category!=="grammar")return title||category;const cue=text.match(/\(([^()]+)\)\s*\.?$/)?.[1]??"";for(const s of [cue,instruction,title]){if(/\bwithout\s*\+?\s*v[- ]?ing/i.test(s))return "Without + V-ing";if(/\bafter\s*\+?\s*v[- ]?ing/i.test(s))return "After + V-ing";if(/\binversion\b/i.test(s))return "Inversion";const t=grammarTopic(s);if(t!==UNKNOWN_GRAMMAR_TOPIC)return t;}return "Sentence transformation";}
 export function textbookTopicItems():TopicItem[]{
  const out:TopicItem[]=[];
  function add(id:string,grade:number,unit:number,category:string,title:string,instruction:string,text:string,answer:string,options:string[]=[],context="",alternatives:string[]=[],hint=""){
  if(grade<12&&category!=="grammar")return;
+ if(category==="reading"&&!/\b(?:give|write|answer)\b.*\b(?:answer|question|sentence)\b/i.test(instruction))return;
  if(category==="grammar"&&!/\b(rewrite|join|combine|change|transform|rephrase|replace|begin|start|omit)\b/i.test(instruction))return;
  if(!text.trim()||!answer.trim()||!instruction.trim()||!/[A-Za-z]/.test(text))return;
  if(/\b(?:look at|refer to) (?:the |a )?(?:map|picture|diagram|table|chart)|\blisten to\b|\bcolumn [ab]\b/i.test(instruction)&&!context)return;
- out.push({id:"source-v2:"+id,category,topic:topic(category,title,instruction),text,answer,options:options.length?options:undefined,alternatives,hint,source:"Grade "+grade+" · Unit "+unit+" · Textbook exercise",instruction,context:context||undefined});
+ out.push({id:"source-v2:"+id,category,topic:topic(category,title,instruction,text),text,answer,options:options.length?options:undefined,alternatives,hint,source:"Grade "+grade+" · Unit "+unit+" · Textbook exercise",instruction,context:context||undefined});
  }
  for(const [path,m] of Object.entries(g10)){
  const unit=Number(/textbookUnit(\d+)\.json$/.exec(path)?.[1]);if(!unit)continue;const data=obj(m.default);
