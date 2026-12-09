@@ -17,8 +17,23 @@ export const openPublishedPastPaper=createServerFn({method:"POST"}).middleware([
  if(access.error || (access.data as {status?:string}|null)?.status!=="active") throw new Error("Active account required.");
  const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
  const db=supabaseAdmin as unknown as SupabaseClient;
- const r=await db.from("past_paper_drafts").select("payload").eq("grade",12).eq("id",data).not("published_at","is",null).single();
+ const r=await db.from("past_paper_drafts").select("payload,revision").eq("grade",12).eq("id",data).not("published_at","is",null).single();
  if(r.error||!r.data) throw new Error("Paper unavailable.");
  const {studentPaper}=await import("./publication");
- return studentPaper(parsePastPaperImport(JSON.stringify(r.data.payload)));
+ return {...studentPaper(parsePastPaperImport(JSON.stringify(r.data.payload))),revision:Number(r.data.revision)};
+});
+
+export const checkPastPaperPracticeAnswer=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid(),revision:z.number().int().positive(),sectionKey:z.string().min(1).max(500),number:z.string().min(1).max(500),answer:z.string().trim().min(1).max(20000)}).parse).handler(async({data,context})=>{
+ const access=await context.supabase.rpc("my_access");
+ if(access.error||(access.data as {status?:string}|null)?.status!=="active")throw Error("Active account required.");
+ const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+ const db=supabaseAdmin as unknown as SupabaseClient;
+ const r=await db.from("past_paper_drafts").select("payload").eq("grade",12).eq("id",data.id).eq("revision",data.revision).not("published_at","is",null).single();
+ if(r.error||!r.data)throw Error("Paper changed or is unavailable. Reopen the paper.");
+ const paper=parsePastPaperImport(JSON.stringify(r.data.payload));
+ const section=paper.sections.find(s=>s.key===data.sectionKey);
+ const question=section?.questions.find(q=>q.number===data.number);
+ if(!section||!question||question.aiAnswerPending)throw Error("Reviewed question unavailable.");
+ const {gradePracticeAnswer}=await import("./practice");
+ return gradePracticeAnswer(question,data.answer,section.instructions,section.key);
 });
