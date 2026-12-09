@@ -1,4 +1,5 @@
 import type {PastPaperImport} from "./import-schema";
+import {sharedPassages} from "./context";
 import {MISSING_SECTION_INSTRUCTIONS} from "./extraction";
 export type PublicationIssue={kind:"source"|"answer"|"review"|"paper";message:string;sectionIndex?:number;questionIndex?:number;passageIndex?:number;expressionIndex?:number;field?:"instructions"|"text"|"passage"|"expression"|"answer"};
 export function publicationIssues(paper:PastPaperImport):PublicationIssue[]{
@@ -25,5 +26,5 @@ export function assertPublishable(paper:PastPaperImport){
  if(issues.length)throw new Error("Publication blocked ("+issues.length+" issues): "+issues.slice(0,8).map(i=>(i.sectionIndex===undefined?"":"Section "+paper.sections[i.sectionIndex].key+" — ")+i.message).join("; ")+(issues.length>8?"; see Publication Readiness for remaining issues.":""));
 }
 export function studentPaper(paper:PastPaperImport){
- return {year:paper.year,region:paper.region,paperCode:paper.paperCode,paperType:paper.paperType,totalMarks:paper.totalMarks,durationMinutes:paper.durationMinutes,sections:paper.sections.map(s=>({key:s.key,instructions:s.instructions,marks:s.marks,expressions:s.expressions,passages:s.passages,questions:s.questions.map(q=>({number:q.number,text:q.text,marks:q.marks,passageKey:q.passageKey??null,topics:q.topics}))}))};
+ return {year:paper.year,region:paper.region,paperCode:paper.paperCode,paperType:paper.paperType,totalMarks:paper.totalMarks,durationMinutes:paper.durationMinutes,sections:paper.sections.map(s=>({key:s.key,instructions:s.instructions,marks:s.marks,expressions:s.expressions,passages:s.passages.length?s.passages:sharedPassages(paper.sections,s).map(({key,text})=>({key,text})),questions:s.questions.map(q=>({number:q.number,text:q.text,marks:q.marks,passageKey:q.passageKey??null,topics:q.topics}))}))};
 }
