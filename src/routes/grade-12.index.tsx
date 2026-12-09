@@ -25,7 +25,7 @@ import { Grade11RequireSignIn } from "@/components/grade11/Grade11RequireSignIn"
 import { grade12TutorContext } from "@/lib/grade12TutorContext";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, ChevronDown, Sparkles } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronDown, Sparkles, ChevronRight, FileText, Languages, PenLine } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { GradeSwitcher } from "@/components/grade11/GradeSwitcher";
 import { Unit1Lesson } from "@/components/grade12/Unit1Lesson";
@@ -270,6 +270,8 @@ function Grade12Home() {
   const returnUnit = textbookUnitNumbers.find((number) => number === (supplement ?? 0) * 3);
   const isLesson = Boolean(skill || supplement);
   const unit = selectedUnit ?? 1;
+  const [dashboardTab,setDashboardTab]=useState<"lessons"|"practice"|"resources">("lessons");
+  const [lessonCategory,setLessonCategory]=useState<"units"|"grammar"|"vocabulary"|"speaking"|"writing"|"poems"|"reviews"|null>(selectedUnit? "units":null);
   const section = unit1Sections.find((item) => item.id === skill);
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -358,35 +360,22 @@ function Grade12Home() {
         ) : (
           <>
             <GradeSwitcher current={12} />
-            <header>
-              <h1 className="text-3xl font-bold">Grade 12 English</h1>
-              <p className="mt-1 text-muted-foreground">
-                Syllabus Curriculum Explorer — သင်ရိုးသစ် Unit 1–12
-              </p>
+            <header className="rounded-2xl bg-primary px-5 py-6 text-primary-foreground sm:px-7">
+              <p className="text-xs font-medium opacity-80">SAYAR OWL ACADEMY</p>
+              <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Grade 12 English</h1>
+              <p className="mt-2 text-sm opacity-90" lang="my">သင်ခန်းစာများ လေ့လာပြီး မေးခွန်းဟောင်းများ လေ့ကျင့်ပါ။</p>
             </header>
-            <Link
-              to="/exam-builder"
-              search={{ grade: 12 }}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/5 px-5 py-4 transition hover:bg-primary/10"
-            >
-              <span className="flex items-center gap-3">
-                <Sparkles aria-hidden="true" className="size-5 shrink-0 text-primary" />
-                <span>
-                  <span className="block text-sm font-bold">Exam Builder with Sayar Owl</span>
-                  <span lang="my" className="block text-xs text-muted-foreground">
-                    Unit များကို ပေါင်းပြီး စိတ်ကြိုက် စာမေးပွဲ ထုတ်ပါ
-                  </span>
-                </span>
-              </span>
-              <span className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
-                Open
-              </span>
-            </Link>
-            <PastPaperCenter />
-            <AccountExamPapers grade={12} />
-            <div data-saya-home-section>
-              <Curriculum key={unit} unit={unit} />
-            </div>
+            <nav aria-label="Grade 12 learning areas" className="grid grid-cols-3 gap-1 rounded-xl border bg-card p-1">
+              {(["lessons","practice","resources"] as const).map(t=><button type="button" key={t} aria-pressed={dashboardTab===t} onClick={()=>{setDashboardTab(t);setLessonCategory(null);}} className={`min-h-11 rounded-lg text-sm font-semibold capitalize ${dashboardTab===t?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{t}</button>)}
+            </nav>
+            {dashboardTab==="lessons"&&<div data-saya-home-section className="space-y-3">
+              {lessonCategory===null?<div className="grid gap-3 sm:grid-cols-2">{([{id:"units",title:"Textbook Units",desc:"Unit 1–12 · classroom & skills",Icon:BookOpen},{id:"grammar",title:"Grammar",desc:"Rules and exercises by unit",Icon:Languages},{id:"vocabulary",title:"Vocabulary",desc:"Words and exercises by unit",Icon:BookOpen},{id:"poems",title:"Poems",desc:"Four textbook poems",Icon:PenLine},{id:"speaking",title:"Speaking",desc:"Conversation exercises by unit",Icon:Languages},{id:"writing",title:"Writing",desc:"Writing lessons by unit",Icon:PenLine},{id:"reviews",title:"Textbook Reviews",desc:"Review 1–4",Icon:FileText}] as const).map(({id,title,desc,Icon})=><button key={id} type="button" onClick={()=>setLessonCategory(id)} className="flex min-h-20 items-center gap-3 rounded-xl border bg-card p-4 text-left hover:border-primary"><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-5"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className="block text-xs text-muted-foreground">{desc}</span></span><ChevronRight className="size-4 text-muted-foreground"/></button>)}</div>:<>
+              <button type="button" onClick={()=>setLessonCategory(null)} className="flex items-center gap-2 text-sm font-medium text-primary"><ArrowLeft className="size-4"/> All lessons</button>
+              {lessonCategory==="units"?<Curriculum key={unit} unit={unit}/>:lessonCategory==="poems"||lessonCategory==="reviews"?<div className="grid gap-2 sm:grid-cols-2">{supplementNumbers.map(n=><Link key={n} to="/grade-12" search={lessonCategory==="poems"?{poem:n}:{review:n}} className={supplementCard}>{lessonCategory==="poems"?grade12Reviews[n-1].poem:"Review "+n}<ChevronRight className="ml-auto size-4"/></Link>)}</div>:<div className="grid gap-2 sm:grid-cols-2">{grade12Units.map(u=><Link key={u.number} to="/grade-12" search={{skill:lessonCategory,unit:textbookUnitNumbers.find(n=>n===u.number)}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">{u.number}</span><span className="min-w-0 flex-1"><span className="block font-semibold">{u.title}</span><span className="block text-xs text-muted-foreground">{grade12SkillTopics[u.number][lessonCategory]}</span></span><ChevronRight className="size-4"/></Link>)}</div>}
+              </>}
+            </div>}
+            {dashboardTab==="practice"&&<div className="space-y-3"><PastPaperCenter initiallyOpen/><Link to="/exam-builder" search={{grade:12}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><AccountExamPapers grade={12}/></div>}
+            {dashboardTab==="resources"&&<div className="grid gap-3 sm:grid-cols-2"><a href="/textbook/grade-12/unit-01-source.pdf" target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border bg-card p-4"><BookOpen className="size-5 text-primary"/><span><span className="block font-semibold">Unit 1 textbook PDF</span><span className="block text-xs text-muted-foreground">Original source available in the library</span></span></a><button type="button" onClick={()=>{setDashboardTab("lessons");setLessonCategory("grammar");}} className="flex items-center gap-3 rounded-xl border bg-card p-4 text-left"><Languages className="size-5 text-primary"/><span><span className="block font-semibold">Grammar reference</span><span className="block text-xs text-muted-foreground">Browse existing grammar lessons</span></span></button></div>}
           </>
         )}
         <Grade11RequireSignIn>
