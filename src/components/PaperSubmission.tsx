@@ -1,3 +1,4 @@
+import {recordMistake} from "@/components/grade12/MistakeNotebook";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, History, Loader2, Trash2, Upload } from "lucide-react";
@@ -177,6 +178,7 @@ function PaperSubmissionInner(props: Props) {
         setPhotos(pages);
         setFinished(true);
         setPages([]);
+        if(paper.grade===12){for(const item of result.items??[]){if(!["wrong","correct"].includes(item.status)||/^(VIII|IX)(?:\b|[-.])/i.test(item.section)||!item.studentAnswer?.trim()||!item.correctAnswer?.trim()||!item.question?.trim())continue;recordMistake(userId,{id:JSON.stringify(["exam",paperId??paper.title,item.section,item.number,item.question]),topic:"Section "+item.section,category:"exam",text:item.question,answer:item.correctAnswer,source:paper.title,instruction:"Review the answer from your graded exam.",hint:item.explanation??""},item.studentAnswer,item.status==="correct");}}
         onGraded?.();
       }
       await saveAttempt(attempt, props);

@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      grade12_mistakes: {
+        Row: { user_id: string; item_key: string; entry: Json; updated_at: number }
+        Insert: { user_id: string; item_key: string; entry: Json; updated_at: number }
+        Update: { user_id?: string; item_key?: string; entry?: Json; updated_at?: number }
+        Relationships: []
+      }
       ai_credit_control: {
         Row: {
           daily_requests: number
@@ -1816,6 +1822,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      merge_grade12_mistake: { Args: { p_entry: Json }; Returns: undefined }
       admin_account_summaries: {
         Args: Record<PropertyKey, never>
         Returns: Json
