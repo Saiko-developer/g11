@@ -19,9 +19,9 @@ import {isAnswerMatch} from "@/lib/answerMatch";
 type Mode="textbook"|"ai";
 type Progress=Record<string,boolean>;
 const textbook=textbookTopicItems();
-export function Grade12PracticeHub(){const {session}=useAuth();return <Hub key={session?.user.id??"guest"} uid={session?.user.id??""}/>;}
-function Hub({uid}:{uid:string}){
- const [page,setPage]=useState<"home"|"old"|"papers"|"sections"|"topics"|"history"|"mistakes">("home");
+export function Grade12PracticeHub({initialPage="home"}:{initialPage?:"home"|"mistakes"|"old"|"topics"}={}){const {session}=useAuth();return <Hub key={session?.user.id??"guest"} uid={session?.user.id??""} initialPage={initialPage}/>;}
+function Hub({uid,initialPage}:{uid:string;initialPage:"home"|"mistakes"|"old"|"topics"}){
+ const [page,setPage]=useState<"home"|"old"|"papers"|"sections"|"topics"|"history"|"mistakes">(initialPage);
  const [mode,setMode]=useState<Mode>("textbook"),[section,setSection]=useState(""),[topic,setTopic]=useState(""),[search,setSearch]=useState("");
  const [examSection,setExamSection]=useState("");
  const [poem,setPoem]=useState<number|null>(null),[poemCount,setPoemCount]=useState(5),[aiUnit,setAiUnit]=useState("all"),[round,setRound]=useState(0);

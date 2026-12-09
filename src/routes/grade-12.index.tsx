@@ -1,3 +1,4 @@
+import {Grade12Companion} from "@/components/grade12/Grade12Companion";
 import { Grade12RevisionPlan } from "@/components/grade12/RevisionPlan";
 import { Grade12PracticeHub } from "@/components/grade12/Grade12PracticeHub";
 import { AccountExamPapers } from "@/components/SavedExamPapers";
@@ -48,10 +49,12 @@ export const Route = createFileRoute("/grade-12/")({
     unit?: TextbookUnitNumber;
     review?: SupplementNumber;
     poem?: SupplementNumber;
-    area?: "units" | "lessons" | "practice" | "exam" | "revision";
+    area?: "units" | "lessons" | "practice" | "exam" | "revision" | "companion";
+    practiceView?: "mistakes" | "old" | "topics";
     category?: Grade12Skill | "poems" | "reviews";
   } => ({
-    area: (["units","lessons","practice","exam","revision"] as const).find(a=>a===search.area),
+    practiceView: (["mistakes","old","topics"] as const).find(v=>v===search.practiceView),
+    area: (["units","lessons","practice","exam","revision","companion"] as const).find(a=>a===search.area),
     category: (["poems","reviews",...grade12Skills] as const).find(c=>c===search.category),
     review: supplementNumbers.find(
       (number) => number === search.review || String(number) === search.review,
@@ -167,7 +170,7 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
 }
 
 function Grade12Home() {
-  const { skill, unit: selectedUnit, review, poem, area, category } = Route.useSearch();
+  const { skill, unit: selectedUnit, review, poem, area, category, practiceView } = Route.useSearch();
   const supplement = poem ?? review;
   const metadata = supplement ? grade12Reviews[supplement - 1] : undefined;
   const title = supplement && (poem ? `Poem ${poem} · ${metadata?.poem}` : `Review ${review}`);
@@ -268,8 +271,8 @@ function Grade12Home() {
               <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Grade 12 English</h1>
               <p className="mt-2 text-sm opacity-90" lang="my">သင်ခန်းစာများ လေ့လာပြီး မေးခွန်းဟောင်းများ လေ့ကျင့်ပါ။</p>
             </header>
-            <nav aria-label="Grade 12 learning areas" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1 sm:grid-cols-5">
-              {([{id:"units",label:"All Units"},{id:"lessons",label:"Lessons"},{id:"practice",label:"Practice"},{id:"exam",label:"AI Exam"},{id:"revision",label:"Revision Plan"}] as const).map(t=><Link key={t.id} to="/grade-12" search={{area:t.id}} aria-current={dashboardTab===t.id?"page":undefined} className={`flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold ${dashboardTab===t.id?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{t.label}</Link>)}
+            <nav aria-label="Grade 12 learning areas" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1 sm:grid-cols-6">
+              {([{id:"units",label:"All Units"},{id:"lessons",label:"Lessons"},{id:"practice",label:"Practice"},{id:"exam",label:"AI Exam"},{id:"revision",label:"Revision Plan"},{id:"companion",label:"AI Companion"}] as const).map(t=><Link key={t.id} to="/grade-12" search={{area:t.id}} aria-current={dashboardTab===t.id?"page":undefined} className={`flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold ${dashboardTab===t.id?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{t.label}</Link>)}
             </nav>
             {dashboardTab==="units"&&<div data-saya-home-section><Curriculum key={unit} unit={unit}/></div>}
             {dashboardTab==="lessons"&&<div data-saya-home-section className="space-y-3">
@@ -279,7 +282,8 @@ function Grade12Home() {
               {lessonCategory==="poems"||lessonCategory==="reviews"?<div className="grid gap-2 sm:grid-cols-2">{supplementNumbers.map(n=><Link key={n} to="/grade-12" search={lessonCategory==="poems"?{area:"lessons",category:"poems",poem:n}:{area:"lessons",category:"reviews",review:n}} className={supplementCard}>{lessonCategory==="poems"?grade12Reviews[n-1].poem:"Review "+n}<ChevronRight className="ml-auto size-4"/></Link>)}</div>:<div className="grid gap-2 sm:grid-cols-2">{grade12Units.filter(u=>u.number===1||textbookUnitNumbers.some(n=>n===u.number)).map(u=><Link key={u.number} to="/grade-12" search={{area:"lessons",category:lessonCategory,skill:lessonCategory,unit:textbookUnitNumbers.find(n=>n===u.number)}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 font-bold text-primary">{u.number}</span><span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">Unit {u.number}</span><span className="block font-semibold">{grade12SkillTopics[u.number][lessonCategory]}</span><span className="block text-xs text-muted-foreground">{u.title}</span></span><ChevronRight className="size-4"/></Link>)}</div>}
               </>}
             </div>}
-            {dashboardTab==="practice"&&<Grade12PracticeHub/>}
+            {dashboardTab==="practice"&&<Grade12PracticeHub key={practiceView??"home"} initialPage={practiceView}/>}
+            {dashboardTab==="companion"&&<Grade12Companion/>}
             {dashboardTab==="revision"&&<Grade12RevisionPlan/>}
             {dashboardTab==="exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12,origin:"grade12"}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><AccountExamPapers grade={12} origin="grade12"/></div>}
           </>
