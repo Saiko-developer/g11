@@ -262,11 +262,11 @@ function Grade12Home() {
         ) : (
           <>
             <GradeSwitcher current={12} />
-            {dashboardTab!=="practice"&&<header className="rounded-2xl bg-primary px-5 py-6 text-primary-foreground sm:px-7">
+            <header className="rounded-2xl bg-primary px-5 py-6 text-primary-foreground sm:px-7">
               <p className="text-xs font-medium opacity-80">SAYAR OWL ACADEMY</p>
               <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Grade 12 English</h1>
               <p className="mt-2 text-sm opacity-90" lang="my">သင်ခန်းစာများ လေ့လာပြီး မေးခွန်းဟောင်းများ လေ့ကျင့်ပါ။</p>
-            </header>}
+            </header>
             <nav aria-label="Grade 12 learning areas" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1 sm:grid-cols-4">
               {([{id:"units",label:"All Units"},{id:"lessons",label:"Lessons"},{id:"practice",label:"Practice"},{id:"exam",label:"AI Exam"}] as const).map(t=><Link key={t.id} to="/grade-12" search={{area:t.id}} aria-current={dashboardTab===t.id?"page":undefined} className={`flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold ${dashboardTab===t.id?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{t.label}</Link>)}
             </nav>
