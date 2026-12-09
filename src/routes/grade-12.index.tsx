@@ -23,7 +23,7 @@ import { TextbookUnitLesson } from "@/components/grade12/TextbookUnitLesson";
 import { SayaOwlHome } from "@/components/SayaOwlHome";
 import { Grade11RequireSignIn } from "@/components/grade11/Grade11RequireSignIn";
 import { grade12TutorContext } from "@/lib/grade12TutorContext";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, ChevronDown, Sparkles, ChevronRight, FileText, Languages, PenLine } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -47,7 +47,11 @@ export const Route = createFileRoute("/grade-12/")({
     unit?: TextbookUnitNumber;
     review?: SupplementNumber;
     poem?: SupplementNumber;
+    area?: "units" | "lessons" | "practice" | "exam";
+    category?: Grade12Skill | "poems" | "reviews";
   } => ({
+    area: (["units","lessons","practice","exam"] as const).find(a=>a===search.area),
+    category: (["poems","reviews",...grade12Skills] as const).find(c=>c===search.category),
     review: supplementNumbers.find(
       (number) => number === search.review || String(number) === search.review,
     ),
@@ -65,119 +69,18 @@ export const Route = createFileRoute("/grade-12/")({
   component: Grade12Home,
 });
 
-const skillGroups = [
-  {
-    title: "Receptive Skills",
-    skills: [
-      {
-        id: "listening",
-        title: "Listening",
-      },
-      { id: "reading", title: "Reading" },
-    ],
-  },
-  {
-    title: "Productive Skills",
-    skills: [
-      { id: "speaking", title: "Speaking" },
-      { id: "writing", title: "Writing" },
-    ],
-  },
-  {
-    title: "Knowledge about Language",
-    skills: [
-      {
-        id: "vocabulary",
-        title: "Vocabulary",
-      },
-      { id: "grammar", title: "Grammar" },
-    ],
-  },
-] as const;
-
-function UnitSkillCards({ unit }: { unit: number }) {
+/** One shared skill card grid for the unit overview and the lesson detail. */
+function UnitSkillCards({ unit, current }: { unit: number; current?: Grade12Skill }) {
   const topics = grade12SkillTopics[unit];
-  const lessonUnit = textbookUnitNumbers.find((number) => number === unit);
-  return (
-    <div className="grid gap-4 md:grid-cols-3">
-      {skillGroups.map(({ title, skills }) => (
-        <section key={title} className="space-y-3">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-primary">{title}</h2>
-          <div className="grid gap-2">
-            {skills.map(({ id, title: skillTitle }) => {
-              const content = (
-                <>
-                  <SectionIcon grade={12} unit={unit} skill={id} />
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 text-sm font-semibold">
-                      {skillTitle}
-                    </span>
-                    <span className="block text-sm text-muted-foreground">{topics[id]}</span>
-                  </span>
-                </>
-              );
-              const card = `flex items-start gap-3 rounded-xl border p-3 border-primary/40 bg-primary/5`;
-              return unit === 1 || lessonUnit ? (
-                <Link
-                  key={id}
-                  to="/grade-12"
-                  search={{
-                    skill: id,
-                    unit: lessonUnit,
-                  }}
-                  className={`${card} transition hover:border-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
-                >
-                  {content}
-                </Link>
-              ) : (
-                <div key={id} className={card}>
-                  {content}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ))}
-    </div>
-  );
+  const lessonUnit = textbookUnitNumbers.find(number=>number===unit);
+  return <nav aria-label={`Unit ${unit} sections`} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    {grade12Skills.map(id=>{
+      const content=<><SectionIcon grade={12} unit={unit} skill={id}/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold capitalize">{id}</span><span className="block text-xs text-muted-foreground">{topics[id]}</span></span></>;
+      const card="flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left "+(current===id?"border-primary bg-primary/10 ring-1 ring-primary":"border-border bg-card hover:border-primary/60");
+      return unit===1||lessonUnit?<Link key={id} to="/grade-12" search={{skill:id,unit:lessonUnit,area:"units"}} aria-current={current===id?"page":undefined} className={card}>{content}</Link>:<div key={id} className={card}>{content}</div>;
+    })}
+  </nav>;
 }
-
-function SkillLinks({ current, unit }: { current: Grade12Skill; unit: AvailableGrade12Unit }) {
-  const nav = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const rail = nav.current;
-    const active = rail?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!rail || !active) return;
-    const start = active.offsetLeft;
-    const end = start + active.offsetWidth;
-    if (start < rail.scrollLeft) rail.scrollLeft = start;
-    if (end > rail.scrollLeft + rail.clientWidth) rail.scrollLeft = end - rail.clientWidth;
-  }, [current]);
-
-  return (
-    <nav
-      ref={nav}
-      aria-label={`Unit ${unit} skills`}
-      className="relative flex gap-1 overflow-x-auto pb-1"
-    >
-      {grade12Skills.map((skill) => (
-        <Link
-          to="/grade-12"
-          search={{ skill, unit: unit !== 1 ? unit : undefined }}
-          key={skill}
-          activeOptions={{ exact: true, explicitUndefined: true }}
-          aria-current={skill === current ? "page" : undefined}
-          className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium capitalize focus-visible:outline-2 focus-visible:-outline-offset-2 ${skill === current ? "bg-primary text-primary-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}
-        >
-          <SectionIcon grade={12} unit={unit} skill={skill} />
-          {skill}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
 const supplementCard =
   "flex min-h-11 items-center gap-2 rounded-xl border border-accent/60 bg-accent/15 px-3 py-2 text-sm font-semibold hover:border-primary/60 hover:bg-accent/25 focus-visible:outline-2 focus-visible:outline-primary";
 
@@ -237,14 +140,14 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
             </section>
             {supplement && review && (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <Link to="/grade-12" search={{ review: supplement }} className={supplementCard}>
+                <Link to="/grade-12" search={{ review: supplement, area:"units" }} className={supplementCard}>
                   <Sparkles aria-hidden="true" className="size-4 shrink-0" />
                   <span>Review {supplement}</span>
                   <span className="ml-auto shrink-0 text-xs text-muted-foreground">
                     p. {review.reviewPage}
                   </span>
                 </Link>
-                <Link to="/grade-12" search={{ poem: supplement }} className={supplementCard}>
+                <Link to="/grade-12" search={{ poem: supplement, area:"units" }} className={supplementCard}>
                   <BookOpen aria-hidden="true" className="size-4 shrink-0" />
                   <span>
                     Poem {supplement} · {review.poem}
@@ -263,44 +166,44 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
 }
 
 function Grade12Home() {
-  const { skill, unit: selectedUnit, review, poem } = Route.useSearch();
+  const { skill, unit: selectedUnit, review, poem, area, category } = Route.useSearch();
   const supplement = poem ?? review;
   const metadata = supplement ? grade12Reviews[supplement - 1] : undefined;
   const title = supplement && (poem ? `Poem ${poem} · ${metadata?.poem}` : `Review ${review}`);
   const returnUnit = textbookUnitNumbers.find((number) => number === (supplement ?? 0) * 3);
-  const isLesson = Boolean(skill || supplement);
   const unit = selectedUnit ?? 1;
-  const [dashboardTab,setDashboardTab]=useState<"lessons"|"practice"|"ai exam">("lessons");
-  const [lessonCategory,setLessonCategory]=useState<"units"|"grammar"|"vocabulary"|"speaking"|"writing"|"poems"|"reviews"|null>(selectedUnit? "units":null);
+  const dashboardTab=area??(selectedUnit?"units":"lessons");
+  const lessonCategory=category;
+  const focused=area==="lessons";
   const section = unit1Sections.find((item) => item.id === skill);
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader compact={isLesson} />
+      <SiteHeader compact={false} />
       <main
-        className={`mx-auto ${isLesson ? "max-w-[96rem] space-y-2 px-3 pt-2 pb-4 sm:px-4" : "max-w-5xl space-y-5 px-4 py-8"}`}
+        className="mx-auto max-w-5xl space-y-4 px-3 py-5 sm:px-4 sm:py-8"
       >
         {supplement && metadata ? (
           <>
             <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Link
                 to="/grade-12"
-                search={{ unit: returnUnit }}
-                aria-label="Grade 12 Units"
+                search={focused?{area:"lessons",category:poem?"poems":"reviews"}:{area:"units",unit:returnUnit}}
+                aria-label="Back to lessons"
                 className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
               >
-                <ArrowLeft aria-hidden="true" className="size-4" /> Units
+                <ArrowLeft aria-hidden="true" className="size-4" /> {focused?"Lessons":"All units"}
               </Link>
               <h1 className="text-base font-bold leading-snug sm:text-lg">{title}</h1>
               <span className="text-xs text-muted-foreground">
                 Textbook p. {poem ? metadata.poemPage : metadata.reviewPage}
               </span>
-              <Link
+              {!focused&&<Link
                 to="/grade-12"
-                search={poem ? { review: supplement } : { poem: supplement }}
+                search={poem ? { review: supplement,area:"units" } : { poem: supplement,area:"units" }}
                 className="rounded-md border px-2.5 py-1.5 text-sm font-medium text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary sm:ml-auto"
               >
                 {poem ? `Review ${supplement}` : `Poem ${supplement} · ${metadata.poem}`}
-              </Link>
+              </Link>}
             </header>
             <div data-saya-home-section>
               {poem ? (
@@ -315,18 +218,17 @@ function Grade12Home() {
             <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Link
                 to="/grade-12"
-                search={{ unit: selectedUnit }}
+                search={focused?{area:"lessons",category:skill}:{area:"units",unit:selectedUnit}}
                 aria-label="Grade 12 Units"
                 className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
               >
-                <ArrowLeft aria-hidden="true" className="size-4" /> Grade 12 Units
+                <ArrowLeft aria-hidden="true" className="size-4" /> {focused?`${skill.charAt(0).toUpperCase()+skill.slice(1)} lessons`:"All units"}
               </Link>
               <div className="ml-auto flex shrink-0 items-center">
                 <UnitCompletionRing grade={12} unit={unit} />
               </div>
             </header>
-            <StartClassCard grade={12} unit={unit} compact />
-            <SkillLinks current={skill} unit={unit} />
+            <section className="rounded-2xl border bg-card p-3 sm:p-4 space-y-3"><div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 font-bold text-primary">{unit}</span><div><p className="text-xs text-muted-foreground">Unit {unit} · <span className="capitalize">{skill}</span></p><h1 className="font-semibold">{grade12Units[unit-1].title}</h1></div></div>{!focused&&<><StartClassCard grade={12} unit={unit} compact/><UnitSkillCards unit={unit} current={skill}/></>}{focused&&<Link to="/class" search={{start:true,grade:12,unit,skill}} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Study {skill} with Saya Owl</Link>}</section>
             <div data-saya-home-section>
               <LessonSection
                 grade={12}
@@ -365,17 +267,19 @@ function Grade12Home() {
               <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Grade 12 English</h1>
               <p className="mt-2 text-sm opacity-90" lang="my">သင်ခန်းစာများ လေ့လာပြီး မေးခွန်းဟောင်းများ လေ့ကျင့်ပါ။</p>
             </header>
-            <nav aria-label="Grade 12 learning areas" className="grid grid-cols-3 gap-1 rounded-xl border bg-card p-1">
-              {(["lessons","practice","ai exam"] as const).map(t=><button type="button" key={t} aria-pressed={dashboardTab===t} onClick={()=>{setDashboardTab(t);setLessonCategory(null);}} className={`min-h-11 rounded-lg text-sm font-semibold capitalize ${dashboardTab===t?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{t==="ai exam"?"AI Exam":t}</button>)}
+            <nav aria-label="Grade 12 learning areas" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1 sm:grid-cols-4">
+              {([{id:"units",label:"All Units"},{id:"lessons",label:"Lessons"},{id:"practice",label:"Practice"},{id:"exam",label:"AI Exam"}] as const).map(t=><Link key={t.id} to="/grade-12" search={{area:t.id}} aria-current={dashboardTab===t.id?"page":undefined} className={`flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold ${dashboardTab===t.id?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{t.label}</Link>)}
             </nav>
+            {dashboardTab==="units"&&<div data-saya-home-section><Curriculum key={unit} unit={unit}/></div>}
             {dashboardTab==="lessons"&&<div data-saya-home-section className="space-y-3">
-              {lessonCategory===null?<div className="grid gap-3 sm:grid-cols-2">{([{id:"units",title:"Textbook Units",desc:"Unit 1–12 · classroom & skills",Icon:BookOpen},{id:"grammar",title:"Grammar",desc:"Rules and exercises by unit",Icon:Languages},{id:"vocabulary",title:"Vocabulary",desc:"Words and exercises by unit",Icon:BookOpen},{id:"poems",title:"Poems",desc:"Four textbook poems",Icon:PenLine},{id:"speaking",title:"Speaking",desc:"Conversation exercises by unit",Icon:Languages},{id:"writing",title:"Writing",desc:"Writing lessons by unit",Icon:PenLine},{id:"reviews",title:"Textbook Reviews",desc:"Review 1–4",Icon:FileText}] as const).map(({id,title,desc,Icon})=><button key={id} type="button" onClick={()=>setLessonCategory(id)} className="flex min-h-20 items-center gap-3 rounded-xl border bg-card p-4 text-left hover:border-primary"><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-5"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className="block text-xs text-muted-foreground">{desc}</span></span><ChevronRight className="size-4 text-muted-foreground"/></button>)}</div>:<>
-              <button type="button" onClick={()=>setLessonCategory(null)} className="flex items-center gap-2 text-sm font-medium text-primary"><ArrowLeft className="size-4"/> All lessons</button>
-              {lessonCategory==="units"?<Curriculum key={unit} unit={unit}/>:lessonCategory==="poems"||lessonCategory==="reviews"?<div className="grid gap-2 sm:grid-cols-2">{supplementNumbers.map(n=><Link key={n} to="/grade-12" search={lessonCategory==="poems"?{poem:n}:{review:n}} className={supplementCard}>{lessonCategory==="poems"?grade12Reviews[n-1].poem:"Review "+n}<ChevronRight className="ml-auto size-4"/></Link>)}</div>:<div className="grid gap-2 sm:grid-cols-2">{grade12Units.map(u=><Link key={u.number} to="/grade-12" search={{skill:lessonCategory,unit:textbookUnitNumbers.find(n=>n===u.number)}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">{u.number}</span><span className="min-w-0 flex-1"><span className="block font-semibold">{u.title}</span><span className="block text-xs text-muted-foreground">{grade12SkillTopics[u.number][lessonCategory]}</span></span><ChevronRight className="size-4"/></Link>)}</div>}
+              {!lessonCategory?<div className="grid gap-3 sm:grid-cols-2">{([{id:"reading",title:"Reading",desc:"Textbook reading lessons",Icon:BookOpen},{id:"listening",title:"Listening",desc:"Listening lessons by unit",Icon:BookOpen},{id:"grammar",title:"Grammar",desc:"Rules and exercises by unit",Icon:Languages},{id:"vocabulary",title:"Vocabulary",desc:"Words and exercises by unit",Icon:BookOpen},{id:"poems",title:"Poems",desc:"Four textbook poems",Icon:PenLine},{id:"speaking",title:"Speaking",desc:"Conversation exercises by unit",Icon:Languages},{id:"writing",title:"Writing",desc:"Writing lessons by unit",Icon:PenLine},{id:"reviews",title:"Textbook Reviews",desc:"Review 1–4",Icon:FileText}] as const).map(({id,title,desc,Icon})=><Link key={id} to="/grade-12" search={{area:"lessons",category:id}} className="flex min-h-20 items-center gap-3 rounded-xl border bg-card p-4 text-left hover:border-primary"><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-5"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className="block text-xs text-muted-foreground">{desc}</span></span><ChevronRight className="size-4 text-muted-foreground"/></Link>)}</div>:<>
+              <Link to="/grade-12" search={{area:"lessons"}} className="flex items-center gap-2 text-sm font-medium text-primary"><ArrowLeft className="size-4"/> All lessons</Link>
+              <h2 className="text-lg font-semibold capitalize">{lessonCategory==="reviews"?"Textbook reviews":lessonCategory}</h2>
+              {lessonCategory==="poems"||lessonCategory==="reviews"?<div className="grid gap-2 sm:grid-cols-2">{supplementNumbers.map(n=><Link key={n} to="/grade-12" search={lessonCategory==="poems"?{area:"lessons",category:"poems",poem:n}:{area:"lessons",category:"reviews",review:n}} className={supplementCard}>{lessonCategory==="poems"?grade12Reviews[n-1].poem:"Review "+n}<ChevronRight className="ml-auto size-4"/></Link>)}</div>:<div className="grid gap-2 sm:grid-cols-2">{grade12Units.filter(u=>u.number===1||textbookUnitNumbers.some(n=>n===u.number)).map(u=><Link key={u.number} to="/grade-12" search={{area:"lessons",category:lessonCategory,skill:lessonCategory,unit:textbookUnitNumbers.find(n=>n===u.number)}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 font-bold text-primary">{u.number}</span><span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">Unit {u.number}</span><span className="block font-semibold">{grade12SkillTopics[u.number][lessonCategory]}</span><span className="block text-xs text-muted-foreground">{u.title}</span></span><ChevronRight className="size-4"/></Link>)}</div>}
               </>}
             </div>}
             {dashboardTab==="practice"&&<Grade12PracticeHub/>}
-            {dashboardTab==="ai exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><AccountExamPapers grade={12}/></div>}
+            {dashboardTab==="exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><AccountExamPapers grade={12}/></div>}
           </>
         )}
         <Grade11RequireSignIn>
