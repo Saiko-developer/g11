@@ -19,13 +19,13 @@ type SavedPaper = {
   configKey: string | null;
 };
 
-export function AccountExamPapers({ grade }: { grade: Grade }) {
+export function AccountExamPapers({ grade, origin }: { grade: Grade; origin?: "grade12" }) {
   const { session } = useAuth();
   const userId = session?.user?.id;
-  return userId ? <SavedExamPapers key={userId} userId={userId} grade={grade} /> : null;
+  return userId ? <SavedExamPapers key={userId} userId={userId} grade={grade} origin={origin} /> : null;
 }
 
-export function SavedExamPapers({ userId, grade }: { userId: string; grade?: Grade }) {
+export function SavedExamPapers({ userId, grade, origin }: { userId: string; grade?: Grade; origin?: "grade12" }) {
   const panelId = useId();
   const titleId = useId();
   const [open, setOpen] = useState(false);
@@ -104,6 +104,7 @@ export function SavedExamPapers({ userId, grade }: { userId: string; grade?: Gra
               key={JSON.stringify([userId, selectedGrade, search])}
               userId={userId}
               grade={selectedGrade}
+              origin={origin}
               search={search}
             />
           </div>
@@ -116,10 +117,12 @@ export function SavedExamPapers({ userId, grade }: { userId: string; grade?: Gra
 function ExamPaperList({
   userId,
   grade,
+  origin,
   search,
 }: {
   userId: string;
   grade?: Grade;
+  origin?: "grade12";
   search: string;
 }) {
   const [papers, setPapers] = useState<SavedPaper[]>([]);
@@ -190,12 +193,13 @@ function ExamPaperList({
       {papers.length > 0 && (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
           {papers.map((paper) => {
-            const link = savedExamLink(paper);
+            const link = savedExamLink({...paper,grade:paper.grade??grade});
             const title = paper.title ?? `Unit ${paper.unit} Mock Exam`;
             return (
               <li key={paper.id}>
                 <Link
                   {...link}
+                  search={{...link.search,origin}}
                   aria-label={`Open paper: ${title}`}
                   className="flex items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >

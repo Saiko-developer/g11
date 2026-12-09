@@ -279,7 +279,7 @@ function Grade12Home() {
               </>}
             </div>}
             {dashboardTab==="practice"&&<Grade12PracticeHub/>}
-            {dashboardTab==="exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><AccountExamPapers grade={12}/></div>}
+            {dashboardTab==="exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12,origin:"grade12"}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><AccountExamPapers grade={12} origin="grade12"/></div>}
           </>
         )}
         <Grade11RequireSignIn>

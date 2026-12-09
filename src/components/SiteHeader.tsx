@@ -53,11 +53,11 @@ function AdminLink() {
   );
 }
 
-export function SiteHeader({ compact = false }: { compact?: boolean }) {
+export function SiteHeader({ compact = false, grade }: { compact?: boolean; grade?: number }) {
   const { t } = useI18n();
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const isGrade11 = path === "/grade-11" || path.startsWith("/grade-11/");
-  const isGrade12 = path === "/grade-12" || path.startsWith("/grade-12/");
+  const isGrade11 = grade!==undefined?grade===11:path === "/grade-11" || path.startsWith("/grade-11/");
+  const isGrade12 = grade!==undefined?grade===12:path === "/grade-12" || path.startsWith("/grade-12/");
   const tagline = isGrade12
     ? "site.tagline.grade12"
     : isGrade11

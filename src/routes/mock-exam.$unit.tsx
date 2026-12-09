@@ -62,7 +62,8 @@ export const Route = createFileRoute("/mock-exam/$unit")({
   },
   validateSearch: (
     s: Record<string, unknown>,
-  ): { units?: string; sections?: string; count?: number; grade?: number; paperId?: string } => ({
+  ): { units?: string; sections?: string; count?: number; grade?: number; paperId?: string; origin?: "grade12" } => ({
+    origin:s.origin==="grade12"?"grade12":undefined,
     paperId: typeof s.paperId === "string" && s.paperId ? s.paperId : undefined,
     grade: parseExamGrade(s.grade),
     units:
@@ -123,11 +124,11 @@ function MockExamPage() {
           units: search.units,
           sections: search.sections,
           count: search.count,
-          grade: search.grade,
+          grade: search.origin==="grade12"?12:search.grade,
         },
         unitNumber,
       ),
-    [search.units, search.sections, search.count, search.grade, unitNumber],
+    [search.units, search.sections, search.count, search.grade, search.origin, unitNumber],
   );
   const unitLabel =
     config.units.length > 1 ? `Units ${config.units.join(", ")}` : `Unit ${config.units[0]}`;
@@ -201,10 +202,11 @@ function MockExamPage() {
         loaded.current = { id: raw.paperId, owner: userId };
         setSaved({ id: raw.paperId, createdAt: raw.createdAt });
         if (!fromHistory || !search.units) {
-          void navigate({ ...savedExamLink({
+          const link=savedExamLink({
             id: raw.paperId, unit: raw.paper.units?.[0] ?? config.units[0],
             grade: raw.paper.grade, configKey: raw.paper.configKey,
-          }), replace: true });
+          });
+          void navigate({...link,search:{...link.search,origin:search.origin},replace:true});
         }
       }
     } catch (err) {
@@ -212,7 +214,7 @@ function MockExamPage() {
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [search.paperId, search.units, config, meta.title, meta.topics, userId, navigate]);
+  }, [search.paperId, search.units, search.origin, config, meta.title, meta.topics, userId, navigate]);
 
   useEffect(() => {
     if (!ready) return;
@@ -283,14 +285,15 @@ function MockExamPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
+      <SiteHeader grade={paper?.grade??config.grade??10} />
       <main className="mx-auto max-w-4xl px-4 py-10">
         <button
           type="button"
-          onClick={() => void navigate({ to: "/exam-builder", search: { grade: config.grade } })}
+          aria-label="Return to exam page"
+          onClick={() => {if(search.origin==="grade12")void navigate({to:"/grade-12",search:{area:"exam"}});else void navigate({ to: "/exam-builder", search: { grade: config.grade } });}}
           className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Exam Builder
+          <ArrowLeft className="h-4 w-4" />
         </button>
 
         <header className="mt-4 flex flex-wrap items-start justify-between gap-4">

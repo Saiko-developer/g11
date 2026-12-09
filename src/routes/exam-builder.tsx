@@ -3,7 +3,7 @@ import { useAuth } from "@/components/AuthGate";
 import { OfflineGuard } from "@/components/Offline";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Clock, FileText, Rocket, Sparkles } from "lucide-react";
+import { ArrowLeft, Clock, FileText, Rocket, Sparkles } from "lucide-react";
 
 import { SiteHeader } from "@/components/SiteHeader";
 import { RequireSignIn } from "@/components/RequireSignIn";
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/exam-builder")({
       ],
     };
   },
-  validateSearch: (s: Record<string, unknown>): { grade?: Grade } => ({ grade: parseExamGrade(s.grade) }),
+  validateSearch: (s: Record<string, unknown>): { grade?: Grade; origin?: "grade12" } => ({ grade: parseExamGrade(s.grade),origin:s.origin==="grade12"?"grade12":undefined }),
   component: () => <OfflineGuard feature="Exam Generator"><ExamBuilderPage /></OfflineGuard>,
 });
 
@@ -51,7 +51,9 @@ function ExamBuilderPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { session } = useAuth();
-  const [grade, setGradeState] = useState<Grade>(search.grade ?? 10);
+  const [selectedGrade, setGradeState] = useState<Grade>(search.grade ?? 10);
+  const locked=search.origin==="grade12";
+  const grade=locked?12:selectedGrade;
   const UNITS = grade === 12 ? grade12Units : grade === 11 ? G11_UNITS : G10_UNITS;
   const SPECS = sectionSpecs(grade);
   const [units, setUnits] = useState<number[]>([]);
@@ -83,7 +85,7 @@ function ExamBuilderPage() {
     void navigate({
       to: "/mock-exam/$unit",
       params: { unit: String(units[0]) },
-      search: { units: units.join(","), sections: chosenSections.join(","), count: chosenCount, grade: grade === 10 ? undefined : grade },
+      search: { units: units.join(","), sections: chosenSections.join(","), count: chosenCount, grade: grade === 10 ? undefined : grade,origin:search.origin },
     });
   };
 
@@ -94,8 +96,9 @@ function ExamBuilderPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
+      <SiteHeader grade={grade} />
       <main className="mx-auto max-w-3xl px-4 py-8 md:py-12">
+        {locked&&<Button variant="ghost" size="icon" aria-label="Return to Grade 12 AI Exam" onClick={()=>void navigate({to:"/grade-12",search:{area:"exam"}})}><ArrowLeft className="size-4"/></Button>}
         <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           <Sparkles className="h-3.5 w-3.5 text-primary" /> Sayar Owl
         </p>
@@ -112,13 +115,13 @@ function ExamBuilderPage() {
         )}
 
         {session && <SavedExamPapers key={session.user.id} userId={session.user.id} grade={grade} />}
-        <div className="mt-6 inline-flex gap-2" role="group" aria-label="Grade">
+        {!locked&&<div className="mt-6 inline-flex gap-2" role="group" aria-label="Grade">
           {([10, 11, 12] as const).map((g) => (
             <button key={g} type="button" aria-pressed={grade === g} onClick={() => setGrade(g)} className={`min-h-11 ${chip(grade === g)}`}>
               Grade {g}
             </button>
           ))}
-        </div>
+        </div>}
 
         {/* Step 1 */}
         <section className="mt-4 rounded-2xl border border-border bg-card p-5">
