@@ -1,0 +1,13 @@
+import {expressionBoxes,isDialogue,isExpressionBox,splitSpeaker} from "@/lib/past-papers/dialogue";
+import type {PastPaperImport} from "@/lib/past-papers/import-schema";
+type Section=Pick<PastPaperImport["sections"][number],"key"|"instructions"|"expressions"|"passages">;
+export function PaperExpressionBox({section,onChange,disabled=false}:{section:Section;onChange?:(values:string[])=>void;disabled?:boolean}){
+ const boxes=expressionBoxes(section);const choices=section.expressions??[];
+ if(!isDialogue(section)&&!boxes.length&&!choices.length)return null;
+ return <div className="my-3 space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4"><h4 className="font-semibold">Expressions / choices</h4>
+ {choices.length>0?<div className="grid gap-2 sm:grid-cols-2">{choices.map((v,i)=><div key={i} className="rounded-lg border bg-card p-3 text-sm">{onChange?<div className="flex gap-2"><textarea aria-label={"Expression "+(i+1)} disabled={disabled} rows={2} className="min-w-0 flex-1 rounded border bg-background p-2" value={v} onChange={e=>onChange(choices.map((x,j)=>i===j?e.target.value:x))}/><button type="button" disabled={disabled} className="text-destructive text-xs" onClick={()=>onChange(choices.filter((_,j)=>j!==i))}>Remove</button></div>:v}</div>)}</div>:boxes.map(p=><div key={p.key} className="rounded-lg border bg-card p-3 whitespace-pre-wrap text-sm">{p.text}</div>)}
+ {onChange&&<><p className="text-xs text-muted-foreground">Compare with the original paper. Legacy OCR boxes are not split automatically because choice boundaries may be unclear.</p>{boxes.length>0&&choices.length>0&&<details><summary className="text-xs cursor-pointer">Original extracted box (reference)</summary>{boxes.map(p=><p key={p.key} className="whitespace-pre-wrap text-sm">{p.text}</p>)}</details>}<button type="button" disabled={disabled} className="rounded border bg-card px-3 py-2 text-sm" onClick={()=>onChange([...choices,""])}>Add expression</button></>}
+ </div>;
+}
+export function PaperPassages({section}:{section:Section}){return <>{section.passages.filter(p=>!isExpressionBox(p)).map(p=><p key={p.key} className="my-2 whitespace-pre-wrap rounded-lg bg-muted p-3 text-sm">{p.key}: {p.text}</p>)}</>;}
+export function PaperDialogueLine({text}:{text:string}){const p=splitSpeaker(text);return p?<div className="flex gap-3 items-start my-2"><span className="grid shrink-0 size-9 place-items-center rounded-full bg-primary/10 text-primary font-semibold">{p.speaker.charAt(0)}</span><div className="min-w-0 flex-1"><div className="text-xs font-semibold mb-1">{p.speaker}</div><div className="rounded-xl border bg-muted/30 p-3 whitespace-pre-wrap text-sm">{p.line}</div></div></div>:<p className="whitespace-pre-wrap text-sm">{text}</p>;}

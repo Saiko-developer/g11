@@ -19,6 +19,7 @@ const section = z.strictObject({
   key: required,
   instructions: original,
   marks: marks.nullable(),
+  expressions: z.array(original).max(50).optional(),
   passages: z.array(z.strictObject({ key: required, text: original })).max(100).default([]),
   questions: z.array(question).min(1).max(300),
 });

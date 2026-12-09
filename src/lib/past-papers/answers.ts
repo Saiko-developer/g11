@@ -1,6 +1,6 @@
 import {z} from "zod";
 import type {PastPaperImport} from "./import-schema";
-export const answerInput=z.object({sectionKey:z.string().min(1).max(500),instructions:z.string().max(50000),passages:z.array(z.object({key:z.string(),text:z.string().max(50000)})).max(100),questions:z.array(z.object({number:z.string(),text:z.string().max(50000),marks:z.number().nullable(),passageKey:z.string().optional()})).min(1).max(5)}).refine(v=>JSON.stringify(v).length<=120000,"Section context too long");
+export const answerInput=z.object({sectionKey:z.string().min(1).max(500),instructions:z.string().max(50000),passages:z.array(z.object({key:z.string(),text:z.string().max(50000)})).max(100),expressions:z.array(z.string().max(50000)).max(50).optional(),dialogueContext:z.array(z.object({number:z.string(),text:z.string().max(50000)})).max(300).optional(),questions:z.array(z.object({number:z.string(),text:z.string().max(50000),marks:z.number().nullable(),passageKey:z.string().optional()})).min(1).max(5)}).refine(v=>JSON.stringify(v).length<=120000,"Section context too long");
 const suggestion=z.strictObject({number:z.string(),status:z.enum(["answered","needs_review"]),acceptedAnswers:z.array(z.string().trim().min(1).max(12000)).max(12),markingCriteria:z.string().max(12000),explanation:z.string().max(12000),topics:z.array(z.string().trim().min(1).max(500)).max(12),reason:z.string().max(1000)});
 export type AnswerSuggestion=z.infer<typeof suggestion>;
 export function parseAnswerSuggestions(raw:string,expected:string[]){
