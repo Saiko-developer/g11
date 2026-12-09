@@ -7,8 +7,10 @@ export function publicationIssues(paper:PastPaperImport):PublicationIssue[]{
  const unreadable=(s:string)=>/\[UNREADABLE\]/i.test(s);
  if(paper.paperType!=="matriculation"&&paper.paperType!=="official_sample")issues.push({kind:"paper",message:"Only verified official papers can be published in Past Paper Mastery."});
  if(/^test(?:[-_ ]|$)/i.test(paper.paperCode)||/synthetic|test fixture/i.test(paper.sourceReference))issues.push({kind:"paper",message:"Test content cannot be published."});
+ if(/^https?:\/\/(?:www\.)?google\.com\/?$/i.test(paper.sourceReference.trim()))issues.push({kind:"paper",message:"Replace placeholder Google URL with the actual source reference."});
  paper.sections.forEach((s,sectionIndex)=>{
  const add=(issue:Omit<PublicationIssue,"sectionIndex">)=>issues.push({...issue,sectionIndex});
+ if(/unlabeled|\[page \d/i.test(s.key))add({kind:"source",message:"Unresolved continuation or duplicate section identifier; reconcile with original paper."});
  if(!s.instructions.trim()||s.instructions.includes(MISSING_SECTION_INSTRUCTIONS))add({kind:"source",field:"instructions",message:"Missing original section instructions"});
  else if(unreadable(s.instructions))add({kind:"source",field:"instructions",message:"Unreadable section instructions"});
  s.passages.forEach((p,passageIndex)=>{if(!p.text.trim()||unreadable(p.text))add({kind:"source",field:"passage",passageIndex,message:"Passage "+p.key+": missing or unreadable text"});});
