@@ -16,6 +16,8 @@ function topic(category:string,title:string,instruction:string){if(category!=="g
 export function textbookTopicItems():TopicItem[]{
  const out:TopicItem[]=[];
  function add(id:string,grade:number,unit:number,category:string,title:string,instruction:string,text:string,answer:string,options:string[]=[],context="",alternatives:string[]=[],hint=""){
+ if(grade<12&&category!=="grammar")return;
+ if(category==="grammar"&&!/\b(rewrite|join|combine|change|transform|rephrase|replace|begin|start|omit)\b/i.test(instruction))return;
  if(!text.trim()||!answer.trim()||!instruction.trim()||!/[A-Za-z]/.test(text))return;
  if(/\b(?:look at|refer to) (?:the |a )?(?:map|picture|diagram|table|chart)|\blisten to\b|\bcolumn [ab]\b/i.test(instruction)&&!context)return;
  out.push({id:"source-v2:"+id,category,topic:topic(category,title,instruction),text,answer,options:options.length?options:undefined,alternatives,hint,source:"Grade "+grade+" · Unit "+unit+" · Textbook exercise",instruction,context:context||undefined});
@@ -24,7 +26,7 @@ export function textbookTopicItems():TopicItem[]{
  const unit=Number(/textbookUnit(\d+)\.json$/.exec(path)?.[1]);if(!unit)continue;const data=obj(m.default);
  for(const sec of arr(data.sections).map(obj)){
  const category=/reading/i.test(str(sec.lesson))?"reading":/vocabulary/i.test(str(sec.lesson))?"vocabulary":/grammar/i.test(str(sec.lesson))?"grammar":"";
- if(!category)continue;
+ if(category!=="grammar")continue;
  const passage=arr(obj(sec.reading_passage).paragraphs).map(p=>str(obj(p).english_text)).filter(Boolean).join("\n\n");
  for(const [part,value] of Object.entries(category==="reading"?obj(sec.comprehension):sec)){
  if(!part.startsWith("part_"))continue;const p=obj(value),instruction=str(p.instructions);

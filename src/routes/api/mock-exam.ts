@@ -29,6 +29,7 @@ type Body = {
   sections?: string[];
   count?: number;
   grade?: number;
+  practiceTopic?: string;
 };
 export type ExamQuota = { role: string; limit: number; used: number; extra?: number };
 
@@ -97,7 +98,9 @@ export const Route = createFileRoute("/api/mock-exam")({
 
         const body = (await request.json()) as Body;
         const config = normalizeConfig(body, Number(body.unit ?? 1));
-        const key = configKey(config);
+        const requestedTopic=body.practiceTopic;
+        if(requestedTopic!==undefined&&(config.grade!==12||config.sections.length!==1||config.sections[0]!=="III"||!(EXAM_GRAMMAR_TOPICS as readonly string[]).includes(requestedTopic)))return Response.json({error:"Invalid grammar practice topic."},{status:400});
+        const key = configKey(config)+(requestedTopic?"|practice-topic:"+requestedTopic:"");
         const gradeNo = config.grade ?? 10;
         const matriculation = gradeNo !== 10;
         const limits = WRITING_LIMITS[gradeNo];
@@ -193,7 +196,7 @@ export const Route = createFileRoute("/api/mock-exam")({
         if (matriculation) {
           LINES.II +=
             ' Include a balanced mix of idioms, phrasal verbs, vocabulary, conjunctions, relative pronouns, prepositions and verb tenses/conditionals, across selected units, as applicable to their grammar and vocabulary topics. Each item MUST have exactly three options with labels "A", "B", "C" and a nonempty text; answer MUST be exactly one of "A", "B", "C", not the option text.';
-          LINES.III = `III Sentence Transformation — ${n} marks, type transformation: ${n} sentence rewriting questions, each with sentence, a grammar topic name as instruction, and answer. Spread grammar rules across the selected units; avoid repeating one transformation. ${gradeNo === 12 ? "Use only the Grade 12 grammar topics in the selected syllabus and vary the grammar topics." : "Include applicable no matter, not only/but also, clefts, introductory phrases, relatives, coordination, apposition, reported speech and passive voice only where taught."} For emphasis questions set underline to the exact target substring in sentence; never lose the emphasized words.`;
+          LINES.III = `III Sentence Transformation — ${n} marks, type transformation: ${n} sentence rewriting questions, each with sentence, a grammar topic name as instruction, and answer. Spread grammar rules across the selected units; avoid repeating one transformation. ${gradeNo === 12 ? "For Grade 12 Section III, draw on the combined Grade 10, 11 and 12 grammar syllabus, using the permitted grammar topic names." : "Include applicable no matter, not only/but also, clefts, introductory phrases, relatives, coordination, apposition, reported speech and passive voice only where taught."} For emphasis questions set underline to the exact target substring in sentence; never lose the emphasized words.`;
           LINES.IV =
             "IV Verse Completion and Textbook Questions — 10 marks, type poetry. Part A is built directly from original textbook verse by the server. Return partA: [] and do NOT generate or copy any completion verse or answers. The server inserts exactly five two-line completion questions. Part B: questions 6–9 are four factual Reading questions across selected units, with full-sentence answers. Each must include sourceUnit and sourceEvidence (an exact supporting quotation from the supplied passage). Question 10 asks What do these lines mean? followed by two consecutive original textbook verse lines and an interpretation answer. Use only the supplied textbook source data.";
           if (interpretation) LINES.IV += ` Question 10 is selected by the server: ${untrusted("selected_poem_question", JSON.stringify(interpretation))}. Set partB[4].question to this exact question and provide a full-sentence interpretation of THESE TWO LINES only. Do not select other lines. The server restores the exact quotation without changing your answer.`;
@@ -209,6 +212,7 @@ export const Route = createFileRoute("/api/mock-exam")({
             "IX Free Composition — 15 marks, type writing, maxWords 500. Exactly three distinct exam-style essay titles rooted in selected textbook themes; students choose ONE. sampleAnswers must contain exactly three complete essays in the same order, each with introduction, developed body and conclusion, around 350–450 words and never over 500.";
         }
         LINES.III += ` Set "instruction" to exactly one of these topic names: ${EXAM_GRAMMAR_TOPICS.join("; ")}. Never give a target word, starter, formula, or example in the instruction. For instance, write "Modal verbs", never "Use must"; write "Relative clauses", never "Join using who". The sentence field contains only the question text, without its item number, a bracketed direction or an answer hint. Keep the full model answer only in the answer field. Write the question so its meaning guides the student to the intended construction without supplying the answer word. For voice changes, name the voice required in the answer.`;
+        if(requestedTopic) LINES.III += ` Every question MUST test exactly the selected grammar topic: ${requestedTopic}. Do not mix topics.`;
         const sectionLines = config.sections.map((id) => LINES[id]).join("\n");
         const mix =
           config.units.length > 1
@@ -261,6 +265,7 @@ No conversational text.`;
             grammar.items = grammar.items.map((item, index) => sectionThreeItem({ ...item, number: index + 1 }));
             if (grammar.items.some((item) => item.instruction === UNKNOWN_GRAMMAR_TOPIC))
               throw new Error("Could not identify every Section III grammar topic. Try again.");
+            if(requestedTopic&&grammar.items.some(item=>item.instruction!==requestedTopic))throw new Error("Generated items did not all match the selected topic. Try again.");
             grammar.instructions = examSectionInstructions(grammar);
           }
           if (seenPassage) {
