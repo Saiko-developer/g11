@@ -6,6 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 
 import { generateJson } from "@/lib/ai-json.server";
+import {generateExamWithFallback} from "@/lib/exam-generation.server";
 import type { MockExamPaper } from "@/lib/mockExam";
 import {
   configKey,
@@ -250,12 +251,13 @@ ${matriculation ? "Section IV partB questions 6–9 require sourceUnit:number an
 No conversational text.`;
 
         try {
-          const paper = await generateJson<MockExamPaper>({
+          const generationOptions = {
             system: withTone(system),
             maxOutputTokens:
               matriculation && config.sections.some((id) => id === "VIII" || id === "IX") ? 16000 : undefined,
             prompt: `Generate the ${unitLabel} exam paper now. ${untrusted("unit_title", unitTitle)}`,
-          });
+          };
+          const validatePaper = (paper:MockExamPaper) => {
           if (!paper?.sections?.length) throw new Error("Empty exam paper");
           if (textbookSource) applyMatriculationFormat(paper, config, textbookSource, interpretation);
           if (config.sections.includes("III")) {
@@ -327,6 +329,15 @@ No conversational text.`;
             });
             section.partB = [...g10Source.readingQuestions, { ...poemQuestion, number: 10 }];
           }
+
+            if(paper.sections.length!==config.sections.length||paper.sections.some((s,i)=>s.id!==config.sections[i]))throw Error("Generated sections do not match request");
+            return paper;
+          };
+          const generation=gradeNo===12
+            ? await generateExamWithFallback(generationOptions,validatePaper)
+            : {paper:validatePaper(await generateJson<MockExamPaper>(generationOptions)),provider:undefined,model:undefined};
+          const paper=generation.paper;
+          if(generation.provider&&generation.model)paper.generationSource={provider:generation.provider,model:generation.model};
           paper.totalMarks = totals.marks;
           paper.durationMinutes = totals.minutes;
           paper.units = config.units;

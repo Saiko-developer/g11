@@ -3,7 +3,7 @@ import type {TopicItem} from "./topic-bank";
 export function examPracticeItems(paper:MockExamPaper,part:string):TopicItem[]{
  const out:TopicItem[]=[];
  for(const s of paper.sections){
- const add=(id:string,text:string,answer:string,options?:string[],context?:string,instruction=s.instructions,open=false)=>{if(!text?.trim()||!answer?.trim())return;out.push({id:"generated:"+s.id+":"+id,topic:s.title,text,answer,options,context,instruction,source:"AI-generated exam practice",hint:"",category:open?"writing":"exam"});};
+ const add=(id:string,text:string,answer:string,options?:string[],context?:string,instruction=s.instructions,open=false)=>{if(!text?.trim()||!answer?.trim())return;out.push({id:"generated:"+s.id+":"+id,topic:s.title,text,answer,options,context,instruction,source:"AI-generated exam practice"+(paper.generationSource?" · "+paper.generationSource.provider+" / "+paper.generationSource.model:""),hint:"",category:open?"writing":"exam"});};
  const fills=(items:{number:number;sentence:string;answer:string;hint?:string}[],context?:string,instruction?:string)=>items.forEach(q=>add(String(q.number),q.hint?q.sentence.replace(/_{3,}/,q.hint+"______"):q.sentence,q.answer,undefined,context,instruction));
  const qa=(items:{number:number;question:string;answer:string}[],context?:string,instruction?:string)=>items.forEach(q=>add(String(q.number),q.question,q.answer,undefined,context,instruction));
  switch(s.type){

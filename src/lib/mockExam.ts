@@ -120,6 +120,7 @@ export type ExamSection =
     };
 
 export type MockExamPaper = {
+  generationSource?: {provider:string;model:string};
   grade?: Grade;
   title: string;
   unit: number;
