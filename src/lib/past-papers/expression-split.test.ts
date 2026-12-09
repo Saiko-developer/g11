@@ -1,0 +1,2 @@
+import {describe,it,expect} from "vitest";import {parseExpressionSplit,parsePastedExpressions} from "./expression-split";
+describe("expression split",()=>{it("preserves source characters",()=>expect(parseExpressionSplit('["Please do _","What do you mean"]',"Please do _ What do you mean")).toEqual(["Please do _","What do you mean"]));it("rejects omitted characters",()=>expect(()=>parseExpressionSplit('["Please do","What do you mean"]',"Please do _ What do you mean")).toThrow());it("parses pasted lines",()=>expect(parsePastedExpressions("A\n\nB")).toEqual(["A","B"]));});
