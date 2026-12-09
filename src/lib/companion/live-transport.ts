@@ -16,6 +16,7 @@ export class CompanionLiveTransport {
   private abort = new AbortController();
   private queue: string[] = [];
   private flushing = false;
+  private sequence = 0;
   private endpoint = "/api/companion-live-relay?action=";
   constructor(popup: CompanionLiveContext) { void this.connect(popup); }
   private async connect(popup: CompanionLiveContext) {
@@ -52,6 +53,7 @@ export class CompanionLiveTransport {
   send(frame: string) {
     if (this.readyState !== WebSocket.OPEN) return;
     this.queue.push(frame); this.bufferedAmount += frame.length;
+    if(this.bufferedAmount>256000){this.fail("Cloud audio queue overflow.");return;}
     void this.flush();
   }
   private async flush() {
@@ -59,13 +61,23 @@ export class CompanionLiveTransport {
     this.flushing = true;
     try {
       while (this.queue.length && !this.abort.signal.aborted) {
+        await new Promise<void>(resolve=>setTimeout(resolve,80));
+        if(this.abort.signal.aborted) return;
         const batch = this.queue.splice(0, 8);
-        const response = await fetch(this.endpoint + "send", { method: "POST", headers: { "x-companion-session": this.id, "Content-Type": "application/json" }, body: "[" + batch.join(",") + "]", signal: this.abort.signal });
+        const payload=JSON.stringify({sequence:this.sequence,frames:batch.map(frame=>JSON.parse(frame))});
+        const upload=()=>fetch(this.endpoint+"send",{method:"POST",headers:{"x-companion-session":this.id,"Content-Type":"application/json"},body:payload,signal:this.abort.signal});
+        let response:Response|undefined;
+        for(let attempt=0;attempt<2;attempt++){
+          try{response=await upload();if(response.ok||response.status<500||attempt===1)break;await response.body?.cancel().catch(()=>{});}catch(error){if(this.abort.signal.aborted||attempt===1)throw error;}
+          await new Promise<void>(resolve=>setTimeout(resolve,180));
+        }
+        if(!response)throw Error("Cloud audio upload did not return a response.");
         if (!response.ok) {
           const detail = await response.json().catch(() => null) as { code?: string } | null;
           const code = detail?.code && /^[A-Z_]{1,32}$/.test(detail.code) ? " [" + detail.code + "]" : "";
           throw new Error("Cloud audio upload failed (HTTP " + response.status + ")" + code + ".");
         }
+        this.sequence++;
         this.bufferedAmount -= batch.reduce((sum, frame) => sum + frame.length, 0);
       }
     } catch (error) { if (!this.abort.signal.aborted) this.fail(error instanceof Error ? error.message : "Cloud upload failed."); }

@@ -65,8 +65,13 @@ export default {
         }
       }
       if (new URL(request.url).pathname === "/api/companion-live-relay") {
-        const { companionLiveRelay } = await import("./lib/companion/live-relay.server");
-        return await companionLiveRelay(request);
+        try {
+          const { companionLiveRelay } = await import("./lib/companion/live-relay.server");
+          return await companionLiveRelay(request);
+        } catch (error) {
+          console.error("[companion-live] relay failure", error instanceof Error ? error.name : "Unknown");
+          return new Response(JSON.stringify({code:"RELAY_INTERNAL"}), {status:500,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+        }
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
