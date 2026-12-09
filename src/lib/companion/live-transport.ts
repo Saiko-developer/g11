@@ -17,6 +17,8 @@ export class CompanionLiveTransport {
   private queue: string[] = [];
   private flushing = false;
   private sequence = 0;
+  private streamFailure = "";
+  private lastHeartbeat = 0;
   private endpoint = "/api/companion-live-relay?action=";
   constructor(popup: CompanionLiveContext) { void this.connect(popup); }
   private async connect(popup: CompanionLiveContext) {
@@ -41,7 +43,8 @@ export class CompanionLiveTransport {
             const line = pending.slice(0, pos); pending = pending.slice(pos + 1);
             if (!line) continue;
             const message = JSON.parse(line);
-            if (message.relayError) throw new Error(String(message.relayError));
+            if (message.relayError) {this.streamFailure=String(message.relayError);throw new Error(this.streamFailure);}
+            if(message.relayHeartbeat){this.lastHeartbeat=Date.now();continue;}
             if (message.relaySession) { this.id = message.relaySession; this.setupChars = message.setupChars; this.readyState = WebSocket.OPEN; this.onopen?.(); }
             else this.onmessage?.({ data: line });
           }
@@ -67,13 +70,15 @@ export class CompanionLiveTransport {
         const payload=JSON.stringify({sequence:this.sequence,frames:batch.map(frame=>JSON.parse(frame))});
         const upload=()=>fetch(this.endpoint+"send",{method:"POST",headers:{"x-companion-session":this.id,"Content-Type":"application/json"},body:payload,signal:this.abort.signal});
         let response:Response|undefined;
-        for(let attempt=0;attempt<2;attempt++){
-          try{response=await upload();if(response.ok||response.status<500||attempt===1)break;await response.body?.cancel().catch(()=>{});}catch(error){if(this.abort.signal.aborted||attempt===1)throw error;}
-          await new Promise<void>(resolve=>setTimeout(resolve,180));
+        for(let attempt=0;attempt<3;attempt++){
+          try{response=await upload();if(response.ok||attempt===2)break;const detail=response.status===409?await response.clone().json().catch(()=>null):null;const retryable=response.status>=500||(response.status===409&&detail?.code==="SESSION_MISSING");if(!retryable)break;await response.body?.cancel().catch(()=>{});}catch(error){if(this.abort.signal.aborted||attempt===2)throw error;}
+          await new Promise<void>(resolve=>setTimeout(resolve,attempt===0?200:500));if(this.abort.signal.aborted)return;
         }
         if(!response)throw Error("Cloud audio upload did not return a response.");
         if (!response.ok) {
-          const detail = await response.json().catch(() => null) as { code?: string } | null;
+          const detail = await response.json().catch(() => null) as { code?: string;reason?:string } | null;
+          if(detail?.code==="SESSION_ENDED"&&typeof detail.reason==="string")throw Error(detail.reason.slice(0,200));
+          if(detail?.code==="SESSION_MISSING"){await new Promise<void>(resolve=>setTimeout(resolve,700));if(this.abort.signal.aborted)return;throw Error(this.streamFailure||"Live relay session unavailable. "+(this.lastHeartbeat&&Date.now()-this.lastHeartbeat<10000?"Audio request could not reach the active relay.":"Relay stream may have expired.")+" Activate again.");}
           const code = detail?.code && /^[A-Z_]{1,32}$/.test(detail.code) ? " [" + detail.code + "]" : "";
           throw new Error("Cloud audio upload failed (HTTP " + response.status + ")" + code + ".");
         }
