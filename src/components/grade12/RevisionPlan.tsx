@@ -8,10 +8,10 @@ import {readMistakes,queueSync,recordMistake} from "./MistakeNotebook";
 import {makePlan,localDay,streak,completed,type RevisionDay} from "@/lib/past-papers/revision-plan";
 import type {TopicItem} from "@/lib/past-papers/topic-bank";
 type Days=Record<string,RevisionDay>;
-export function RevisionPlan({uid,textbook,poetry}:{uid:string;textbook:TopicItem[];poetry:TopicItem[]}){
+export function RevisionPlan({uid,textbook,poetry,requestedMinutes}:{uid:string;textbook:TopicItem[];poetry:TopicItem[];requestedMinutes?:15|30|60}){
  const key="saya-grade12-revision-v1:"+uid;
  const [days,setDays]=useState<Days>({}),[minutes,setMinutes]=useState<15|30|60>(30),[ready,setReady]=useState(false),[error,setError]=useState(""),[task,setTask]=useState<string|null>(null),[answers,setAnswers]=useState<Record<string,string>>({}),[feedback,setFeedback]=useState<Record<string,string>>({}),[date,setDate]=useState(()=>localDay());
- useEffect(()=>{let alive=true;let saved:Days={};try{saved=JSON.parse(localStorage.getItem(key)??"{}")??{};}catch{}setDays(saved);setMinutes(saved[localDay()]?.minutes??30);if(!uid){setReady(true);return;}void queueSync(uid).catch(()=>{}).finally(()=>{if(alive)setReady(true);});return()=>{alive=false;};},[key,uid]);
+ useEffect(()=>{let alive=true;let saved:Days={};try{saved=JSON.parse(localStorage.getItem(key)??"{}")??{};}catch{}setDays(saved);setMinutes(saved[localDay()]?.minutes??requestedMinutes??30);if(!uid){setReady(true);return;}void queueSync(uid).catch(()=>{}).finally(()=>{if(alive){const today=localDay();if(requestedMinutes&&!saved[today]){const plan=makePlan(today,requestedMinutes,Object.values(readMistakes(uid)),textbook,poetry,Date.now());const next={...saved,[today]:plan};setDays(next);try{localStorage.setItem(key,JSON.stringify(next));}catch{setError("Could not save revision progress on this device.");}}setReady(true);}});return()=>{alive=false;};},[key,uid,requestedMinutes,textbook,poetry]);
  useEffect(()=>{const refresh=()=>{const next=localDay();setDate(next);};window.addEventListener("focus",refresh);const timer=window.setInterval(refresh,60000);return()=>{window.removeEventListener("focus",refresh);window.clearInterval(timer);};},[]);
  function persist(next:Days){setDays(next);try{localStorage.setItem(key,JSON.stringify(next));setError("");}catch{setError("Could not save revision progress on this device.");}}
  function generate(){const plan=makePlan(date,minutes,Object.values(readMistakes(uid)),textbook,poetry,Date.now());persist({...days,[date]:plan});setTask(null);setAnswers({});setFeedback({});}
@@ -24,4 +24,4 @@ export function RevisionPlan({uid,textbook,poetry}:{uid:string;textbook:TopicIte
 
 const revisionTextbook=textbookTopicItems();
 const revisionPoetry=poemPool(-1);
-export function Grade12RevisionPlan(){const {session}=useAuth();const uid=session?.user.id??"";return <RevisionPlan key={uid} uid={uid} textbook={revisionTextbook} poetry={revisionPoetry}/>;}
+export function Grade12RevisionPlan({requestedMinutes}:{requestedMinutes?:15|30|60}={}){const {session}=useAuth();const uid=session?.user.id??"";return <RevisionPlan key={uid} uid={uid} textbook={revisionTextbook} poetry={revisionPoetry} requestedMinutes={requestedMinutes}/>;}

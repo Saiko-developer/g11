@@ -51,8 +51,14 @@ export const Route = createFileRoute("/grade-12/")({
     poem?: SupplementNumber;
     area?: "units" | "lessons" | "practice" | "exam" | "revision" | "companion";
     practiceView?: "mistakes" | "old" | "topics";
+    agentCount?: number;
+    agentUnit?: number;
+    revisionMinutes?: 15|30|60;
     category?: Grade12Skill | "poems" | "reviews";
   } => ({
+    agentCount: Number.isInteger(Number(search.agentCount))&&Number(search.agentCount)>=1&&Number(search.agentCount)<=20?Number(search.agentCount):undefined,
+    agentUnit: Number.isInteger(Number(search.agentUnit))&&Number(search.agentUnit)>=1&&Number(search.agentUnit)<=12?Number(search.agentUnit):undefined,
+    revisionMinutes: ([15,30,60] as const).find(n=>n===Number(search.revisionMinutes)),
     practiceView: (["mistakes","old","topics"] as const).find(v=>v===search.practiceView),
     area: (["units","lessons","practice","exam","revision","companion"] as const).find(a=>a===search.area),
     category: (["poems","reviews",...grade12Skills] as const).find(c=>c===search.category),
@@ -170,7 +176,7 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
 }
 
 function Grade12Home() {
-  const { skill, unit: selectedUnit, review, poem, area, category, practiceView } = Route.useSearch();
+  const { skill, unit: selectedUnit, review, poem, area, category, practiceView, agentCount, agentUnit, revisionMinutes } = Route.useSearch();
   const supplement = poem ?? review;
   const metadata = supplement ? grade12Reviews[supplement - 1] : undefined;
   const title = supplement && (poem ? `Poem ${poem} · ${metadata?.poem}` : `Review ${review}`);
@@ -282,9 +288,9 @@ function Grade12Home() {
               {lessonCategory==="poems"||lessonCategory==="reviews"?<div className="grid gap-2 sm:grid-cols-2">{supplementNumbers.map(n=><Link key={n} to="/grade-12" search={lessonCategory==="poems"?{area:"lessons",category:"poems",poem:n}:{area:"lessons",category:"reviews",review:n}} className={supplementCard}>{lessonCategory==="poems"?grade12Reviews[n-1].poem:"Review "+n}<ChevronRight className="ml-auto size-4"/></Link>)}</div>:<div className="grid gap-2 sm:grid-cols-2">{grade12Units.filter(u=>u.number===1||textbookUnitNumbers.some(n=>n===u.number)).map(u=><Link key={u.number} to="/grade-12" search={{area:"lessons",category:lessonCategory,skill:lessonCategory,unit:textbookUnitNumbers.find(n=>n===u.number)}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 font-bold text-primary">{u.number}</span><span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">Unit {u.number}</span><span className="block font-semibold">{grade12SkillTopics[u.number][lessonCategory]}</span><span className="block text-xs text-muted-foreground">{u.title}</span></span><ChevronRight className="size-4"/></Link>)}</div>}
               </>}
             </div>}
-            {dashboardTab==="practice"&&<Grade12PracticeHub key={practiceView??"home"} initialPage={practiceView}/>}
+            {dashboardTab==="practice"&&<Grade12PracticeHub key={JSON.stringify([practiceView,agentCount,agentUnit])} initialPage={practiceView} agentCount={agentCount} agentUnit={agentUnit}/>}
             {dashboardTab==="companion"&&<Grade12Companion/>}
-            {dashboardTab==="revision"&&<Grade12RevisionPlan/>}
+            {dashboardTab==="revision"&&<Grade12RevisionPlan key={revisionMinutes??0} requestedMinutes={revisionMinutes}/>}
             {dashboardTab==="exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12,origin:"grade12"}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><AccountExamPapers grade={12} origin="grade12"/></div>}
           </>
         )}
