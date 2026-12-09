@@ -1,4 +1,4 @@
-import { PastPaperCenter } from "@/components/grade12/PastPaperCenter";
+import { Grade12PracticeHub } from "@/components/grade12/Grade12PracticeHub";
 import { AccountExamPapers } from "@/components/SavedExamPapers";
 import { StartClassCard } from "@/components/classroom/StartClassCard";
 import {
@@ -270,7 +270,7 @@ function Grade12Home() {
   const returnUnit = textbookUnitNumbers.find((number) => number === (supplement ?? 0) * 3);
   const isLesson = Boolean(skill || supplement);
   const unit = selectedUnit ?? 1;
-  const [dashboardTab,setDashboardTab]=useState<"lessons"|"practice">("lessons");
+  const [dashboardTab,setDashboardTab]=useState<"lessons"|"practice"|"ai exam">("lessons");
   const [lessonCategory,setLessonCategory]=useState<"units"|"grammar"|"vocabulary"|"speaking"|"writing"|"poems"|"reviews"|null>(selectedUnit? "units":null);
   const section = unit1Sections.find((item) => item.id === skill);
   return (
@@ -365,8 +365,8 @@ function Grade12Home() {
               <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Grade 12 English</h1>
               <p className="mt-2 text-sm opacity-90" lang="my">သင်ခန်းစာများ လေ့လာပြီး မေးခွန်းဟောင်းများ လေ့ကျင့်ပါ။</p>
             </header>
-            <nav aria-label="Grade 12 learning areas" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1">
-              {(["lessons","practice"] as const).map(t=><button type="button" key={t} aria-pressed={dashboardTab===t} onClick={()=>{setDashboardTab(t);setLessonCategory(null);}} className={`min-h-11 rounded-lg text-sm font-semibold capitalize ${dashboardTab===t?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{t}</button>)}
+            <nav aria-label="Grade 12 learning areas" className="grid grid-cols-3 gap-1 rounded-xl border bg-card p-1">
+              {(["lessons","practice","ai exam"] as const).map(t=><button type="button" key={t} aria-pressed={dashboardTab===t} onClick={()=>{setDashboardTab(t);setLessonCategory(null);}} className={`min-h-11 rounded-lg text-sm font-semibold capitalize ${dashboardTab===t?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{t==="ai exam"?"AI Exam":t}</button>)}
             </nav>
             {dashboardTab==="lessons"&&<div data-saya-home-section className="space-y-3">
               {lessonCategory===null?<div className="grid gap-3 sm:grid-cols-2">{([{id:"units",title:"Textbook Units",desc:"Unit 1–12 · classroom & skills",Icon:BookOpen},{id:"grammar",title:"Grammar",desc:"Rules and exercises by unit",Icon:Languages},{id:"vocabulary",title:"Vocabulary",desc:"Words and exercises by unit",Icon:BookOpen},{id:"poems",title:"Poems",desc:"Four textbook poems",Icon:PenLine},{id:"speaking",title:"Speaking",desc:"Conversation exercises by unit",Icon:Languages},{id:"writing",title:"Writing",desc:"Writing lessons by unit",Icon:PenLine},{id:"reviews",title:"Textbook Reviews",desc:"Review 1–4",Icon:FileText}] as const).map(({id,title,desc,Icon})=><button key={id} type="button" onClick={()=>setLessonCategory(id)} className="flex min-h-20 items-center gap-3 rounded-xl border bg-card p-4 text-left hover:border-primary"><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="size-5"/></span><span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className="block text-xs text-muted-foreground">{desc}</span></span><ChevronRight className="size-4 text-muted-foreground"/></button>)}</div>:<>
@@ -374,7 +374,8 @@ function Grade12Home() {
               {lessonCategory==="units"?<Curriculum key={unit} unit={unit}/>:lessonCategory==="poems"||lessonCategory==="reviews"?<div className="grid gap-2 sm:grid-cols-2">{supplementNumbers.map(n=><Link key={n} to="/grade-12" search={lessonCategory==="poems"?{poem:n}:{review:n}} className={supplementCard}>{lessonCategory==="poems"?grade12Reviews[n-1].poem:"Review "+n}<ChevronRight className="ml-auto size-4"/></Link>)}</div>:<div className="grid gap-2 sm:grid-cols-2">{grade12Units.map(u=><Link key={u.number} to="/grade-12" search={{skill:lessonCategory,unit:textbookUnitNumbers.find(n=>n===u.number)}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">{u.number}</span><span className="min-w-0 flex-1"><span className="block font-semibold">{u.title}</span><span className="block text-xs text-muted-foreground">{grade12SkillTopics[u.number][lessonCategory]}</span></span><ChevronRight className="size-4"/></Link>)}</div>}
               </>}
             </div>}
-            {dashboardTab==="practice"&&<div className="space-y-3"><PastPaperCenter initiallyOpen/><Link to="/exam-builder" search={{grade:12}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><AccountExamPapers grade={12}/></div>}
+            {dashboardTab==="practice"&&<Grade12PracticeHub/>}
+            {dashboardTab==="ai exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><AccountExamPapers grade={12}/></div>}
           </>
         )}
         <Grade11RequireSignIn>

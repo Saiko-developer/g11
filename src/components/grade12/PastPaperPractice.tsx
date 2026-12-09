@@ -9,10 +9,10 @@ import type {studentPaper} from "@/lib/past-papers/publication";
 type Paper=ReturnType<typeof studentPaper>&{revision:number};
 type Result={status:"correct"|"not_matched"|"self_review";acceptedAnswers:string[];explanation:string|null;markingCriteria:string|null};
 type Attempt={answer:string;result?:Result};
-export function PastPaperPractice({paper,id,initialSection,category="all",onExit}:{paper:Paper;id:string;initialSection:string|null;category?:string;onExit:()=>void}){
+export function PastPaperPractice({paper,id,initialSection,category="all",questionKeys,onChecked,onExit}:{paper:Paper;id:string;initialSection:string|null;category?:string;questionKeys?:string[];onChecked?:(key:string)=>void;onExit:()=>void}){
  const check=useServerFn(checkPastPaperPracticeAnswer);
  const all=paper.sections.flatMap((s,si)=>s.questions.map((q,qi)=>({s,q,key:JSON.stringify([s.key,q.number]),si,qi})));
- const initial=all.filter(x=>(!initialSection||x.s.key===initialSection)&&(category==="all"||questionCategory(x.s.key)===category)).map(x=>x.key);
+ const initial=all.filter(x=>(!initialSection||x.s.key===initialSection)&&(category==="all"||questionCategory(x.s.key)===category)&&(!questionKeys||questionKeys.includes(x.key))).map(x=>x.key);
  const [queue,setQueue]=useState(initial),[index,setIndex]=useState(0),[attempts,setAttempts]=useState<Record<string,Attempt>>({}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[summary,setSummary]=useState(false);
  const lock=useRef(false);
  const [layout,setLayout]=useState<"all"|"single">("all");
@@ -23,7 +23,7 @@ export function PastPaperPractice({paper,id,initialSection,category="all",onExit
  const unmatched=items.filter(x=>attempts[x.key]?.result?.status==="not_matched");
  const review=items.filter(x=>attempts[x.key]?.result?.status==="self_review").length;
  function changeAnswer(key:string,answer:string){if(lock.current)return;setAttempts(old=>({...old,[key]:{answer}}));setError("");}
- async function submit(keys:string[]){if(lock.current)return;const jobs=items.filter(x=>keys.includes(x.key)&&attempts[x.key]?.answer.trim()&&!attempts[x.key]?.result);if(!jobs.length)return;lock.current=true;setBusy(true);setError("");const failures:string[]=[];try{for(const x of jobs){const answer=attempts[x.key].answer;try{const result=await check({data:{id,revision:paper.revision,sectionKey:x.s.key,number:x.q.number,answer}});setAttempts(old=>({...old,[x.key]:{answer,result}}));}catch(e){failures.push(x.s.key+" / "+x.q.number+": "+(e instanceof Error?e.message:"Could not check answer"));}}}finally{lock.current=false;setBusy(false);if(failures.length)setError(failures.join("\n"));}}
+ async function submit(keys:string[]){if(lock.current)return;const jobs=items.filter(x=>keys.includes(x.key)&&attempts[x.key]?.answer.trim()&&!attempts[x.key]?.result);if(!jobs.length)return;lock.current=true;setBusy(true);setError("");const failures:string[]=[];try{for(const x of jobs){const answer=attempts[x.key].answer;try{const result=await check({data:{id,revision:paper.revision,sectionKey:x.s.key,number:x.q.number,answer}});setAttempts(old=>({...old,[x.key]:{answer,result}}));onChecked?.(x.key);}catch(e){failures.push(x.s.key+" / "+x.q.number+": "+(e instanceof Error?e.message:"Could not check answer"));}}}finally{lock.current=false;setBusy(false);if(failures.length)setError(failures.join("\n"));}}
  function move(i:number){if(lock.current)return;setError("");setIndex(i);}
  function restart(keys:string[]){setQueue(keys);setAttempts({});setIndex(0);setSummary(false);setError("");}
  if(!current)return <div className="space-y-2"><p>No questions available for this category in this paper.</p><Button variant="outline" onClick={onExit}>Back to paper</Button></div>;
