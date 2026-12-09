@@ -1,11 +1,28 @@
 import type {PastPaperImport} from "./import-schema";
 import {MISSING_SECTION_INSTRUCTIONS} from "./extraction";
+export type PublicationIssue={kind:"source"|"answer"|"review"|"paper";message:string;sectionIndex?:number;questionIndex?:number;passageIndex?:number;expressionIndex?:number;field?:"instructions"|"text"|"passage"|"expression"|"answer"};
+export function publicationIssues(paper:PastPaperImport):PublicationIssue[]{
+ const issues:PublicationIssue[]=[];
+ const unreadable=(s:string)=>/\[UNREADABLE\]/i.test(s);
+ if(paper.paperType!=="matriculation"&&paper.paperType!=="official_sample")issues.push({kind:"paper",message:"Only verified official papers can be published in Past Paper Mastery."});
+ if(/^test(?:[-_ ]|$)/i.test(paper.paperCode)||/synthetic|test fixture/i.test(paper.sourceReference))issues.push({kind:"paper",message:"Test content cannot be published."});
+ paper.sections.forEach((s,sectionIndex)=>{
+ const add=(issue:Omit<PublicationIssue,"sectionIndex">)=>issues.push({...issue,sectionIndex});
+ if(!s.instructions.trim()||s.instructions.includes(MISSING_SECTION_INSTRUCTIONS))add({kind:"source",field:"instructions",message:"Missing original section instructions"});
+ else if(unreadable(s.instructions))add({kind:"source",field:"instructions",message:"Unreadable section instructions"});
+ s.passages.forEach((p,passageIndex)=>{if(!p.text.trim()||unreadable(p.text))add({kind:"source",field:"passage",passageIndex,message:"Passage "+p.key+": missing or unreadable text"});});
+ s.expressions?.forEach((x,expressionIndex)=>{if(!x.trim()||unreadable(x))add({kind:"source",field:"expression",expressionIndex,message:"Expression "+(expressionIndex+1)+": missing or unreadable text"});});
+ s.questions.forEach((q,questionIndex)=>{
+ if(!q.text.trim()||unreadable(q.text))add({kind:"source",field:"text",questionIndex,message:"Question "+q.number+": missing or unreadable text"});
+ if(q.aiAnswerPending)add({kind:"review",field:"answer",questionIndex,message:"Question "+q.number+": answer review pending"});
+ if(!q.acceptedAnswers.some(a=>a.trim())&&!q.markingCriteria?.trim())add({kind:"answer",field:"answer",questionIndex,message:"Question "+q.number+": missing answer or marking criteria"});
+ });
+ });
+ return issues;
+}
 export function assertPublishable(paper:PastPaperImport){
- if(paper.paperType!=="matriculation" && paper.paperType!=="official_sample") throw new Error("Only verified official papers can be published in Past Paper Mastery.");
- if(/^test(?:[-_ ]|$)/i.test(paper.paperCode) || /synthetic|test fixture/i.test(paper.sourceReference)) throw new Error("Test content cannot be published.");
- if(paper.sections.some(s=>s.instructions.includes(MISSING_SECTION_INSTRUCTIONS)||/\[UNREADABLE\]/i.test(s.instructions)||s.passages.some(p=>/\[UNREADABLE\]/i.test(p.text))||s.expressions?.some(x=>/\[UNREADABLE\]/i.test(x))||s.questions.some(q=>/\[UNREADABLE\]/i.test(q.text))))throw new Error("Resolve missing instructions and unreadable source text before publication.");
- if(paper.sections.some(s=>s.questions.some(q=>q.aiAnswerPending)))throw new Error("Review and approve every AI answer before publication.");
- if(paper.sections.some(s=>s.questions.some(q=>!q.acceptedAnswers.length&&!q.markingCriteria))) throw new Error("Every question needs a reviewed answer or marking criteria.");
+ const issues=publicationIssues(paper);
+ if(issues.length)throw new Error("Publication blocked ("+issues.length+" issues): "+issues.slice(0,8).map(i=>(i.sectionIndex===undefined?"":"Section "+paper.sections[i.sectionIndex].key+" — ")+i.message).join("; ")+(issues.length>8?"; see Publication Readiness for remaining issues.":""));
 }
 export function studentPaper(paper:PastPaperImport){
  return {year:paper.year,region:paper.region,paperCode:paper.paperCode,paperType:paper.paperType,totalMarks:paper.totalMarks,durationMinutes:paper.durationMinutes,sections:paper.sections.map(s=>({key:s.key,instructions:s.instructions,marks:s.marks,expressions:s.expressions,passages:s.passages,questions:s.questions.map(q=>({number:q.number,text:q.text,marks:q.marks,passageKey:q.passageKey??null,topics:q.topics}))}))};
