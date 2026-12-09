@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pastPaperImportSchema } from "./import-schema";
+export const MISSING_SECTION_INSTRUCTIONS="[ADMIN REVIEW: SECTION INSTRUCTIONS NOT PRESENT ON THIS PAGE]";
 export const extractionInput=z.object({
  mime:z.enum(["text/plain","application/pdf","image/jpeg","image/png","image/webp","application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
  base64:z.string().min(4).max(5600000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
@@ -18,7 +19,7 @@ export const extractionOutput=z.strictObject({
 export function normalizeExtraction(value:unknown,metadata:Pick<z.infer<typeof extractionInput>,"year"|"region"|"paperCode"|"sourceReference"|"paperType">){
  const r=extractionOutput.parse(normalizeProviderShape(value));
  const paper=pastPaperImportSchema.parse({schemaVersion:1,grade:12,subject:"English",year:metadata.year,region:metadata.region,paperCode:metadata.paperCode,sourceReference:metadata.sourceReference,paperType:metadata.paperType,totalMarks:r.totalMarks,durationMinutes:r.durationMinutes,sections:r.sections});
- return {paper,warnings:r.warnings};
+ return {paper,warnings:[...r.warnings,...paper.sections.filter(s=>s.instructions===MISSING_SECTION_INSTRUCTIONS).map(s=>"Section "+s.key+": instructions absent on this page. Reconcile with the original before publication.")]};
 }
 export function checkFileSignature(bytes:Uint8Array,mime:string){
  const starts=(...v:number[])=>v.every((b,i)=>bytes[i]===b);
@@ -34,7 +35,9 @@ export function checkFileSignature(bytes:Uint8Array,mime:string){
   const root=object(value);if(!root)return value;
   return {...root,totalMarks:numeric(root.totalMarks),durationMinutes:numeric(root.durationMinutes),warnings:root.warnings??[],sections:Array.isArray(root.sections)?root.sections.map(s=>{
    const section=object(s);if(!section)return s;
-   return {...section,key:identifier(section.key),marks:numeric(section.marks),passages:Array.isArray(section.passages)?section.passages.map(p=>{const passage=object(p);return passage?{...passage,key:identifier(passage.key)}:p;}):section.passages,questions:Array.isArray(section.questions)?section.questions.map(q=>{
+   const raw=section.instructions;
+   const instructions=raw==null||(typeof raw==="string"&&!raw.trim())||(Array.isArray(raw)&&raw.length===0)?MISSING_SECTION_INSTRUCTIONS:Array.isArray(raw)&&raw.every(x=>typeof x==="string")?raw.join("\n").trim()||MISSING_SECTION_INSTRUCTIONS:raw;
+   return {...section,instructions,key:identifier(section.key),marks:numeric(section.marks),passages:Array.isArray(section.passages)?section.passages.map(p=>{const passage=object(p);return passage?{...passage,key:identifier(passage.key)}:p;}):section.passages,questions:Array.isArray(section.questions)?section.questions.map(q=>{
     const question=object(q);if(!question)return q;
     const next={...question,number:identifier(question.number),marks:numeric(question.marks)} as Record<string,unknown>;
     if(next.passageKey===null||next.passageKey==="")delete next.passageKey;else if(next.passageKey!==undefined)next.passageKey=identifier(next.passageKey);
