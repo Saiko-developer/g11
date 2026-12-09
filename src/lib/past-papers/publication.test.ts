@@ -1,0 +1,5 @@
+import {describe,it,expect} from "vitest";
+import {parsePastPaperImport} from "./import-schema";
+import {assertPublishable,studentPaper} from "./publication";
+const fixture=()=>parsePastPaperImport(JSON.stringify({schemaVersion:1,grade:12,subject:"English",year:2025,region:"Example",paperCode:"A",sourceReference:"Example official source",paperType:"matriculation",totalMarks:1,durationMinutes:5,sections:[{key:"I",instructions:"Answer",marks:1,questions:[{number:"1",text:"Question",marks:1,acceptedAnswers:["Private answer"],markingCriteria:"Private rubric"}]}]}));
+describe("publication",()=>{it("strips answer and rubric",()=>{const s=JSON.stringify(studentPaper(fixture()));expect(s).not.toContain("Private answer");expect(s).not.toContain("Private rubric");});it("rejects test paper",()=>expect(()=>assertPublishable({...fixture(),paperCode:"TEST-001"})).toThrow());it("rejects mock",()=>expect(()=>assertPublishable({...fixture(),paperType:"school_mock"})).toThrow());it("accepts reviewed official structure",()=>expect(()=>assertPublishable(fixture())).not.toThrow());});

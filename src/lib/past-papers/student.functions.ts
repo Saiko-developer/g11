@@ -1,0 +1,24 @@
+import {createServerFn} from "@tanstack/react-start";
+import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
+import {z} from "zod";
+import {parsePastPaperImport} from "./import-schema";
+import type {SupabaseClient} from "@supabase/supabase-js";
+export const listPublishedPastPapers=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).handler(async ({context})=>{
+ const access=await context.supabase.rpc("my_access");
+ if(access.error || (access.data as {status?:string}|null)?.status!=="active") throw new Error("Active account required.");
+ const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+ const db=supabaseAdmin as unknown as SupabaseClient;
+ const r=await db.from("past_paper_drafts").select("id,exam_year,region,paper_code,paper_type").eq("grade",12).not("published_at","is",null).order("exam_year",{ascending:false}).limit(100);
+ if(r.error) throw new Error("Question bank unavailable.");
+ return z.array(z.object({id:z.string(),exam_year:z.number(),region:z.string(),paper_code:z.string(),paper_type:z.string()})).parse(r.data);
+});
+export const openPublishedPastPaper=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.string().uuid().parse).handler(async ({data,context})=>{
+ const access=await context.supabase.rpc("my_access");
+ if(access.error || (access.data as {status?:string}|null)?.status!=="active") throw new Error("Active account required.");
+ const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+ const db=supabaseAdmin as unknown as SupabaseClient;
+ const r=await db.from("past_paper_drafts").select("payload").eq("grade",12).eq("id",data).not("published_at","is",null).single();
+ if(r.error||!r.data) throw new Error("Paper unavailable.");
+ const {studentPaper}=await import("./publication");
+ return studentPaper(parsePastPaperImport(JSON.stringify(r.data.payload)));
+});
