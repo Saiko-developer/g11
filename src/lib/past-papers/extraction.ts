@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { pastPaperImportSchema } from "./import-schema";
 export const extractionInput=z.object({
- mime:z.enum(["application/pdf","image/jpeg","image/png","image/webp","application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
+ mime:z.enum(["text/plain","application/pdf","image/jpeg","image/png","image/webp","application/vnd.openxmlformats-officedocument.wordprocessingml.document"]),
  base64:z.string().min(4).max(5600000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
  year:z.number().int().min(2024).max(2100),
  region:z.string().trim().min(1).max(500),

@@ -13,9 +13,10 @@ export const extractPastPaper=createServerFn({method:"POST"})
   const model=getDirectGeminiChatModel(process.env.PAST_PAPER_GEMINI_MODEL?.trim()||undefined);
   const bytes=Uint8Array.from(atob(data.base64),c=>c.charCodeAt(0));
   if(bytes.length>4000000)throw new Error("Maximum file size is 4 MB.");
-  checkFileSignature(bytes,data.mime);
+  if(data.mime!=="text/plain")checkFileSignature(bytes,data.mime);
   const {generateText}=await import("ai");
   let text:string|undefined;
+  if(data.mime==="text/plain"){text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);if(!text.trim()||text.length>100000)throw new Error("Page text empty or too long.");}
   if(data.mime.includes("wordprocessingml")){
    const mammoth=await import("mammoth");
    const extracted=await mammoth.extractRawText({buffer:Buffer.from(bytes)});
@@ -24,8 +25,9 @@ export const extractPastPaper=createServerFn({method:"POST"})
   }
   const failures:string[]=[];
   function finish(raw:string,provider:string,modelId:string){
-   const output=normalizeExtraction(JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"")),data);
-   if(text!==undefined)output.warnings.unshift("DOCX text only: compare images and tables with original.");
+   let parsed:unknown;try{parsed=JSON.parse(raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,""));}catch{throw new Error("Invalid JSON response");}
+   let output;try{output=normalizeExtraction(parsed,data);}catch(e){const issues=(e as {issues?:{path:(string|number)[];code:string}[]}).issues;throw new Error("Schema validation failed"+(issues?.length?": "+issues.slice(0,3).map(i=>i.path.join(".")+" ("+i.code+")").join("; "):""));}
+   if(data.mime.includes("wordprocessingml"))output.warnings.unshift("DOCX text only: compare images and tables with original.");
    if(provider==="OpenRouter"&&data.mime==="application/pdf")output.warnings.unshift("Free PDF parser extracts text only. Scanned pages, images and formatting may be missing. Verify every page.");
    return {...output,provider,model:modelId,attempts:failures};
   }

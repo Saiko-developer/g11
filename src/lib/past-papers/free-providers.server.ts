@@ -24,6 +24,8 @@ export function freeDocument(mime:string,base64:string,text?:string):string|Part
 export function safeProviderError(e:unknown){
  const s=e instanceof Error?e.message:"";
  if(/^HTTP \d{3}$/.test(s)||/^Missing [A-Z_]+$/.test(s)||s==="Incomplete response"||s==="PDF support not verified")return s;
+ if(s==="Invalid JSON response"||/^Schema validation failed(?:: [\w. ();-]+)?$/.test(s))return s.slice(0,250);
+ if(e instanceof Error && (e.name==="TimeoutError"||e.name==="AbortError"))return "Request timed out";
  const status=(e as {statusCode?:number})?.statusCode;
  return typeof status==="number"?"HTTP "+status:"Request or validation failed";
 }
