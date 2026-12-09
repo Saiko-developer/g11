@@ -3,32 +3,32 @@ import {supabase} from "@/integrations/supabase/client";
 import {Button} from "@/components/ui/button";
 import {isAnswerMatch} from "@/lib/answerMatch";
 import type {TopicItem} from "@/lib/past-papers/topic-bank";
-type Entry={question:TopicItem;answer:string;misses:number;mastered:boolean;updatedAt:number};
+export type Entry={question:TopicItem;answer:string;misses:number;mastered:boolean;updatedAt:number};
 type Notebook=Record<string,Entry>;
 const key=(uid:string)=>"saya-mistakes-v1:"+uid;
-function read(uid:string):Notebook{if(!uid)return {};try{return JSON.parse(localStorage.getItem(key(uid))??"{}")??{};}catch{return {};}}
+export function readMistakes(uid:string):Notebook{if(!uid)return {};try{return JSON.parse(localStorage.getItem(key(uid))??"{}")??{};}catch{return {};}}
 const syncJobs=new Map<string,Promise<void>>();
 async function syncNotebook(uid:string){
  const session=(await supabase.auth.getSession()).data.session;if(session?.user.id!==uid)throw Error("Sign in again");
- const local=read(uid);
+ const local=readMistakes(uid);
  for(const entry of Object.values(local)){const {error}=await supabase.rpc("merge_grade12_mistake",{p_entry:entry as never});if(error)throw error;}
  const remote:Notebook={};
  for(let start=0;;start+=200){const {data,error}=await supabase.from("grade12_mistakes").select("entry").eq("user_id",uid).order("item_key").range(start,start+199);if(error)throw error;for(const row of data){const entry=row.entry as unknown as Entry;if(entry?.question?.id)remote[entry.question.id]=entry;}if(data.length<200)break;}
- const latest=read(uid);for(const [id,entry] of Object.entries(latest)){if(!remote[id]||entry.updatedAt>remote[id].updatedAt)remote[id]=entry;}
+ const latest=readMistakes(uid);for(const [id,entry] of Object.entries(latest)){if(!remote[id]||entry.updatedAt>remote[id].updatedAt)remote[id]=entry;}
  if((await supabase.auth.getSession()).data.session?.user.id!==uid)return;
  localStorage.setItem(key(uid),JSON.stringify(remote));window.dispatchEvent(new Event("saya-mistakes-changed"));
 }
-function queueSync(uid:string){if(!uid)return Promise.resolve();const previous=syncJobs.get(uid)??Promise.resolve();const next=previous.catch(()=>{}).then(()=>syncNotebook(uid));syncJobs.set(uid,next);void next.then(()=>{if(syncJobs.get(uid)===next)syncJobs.delete(uid);window.dispatchEvent(new Event("saya-mistakes-synced"));},()=>{if(syncJobs.get(uid)===next)syncJobs.delete(uid);window.dispatchEvent(new Event("saya-mistakes-sync-error"));});return next;}
+export function queueSync(uid:string){if(!uid)return Promise.resolve();const previous=syncJobs.get(uid)??Promise.resolve();const next=previous.catch(()=>{}).then(()=>syncNotebook(uid));syncJobs.set(uid,next);void next.then(()=>{if(syncJobs.get(uid)===next)syncJobs.delete(uid);window.dispatchEvent(new Event("saya-mistakes-synced"));},()=>{if(syncJobs.get(uid)===next)syncJobs.delete(uid);window.dispatchEvent(new Event("saya-mistakes-sync-error"));});return next;}
 export function recordMistake(uid:string,question:TopicItem,answer:string,matched:boolean){
  if(!uid||!answer.trim())return;
- try{const entries=read(uid),prior=entries[question.id];if(matched&&!prior)return;
+ try{const entries=readMistakes(uid),prior=entries[question.id];if(matched&&!prior)return;
  entries[question.id]={question,answer:matched?prior.answer:answer,misses:(prior?.misses??0)+(matched?0:1),mastered:matched,updatedAt:Date.now()};
  localStorage.setItem(key(uid),JSON.stringify(entries));window.dispatchEvent(new Event("saya-mistakes-changed"));void queueSync(uid);
  }catch{window.dispatchEvent(new Event("saya-mistakes-error"));}
 }
 export function MistakeNotebook({uid}:{uid:string}){
  const [entries,setEntries]=useState<Notebook>({}),[filter,setFilter]=useState("all"),[answers,setAnswers]=useState<Record<string,string>>({}),[feedback,setFeedback]=useState<Record<string,string>>({}),[error,setError]=useState(false),[sync,setSync]=useState<"syncing"|"synced"|"offline">("syncing");
- useEffect(()=>{const refresh=()=>setEntries(read(uid)),fail=()=>setError(true);refresh();window.addEventListener("saya-mistakes-changed",refresh);window.addEventListener("storage",refresh);window.addEventListener("saya-mistakes-error",fail);return()=>{window.removeEventListener("saya-mistakes-changed",refresh);window.removeEventListener("storage",refresh);window.removeEventListener("saya-mistakes-error",fail);};},[uid]);
+ useEffect(()=>{const refresh=()=>setEntries(readMistakes(uid)),fail=()=>setError(true);refresh();window.addEventListener("saya-mistakes-changed",refresh);window.addEventListener("storage",refresh);window.addEventListener("saya-mistakes-error",fail);return()=>{window.removeEventListener("saya-mistakes-changed",refresh);window.removeEventListener("storage",refresh);window.removeEventListener("saya-mistakes-error",fail);};},[uid]);
  useEffect(()=>{if(!uid)return;const ok=()=>setSync("synced"),fail=()=>setSync("offline"),retry=()=>{setSync("syncing");void queueSync(uid);};window.addEventListener("saya-mistakes-synced",ok);window.addEventListener("saya-mistakes-sync-error",fail);window.addEventListener("online",retry);retry();return()=>{window.removeEventListener("saya-mistakes-synced",ok);window.removeEventListener("saya-mistakes-sync-error",fail);window.removeEventListener("online",retry);};},[uid]);
  const all=Object.values(entries).sort((a,b)=>b.updatedAt-a.updatedAt),pending=all.filter(e=>!e.mastered),topics=[...new Set(all.map(e=>e.question.topic))];
  if(!uid)return <p>Sign in to use your Mistake Notebook.</p>;
