@@ -1,3 +1,5 @@
+import {useAuth} from "@/components/AuthGate";
+import {recordMistake} from "./MistakeNotebook";
 import {questionCategory,parseMultipleChoice} from "@/lib/past-papers/student-ui";
 import {useState,useRef} from "react";
 import {useServerFn} from "@tanstack/react-start";
@@ -10,6 +12,7 @@ type Paper=ReturnType<typeof studentPaper>&{revision:number};
 type Result={status:"correct"|"not_matched"|"self_review";acceptedAnswers:string[];explanation:string|null;markingCriteria:string|null};
 type Attempt={answer:string;result?:Result};
 export function PastPaperPractice({paper,id,initialSection,category="all",questionKeys,onChecked,onExit}:{paper:Paper;id:string;initialSection:string|null;category?:string;questionKeys?:string[];onChecked?:(key:string)=>void;onExit:()=>void}){
+ const {session}=useAuth();
  const check=useServerFn(checkPastPaperPracticeAnswer);
  const all=paper.sections.flatMap((s,si)=>s.questions.map((q,qi)=>({s,q,key:JSON.stringify([s.key,q.number]),si,qi})));
  const initial=all.filter(x=>(!initialSection||x.s.key===initialSection)&&(category==="all"||questionCategory(x.s.key)===category)&&(!questionKeys||questionKeys.includes(x.key))).map(x=>x.key);
@@ -23,7 +26,7 @@ export function PastPaperPractice({paper,id,initialSection,category="all",questi
  const unmatched=items.filter(x=>attempts[x.key]?.result?.status==="not_matched");
  const review=items.filter(x=>attempts[x.key]?.result?.status==="self_review").length;
  function changeAnswer(key:string,answer:string){if(lock.current)return;setAttempts(old=>({...old,[key]:{answer}}));setError("");}
- async function submit(keys:string[]){if(lock.current)return;const jobs=items.filter(x=>keys.includes(x.key)&&attempts[x.key]?.answer.trim()&&!attempts[x.key]?.result);if(!jobs.length)return;lock.current=true;setBusy(true);setError("");const failures:string[]=[];try{for(const x of jobs){const answer=attempts[x.key].answer;try{const result=await check({data:{id,revision:paper.revision,sectionKey:x.s.key,number:x.q.number,answer}});setAttempts(old=>({...old,[x.key]:{answer,result}}));onChecked?.(x.key);}catch(e){failures.push(x.s.key+" / "+x.q.number+": "+(e instanceof Error?e.message:"Could not check answer"));}}}finally{lock.current=false;setBusy(false);if(failures.length)setError(failures.join("\n"));}}
+ async function submit(keys:string[]){if(lock.current)return;const jobs=items.filter(x=>keys.includes(x.key)&&attempts[x.key]?.answer.trim()&&!attempts[x.key]?.result);if(!jobs.length)return;lock.current=true;setBusy(true);setError("");const failures:string[]=[];try{for(const x of jobs){const answer=attempts[x.key].answer;try{const result=await check({data:{id,revision:paper.revision,sectionKey:x.s.key,number:x.q.number,answer}});setAttempts(old=>({...old,[x.key]:{answer,result}}));onChecked?.(x.key);if(result.status!=="self_review"&&result.acceptedAnswers.length)recordMistake(session?.user.id??"",{id:JSON.stringify(["old",id,paper.revision,x.key]),topic:questionCategory(x.s.key),category:questionCategory(x.s.key),text:x.q.text,answer:result.acceptedAnswers[0],alternatives:result.acceptedAnswers.slice(1),hint:result.explanation??"",source:`${paper.year} · ${paper.region}`,instruction:x.s.instructions,context:undefined},answer,result.status==="correct");}catch(e){failures.push(x.s.key+" / "+x.q.number+": "+(e instanceof Error?e.message:"Could not check answer"));}}}finally{lock.current=false;setBusy(false);if(failures.length)setError(failures.join("\n"));}}
  function move(i:number){if(lock.current)return;setError("");setIndex(i);}
  function restart(keys:string[]){setQueue(keys);setAttempts({});setIndex(0);setSummary(false);setError("");}
  if(!current)return <div className="space-y-2"><p>No questions available for this category in this paper.</p><Button variant="outline" onClick={onExit}>Exit practice</Button></div>;
