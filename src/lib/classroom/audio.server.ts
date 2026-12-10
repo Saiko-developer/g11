@@ -18,7 +18,7 @@ export async function classroomAudioIdentity(lesson: ReadingLesson, cursor: numb
     text,
     "Puck",
     "classroom-audio-v1",
-    process.env.LOVABLE_TTS_MODEL ?? "google/gemini-2.5-flash-tts",
+    process.env.CLASSROOM_AUDIO_CACHE_MODEL ?? process.env.LOVABLE_TTS_MODEL ?? "google/gemini-2.5-flash-tts",
   ]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
   const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");

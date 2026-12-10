@@ -72,7 +72,7 @@ describe("Grade 11 popup voice requests", () => {
   it("does not disguise missing provider configuration as busy speech", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(new Response("Missing LOVABLE_API_KEY", { status: 500 })),
+      vi.fn().mockResolvedValue(new Response("AI provider unavailable", { status: 500 })),
     );
     await expect(
       grade11PopupVoiceRequest("speech", "/api/tts", {}, (r) => r.blob()),

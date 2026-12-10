@@ -735,7 +735,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                   >
                     <p className="font-medium">{t("tutor.error.title")}</p>
                     <p className="mt-1 text-muted-foreground">
-                      {error.message.includes("Missing LOVABLE_API_KEY")
+                      {error.message.includes("AI provider unavailable")
                         ? t("tutor.error.gatewayKey")
                         : error.message.includes("မေးခွင့်") || error.message.includes("Login")
                           ? error.message

@@ -143,18 +143,18 @@ export function AdminOverview({
             <Wallet className="h-5 w-5 text-primary" />
             <h2 className="font-semibold">Provider billing</h2>
           </div>
-          <p className="text-2xl font-semibold tracking-tight">Check in Lovable</p>
+          <p className="text-2xl font-semibold tracking-tight">Check provider accounts</p>
           <p className="text-sm leading-relaxed text-muted-foreground">
             Live provider balance and spending are not connected to this dashboard. Student credits
             are a separate allowance.
           </p>
           <a
-            href="https://lovable.dev/settings/billing"
+            href="https://openrouter.ai/settings/credits"
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-2 text-sm font-medium text-primary"
           >
-            Open Lovable billing
+            Open OpenRouter billing
             <ArrowUpRight className="h-4 w-4" />
           </a>
         </section>

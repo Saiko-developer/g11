@@ -49,7 +49,7 @@ export async function grade11PopupVoiceRequest<T>(
           const detail = await response.text().catch(() => "");
           if (detail.includes("invalid_transcription_response"))
             throw new Grade11PopupVoiceError(stage, "invalid_response", response.status);
-          if (detail.includes("Missing LOVABLE_API_KEY"))
+          if (detail.includes("AI provider unavailable"))
             throw new Grade11PopupVoiceError(stage, "configuration", response.status);
           const retryAfter = Number(response.headers?.get("Retry-After") ?? 0);
           if (attempt === 0 && [429, 502, 503, 504].includes(response.status) && retryAfter <= 3) {

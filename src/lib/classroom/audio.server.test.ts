@@ -45,7 +45,7 @@ import {
 const lesson = getReadingLesson(10)!;
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("GEMINI_API_KEY", "test-only");
   vi.stubGlobal("crypto", webcrypto);
   m.existing.mockResolvedValue({ data: null, error: null });
   m.claim.mockResolvedValue({ data: true, error: null });

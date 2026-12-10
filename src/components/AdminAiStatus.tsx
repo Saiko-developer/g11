@@ -4,7 +4,7 @@ import { checkAiStatus, checkSpeechFallbackStatus } from "@/lib/ai-status.functi
 
 type Result = Awaited<ReturnType<typeof checkAiStatus>>;
 
-function Row({ label, c }: { label: string; c?: Result["lovable"] }) {
+function Row({ label, c }: { label: string; c?: Result["openRouter"] }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-input px-3 py-2 text-sm sm:flex-row sm:items-start sm:justify-between">
       <span className="font-medium">{label}</span>
@@ -27,7 +27,7 @@ function Row({ label, c }: { label: string; c?: Result["lovable"] }) {
 export function AdminAiStatus() {
   const check = useServerFn(checkAiStatus);
   const checkSpeech = useServerFn(checkSpeechFallbackStatus);
-  const [speech, setSpeech] = useState<Result["lovable"]>();
+  const [speech, setSpeech] = useState<Result["openRouter"]>();
   const [speechBusy, setSpeechBusy] = useState(false);
   const [res, setRes] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
@@ -63,7 +63,7 @@ export function AdminAiStatus() {
         <div>
           <h2 className="font-semibold">🤖 AI ချိတ်ဆက်မှု အခြေအနေ</h2>
           <p className="text-xs text-muted-foreground">
-            Lovable AI (ပထမ) နှင့် Google Gemini (အရန်) ကို စစ်ဆေးပါ
+            OpenRouter (ပထမ) နှင့် Google Gemini (အရန်) ကို စစ်ဆေးပါ
           </p>
         </div>
         <button
@@ -75,7 +75,7 @@ export function AdminAiStatus() {
         </button>
       </div>
       <div className="grid gap-2">
-        <Row label="Lovable AI" c={res?.lovable} />
+        <Row label="OpenRouter" c={res?.openRouter} />
         <Row label="Google Gemini Key (Text)" c={res?.gemini} />
         <Row label="Google Gemini Voice Fallback" c={speech} />
         <div className="flex flex-wrap items-center gap-3">

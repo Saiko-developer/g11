@@ -56,9 +56,9 @@ it("shows actual counts and provider billing link without inventing a provider b
   setup();
   expect(screen.getByRole("heading", { name: "Academy overview" })).toBeVisible();
   expect(screen.getByText("Accounts loaded").parentElement?.parentElement).toHaveTextContent("3");
-  expect(screen.getByRole("link", { name: "Open Lovable billing" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "Open OpenRouter billing" })).toHaveAttribute(
     "href",
-    "https://lovable.dev/settings/billing",
+    "https://openrouter.ai/settings/credits",
   );
   expect(screen.getByText(/Live provider balance and spending are not connected/)).toBeVisible();
   expect(screen.queryByText("Payment panel")).not.toBeInTheDocument();

@@ -1,24 +1,16 @@
-# Remix of 30-10-2
+# Saya Owl Academy
 
-/skill:migrate-external-project Source: code archive. Migrate the attached project into Lovable.
+TanStack Start and React application for Grade 10, 11 and 12 English classrooms and study tools.
 
-This project was built with [Lovable](https://lovable.dev).
+## Local development
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/d570f964-4eaa-406c-81aa-d68d9aae85e7).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Use Node.js 24 and Bun 1.4.5. Copy `.env.example` to `.env.local` and supply values for a disposable or development Supabase project.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+bun install --frozen-lockfile
 npm run dev
 ```
+
+Use `npm run typecheck`, `npm test` and `npm run build` to validate changes. For a production build, supply the public Supabase build variables and start the Node server with `npm start`.
+
+The [independent infrastructure migration guide](docs/independent-infrastructure.md) documents the dependency audit, Railway build, fresh Supabase setup, recovery procedures and staging checks.

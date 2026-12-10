@@ -57,7 +57,7 @@ it("recovers text generation from Lovable 402 using Gemini once", async () => {
   expect(m.generate).toHaveBeenCalledTimes(1);
 });
 it("supports direct-only configuration without calling Gemini twice", async () => {
-  vi.stubEnv("LOVABLE_API_KEY", "");
+  vi.stubEnv("OPENROUTER_API_KEY", "");
   m.generate.mockRejectedValue(new Error("403 invalid key"));
   await expect(getChatModel("unused").doGenerate(options)).rejects.toMatchObject({
     code: "ai_provider_unavailable",
@@ -119,7 +119,7 @@ it("sanitizes error frames from the backup as well", async () => {
 });
 it("returns a provider configuration error without either key", () => {
   vi.stubEnv("GEMINI_API_KEY", "");
-  vi.stubEnv("LOVABLE_API_KEY", "");
+  vi.stubEnv("OPENROUTER_API_KEY", "");
   expect(() => getChatModel("unused")).toThrow("AI provider unavailable");
 });
 

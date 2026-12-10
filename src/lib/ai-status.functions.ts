@@ -8,16 +8,16 @@ async function timed(fn: () => Promise<string>): Promise<Check> {
   try {
     const message = await fn();
     return { ok: true, message, ms: Date.now() - t };
-  } catch (e) {
+  } catch {
     return {
       ok: false,
-      message: e instanceof Error ? e.message.slice(0, 200) : String(e),
+      message: "Provider check failed. Verify the model, credentials, and quota.",
       ms: Date.now() - t,
     };
   }
 }
 
-/** Admin-only: ping Lovable AI and the Gemini backup key separately. */
+/** Admin-only: ping OpenRouter and the Gemini backup key separately. */
 export const checkAiStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -25,16 +25,16 @@ export const checkAiStatus = createServerFn({ method: "POST" })
     await assertActiveAdmin(context.supabase);
     const { generateText } = await import("ai");
     const {
-      createLovableGatewayClient,
-      DEFAULT_LOVABLE_CHAT_MODEL,
+      createOpenRouterClient,
+      DEFAULT_AI_CHAT_MODEL,
       DEFAULT_GEMINI_FALLBACK_MODEL,
     } = await import("./ai-gateway.server");
     const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
     const prompt = "Reply with just: OK";
 
-    const lovable = await timed(async () => {
+    const openRouter = await timed(async () => {
       const r = await generateText({
-        model: createLovableGatewayClient().chat(DEFAULT_LOVABLE_CHAT_MODEL),
+        model: createOpenRouterClient().chat(DEFAULT_AI_CHAT_MODEL),
         prompt,
         maxRetries: 0,
         abortSignal: AbortSignal.timeout(15000),
@@ -53,7 +53,7 @@ export const checkAiStatus = createServerFn({ method: "POST" })
       });
       return r.text.trim();
     });
-    return { lovable, gemini, checkedAt: new Date().toISOString() };
+    return { openRouter, gemini, checkedAt: new Date().toISOString() };
   });
 
 /** Explicit admin action: one short direct-Gemini speech request, no Lovable credits. */

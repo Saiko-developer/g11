@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { Route } from "@/routes/api/chat";
 import { consumeTutorQuota } from "./tutor-quota.server";
-import { getLovableChatModel } from "./ai-gateway.server";
+import { getAcademyChatModel } from "./ai-gateway.server";
 import { streamText } from "ai";
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
@@ -9,7 +9,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("./tutor-quota.server", () => ({ consumeTutorQuota: vi.fn() }));
 vi.mock("./ai-gateway.server", async (original) => ({
   ...(await original<object>()),
-  getLovableChatModel: vi.fn().mockReturnValue("existing-model"),
+  getAcademyChatModel: vi.fn().mockReturnValue("existing-model"),
 }));
 vi.mock("ai", () => ({
   convertToModelMessages: vi.fn().mockResolvedValue([]),
@@ -24,7 +24,7 @@ const request = (body: unknown) =>
   new Request("https://example.invalid/api/chat", { method: "POST", body: JSON.stringify(body) });
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("OPENROUTER_API_KEY", "test-only");
   vi.mocked(consumeTutorQuota).mockResolvedValue(null);
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -42,7 +42,7 @@ describe("shared Grade 10 section popup supports Grade 11", () => {
       });
       expect(response.status).toBe(200);
       expect(consumeTutorQuota).toHaveBeenCalledOnce();
-      expect(getLovableChatModel).toHaveBeenCalledOnce();
+      expect(getAcademyChatModel).toHaveBeenCalledOnce();
       const args = vi.mocked(streamText).mock.calls[0][0];
       expect(args.model).toBe("existing-model");
       expect(args.system).toContain(grade === 11 ? "Grade 11" : "Grade 10");

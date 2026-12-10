@@ -244,7 +244,7 @@ it("does not interrupt audio that is still playing beyond 90 seconds after strea
 });
 
 it("reports a failed transcription request as a service error, not unclear Burmese", async () => {
-  vi.mocked(fetch).mockResolvedValue(new Response("Missing LOVABLE_API_KEY", { status: 500 }));
+  vi.mocked(fetch).mockResolvedValue(new Response("AI provider unavailable", { status: 500 }));
   render(<SayaOwlHome grade={11} lessonContext="Grade 11 Unit 1" />);
   await startAndSpeak();
   expect(screen.getByRole("alert")).not.toHaveTextContent("နားမလည်");

@@ -78,7 +78,7 @@ it("does not publish a class with missing audio", async () => {
 });
 
 it("allows an admin to approve the exact pilot script without generating audio", async () => {
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("GEMINI_API_KEY", "test-only");
   try {
     const result = await postTeachingSetup(
       req({ grade: 10, action: "approve_script", acknowledge: true, contentHash: "a".repeat(64) }),
@@ -97,7 +97,7 @@ it("allows an admin to approve the exact pilot script without generating audio",
   }
 });
 it("rejects changed scripts and other grades before approving on-demand spending", async () => {
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("GEMINI_API_KEY", "test-only");
   try {
     expect(
       (

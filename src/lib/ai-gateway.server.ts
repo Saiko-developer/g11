@@ -3,23 +3,19 @@ import { createOpenAI } from "@ai-sdk/openai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import type { LanguageModelV3, LanguageModelV3StreamPart } from "@ai-sdk/provider";
 
-export const DEFAULT_LOVABLE_CHAT_MODEL = "google/gemini-3-flash-preview";
+export const DEFAULT_AI_CHAT_MODEL = "google/gemini-3-flash-preview";
 /** Model used on the direct Google Gemini fallback (own GEMINI_API_KEY). */
 export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.5-flash";
 
-/** Create a server-only OpenAI-compatible client for Lovable's AI Gateway. */
-export function createLovableGatewayClient() {
-  const key = process.env.LOVABLE_API_KEY?.trim();
-  if (!key) throw new Error("Missing LOVABLE_API_KEY");
+/** Create a server-only OpenAI-compatible client for OpenRouter. */
+export function createOpenRouterClient() {
+  const key = process.env.OPENROUTER_API_KEY?.trim();
+  if (!key) throw new Error("Missing OPENROUTER_API_KEY");
 
   return createOpenAI({
-    name: "lovable",
-    baseURL: "https://ai.gateway.lovable.dev/v1",
+    name: "openrouter",
+    baseURL: "https://openrouter.ai/api/v1",
     apiKey: key,
-    headers: {
-      "Lovable-API-Key": key,
-      "X-Lovable-AIG-SDK": "vercel-ai-sdk",
-    },
   });
 }
 
@@ -40,7 +36,10 @@ export function getDirectGeminiChatModel(modelId?: string) {
 /** Log only the status of the backup failure (never keys or bodies) so quota limits are diagnosable. */
 function logBackupFailure(failure: unknown) {
   const f = failure as { statusCode?: number; name?: string };
-  console.warn("[ai] gemini fallback failed", { status: f?.statusCode ?? null, name: f?.name ?? null });
+  console.warn("[ai] gemini fallback failed", {
+    status: f?.statusCode ?? null,
+    name: f?.name ?? null,
+  });
 }
 
 /** Fail over once before any generated content is delivered; never replay partial output. */
@@ -178,19 +177,28 @@ export function withGeminiFallback(
 
 /** Supports Gemini-only environments too, without exposing either key to browsers. */
 export function getChatModel(modelId: string, firstTokenTimeoutMs?: number): LanguageModelV3 {
-  if (!process.env.LOVABLE_API_KEY?.trim()) {
-    const backup = geminiFallbackModel();
-    if (!backup) throw providerFailure();
-    return withGeminiFallback(backup, false);
+  if (!process.env.OPENROUTER_API_KEY?.trim()) {
+    const direct = modelId.startsWith("google/")
+      ? getDirectGeminiChatModel(modelId.slice("google/".length))
+      : geminiFallbackModel();
+    if (!direct) throw providerFailure();
+    return withGeminiFallback(
+      direct,
+      direct.modelId !== geminiFallbackModel()?.modelId,
+      firstTokenTimeoutMs,
+    );
   }
   return withGeminiFallback(
-    createLovableGatewayClient().chat(modelId) as LanguageModelV3,
+    createOpenRouterClient().chat(modelId) as LanguageModelV3,
     true,
     firstTokenTimeoutMs,
   );
 }
 
-export function getLovableChatModel(setting = "LOVABLE_CHAT_MODEL", firstTokenTimeoutMs?: number) {
-  const modelId = process.env[setting]?.trim() || DEFAULT_LOVABLE_CHAT_MODEL;
+export function getAcademyChatModel(firstTokenTimeoutMs?: number) {
+  const modelId =
+    process.env.AI_CHAT_MODEL?.trim() ||
+    process.env.LOVABLE_CHAT_MODEL?.trim() ||
+    DEFAULT_AI_CHAT_MODEL;
   return getChatModel(modelId, firstTokenTimeoutMs);
 }

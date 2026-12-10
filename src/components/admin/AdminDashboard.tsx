@@ -582,11 +582,11 @@ export function AdminDashboard({
                     remaining balance.{" "}
                     <a
                       className="font-medium text-primary underline"
-                      href="https://lovable.dev/settings/usage-breakdown"
+                      href="https://openrouter.ai/activity"
                       target="_blank"
                       rel="noreferrer"
                     >
-                      View Lovable usage
+                      View OpenRouter usage
                     </a>
                   </p>
                 </section>

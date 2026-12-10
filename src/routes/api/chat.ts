@@ -19,7 +19,7 @@ import {
   streamText,
   type UIMessage,
 } from "ai";
-import { getLovableChatModel } from "@/lib/ai-gateway.server";
+import { getAcademyChatModel } from "@/lib/ai-gateway.server";
 
 import {
   ADAPTIVE_FORMAT,
@@ -148,7 +148,7 @@ export const Route = createFileRoute("/api/chat")({
           if (!hasAiProvider()) {
             return new Response("AI provider unavailable", { status: 500 });
           }
-          const model = getLovableChatModel("LOVABLE_CHAT_MODEL", 8000);
+          const model = getAcademyChatModel(8000);
 
           const adaptive = body.adaptiveTutor === true;
           let system = adaptive

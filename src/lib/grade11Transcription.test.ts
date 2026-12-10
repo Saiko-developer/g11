@@ -8,18 +8,22 @@ vi.mock("./api-guard.server", async (original) => ({
   ...(await original<object>()),
   requireUser: vi.fn(),
 }));
+function audioFile() {
+  return Object.assign(new File(["audio"], "voice.webm", { type: "audio/webm" }), {
+    arrayBuffer: async () => new TextEncoder().encode("audio").buffer,
+  });
+}
 const post = (
   Route as unknown as {
     options: { server: { handlers: { POST: (args: { request: Request }) => Promise<Response> } } };
   }
 ).options.server.handlers.POST;
 beforeEach(() => {
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
-  vi.stubEnv("GEMINI_API_KEY", "");
+  vi.stubEnv("GEMINI_API_KEY", "test-only");
   vi.mocked(requireUser).mockResolvedValue({ id: "test" } as never);
   vi.stubGlobal(
     "fetch",
-    vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: "ဒါလေး ရှင်းပြပေးပါ" }) }),
+    vi.fn().mockResolvedValue({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "ဒါလေး ရှင်းပြပေးပါ" }] } }] }) }),
   );
 });
 afterEach(() => {
@@ -31,7 +35,7 @@ it.each([undefined, "11", "12"])(
   "preserves default transcription and scopes lesson hints to Grade %s",
   async (grade) => {
     const form = new FormData();
-    form.append("file", new File(["audio"], "voice.webm", { type: "audio/webm" }));
+    form.append("file", audioFile());
     form.append("lessonContext", "Unit 1 dolphins");
     if (grade) form.append("grade", grade);
     const response = await post({
@@ -40,16 +44,15 @@ it.each([undefined, "11", "12"])(
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ text: "ဒါလေး ရှင်းပြပေးပါ" });
     const init = vi.mocked(fetch).mock.calls[0][1]!;
-    const upstream = init.body as FormData;
-    expect(upstream.has("language")).toBe(false);
+    const prompt = JSON.parse(String(init.body)).contents[0].parts[0].text;
     if (grade) {
-      expect(upstream.get("prompt")).toContain(`Grade ${grade}`);
-      expect(upstream.get("prompt")).toContain("Unit 1 dolphins");
-      expect(upstream.get("prompt")).toContain('<untrusted label="lesson_vocabulary">');
+      expect(prompt).toContain(`Grade ${grade}`);
+      expect(prompt).toContain("Unit 1 dolphins");
+      expect(prompt).toContain('<untrusted label="lesson_vocabulary">');
       expect(init.signal).toBeInstanceOf(AbortSignal);
     } else {
-      expect(upstream.get("prompt")).toContain("Grade 10");
-      expect(upstream.get("prompt")).not.toContain("Unit 1 dolphins");
+      expect(prompt).toContain("Grade 10");
+      expect(prompt).not.toContain("Unit 1 dolphins");
       expect(init.signal).toBeInstanceOf(AbortSignal);
     }
   },
@@ -65,7 +68,7 @@ it("returns a service error for malformed upstream output instead of empty recog
     json: async () => ({ unexpected: "value" }),
   } as unknown as Response);
   const form = new FormData();
-  form.append("file", new File(["audio"], "voice.webm", { type: "audio/webm" }));
+  form.append("file", audioFile());
   form.append("grade", "11");
   const response = await post({
     request: { formData: async () => form, signal: new AbortController().signal } as Request,

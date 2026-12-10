@@ -1,6 +1,6 @@
 /** Provider configuration is independent from student credit/quota authorization. */
 export const hasAiProvider = () =>
-  !!(process.env.LOVABLE_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim());
+  !!(process.env.OPENROUTER_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim());
 export const providerUnavailable = () =>
   Response.json(
     {

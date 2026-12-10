@@ -30,3 +30,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local credentials and recovery artifacts
+.env
+.env.*
+!.env.example
+/backups/

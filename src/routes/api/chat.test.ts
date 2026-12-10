@@ -6,7 +6,7 @@ import { Route } from "./chat";
 
 const mocks = vi.hoisted(() => ({ model: vi.fn(), ticket: vi.fn(), prewarm: vi.fn() }));
 vi.mock("@/lib/ai-gateway.server", () => ({
-  getLovableChatModel: mocks.model,
+  getAcademyChatModel: mocks.model,
   DEFAULT_GEMINI_FALLBACK_MODEL: "gemini-2.5-flash",
 }));
 vi.mock("@/lib/ai-provider.server", () => ({ hasAiProvider: () => true }));

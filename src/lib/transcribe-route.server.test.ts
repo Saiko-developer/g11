@@ -37,7 +37,6 @@ function request(extra: Record<string, string> = {}) {
   return { formData: async () => form, signal: new AbortController().signal } as Request;
 }
 beforeEach(() => {
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
   m.credit = null;
   m.auth.mockReset().mockResolvedValue({ userId: "student" });
   m.scope.mockReset().mockResolvedValue({ ok: true });
@@ -48,35 +47,29 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
-it("recovers transcription after gateway credit failure", async () => {
+it("transcribes English with the independent provider", async () => {
   const result = await m.post({ request: request({ language: "en" }) });
   expect(result.status).toBe(200);
   expect(await result.json()).toEqual({ text: "Hello" });
   expect(m.direct).toHaveBeenCalledTimes(1);
 });
-it("allows direct-only transcription without Lovable", async () => {
-  vi.stubEnv("LOVABLE_API_KEY", "");
+it("uses direct transcription for the default language", async () => {
   const result = await m.post({ request: request() });
   expect(result.status).toBe(200);
   expect(fetch).not.toHaveBeenCalled();
   expect(m.direct).toHaveBeenCalledTimes(1);
 });
-it("returns service failure rather than student credit failure when both fail", async () => {
+it("returns service failure rather than student credit failure when the provider fails", async () => {
   m.direct.mockResolvedValue(null);
   const result = await m.post({ request: request() });
   expect(result.status).toBe(503);
   expect((await result.json()).error).toBe("ai_provider_unavailable");
 });
 it("preserves silence without spending on another provider", async () => {
-  vi.mocked(fetch).mockResolvedValue(Response.json({ text: "" }));
+  m.direct.mockResolvedValue("");
   const result = await m.post({ request: request() });
   expect(await result.json()).toEqual({ text: "" });
-  expect(m.direct).not.toHaveBeenCalled();
-});
-it("recovers malformed successful upstream responses", async () => {
-  vi.mocked(fetch).mockResolvedValue(Response.json({ unexpected: true }));
-  expect((await m.post({ request: request({ grade: "11" }) })).status).toBe(200);
-  expect(m.direct).toHaveBeenCalledTimes(1);
+  expect(fetch).not.toHaveBeenCalled();
 });
 it("does not bypass student credit denial", async () => {
   m.credit = new Response(null, { status: 429 });
@@ -103,13 +96,13 @@ it("validates speaking session ownership before either provider", async () => {
   expect(m.direct).not.toHaveBeenCalled();
 });
 
-it("routes speaking audio directly to Gemini even with Lovable configured", async () => {
+it("routes speaking audio directly to Gemini", async () => {
   const result = await m.post({ request: request({ language: "en", context: "speaking" }) });
   expect(result.status).toBe(200);
   expect(m.direct).toHaveBeenCalledTimes(1);
   expect(fetch).not.toHaveBeenCalled();
 });
-it("does not fall back to Lovable when direct speaking transcription fails", async () => {
+it("returns a service error when speaking transcription fails", async () => {
   m.direct.mockResolvedValue(null);
   const result = await m.post({ request: request({ language: "en", context: "speaking" }) });
   expect(result.status).toBe(503);

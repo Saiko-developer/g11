@@ -22,7 +22,7 @@ vi.mock("@/lib/api-guard.server", () => ({
 vi.mock("@/lib/ai-credit.server", () => ({ withAiCredit: m.credit }));
 vi.mock("./live-settings.server", () => ({ classroomLiveEnabled: m.live }));
 vi.mock("ai", () => ({ generateText: m.generate }));
-vi.mock("@/lib/ai-gateway.server", () => ({ getLovableChatModel: () => "mock-model" }));
+vi.mock("@/lib/ai-gateway.server", () => ({ getAcademyChatModel: () => "mock-model" }));
 vi.mock("./manifest.server", () => ({
   lessonHash: async () => "a".repeat(64),
   publishedLesson: async () => true,

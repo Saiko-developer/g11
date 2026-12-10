@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { Route } from "@/routes/api/chat-home";
 import { consumeTutorQuota } from "./tutor-quota.server";
-import { getLovableChatModel } from "./ai-gateway.server";
+import { getAcademyChatModel } from "./ai-gateway.server";
 import { streamText } from "ai";
 import { GRADE11_HOME_PROMPT } from "./grade11TutorPrompt.server";
 vi.mock("@tanstack/react-router", () => ({
@@ -10,7 +10,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("./tutor-quota.server", () => ({ consumeTutorQuota: vi.fn() }));
 vi.mock("./ai-gateway.server", async (original) => ({
   ...(await original<object>()),
-  getLovableChatModel: vi.fn().mockReturnValue("existing-model"),
+  getAcademyChatModel: vi.fn().mockReturnValue("existing-model"),
 }));
 vi.mock("ai", () => ({
   convertToModelMessages: vi.fn().mockResolvedValue([]),
@@ -23,7 +23,7 @@ const post = (
 ).options.server.handlers.POST;
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("OPENROUTER_API_KEY", "test-only");
   vi.mocked(consumeTutorQuota).mockResolvedValue(null);
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -39,7 +39,7 @@ describe("shared tutor workflow keeps Grade 10 defaults and supports Grade 11", 
     });
     expect(response.status).toBe(200);
     expect(consumeTutorQuota).toHaveBeenCalledOnce();
-    expect(getLovableChatModel).toHaveBeenCalledOnce();
+    expect(getAcademyChatModel).toHaveBeenCalledOnce();
     const args = vi.mocked(streamText).mock.calls[0][0];
     expect(args.model).toBe("existing-model");
     expect(args.system).toContain(`(Grade ${grade})`);
@@ -78,7 +78,7 @@ describe("shared tutor workflow keeps Grade 10 defaults and supports Grade 11", 
       }),
     });
     expect(vi.mocked(streamText).mock.calls[0][0].system).toContain("SOURCE END");
-    vi.stubEnv("LOVABLE_API_KEY", "");
+    vi.stubEnv("OPENROUTER_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "");
     const response = await post({ request: request({ grade: 11, messages: [] }) });
     expect(response.status).toBe(503);
@@ -121,7 +121,7 @@ it.each([10, 11, 12])(
   "uses the shared experienced-teacher policy and bounded first-token fallback for Grade %s",
   async (grade) => {
     await post({ request: request({ grade, mode: "voice", messages: [] }) });
-    expect(getLovableChatModel).toHaveBeenCalledWith("LOVABLE_CHAT_MODEL", 8000);
+    expect(getAcademyChatModel).toHaveBeenCalledWith(8000);
     const options = vi.mocked(streamText).mock.calls[0][0];
     expect(options.system).toContain("Sentence combining alone is not a grammar lesson");
     expect(options.system).toContain("Help the student turn the given points into ideas");

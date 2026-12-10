@@ -286,10 +286,10 @@ export async function postClassroom(request: Request) {
       "classroom",
       async () => {
         const { generateText } = await import("ai");
-        const { getLovableChatModel } = await import("@/lib/ai-gateway.server");
+        const { getAcademyChatModel } = await import("@/lib/ai-gateway.server");
         const { segment } = stepAt(lesson, body.cursor);
         const { text } = await generateText({
-          model: getLovableChatModel(),
+          model: getAcademyChatModel(),
           maxOutputTokens: 1200,
           maxRetries: 0,
           abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(60000)]),

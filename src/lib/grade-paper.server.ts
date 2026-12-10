@@ -2,7 +2,7 @@ import { requireUser, untrusted, cleanLine } from "@/lib/api-guard.server";
 import { withTone } from "@/lib/tone-rules";
 import { streamText } from "ai";
 
-import { getChatModel, DEFAULT_LOVABLE_CHAT_MODEL } from "@/lib/ai-gateway.server";
+import { getChatModel, DEFAULT_AI_CHAT_MODEL } from "@/lib/ai-gateway.server";
 import { parseJson } from "@/lib/ai-json.server";
 import { parseExamGrade } from "@/lib/examBlueprint";
 import type { MockExamPaper } from "@/lib/mockExam";
@@ -46,7 +46,7 @@ ANSWER KEY:
 ${untrusted("answer_key", body.paper, 60000)}`;
 
 
-  const modelId = process.env.LOVABLE_CHAT_MODEL?.trim() || DEFAULT_LOVABLE_CHAT_MODEL;
+  const modelId = process.env.AI_CHAT_MODEL?.trim() || process.env.LOVABLE_CHAT_MODEL?.trim() || DEFAULT_AI_CHAT_MODEL;
   const result = streamText({
     model: getChatModel(modelId),
     maxOutputTokens: 8000,

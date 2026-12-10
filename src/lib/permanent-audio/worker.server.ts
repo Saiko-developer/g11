@@ -70,22 +70,10 @@ export async function workOneAudioJob(clipIds?: string[]) {
       if (!script.trim() || script.length > 3500)
         throw Error("Script exceeds the existing speech input limit");
       const pacedFetch: typeof fetch = async (input, init) => {
-        const gateway = String(input).includes("ai.gateway.lovable.dev");
-        const provider = gateway ? "lovable_gateway" : "direct_gemini";
-        const configuredModel = gateway
-          ? process.env.LOVABLE_TTS_MODEL?.trim() || "google/gemini-2.5-flash-tts"
-          : process.env.GEMINI_TTS_MODEL?.trim() || "gemini-2.5-flash-preview-tts";
-        const requestModel =
-          gateway && typeof init?.body === "string"
-            ? (() => {
-                try {
-                  return JSON.parse(init.body).model;
-                } catch {
-                  return null;
-                }
-              })()
-            : null;
-        const model = typeof requestModel === "string" ? requestModel : configuredModel;
+        const provider = "direct_gemini";
+        const model = new URL(String(input)).pathname.match(/\/models\/([^:]+)/)?.[1]
+          ?? process.env.GEMINI_TTS_MODEL?.trim()
+          ?? "gemini-2.5-flash-preview-tts";
         let permit: { id?: string; wait: number; reason?: string } | undefined;
         for (let attempt = 0; attempt < 2; attempt++) {
           permit = await rpc("lesson_mp3_reserve", {
@@ -143,7 +131,7 @@ export async function workOneAudioJob(clipIds?: string[]) {
       const result = await generateSpeech({
         text: script,
         voice: "sarah",
-        provider: clip.source === "classroom" ? "gemini" : undefined,
+        provider: "gemini",
         speed: 1,
         signal: AbortSignal.timeout(180000),
         fetcher: pacedFetch,

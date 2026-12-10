@@ -1,10 +1,10 @@
 import { withTone } from "@/lib/tone-rules";
 import { streamText } from "ai";
 import { jsonrepair } from "jsonrepair";
-import { getChatModel, getDirectGeminiChatModel, DEFAULT_LOVABLE_CHAT_MODEL } from "@/lib/ai-gateway.server";
+import { getChatModel, getDirectGeminiChatModel, DEFAULT_AI_CHAT_MODEL } from "@/lib/ai-gateway.server";
 
 /**
- * Uses the Lovable AI Gateway and returns parsed JSON.
+ * Uses the independent AI provider and returns parsed JSON.
  * Streaming is required on this endpoint — we consume it server-side.
  */
 export async function generateJson<T>(opts: {
@@ -12,13 +12,13 @@ export async function generateJson<T>(opts: {
   prompt: string;
   signal?: AbortSignal;
   maxOutputTokens?: number;
-  /** Direct Google only: never invoke or fall back to the Lovable gateway. */
+  /** Direct Google only: never invoke or fall back to another AI provider. */
   directGeminiOnly?: boolean;
 }): Promise<T> {
   const modelId =
-    process.env.LOVABLE_JSON_MODEL?.trim() ||
-    process.env.LOVABLE_CHAT_MODEL?.trim() ||
-    DEFAULT_LOVABLE_CHAT_MODEL;
+    process.env.AI_JSON_MODEL?.trim() || process.env.LOVABLE_JSON_MODEL?.trim() ||
+    process.env.AI_CHAT_MODEL?.trim() || process.env.LOVABLE_CHAT_MODEL?.trim() ||
+    DEFAULT_AI_CHAT_MODEL;
 
   const model = opts.directGeminiOnly
     ? getDirectGeminiChatModel(process.env.GEMINI_SPEAKING_MODEL?.trim() || undefined)

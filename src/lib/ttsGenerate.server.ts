@@ -1,4 +1,3 @@
-import { geminiSpeechPrompt } from "./tts-prompt";
 import { providerUnavailable } from "./ai-provider.server";
 import { sanitizeForSpeech } from "./sanitizeSpeech";
 import { geminiDirectSpeech } from "./gemini-direct.server";
@@ -59,7 +58,7 @@ export async function generateSpeech({
   signal,
   fetcher = fetch,
 }: SpeechInput): Promise<Response> {
-  const lovableKey = process.env.LOVABLE_API_KEY?.trim();
+  const openAiKey = process.env.OPENAI_API_KEY?.trim();
   const clean = sanitizeForSpeech(text);
   if (!clean) return new Response("empty text", { status: 400 });
   const input = clean.slice(0, 3500);
@@ -75,77 +74,49 @@ export async function generateSpeech({
         "X-TTS-Provider": "gemini",
       },
     });
-  let lastStatus: number | undefined;
-  const gateway = async (openai: boolean): Promise<Response | null> => {
-    if (!lovableKey || signal?.aborted) return null;
+  const openAiSpeech = async (): Promise<Response | null> => {
+    if (!openAiKey || signal?.aborted) return null;
     try {
-      const upstream = await fetcher("https://ai.gateway.lovable.dev/v1/audio/speech", {
+      const timeout = AbortSignal.timeout(15000);
+      const upstream = await fetcher("https://api.openai.com/v1/audio/speech", {
         method: "POST",
-        signal: signal
-          ? AbortSignal.any([signal, AbortSignal.timeout(provider === "gemini" ? 60000 : 15000)])
-          : AbortSignal.timeout(provider === "gemini" ? 60000 : 15000),
-        headers: {
-          "Lovable-API-Key": lovableKey,
-          "Content-Type": "application/json; charset=utf-8",
-        },
-        body: JSON.stringify(
-          openai
-            ? {
-                model: process.env.LOVABLE_TTS_FALLBACK_MODEL?.trim() || "openai/gpt-4o-mini-tts",
-                input,
-                voice: provider === "openai" && voice ? voice.toLowerCase() : "echo",
-                response_format: "mp3",
-                speed: safeSpeed,
-              }
-            : {
-                model: process.env.LOVABLE_TTS_MODEL?.trim() || "google/gemini-2.5-flash-tts",
-                contents: [{ role: "user", parts: [{ text: geminiSpeechPrompt(input) }] }],
-                generationConfig: {
-                  responseModalities: ["AUDIO"],
-                  speechConfig: {
-                    voiceConfig: { prebuiltVoiceConfig: { voiceName: geminiVoice } },
-                  },
-                },
-              },
-        ),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        headers: { Authorization: `Bearer ${openAiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: process.env.OPENAI_TTS_MODEL?.trim() || "gpt-4o-mini-tts",
+          input,
+          voice: provider === "openai" && voice ? voice.toLowerCase() : "echo",
+          response_format: "mp3",
+          speed: safeSpeed,
+        }),
       });
-      lastStatus = upstream.status;
       if (!upstream.ok) {
         await upstream.body?.cancel();
         return null;
       }
-      const bytes = new Uint8Array(await upstream.arrayBuffer());
+      const bytes = await upstream.arrayBuffer();
       if (bytes.byteLength < 1024) return null;
-      if (
-        !openai &&
-        !(bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46)
-      )
-        return wav(bytes);
-      return new Response(bytes.slice().buffer as ArrayBuffer, {
+      return new Response(bytes, {
         headers: {
-          "Content-Type": openai ? "audio/mpeg" : "audio/wav",
+          "Content-Type": "audio/mpeg",
           "Cache-Control": "no-store",
-          "X-TTS-Provider": openai ? "openai" : "gemini",
+          "X-TTS-Provider": "openai",
         },
       });
     } catch {
       return null;
     }
   };
-  const primary = await gateway(provider === "openai");
-  if (primary) return primary;
-  if (signal?.aborted) return cancelled();
-  // Includes explicit OpenAI requests from Grade 10/11 speaking and Gemini-only classrooms.
+
+  if (provider === "openai") {
+    const preferred = await openAiSpeech();
+    if (preferred) return preferred;
+  }
   const pcm = await geminiDirectSpeech(input, geminiVoice, fetcher, signal);
   if (signal?.aborted) return cancelled();
   if (pcm) return wav(pcm);
-  // Keep legacy alternative voice for general callers, but avoid the same exhausted gateway.
-  if (
-    provider !== "openai" &&
-    provider !== "gemini" &&
-    ![402, 403, 429].includes(lastStatus ?? 0)
-  ) {
-    const alternate = await gateway(true);
+  if (provider !== "openai" && provider !== "gemini") {
+    const alternate = await openAiSpeech();
     if (alternate) return alternate;
   }
   return signal?.aborted ? cancelled() : providerUnavailable();

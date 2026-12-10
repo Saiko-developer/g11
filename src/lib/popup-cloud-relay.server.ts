@@ -1,3 +1,4 @@
+import { appOrigin } from "@/lib/app-origin.server";
 import { getSyllabusUnit } from "./localData";
 import { prepareGrade11Speaking, completeGrade11Speaking, endGrade11Speaking } from "./grade11SpeakingSessions.server";
 import { startSpeakingSession } from "./speaking-session.server";
@@ -44,7 +45,7 @@ async function body(request: Request, limit: number) {
 }
 export async function popupCloudRelay(request: Request): Promise<Response> {
   if (request.method !== "POST") return reply(405);
-  if (request.headers.get("origin") !== new URL(request.url).origin) return rejectLive(403, "ORIGIN");
+  if (request.headers.get("origin") !== appOrigin(request)) return rejectLive(403, "ORIGIN");
   const action = new URL(request.url).searchParams.get("action");
   if (action === "send" || action === "close") {
     const id = request.headers.get("x-popup-session") ?? "";

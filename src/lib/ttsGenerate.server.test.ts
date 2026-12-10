@@ -2,13 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 vi.mock("./gemini-direct.server", () => ({ geminiDirectSpeech: vi.fn(async () => null) }));
 import { generateSpeech } from "./ttsGenerate.server";
 beforeEach(() => {
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("OPENAI_API_KEY", "test-only");
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.stubGlobal(
     "fetch",
     vi
       .fn()
-      .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
       .mockResolvedValueOnce(new Response(new Uint8Array(2048))),
   );
 });
@@ -19,13 +18,13 @@ afterEach(() => {
 });
 it("never spends on a rejected OpenAI voice for Gemini-only classroom narration", async () => {
   expect((await generateSpeech({ text: "မင်္ဂလာပါ", provider: "gemini" })).status).toBe(503);
-  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch).not.toHaveBeenCalled();
 });
 it("preserves the existing OpenAI fallback for other speech callers", async () => {
   const result = await generateSpeech({ text: "မင်္ဂလာပါ" });
   expect(result.status).toBe(200);
   expect(result.headers.get("X-TTS-Provider")).toBe("openai");
-  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 it("falls back to direct Gemini even when Speaking explicitly requests OpenAI", async () => {
@@ -40,8 +39,8 @@ it("falls back to direct Gemini even when Speaking explicitly requests OpenAI", 
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body)).voice).toBe("echo");
 });
-it("works with Gemini-only configuration when Lovable is absent", async () => {
-  vi.stubEnv("LOVABLE_API_KEY", "");
+it("works with Gemini-only configuration when OpenAI is absent", async () => {
+  vi.stubEnv("OPENAI_API_KEY", "");
   const { geminiDirectSpeech } = await import("./gemini-direct.server");
   vi.mocked(geminiDirectSpeech).mockResolvedValueOnce(new Uint8Array(2048));
   expect((await generateSpeech({ text: "မင်္ဂလာပါ", provider: "gemini" })).status).toBe(200);
@@ -77,14 +76,12 @@ it("does not spend on fallback after cancellation", async () => {
   expect(geminiDirectSpeech).not.toHaveBeenCalled();
 });
 
-it("gives gateway Gemini an explicit audio-only transcript task too", async () => {
-  vi.mocked(fetch)
-    .mockReset()
-    .mockResolvedValueOnce(new Response(new Uint8Array(2048)));
+it("uses direct Gemini and returns WAV for classroom narration", async () => {
+  const { geminiDirectSpeech } = await import("./gemini-direct.server");
+  vi.mocked(geminiDirectSpeech).mockResolvedValueOnce(new Uint8Array(2048));
   const response = await generateSpeech({ text: "မင်္ဂလာပါ", provider: "gemini" });
-  const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body));
   expect(response.status).toBe(200);
-  expect(body.contents[0].parts[0].text).toContain("Generate audio only.");
-  expect(body.contents[0].parts[0].text).toMatch(/Transcript:\nမင်္ဂလာပါ$/);
-  expect(body.generationConfig.responseModalities).toEqual(["AUDIO"]);
+  expect(response.headers.get("Content-Type")).toBe("audio/wav");
+  expect(geminiDirectSpeech).toHaveBeenCalledWith("မင်္ဂလာပါ", "Puck", fetch, undefined);
+  expect(fetch).not.toHaveBeenCalled();
 });

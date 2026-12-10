@@ -26,7 +26,7 @@ const request = (body: unknown) =>
   });
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("OPENROUTER_API_KEY", "test-only");
   vi.stubEnv("GEMINI_API_KEY", "test-only");
   vi.mocked(requireUser).mockResolvedValue({ userId: "student" });
   vi.mocked(prepareGrade11Speaking).mockResolvedValue({ ok: true, fresh: true, session });
@@ -166,7 +166,7 @@ it.each(["5D-14", "5D-21"])(
 );
 
 it("does not open or charge a speaking session when the AI provider is unconfigured", async () => {
-  vi.stubEnv("LOVABLE_API_KEY", "");
+  vi.stubEnv("OPENROUTER_API_KEY", "");
   vi.stubEnv("GEMINI_API_KEY", "");
   const response = await handleGrade11Roleplay(request({ unit: 5 }));
   expect(response.status).toBe(503);
@@ -209,7 +209,7 @@ it("returns a cached active conversation without a new provider call", async () 
   expect(completeGrade11Speaking).not.toHaveBeenCalled();
 });
 it("ends an owned conversation without an AI call or provider key", async () => {
-  vi.stubEnv("LOVABLE_API_KEY", "");
+  vi.stubEnv("OPENROUTER_API_KEY", "");
   vi.mocked(endGrade11Speaking).mockResolvedValue({ ok: true });
   expect((await handleGrade11Roleplay(request({ unit: 1, session, action: "end" }))).status).toBe(
     200,
@@ -245,7 +245,7 @@ it("rejects a new exercise on the wrong unit before any reservation or generatio
 });
 
 it("allows a Gemini-only environment while keeping the existing speaking reservation", async () => {
-  vi.stubEnv("LOVABLE_API_KEY", "");
+  vi.stubEnv("OPENROUTER_API_KEY", "");
   vi.stubEnv("GEMINI_API_KEY", "test-only");
   expect((await handleGrade11Roleplay(request({ unit: 8 }))).status).toBe(200);
   expect(prepareGrade11Speaking).toHaveBeenCalledTimes(1);
@@ -361,7 +361,7 @@ it("rejects a two-digit Grade 12 speaking exercise for the wrong unit before bil
 });
 
 it("refuses Lovable-only speaking before reserving quota", async () => {
-  vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("OPENROUTER_API_KEY", "test-only");
   vi.stubEnv("GEMINI_API_KEY", "");
   expect((await handleGrade11Roleplay(request({ unit: 1 }))).status).toBe(503);
   expect(prepareGrade11Speaking).not.toHaveBeenCalled();

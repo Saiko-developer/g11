@@ -1,26 +1,28 @@
 import { useState, type ReactNode } from "react";
 import { Lock } from "lucide-react";
-import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/AuthGate";
 import { Button } from "@/components/ui/button";
 
 export async function signInWithGoogle(redirectUri?: string) {
   try {
-    const r = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: redirectUri ?? window.location.origin,
-      extraParams: { prompt: "select_account" },
-    });
-    if (r.error || r.redirected || !("tokens" in r) || !r.tokens) return r;
-    // Make sure the returned tokens actually became the active session (popup flow in preview).
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      const { error } = await supabase.auth.setSession(r.tokens);
-      if (error) return { error: new Error("Login မအောင်မြင်ပါ။ ထပ်စမ်းပါ။ (" + error.message + ")"), redirected: false };
+    const destination = new URL(redirectUri ?? "/", window.location.origin);
+    if (destination.origin !== window.location.origin) {
+      throw new Error("Sign-in must return to Saya Owl Academy.");
     }
-    return r;
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: destination.href,
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    return { error, redirected: !error && Boolean(data.url) };
   } catch (error) {
-    return { error: error instanceof Error ? error : new Error("Sign-in failed. Please try again."), redirected: false };
+    return {
+      error: error instanceof Error ? error : new Error("Sign-in failed. Please try again."),
+      redirected: false,
+    };
   }
 }
 
@@ -37,7 +39,9 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
         <Lock className="h-6 w-6" />
       </div>
       <h2 className="text-lg font-semibold">ဆရာဇီးကွက် (AI) ကို သုံးရန် Login ဝင်ပါ</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Sign in with Google to use the AI tutor and exam grading.</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Sign in with Google to use the AI tutor and exam grading.
+      </p>
       <Button
         onClick={async () => {
           setBusy(true);

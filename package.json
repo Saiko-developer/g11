@@ -11,7 +11,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "start": "node .output/server/index.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "overrides": {
     "rolldown": "1.2.1"
@@ -21,8 +23,8 @@
     "@ai-sdk/openai": "^3",
     "@ai-sdk/provider": "3.0.19",
     "@ai-sdk/react": "^3.0.207",
+    "@breezystack/lamejs": "1.2.7",
     "@hookform/resolvers": "^5.2.2",
-    "@lovable.dev/cloud-auth-js": "^1.1.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-aspect-ratio": "^1.1.8",
@@ -67,6 +69,7 @@
     "embla-carousel-react": "^8.6.0",
     "html2canvas-pro": "^2.5.2",
     "input-otp": "^1.4.2",
+    "js-mp3": "0.1.0",
     "jsonrepair": "^3.15.0",
     "lucide-react": "^1.18.0",
     "mammoth": "^1.13.0",
@@ -88,13 +91,10 @@
     "vaul": "^1.1.2",
     "vite-tsconfig-paths": "^6.0.2",
     "word-extractor": "^1.0.4",
-    "zod": "^4.4.3",
-    "@breezystack/lamejs": "1.2.7",
-    "js-mp3": "0.1.0"
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
-    "@lovable.dev/vite-tanstack-config": "2.28.0",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.0.0",
     "@types/node": "^22.16.5",
@@ -118,5 +118,9 @@
     "vite": "8.1.5",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^4.1.10"
-  }
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "packageManager": "bun@1.4.5"
 }

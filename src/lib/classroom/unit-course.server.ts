@@ -166,9 +166,9 @@ export async function postUnitCourse(request: Request) {
         "check",
         async () => {
           const { generateText } = await import("ai");
-          const { getLovableChatModel } = await import("@/lib/ai-gateway.server");
+          const { getAcademyChatModel } = await import("@/lib/ai-gateway.server");
           const result = await generateText({
-            model: getLovableChatModel(),
+            model: getAcademyChatModel(),
             maxOutputTokens: 1600,
             maxRetries: 0,
             abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(60000)]),
