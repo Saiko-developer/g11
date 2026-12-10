@@ -1,6 +1,6 @@
 import { canGenerateTeachingScript, type GeneratedTeachingSkill } from "@/lib/classroom/teaching-script";
 import { PastPaperManager } from "@/components/admin/PastPaperManager";
-import { JarvisCommandCenter } from "@/components/admin/JarvisCommandCenter";
+import { JarvisCommandCenter, type AcademyWorkspaceId } from "@/components/admin/JarvisCommandCenter";
 import { AudioManager } from "@/components/admin/AudioManager";
 import { TeachingSetup } from "@/components/classroom/TeachingSetup";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -31,8 +31,8 @@ import { AdminGrade11Audio } from "@/components/admin/AdminGrade11Audio";
 import { AdminSupportInbox, AdminAnnouncements } from "@/components/Support";
 
 export const Route = createFileRoute("/admin")({
-  validateSearch: (search: Record<string, unknown>): { panel?: "teaching" | "audio" | "jarvis"; teachingSkill?: GeneratedTeachingSkill } => ({
-    panel: search.panel === "teaching" || search.panel === "audio" || search.panel === "jarvis" ? search.panel : undefined,
+  validateSearch: (search: Record<string, unknown>): { panel?: "teaching" | "audio" | "jarvis" | "legacy"; teachingSkill?: GeneratedTeachingSkill } => ({
+    panel: search.panel === "teaching" || search.panel === "audio" || search.panel === "jarvis" || search.panel === "legacy" ? search.panel : undefined,
     teachingSkill: search.panel === "audio" && typeof search.teachingSkill === "string" &&
       canGenerateTeachingScript(12, 1, search.teachingSkill) ? search.teachingSkill : undefined,
   }),
@@ -77,10 +77,8 @@ function AdminPage() {
       </main>
     );
   }
-  if (panel === "jarvis") return <JarvisCommandCenter />;
-  return (
-    <Dashboard key={panel + ":" + teachingSkill} myId={session.user.id} onSignOut={signOut} initialSection={panel} teachingSkill={teachingSkill} />
-  );
+  if (panel === "legacy") return <Dashboard myId={session.user.id} onSignOut={signOut} />;
+  return <JarvisCommandCenter key={panel + ":" + teachingSkill} initialAcademySection={panel === "teaching" || panel === "audio" ? panel : undefined} onSignOut={signOut} renderAcademy={id => <Dashboard myId={session.user.id} onSignOut={signOut} activeSection={id} teachingSkill={teachingSkill} embedded />} />;
 }
 
 function Dashboard({
@@ -88,10 +86,14 @@ function Dashboard({
   onSignOut,
   initialSection,
   teachingSkill,
+  activeSection,
+  embedded,
 }: {
   myId: string;
   onSignOut: () => void;
   initialSection?: "teaching" | "audio";
+  activeSection?: AcademyWorkspaceId;
+  embedded?: boolean;
   teachingSkill?: GeneratedTeachingSkill;
 }) {
   const qc = useQueryClient();
@@ -153,7 +155,9 @@ function Dashboard({
   );
   return (
     <AdminDashboard
-      initialSection={initialSection}
+      initialSection={initialSection ?? activeSection}
+      activeSection={activeSection}
+      embedded={embedded}
       students={data}
       myId={myId}
       loading={isLoading}
