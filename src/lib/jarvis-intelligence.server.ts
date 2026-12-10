@@ -76,10 +76,10 @@ function jarvisProviders() {
   const openKey=process.env.OPENROUTER_API_KEY?.trim();
   const kiloKey=process.env.KILO_API_KEY?.trim();
   const openId=process.env.JARVIS_OPENROUTER_MODEL?.trim()||"openrouter/free";
-  const kiloId=process.env.JARVIS_KILO_MODEL?.trim()||"";
+  const kiloId=process.env.JARVIS_KILO_MODEL?.trim()||"kilo-auto/free";
   const providers:{provider:string;model:NonNullable<ReturnType<typeof getDirectGeminiChatModel>>}[]=[];
   if(openKey&&(openId==="openrouter/free"||openId.endsWith(":free"))) providers.push({provider:"OpenRouter",model:createOpenAI({name:"openrouter",apiKey:openKey,baseURL:"https://openrouter.ai/api/v1"}).chat(openId)});
-  if(kiloKey&&kiloId.endsWith(":free")) providers.push({provider:"Kilo",model:createOpenAI({name:"kilo",apiKey:kiloKey,baseURL:"https://ai-gateway.kilo.ai/api/v1"}).chat(kiloId)});
+  if(kiloKey&&(kiloId==="kilo-auto/free"||kiloId.endsWith(":free"))) providers.push({provider:"Kilo",model:createOpenAI({name:"kilo",apiKey:kiloKey,baseURL:"https://ai-gateway.kilo.ai/api/v1"}).chat(kiloId)});
   if(process.env.JARVIS_ALLOW_GEMINI_FALLBACK==="true"){
     const model=getDirectGeminiChatModel();
     if(model)providers.push({provider:"Gemini",model});
@@ -101,7 +101,7 @@ export async function runJarvisBrain(command:string,history:History) {
       attempts.push(provider+": "+(typeof status==="number"?"HTTP "+status:"unavailable or timed out"));
     }
   }
-  return {ok:false as const,text:attempts.length?"Configured AI providers failed. Try again or inspect project data manually.":"No free AI provider configured. Set OPENROUTER_API_KEY or KILO_API_KEY and JARVIS_KILO_MODEL (:free).",model:null,provider:null,attempts,tools:[] as string[],usage:null};
+  return {ok:false as const,text:attempts.length?"Configured AI providers failed. Try again or inspect project data manually.":"No free AI provider configured. Set OPENROUTER_API_KEY or KILO_API_KEY. Free model routes are selected by default.",model:null,provider:null,attempts,tools:[] as string[],usage:null};
 }
 
 async function runProvider(command:string,history:History,provider:string,model:NonNullable<ReturnType<typeof getDirectGeminiChatModel>>,signal:AbortSignal) {
