@@ -561,14 +561,14 @@ function isFreeRouterModel(id: string) {
 function independentWhiteboardModels(): BoardModel[] {
   const models: BoardModel[] = [];
   const routerKey = process.env.OPENROUTER_API_KEY?.trim();
-  const routerId = process.env.OPENROUTER_WHITEBOARD_MODEL?.trim() || "openrouter/free";
+  const routerId = process.env.OPENROUTER_WHITEBOARD_MODEL?.trim() || "meta/muse-ember-1.1:free";
   if (routerKey && isFreeRouterModel(routerId)) models.push(createOpenAI({ name: "openrouter", baseURL: "https://openrouter.ai/api/v1", apiKey: routerKey }).chat(routerId));
   const kiloKey = process.env.KILO_API_KEY?.trim();
   const kiloId = process.env.KILO_WHITEBOARD_MODEL?.trim() || "kilo-auto/free";
   if (kiloKey && (kiloId === "kilo-auto/free" || isFreeRouterModel(kiloId) && kiloId !== "openrouter/free")) models.push(createOpenAI({ name: "kilo", baseURL: "https://ai-gateway.kilo.ai/api/v1", apiKey: kiloKey }).chat(kiloId));
   const groqKey = process.env.GROQ_API_KEY?.trim();
   const groqId = process.env.GROQ_WHITEBOARD_MODEL?.trim() || "openai/gpt-oss-120b";
-  if (groqKey) models.push(createOpenAI({ name: "groq", baseURL: "https://api.groq.com/openai/v1", apiKey: groqKey }).chat(groqId));
+  if (groqKey) models.unshift(createOpenAI({ name: "groq", baseURL: "https://api.groq.com/openai/v1", apiKey: groqKey }).chat(groqId));
   return models;
 }
 const whiteboardGeminiModel = () => getDirectGeminiChatModel(process.env.GEMINI_WHITEBOARD_MODEL?.trim() || "gemini-4-hydrogen");
@@ -664,7 +664,7 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
   if (!key) throw Object.assign(Error("Whiteboard provider key missing"), { statusCode: 401 });
   if (!groq && !(kilo && options.model.modelId === "kilo-auto/free") && !isFreeRouterModel(options.model.modelId))
     throw Object.assign(Error("Paid free-router model blocked"), { statusCode: 400 });
-  const requestedOutputTokens=Math.min(groq ? 8192 : 12288, groq ? options.maxOutputTokens : options.maxOutputTokens + 4096);
+  const requestedOutputTokens=Math.min(8192, options.maxOutputTokens + (kilo ? 1024 : 0));
   probe?.({requestedOutputTokens});
   const requestStarted=Date.now();
   const response = await fetch(groq
@@ -676,10 +676,10 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
     body: JSON.stringify({
       model: options.model.modelId,
       messages: [
-        { role: "system", content: options.system + "\nReturn exactly one complete JSON object, not a transcript, explanation, markdown or code fence. Use the exact field names and value types. Required notes must be a nonempty array of short strings; omit optional fields when not applicable. Do not invent clip IDs.\n" + JSON.stringify(z.toJSONSchema(schema)) },
+        { role: "system", content: options.system + "\nReturn exactly one complete JSON object, not a transcript, explanation, markdown or code fence. Use the exact field names and value types. Required notes must be a nonempty array of short strings; omit optional fields when not applicable. Do not invent clip IDs.\n" + JSON.stringify(z.toJSONSchema(schema), (key,value) => ["$schema","additionalProperties","description","default"].includes(key) ? undefined : value) },
         { role: "user", content: options.prompt },
       ],
-      ...(groq ? { response_format: { type: "json_object" } } : kilo ? {} : { response_format: { type: "json_object" }, reasoning: { effort: "low" }, provider: { require_parameters: true, sort: "latency" } }),
+      ...(groq ? { response_format: { type: "json_object" } } : kilo ? {} : { response_format: { type: "json_object" }, reasoning: { enabled: false }, provider: { require_parameters: true, sort: "latency" } }),
       max_tokens: requestedOutputTokens,
     }),
   });
@@ -716,7 +716,7 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
   if (actualModel) {
     const route = boardRouteKey(options.model);
     const previous = boardHealth.get(route);
-    boardHealth.set(route,{successes:previous?.successes??0,lastSuccessAt:previous?.lastSuccessAt??0,lastDurationMs:previous?.lastDurationMs??0,returnedModel:actualModel});
+    if (!probe) boardHealth.set(route,{successes:previous?.successes??0,lastSuccessAt:previous?.lastSuccessAt??0,lastDurationMs:previous?.lastDurationMs??0,returnedModel:actualModel});
   }
   return {
     output,
@@ -726,9 +726,8 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
 }
 async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortSignal, run: (model: BoardModel) => Promise<T>, onAttempt?: (attempt: WhiteboardAttempt) => void, geminiOnly = false): Promise<T> {
   const independent = geminiOnly ? [] : independentWhiteboardModels();
-  // Prefer recently successful routes when they are demonstrably faster; re-probe after 10 minutes.
-  const fast = independent.filter(model => {const h=boardHealth.get(boardRouteKey(model));return h && h.successes>=1 && Date.now()-h.lastSuccessAt<600000 && h.lastDurationMs<5000;});
-  const candidates = [...fast, ...independent, primary, ...WHITEBOARD_FALLBACK_MODELS.map(id => getDirectGeminiChatModel(id))];
+  // Stable primary across server instances. Keep configured free gateways as fallbacks.
+  const candidates = [...independent, primary, ...WHITEBOARD_FALLBACK_MODELS.map(id => getDirectGeminiChatModel(id))];
   const tried = new Set<string>();
   let last: unknown = Error("No configured whiteboard model available");
   for (const model of candidates) {
@@ -777,7 +776,7 @@ async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortS
   }
   if (!geminiOnly && !candidates.some(m => m?.provider.startsWith("openrouter"))) {
     const key = process.env.OPENROUTER_API_KEY?.trim();
-    const model = process.env.OPENROUTER_WHITEBOARD_MODEL?.trim() || "openrouter/free";
+    const model = process.env.OPENROUTER_WHITEBOARD_MODEL?.trim() || "meta/muse-ember-1.1:free";
     onAttempt?.({ modelId: "OpenRouter", outcome: "failed", durationMs: 0,
       reason: !key ? "OPENROUTER_API_KEY not configured" : !model ? "OPENROUTER_WHITEBOARD_MODEL not configured" : "OpenRouter model blocked: use openrouter/free or a :free model" });
   }
