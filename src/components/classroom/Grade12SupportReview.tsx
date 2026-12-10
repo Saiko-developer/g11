@@ -24,6 +24,56 @@ type Clip = {
   readingTiming?: ReadingTiming;
 };
 
+
+type DiagnosticProvider="openrouter"|"kilo"|"groq"|"gemini";
+type DiagnosticMode="text"|"json"|"full";
+type DiagnosticResult={
+  provider:DiagnosticProvider;mode:DiagnosticMode;modelId:string;ok:boolean;durationMs:number;reason:string;stages?:number;
+  metrics:{actualModel?:string;inputTokens?:number;outputTokens?:number;reasoningTokens?:number;finishReason?:string;headersMs?:number;requestedOutputTokens?:number};
+};
+function WhiteboardProviderDiagnostics({url,clips,disabled}:{url:string;clips:Clip[];disabled:boolean}) {
+  const [provider,setProvider]=useState<DiagnosticProvider>("openrouter");
+  const [mode,setMode]=useState<DiagnosticMode>("text");
+  const [clip,setClip]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const [results,setResults]=useState<DiagnosticResult[]>([]);
+  const controller=useRef<AbortController|null>(null);
+  useEffect(()=>()=>controller.current?.abort(),[url]);
+  const eligible=clips.filter(item=>item.registered && item.text.length<=20000);
+  const selected=eligible.some(item=>item.id===clip)?clip:eligible[0]?.id??"";
+  async function run() {
+    if(controller.current || disabled || (mode==="full"&&!selected)) return;
+    const abort=new AbortController();
+    controller.current=abort;setBusy(true);setError("");
+    try {
+      const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose-provider",provider,mode,...(mode==="full"?{clip:selected}:{})}),signal:abort.signal});
+      const data=await response.json();
+      if(!response.ok || !data.result) throw Error(data.error??"Diagnostic request failed");
+      if(!abort.signal.aborted) setResults(current=>[data.result,...current].slice(0,24));
+    }catch(failure){if(!abort.signal.aborted)setError(failure instanceof Error?failure.message:"Diagnostic failed");}
+    finally{if(controller.current===abort){controller.current=null;setBusy(false);}}
+  }
+  return <details className="space-y-3 rounded-lg border p-3">
+    <summary className="cursor-pointer font-medium">Whiteboard AI Provider Diagnostics (Admin)</summary>
+    <p className="text-xs text-muted-foreground">Test one configured provider without fallback or saving a draft. Text checks basic SDK connectivity; JSON and full tests use the real structured request path. Full tests use the selected saved narration and may consume quota. Results remain in this page only.</p>
+    <div className="flex flex-wrap gap-3">
+      <label className="text-sm">Provider <select className="rounded border bg-background p-1" value={provider} disabled={busy} onChange={event=>setProvider(event.target.value as DiagnosticProvider)}>{(["openrouter","kilo","groq","gemini"] as const).map(item=><option key={item} value={item}>{item}</option>)}</select></label>
+      <label className="text-sm">Test <select className="rounded border bg-background p-1" value={mode} disabled={busy} onChange={event=>setMode(event.target.value as DiagnosticMode)}><option value="text">Simple text</option><option value="json">Small JSON</option><option value="full">Full Whiteboard V3</option></select></label>
+      {mode==="full"&&<label className="text-sm">Saved clip <select className="max-w-48 rounded border bg-background p-1" value={selected} disabled={busy} onChange={event=>setClip(event.target.value)}>{eligible.map(item=><option key={item.id} value={item.id}>Clip {item.order} · {item.text.slice(0,35)}</option>)}</select></label>}
+    </div>
+    <div className="flex flex-wrap gap-2"><Button type="button" disabled={busy||disabled||(mode==="full"&&!selected)} onClick={()=>void run()}>{busy?"Testing…":"Run diagnostic"}</Button><Button type="button" variant="outline" disabled={!busy} onClick={()=>controller.current?.abort()}>Cancel</Button><Button type="button" variant="ghost" disabled={busy||!results.length} onClick={()=>setResults([])}>Clear results</Button></div>
+    {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+    {results.map((item,i)=><div key={i} className="space-y-1 rounded border p-3 text-xs">
+      <p className="font-semibold">{item.provider} · {item.mode} · <span className={item.ok?"text-emerald-600":"text-destructive"}>{item.ok?"PASS":"FAIL"}</span> · {(item.durationMs/1000).toFixed(2)} s</p>
+      <p>Requested model: {item.modelId} · Actual: {item.metrics.actualModel??"Unavailable"}</p>
+      <p>{item.reason} · Finish: {item.metrics.finishReason??"Unavailable"}</p>
+      <p>Input: {item.metrics.inputTokens??"—"} · Output: {item.metrics.outputTokens??"—"} · Reasoning: {item.metrics.reasoningTokens??"—"} · Requested budget: {item.metrics.requestedOutputTokens??"—"}</p>
+      <p>HTTP response headers: {item.metrics.headersMs===undefined?"Unavailable":(item.metrics.headersMs/1000).toFixed(2)+" s"} (not first-token latency){item.stages!==undefined?" · Stages: "+item.stages:""}</p>
+    </div>)}
+  </details>;
+}
+
 type SupportDraft = {
   narrationHash: string;
   support: Grade12BoardSupport;
@@ -337,6 +387,7 @@ export function Grade12SupportReview({
             <span className="text-xs text-muted-foreground">Review and approve saved drafts between batches or while paused. Approval pauses the remaining queue; resume when ready. No drafts means there is nothing to approve.</span>
             {bulkMessage && <p role="status" className="text-sm">{bulkMessage}</p>}
           </div>}
+          {!manualTiming && <WhiteboardProviderDiagnostics key={url} url={url} clips={clips??[]} disabled={bulkBusy||benchmarkBusy||activeBatch.length>0||pending.length>0} />}
           {!manualTiming && <details className="space-y-2 rounded-lg border p-3">
             <summary className="cursor-pointer font-medium">Whiteboard Batch Capacity Test (Admin)</summary>
             <p className="text-xs text-muted-foreground">Uses the configured direct Gemini model first, then Flash Lite and Flash 3.8 if rate limited or unavailable. Each model is attempted at most once per test. Uses missing saved clips only; successful drafts enter normal review. No automatic approval. Normal maximum remains 30. A test may consume quota even if it fails.</p>
