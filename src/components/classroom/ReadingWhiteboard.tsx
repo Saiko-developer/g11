@@ -113,6 +113,22 @@ export function ReadingWhiteboard({
   readingCue?: ReadingCue;
   fadeClipChanges?: boolean;
 }) {
+  if (readingCue?.stage === "progressive") {
+    return (
+      <article aria-label="Classroom whiteboard" className="min-w-0 rounded-3xl border-8 border-stone-700 bg-emerald-950 p-5 text-emerald-50 shadow-xl md:p-8">
+        <ClipContentFade cursor={cursor * 10 + Number(readingCue.id.split(":").pop() ?? 0)}>
+          <div className="space-y-4" aria-live="polite">
+            <div className="flex justify-between gap-3 border-b border-emerald-700/50 pb-3 text-xs text-emerald-200"><span>Teaching point</span><span>{completed} / {total}</span></div>
+            <h2 className="text-xl font-semibold leading-loose md:text-2xl">{readingCue.title}</h2>
+            {readingCue.focus.length > 0 && <div className="flex flex-wrap gap-2">{readingCue.focus.map((phrase,i)=><mark key={i} className="rounded bg-amber-200 px-1 text-emerald-950">{phrase}</mark>)}</div>}
+            <ul className="list-disc space-y-2 pl-5 text-base leading-loose">{readingCue.notes.map((note,i)=><li key={i}>{note}</li>)}</ul>
+            {readingCue.formulas.map((formula,i)=><p key={i} className="rounded bg-emerald-900/60 p-3 font-mono text-emerald-100">{formula}</p>)}
+            {readingCue.example && <p className="border-t border-emerald-700/50 pt-3 leading-loose">{readingCue.example}</p>}
+          </div>
+        </ClipContentFade>
+      </article>
+    );
+  }
   if (lesson.section === "writing" && lesson.teachingMethod === "point-first")
     return (
       <WritingWhiteboard
