@@ -15,6 +15,7 @@ export const Route = createFileRoute("/api/public/cron-auto-grade")({
         // Reuse the existing authenticated scheduler; isolate failures from exam marking.
         let study:unknown;try { const {runStudyJobs}=await import("@/lib/past-papers/study-scheduler.server"); study=await runStudyJobs(db as unknown as import("@supabase/supabase-js").SupabaseClient); console.info("[study-scheduler]",JSON.stringify(study)); } catch { study={status:"failed"};console.warn("[study-scheduler] job run unavailable"); }
 
+        try { const {runTelegramNotifications}=await import("@/lib/companion/telegram.server"); const notifications=await runTelegramNotifications(); console.info("[telegram-notifications]",JSON.stringify(notifications)); } catch { console.warn("[telegram-notifications] unavailable"); }
         const { data: control } = await db.from("class_exam_ai_control").select("paused,reason").eq("id", true).maybeSingle();
         if (control?.paused) return Response.json({ status: "paused", reason: control.reason, study });
 
