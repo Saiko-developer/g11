@@ -45,7 +45,7 @@ export type AdminAction =
   | "approve"
   | "reject"
   | "end-scholarship";
-type Section =
+export type Section =
   | "overview"
   | "students"
   | "payments"
@@ -165,6 +165,8 @@ export function AdminDashboard({
   onAction,
   panels,
   initialSection = "overview",
+  embedded = false,
+  activeSection,
 }: {
   students: AdminStudent[];
   myId: string;
@@ -175,13 +177,16 @@ export function AdminDashboard({
   onSignOut: () => void;
   onAction: (student: AdminStudent, action: AdminAction, amount?: number) => Promise<void>;
   initialSection?: Section;
+  embedded?: boolean;
+  activeSection?: Section;
   panels: Record<"payments" | "ai" | "requests" | "support" | "announcements", ReactNode> & {
     teaching?: ReactNode;
     audio?: ReactNode;
     pastPapers?: ReactNode;
   };
 }) {
-  const [section, setSection] = useState<Section>(initialSection);
+  const [localSection, setSection] = useState<Section>(initialSection);
+  const section = activeSection ?? localSection;
   const [visited, setVisited] = useState<Set<Section>>(() => new Set([initialSection]));
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
@@ -247,8 +252,8 @@ export function AdminDashboard({
   };
 
   return (
-    <div className="min-h-screen bg-muted/30 text-foreground lg:grid lg:grid-cols-[238px_minmax(0,1fr)]">
-      <aside className="border-b border-border bg-foreground text-background lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0">
+    <div className={embedded ? "min-w-0 rounded-xl bg-background text-foreground" : "min-h-screen bg-muted/30 text-foreground lg:grid lg:grid-cols-[238px_minmax(0,1fr)]"}>
+      {!embedded && <aside className="border-b border-border bg-foreground text-background lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0">
         <a href="/admin" className="flex items-center gap-3 px-5 py-5 lg:py-7">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-background/10">
             <BookOpen className="h-5 w-5" />
@@ -306,7 +311,7 @@ export function AdminDashboard({
             Sign out
           </button>
         </div>
-      </aside>
+      </aside>}
       <div className="min-w-0">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-card px-5 py-4 sm:px-8">
           <div className="flex items-center gap-2 text-sm">
@@ -337,7 +342,7 @@ export function AdminDashboard({
             </button>
           </div>
         </header>
-        <main className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-8">
+        <div role={embedded ? undefined : "main"} className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-8">
           <div>
             <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">
               SAYAR OWL ACADEMY
@@ -627,7 +632,7 @@ export function AdminDashboard({
             </div>
           )}
           {(Object.keys(panels) as Array<keyof typeof panels>).map((key) =>
-            visited.has(key) ? (
+            (visited.has(key) || section === key) ? (
               <div key={key} hidden={section !== key} className="space-y-5">
                 {panels[key]}
               </div>
@@ -637,7 +642,7 @@ export function AdminDashboard({
             <span>Sayar Owl · Academy management</span>
             <span>Usage totals reflect the accounts returned by the server.</span>
           </footer>
-        </main>
+        </div>
       </div>
       <Dialog
         open={!!selected}
