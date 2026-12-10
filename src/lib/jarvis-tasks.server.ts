@@ -32,7 +32,8 @@ export async function createMission(owner:string,unit:number,skill:Grade12Skill)
  if(error)throw Error(error.code==="23505"?"An unfinished mission already exists for this section. Resume it first.":dbError().message);
  return publicTask(data as Mission);
 }
-export async function runMission(owner:string,id:string){
+export async function runMission(owner:string,id:string,maxClips=5){
+ if(!Number.isInteger(maxClips)||maxClips<1||maxClips>5)throw Error("Invalid batch limit");
  const task=await readTask(owner,id);
  if(task.state==="completed")return publicTask(task);
  if(task.state==="running"&&task.lease_until&&Date.parse(task.lease_until)>Date.now())throw Error("Mission already running.");
@@ -60,7 +61,7 @@ export async function runMission(owner:string,id:string){
    if(entry.support||entry.generatedDraft||entry.preparedDraft){item.state="existing";continue;}
    ready.push(entry);
   }
-  const plan=whiteboardBatchPlan(ready.slice(0,5));
+  const plan=whiteboardBatchPlan(ready.slice(0,maxClips));
   const batch=ready.filter(e=>plan.ids.includes(e.id));
   log(task,"Running "+batch.length+" missing clips.");
   await persist("running");
