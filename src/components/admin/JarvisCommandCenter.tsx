@@ -1,3 +1,4 @@
+import { usePopupLiveVoice } from "@/hooks/use-popup-live-voice";
 import { JarvisMissionControl, type MissionScope } from "./JarvisMissionControl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -28,19 +29,23 @@ function Empty({ children }: { children: ReactNode }) {
   return <div className="rounded-lg border border-dashed border-slate-700 p-4 text-sm leading-relaxed text-slate-400">{children}</div>;
 }
 
-function Core({status,active,onTalk,open}:{status:string;active:boolean;onTalk:()=>void;open:boolean}) {
+function Core({status,active,onTalk,open,level}:{status:string;active:boolean;onTalk:()=>void;open:boolean;level:number}) {
   return <div className="relative isolate grid min-h-[360px] place-items-center overflow-hidden rounded-xl border border-cyan-400/25 bg-[#041321]">
     <div aria-hidden="true" className="absolute inset-0 opacity-30" style={{ backgroundImage: "radial-gradient(circle, #22d3ee 0.7px, transparent 0.8px)", backgroundSize: "22px 22px", maskImage: "radial-gradient(ellipse, black, transparent 75%)" }} />
     <svg aria-hidden="true" viewBox="0 0 520 260" className="absolute h-full w-full max-w-[650px] text-cyan-400">
       <defs><radialGradient id="jarvis-glow"><stop stopColor="#0891b2" stopOpacity=".32"/><stop offset="1" stopColor="#0891b2" stopOpacity="0"/></radialGradient></defs>
-      <circle cx="260" cy="130" r="125" fill="url(#jarvis-glow)" className={active?"motion-safe:animate-pulse":""}/><circle cx="260" cy="130" r="84" stroke="#67e8f9" strokeWidth={active?2:0.6} fill="none" style={{filter:active?"drop-shadow(0 0 9px #22d3ee)":"none"}}/>{active&&Array.from({length:24},(_,i)=><rect key={i} x={i<12?65+i*6:389+(i-12)*6} y={130-(8+(i*7)%35)/2} width="3" height={8+(i*7)%35} rx="1.5" fill="#22d3ee" className="motion-safe:animate-pulse" style={{animationDelay:(i*0.075)+"s"}}/>)}
+      <circle cx="260" cy="130" r={125+level*15} fill="url(#jarvis-glow)" className={active?"motion-safe:animate-pulse":""}/><circle cx="260" cy="130" r="84" stroke="#67e8f9" strokeWidth={active?2:0.6} fill="none" style={{filter:active?"drop-shadow(0 0 9px #22d3ee)":"none"}}/>{active&&Array.from({length:24},(_,i)=><rect key={i} x={i<12?65+i*6:389+(i-12)*6} y={130-(8+(i*7)%35)/2} width="3" height={8+(i*7)%35} rx="1.5" fill="#22d3ee" className="motion-safe:animate-pulse" style={{animationDelay:(i*0.075)+"s"}}/>)}
+      {Array.from({length:8},(_,j)=>{
+        const points=Array.from({length:121},(_,i)=>{const t=i/120*Math.PI*2;const radius=70+j*2+Math.sin(t*(5+j)+j*1.7)*(3+level*12)+Math.sin(t*13+j)*2;return (260+Math.cos(t)*radius).toFixed(1)+","+(130+Math.sin(t)*radius).toFixed(1);}).join(" ");
+        return <g key={j} className={active?"motion-safe:animate-[spin_7s_linear_infinite]":""} style={{transformOrigin:"260px 130px",animationDirection:j%2?"reverse":"normal",animationDuration:(5+j*1.5)+"s"}}><polyline points={points} fill="none" stroke={j%2?"#60a5fa":"#22d3ee"} strokeWidth={active?1.2+level:0.6} opacity={active?.35+level*.4:.14} style={{filter:active?"drop-shadow(0 0 4px #38bdf8)":"none"}}/></g>;
+      })}
       {[76, 84, 94, 105].map(r => <circle key={r} cx="260" cy="130" r={r} fill="none" stroke="currentColor" opacity={r === 84 ? .75 : .2} strokeDasharray={r === 105 ? "2 7" : undefined}/>)}
       {[25, 55, 80].map(r => <ellipse key={r} cx="260" cy="130" rx={r} ry="84" fill="none" stroke="currentColor" opacity=".23"/>)}
       {[-60,-30,0,30,60].map(y => <ellipse key={y} cx="260" cy={130+y} rx={Math.sqrt(84*84-y*y)} ry="13" fill="none" stroke="currentColor" opacity=".25"/>)}
       <g className={"origin-center "+(active?"motion-safe:animate-[spin_5s_linear_infinite]":"motion-safe:animate-[spin_28s_linear_infinite]")} style={{ transformBox: "view-box" }}><ellipse cx="260" cy="130" rx="155" ry="39" transform="rotate(-25 260 130)" fill="none" stroke="currentColor" opacity=".5"/><circle cx="400" cy="65" r="3" fill="#a5f3fc"/></g>
       <ellipse cx="260" cy="225" rx="120" ry="12" fill="none" stroke="currentColor" opacity=".35"/>
     </svg>
-    <div className="relative text-center"><div className="text-4xl font-semibold tracking-[.22em] text-cyan-200 sm:text-5xl" style={{textShadow:"0 0 24px #0891b2"}}>JARVIS</div><p className="mt-3 text-xs tracking-[.25em] text-cyan-300">ADMIN AI EMPLOYEE</p><p className="mt-6 text-xs text-slate-300" role="status">{status}</p></div><button type="button" onClick={onTalk} aria-expanded={open} className="absolute bottom-5 rounded-full border border-cyan-400/60 bg-[#08283b] px-8 py-3 text-sm font-semibold text-cyan-100 shadow-[0_0_20px_rgba(34,211,238,.25)] hover:bg-cyan-400/20">{open?"Close conversation":"Talk to JARVIS"}</button>
+    <div className="relative text-center"><div className="text-4xl font-semibold tracking-[.22em] text-cyan-200 sm:text-5xl" style={{textShadow:"0 0 24px #0891b2"}}>JARVIS</div><p className="mt-3 text-xs tracking-[.25em] text-cyan-300">ADMIN AI EMPLOYEE</p><p className="mt-6 text-xs text-slate-300" role="status">{status}</p></div><button type="button" onClick={onTalk} aria-expanded={open} className="absolute bottom-5 rounded-full border border-cyan-400/60 bg-[#08283b] px-8 py-3 text-sm font-semibold text-cyan-100 shadow-[0_0_20px_rgba(34,211,238,.25)] hover:bg-cyan-400/20">{open?"End voice session":"Talk to JARVIS"}</button>
   </div>;
 }
 
@@ -61,16 +66,15 @@ export function JarvisCommandCenter({renderAcademy,initialAcademySection,onSignO
   useEffect(()=>{if(academySection)setLastAcademy(academySection.id);},[academySection]);
   const [now, setNow] = useState<Date | null>(null);
   const [command, setCommand] = useState("");
-  const [conversationOpen,setConversationOpen]=useState(false);
-  const [speaking,setSpeaking]=useState(false);
-  const [voiceEnabled,setVoiceEnabled]=useState(false);
+
   const [executionId,setExecutionId]=useState<string|null>(null);
   const [executionError,setExecutionError]=useState("");
   const [pauseRequested,setPauseRequested]=useState(false);
   const stopRun=useRef(false),runningRef=useRef(false),alive=useRef(true);
-  useEffect(()=>{alive.current=true;return()=>{alive.current=false;stopRun.current=true;if(typeof window!=="undefined"&&"speechSynthesis" in window)window.speechSynthesis.cancel();};},[]);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;stopRun.current=true;};},[]);
   const [missionProposal,setMissionProposal]=useState<MissionScope|null>(null);
   const [missionContext,setMissionContext]=useState<MissionScope|null>(null);
+  const voice=usePopupLiveVoice(proposal=>{setMissionProposal(proposal);setMissionContext(proposal);});
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState<{role:"user"|"assistant";content:string}[]>([]);
@@ -101,7 +105,7 @@ export function JarvisCommandCenter({renderAcademy,initialAcademySection,onSignO
   const currentMission=missions.data?.find(t=>t.id===executionId)??missions.data?.find(t=>t.unit===missionContext?.unit&&t.skill===missionContext?.skill&&t.state!=="completed")??missions.data?.find(t=>t.state==="running")??missions.data?.[0];
   const snapshot = query.data;
   const audio = snapshot?.audio;
-  const state = speaking ? "Speaking" : executionId ? "Executing whiteboard mission" : missionProposal ? "Awaiting authorization" : diagnosticBusy ? "Testing AI provider" : busy ? "Analyzing with AI" : inspecting || query.isFetching ? "Inspecting project" : snapshot?.providerConfigured ? "Ready · Controlled tasks" : "Free AI provider not configured";
+  const state = voice.speaking ? "Speaking" : voice.awaitingReply ? "Thinking" : voice.state==="connecting" ? "Connecting voice" : voice.state==="live" ? "Listening" : executionId ? "Executing whiteboard mission" : missionProposal ? "Awaiting authorization" : diagnosticBusy ? "Testing AI provider" : busy ? "Analyzing with AI" : inspecting || query.isFetching ? "Inspecting project" : snapshot?.providerConfigured ? "Ready · Controlled tasks" : "Free AI provider not configured";
 
   useEffect(() => { setNow(new Date()); const timer = window.setInterval(() => setNow(new Date()), 1000); return () => window.clearInterval(timer); }, []);
   const select = (name: string) => { setSection(name); setNotice(""); };
@@ -118,14 +122,6 @@ export function JarvisCommandCenter({renderAcademy,initialAcademySection,onSignO
     try {setInspection(await inspectFn({data:{grade,unit}}));}
     catch {setInspectionError("Unit inspection failed. Try again.");}
     finally {setInspecting(false);}
-  };
-  const speak=(value:string)=>{
-    if(!voiceEnabled||typeof window==="undefined"||!("speechSynthesis" in window))return;
-    window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(value);
-    utterance.lang=/[\u1000-\u109f]/.test(value)?"my-MM":"en-US";
-    utterance.onstart=()=>{if(alive.current)setSpeaking(true);};
-    utterance.onend=utterance.onerror=()=>{if(alive.current)setSpeaking(false);};
-    window.speechSynthesis.speak(utterance);
   };
   const executeProposal=async()=>{
     const scope=missionProposal;
@@ -154,7 +150,7 @@ export function JarvisCommandCenter({renderAcademy,initialAcademySection,onSignO
       }
       if(alive.current){
         const message=completed+" new drafts recorded as saved. "+task.items.filter(i=>i.state==="pending").length+" clips remain. "+(task.state==="failed"?"A batch failed; review the activity log before retrying.":"Generation stopped at the authorized scope or pause. Drafts are not published.");
-        setHistory(h=>[...h,{role:"assistant" as const,content:message}].slice(-8));speak(message);
+        setHistory(h=>[...h,{role:"assistant" as const,content:message}].slice(-8));
       }
     }catch(error){if(alive.current)setExecutionError(error instanceof Error?error.message:"Mission execution failed.");}
     finally{runningRef.current=false;if(alive.current){setExecutionId(null);setPauseRequested(false);void missions.refetch();}}
@@ -178,13 +174,13 @@ export function JarvisCommandCenter({renderAcademy,initialAcademySection,onSignO
       const proposal:MissionScope=scoped?{unit:Number(scoped[2]),skill:scoped[3].toLowerCase() as MissionScope["skill"],limit:quantity}:{unit:context!.unit,skill:context!.skill,limit:resume?undefined:quantity};
       setMissionProposal(proposal);setMissionContext(proposal);
       setHistory(h=>[...h,{role:"user" as const,content:input},{role:"assistant" as const,content:"Proposed: Grade 12 Unit "+proposal.unit+" "+proposal.skill+" — "+(proposal.limit?"up to "+proposal.limit+" clips, then stop":"all remaining clips")+". Approve & execute here in Command Center. Existing drafts and approvals will be preserved."}].slice(-8));
-      setCommand("");setNotice("");setLastRun(null);setSection("Command Center");setConversationOpen(true);return;
+      setCommand("");setNotice("");setLastRun(null);setSection("Command Center");return;
     }
     const contextualInput=academySection ? ("Current admin workspace: "+academySection.name+". Exact grade/unit selection inside this page is not available to JARVIS. "+input).slice(0,3000):input;setBusy(true);setNotice("");setLastRun(null);
     try {
       const result=await askFn({data:{command:contextualInput,history:history.slice(-8).map(m=>({...m,content:m.content.slice(0,4000)}))}});
       setLastRun(result);
-      if(result.ok){speak(result.text);setHistory(h=>[...h,{role:"user" as const,content:input},{role:"assistant" as const,content:result.text}].slice(-8));setCommand("");}
+      if(result.ok){setHistory(h=>[...h,{role:"user" as const,content:input},{role:"assistant" as const,content:result.text}].slice(-8));setCommand("");}
       else setNotice(result.text);
     }catch{setNotice("JARVIS could not finish this request. Check AI provider configuration, quota or connection and try again.");}
     finally{setBusy(false);}
@@ -204,17 +200,17 @@ export function JarvisCommandCenter({renderAcademy,initialAcademySection,onSignO
       <div className="mb-6 flex items-center gap-3"><span className="grid size-10 place-items-center rounded-full border border-cyan-400/60 bg-cyan-400/10 shadow-[0_0_18px_rgba(34,211,238,.22)]"><Bot className="size-5 text-cyan-300"/></span><div><strong className="tracking-[.22em] text-cyan-200">JARVIS</strong><p className="text-[10px] uppercase tracking-wider text-slate-400">Command Center</p></div></div>
       <nav aria-label="JARVIS navigation" className="flex min-h-0 gap-1 overflow-x-auto lg:flex-1 lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pr-1">{[...navigation,...(renderAcademy?academyNavigation:[])].map(item => <button key={item.name} type="button" aria-current={section === item.name ? "page" : undefined} onClick={() => select(item.name)} className={"flex shrink-0 items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-cyan-300 " + (section === item.name ? "border border-cyan-400/40 bg-cyan-400/10 text-cyan-100" : "text-slate-400 hover:bg-cyan-400/5 hover:text-cyan-100")}><item.icon className="size-4"/>{item.name}</button>)}</nav>
       {onSignOut&&<button className={link+" mt-3"} onClick={onSignOut}>Sign out</button>}
-      <div className="mt-auto hidden shrink-0 pt-3 lg:block"><div className={panel}><Radio className="mb-2 size-5 text-cyan-300"/><p className="text-xs uppercase tracking-widest text-cyan-200">JARVIS state</p><p className="mt-2 text-sm">{state}</p><p className="mt-1 text-xs text-slate-400">Chat read-only · Task execution</p></div></div>
+      <div className="mt-auto hidden shrink-0 pt-3 lg:block"><div className={panel}><Radio className="mb-2 size-5 text-cyan-300"/><p className="text-xs uppercase tracking-widest text-cyan-200">JARVIS state</p><p className="mt-2 text-sm">{state}</p><p className="mt-1 text-xs text-slate-400">Native voice · Controlled execution</p></div></div>
     </aside>
     <main className="min-w-0 space-y-3 p-3 sm:p-5">
       <header className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] uppercase tracking-[.22em] text-cyan-400">Saya Owl Academy / Admin</p><h1 className="mt-1 text-xl font-semibold sm:text-2xl">JARVIS AI Employee</h1></div><div className="flex items-center gap-3"><span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs text-amber-200">Intelligence · Controlled tasks</span><div className="text-right text-xs text-slate-400"><div>{now?.toLocaleDateString("en-GB",{timeZone:"Asia/Yangon",day:"numeric",month:"short",year:"numeric"}) ?? "Myanmar time"}</div><div className="font-mono text-lg text-cyan-300">{now?.toLocaleTimeString("en-GB",{timeZone:"Asia/Yangon"}) ?? "—"}</div></div><ShieldCheck className="size-6 text-cyan-300" aria-label="Admin workspace"/></div></header>
       {renderAcademy&& (academySection||lastAcademy) && <div hidden={!academySection} className="min-w-0"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-400">Academy workspace · {academySection?.name??""}</p><button className={link} onClick={()=>setAssistantOpen(v=>!v)}>{assistantOpen?"Hide JARVIS":"Ask JARVIS"}</button></div><div className={assistantOpen?"grid min-w-0 gap-3 2xl:grid-cols-[minmax(0,1fr)_360px]":"min-w-0"}><div className="jarvis-academy-panel min-w-0 rounded-xl">{renderAcademy(academySection?.id??lastAcademy!)}</div>{assistantOpen&&academySection&&<Panel title="JARVIS assistant"><p className="mb-3 text-xs text-slate-400">Page context: {academySection.name}. Specify grade and unit in your command.</p>{composer}</Panel>}</div></div>}
       {academySection ? null : section === "Command Center" ? <>
         <div className="grid gap-3 xl:grid-cols-[1.45fr_1fr]">
-          <Core status={state} active={Boolean(busy||executionId||speaking)} open={conversationOpen} onTalk={()=>setConversationOpen(v=>!v)}/>
+          <Core status={state} active={Boolean(busy||executionId||voice.state!=="idle")} level={voice.level} open={voice.state!=="idle"} onTalk={()=>{if(voice.state!=="idle")voice.stop();else void voice.start({jarvis:true,grade:12,lesson:"",section:""});}}/>
           <Panel title="Current generated data"><p className="mb-3 text-xs text-slate-400">{currentMission?"Grade 12 · Unit "+currentMission.unit+" · "+currentMission.skill:"No saved mission selected"}</p><div className="grid grid-cols-2 gap-2">{metrics.map(m=><div key={m.label} className="rounded-lg border border-cyan-400/15 bg-[#041321] p-3"><p className="text-xs text-slate-400">{m.label}</p><p className="mt-2 break-words text-xl font-semibold capitalize text-cyan-200">{currentMission?m.value:"—"}</p></div>)}</div>{currentMission&&<progress aria-label="Mission progress" className="mt-3 h-2 w-full accent-cyan-400" value={items.length-pendingCount} max={Math.max(1,items.length)}/>}</Panel>
         </div>
-        {conversationOpen&&<Panel title="Conversation"><div className="mb-3 flex flex-wrap items-center gap-3"><label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={voiceEnabled} onChange={e=>{setVoiceEnabled(e.target.checked);if(!e.target.checked&&"speechSynthesis" in window){window.speechSynthesis.cancel();setSpeaking(false);}}}/>Read replies aloud (browser voice)</label></div>{composer}</Panel>}
+        {voice.error&&<p role="alert" className="text-sm text-amber-200">{voice.error}</p>}
         {missionProposal&&<Panel title="Authorization required"><p className="text-sm text-cyan-100">Generate {missionProposal.limit?"up to "+missionProposal.limit:"all remaining"} missing whiteboards · Grade 12 Unit {missionProposal.unit} {missionProposal.skill}.</p><p className="mt-2 text-xs text-slate-400">Uses configured providers including Gemini fallback if needed. Drafts only. Existing content protected.</p><div className="mt-3 flex gap-2"><button disabled={!!executionId} className={link+" disabled:opacity-40"} onClick={()=>void executeProposal()}>Approve &amp; execute</button><button disabled={!!executionId} className={link} onClick={()=>setMissionProposal(null)}>Reject</button></div></Panel>}
         <div className="grid gap-3 lg:grid-cols-2">
           <Panel title="Live activity"><p role="status" className="text-sm text-cyan-200">{state}</p>{executionError&&<p role="alert" className="mt-2 text-sm text-amber-200">{executionError}</p>}{missions.isError&&<p className="text-xs text-amber-200">Mission data unavailable.</p>}{executionId&&<button disabled={pauseRequested} className={link+" mt-3"} onClick={()=>{stopRun.current=true;setPauseRequested(true);}}>{pauseRequested?"Pausing after current batch…":"Pause after batch"}</button>}{!executionId&&currentMission&&pendingCount>0&&<button className={link+" mt-3"} onClick={()=>{setMissionProposal({unit:currentMission.unit,skill:currentMission.skill});setMissionContext({unit:currentMission.unit,skill:currentMission.skill});}}>Propose continuation</button>}<p className="mt-3 text-xs text-slate-400">Saved drafts: {savedCount}. Content approval remains separate from generation authorization.</p></Panel>
