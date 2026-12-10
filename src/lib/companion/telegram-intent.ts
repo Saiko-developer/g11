@@ -3,10 +3,10 @@ const digit=(s:string)=>s.replace(/[၀-၉]/g,c=>String("၀၁၂၃၄၅၆�
 export function telegramIntent(raw:string):TelegramIntent|null{
  const s=digit(raw.normalize("NFC")).toLowerCase().replace(/[။၊!?]/g," ").replace(/\s+/g," ").trim();
  if(!s||s.startsWith("/")||/\b(?:if|hypothetically|how to|what does|what is a|don't|do not)\b|ဆိုရင်|ဆိုတာဘာ|ဥပမာ/u.test(s))return null;
- const reminder=/\b(?:remind|reminder|reminders)\b|သတိပေး/u.test(s),weekly=/\b(?:weekly|this week|last week|seven days|7 days|every week)\b|ဒီတစ်ပတ်|ဒီအပတ်|တစ်ပတ်စာ|အပတ်စဉ်|တစ်ပတ်တိုင်း|အပတ်တိုင်း|၇ ရက်စာ/u.test(s);
+ const reminder=/\b(?:remind|reminder|reminders)\b|သတိပေး/u.test(s),weekly=/\b(?:weekly|this week|last week|seven days|7 days|every week)\b|ဒီတစ်ပတ်|ဒီအပတ်|တစ်ပတ်စာ|အပတ်စဉ်|တစ်ပတ်တိုင်း|အပတ်တိုင်း|7 ရက်စာ/u.test(s);
  const disable=/\b(?:stop|disable|turn off|cancel|unsubscribe)\b|မပို့|မပေး|မလုပ်|မလို|ရပ်|ပိတ်|ဖြုတ်/u.test(s);
  const enable=/\b(?:enable|turn on|subscribe|send me|remind me|every day|daily|every week)\b|နေ့တိုင်း|နေ့စဉ်|အပတ်တိုင်း|အပတ်စဉ်|တစ်ပတ်တိုင်း|ပို့ပေး|သတိပေးပါ|သတိပေးပေး/u.test(s);
- const automatic=/\b(?:every week|weekly reports?|automatic|automatically|subscribe)\b|အပတ်စဉ်|အပတ်တိုင်း|တစ်ပတ်တိုင်း|အလိုအလျောက်/u.test(s);
+ const automatic=/\b(?:every week|automatic|automatically|subscribe|enable|disable|turn on|turn off|stop|cancel)\b|အပတ်စဉ်|အပတ်တိုင်း|တစ်ပတ်တိုင်း|အလိုအလျောက်/u.test(s);
  if(weekly&&automatic&&disable)return {command:"/weekly_off"};
  if(reminder&&disable)return {command:"/remind_off"};
  if(reminder&&enable){
@@ -18,7 +18,8 @@ export function telegramIntent(raw:string):TelegramIntent|null{
  if(weekly&&/\b(?:report|progress|study|learning|how|review)\b|စာလုပ်|လေ့လာ|တိုးတက်|အစီရင်ခံ|သုံးသပ်|ဘယ်လို/u.test(s))return {command:"/weekly"};
  if(/\b(?:exam countdown|days (?:left|until|to) (?:my |the )?exam|how long until (?:my |the )?exam)\b|စာမေးပွဲ.{0,30}(?:ဘယ်နှရက်|ဘယ်လောက်|ရက်ကျန်|ရက်လို)|(?:ဘယ်နှရက်|ဘယ်လောက်).{0,30}စာမေးပွဲ/u.test(s))return {command:"/exam"};
  if(/\b(?:my (?:weaknesses|weak points|progress|mistakes)|weakness analysis|how am i doing)\b|အားနည်းချက်|ငါ့.{0,12}တိုးတက်မှု|ကျွန်တော်.{0,12}တိုးတက်မှု|အမှားမှတ်စု/u.test(s))return {command:"/progress"};
- if(/\b(?:today'?s? (?:study|revision|learning) plan|what should i study today|study plan for today|what to study today)\b|(?:ဒီနေ့|ယနေ့).{0,30}(?:ဘာစာ|ဘာလေ့လာ|ဘာလုပ်ရ|စာလုပ်|အစီအစဉ်|study plan|revision)/u.test(s))return {command:"/today"};
+ if(/\b(?:today'?s? (?:study|revision|learning) plan|what should i (?:study|do|learn|practice) today|study plan for today|what to (?:study|do|learn) today)\b|(?:ဒီနေ့|ယနေ့).{0,30}(?:ဘာစာ|ဘာလေ့လာ|ဘာလုပ်ရ|စာလုပ်|အစီအစဉ်|study plan|revision)/u.test(s))return {command:"/today"};
+ if(/^(?:(?:please |ok(?:ay)?[, ]+)?(?:give me |show me |make me |create |prepare |i (?:want|need) )?(?:a |my |the )?(?:study|revision|learning) plan(?: please)?[. ]*|(?:give me|make me) (?:a |the )?plan[. ]*|စာလေ့လာမှုအစီအစဉ်(?: ပေးပါ)?|စာလုပ်ဖို့ အစီအစဉ်(?: ပေးပါ)?)$/u.test(s))return {command:"/today"};
  if(/\b(?:past papers?|old questions?)\b|မေးခွန်းဟောင်း/u.test(s)){if(/\b(?:open|practice|practise|show|find|link)\b|ဖွင့်|လေ့ကျင့်ချင်|ကြည့်ချင်|ပြပေး/u.test(s)&&!/\b(?:unit|section|question \d|20\d\d)\b/u.test(s))return {command:"/old"};}
  if(/^(?:help|what can you do|how can you help|ဘာလုပ်ပေးနိုင်လဲ|ဘာတွေမေးလို့ရလဲ)$/u.test(s))return {command:"/help"};
  return null;
