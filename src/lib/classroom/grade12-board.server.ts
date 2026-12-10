@@ -275,6 +275,40 @@ export async function grade12BoardSection(
             formulas: initial.formulas,
           })
         : null);
+    // Progressive stages use the same reviewed timing storage as archival reading cues.
+    // The cue digest binds timings to the exact stage content and approved recording.
+    if (!readingTiming && support?.progressiveStages?.length && version?.duration &&
+        version.script_text === text) {
+      const stages = support.progressiveStages;
+      let previous = -1;
+      const anchorsValid = stages.every(stage => {
+        const position = text.indexOf(stage.anchor);
+        if (position <= previous || text.indexOf(stage.anchor, position + 1) !== -1) return false;
+        previous = position;
+        return true;
+      });
+      if (anchorsValid) {
+        const timing: ReadingTiming = {
+          versionId: version.id,
+          cueVersion: digest(JSON.stringify(stages)),
+          duration: version.duration,
+          cues: stages.map((stage, i) => ({
+            id: id + ":stage:" + i, stage: "progressive", sentenceIds: [],
+            anchor: stage.anchor, title: stage.title, notes: stage.notes,
+            focus: stage.focus, formulas: stage.formulas, example: stage.example ?? "",
+            incorrect: "", reviewFlag: "",
+          })),
+          draft: null, approved: null,
+        };
+        const savedTimes = (approved: boolean) => {
+          const times = marks.get(grade12BoardSupportKey(id, timingHash(id, narrationHash, timing, approved)));
+          return times && validReadingTimes(times, timing.cues.length, timing.duration, approved) ? times : null;
+        };
+        timing.approved = savedTimes(true);
+        if (review) timing.draft = savedTimes(false);
+        readingTiming = timing;
+      }
+    }
     const prepared = !review || (support && !(unit === 3 && skill === "reading")) ? undefined
       : reviewSplitScripts ? preparedSplitDrafts[base.segment_order]
       : unit === 2 && skill === "reading" ? preparedUnit2Drafts[id]
@@ -472,8 +506,8 @@ export async function grade12SupportReview(request: Request, userId: string) {
         if (
           !bytes ||
           bytes.byteLength !== entry.version.bytes ||
-          createHash("sha256").update(bytes).digest("hex") !==
-            sheetsByVersion.get(versionId)?.audioSha256
+          (sheetsByVersion.has(versionId) && createHash("sha256").update(bytes).digest("hex") !==
+            sheetsByVersion.get(versionId)?.audioSha256)
         )
           return Response.json(
             { error: "The approved MP3 could not be verified." },
