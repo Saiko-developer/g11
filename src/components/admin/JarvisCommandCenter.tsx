@@ -142,7 +142,7 @@ export function JarvisCommandCenter({renderAcademy,initialAcademySection,onSignO
       setAudioActivity("Queued "+ids.length+"/"+queued.requested+" clips. Generating with VoxCPM2 Cloud.");
       while(ids.length&&attempts++<ids.length&&!audioStop.current&&alive.current){
         const result=await processAudio({data:{ids}});
-        if(result.state!=="pending"){setAudioActivity("Saved "+saved+" MP3s for review. "+(result.message??"Audio queue stopped."));return;}
+        if(result.state!=="pending"){setAudioActivity("Saved "+saved+" MP3s for review. "+(("message" in result?result.message:undefined)??"Audio queue stopped."));return;}
         saved++;setAudioActivity("Saved "+saved+"/"+ids.length+" MP3s for review.");
         if(saved>=ids.length)break;
       }
