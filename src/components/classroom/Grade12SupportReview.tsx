@@ -394,6 +394,7 @@ export function Grade12SupportReview({
                 ? candidate
                 : undefined;
             return (
+              <div key={clip.id} className="space-y-2">
               <ReviewClip
                 key={`${clip.id}:${clip.narrationHash}:${revision}:${candidate?.revision ?? 0}`}
                 clip={clip}
@@ -422,6 +423,8 @@ export function Grade12SupportReview({
                   )
                 }
               />
+              {!manualTiming && clip.readingTiming && <Grade12ReadingTiming key={`${clip.id}:${clip.readingTiming.versionId}:${clip.readingTiming.cueVersion}`} timing={clip.readingTiming} id={clip.id} narrationHash={clip.narrationHash} order={clip.order} text={clip.text} url={url} />}
+              </div>
             );
           })}
         </>
@@ -463,6 +466,7 @@ function ReviewClip({
   const initial = selectedPrepared ?? draft ?? clip.support ?? clip.preparedDraft;
   const [title, setTitle] = useState(initial?.title ?? "");
   const [notes, setNotes] = useState(initial?.notes.join("\n") ?? "");
+  const [stageJson,setStageJson]=useState(initial?.progressiveStages ? JSON.stringify(initial.progressiveStages,null,2) : "");
   const [focus, setFocus] = useState(initial?.focus.join("\n") ?? "");
   const [formulas, setFormulas] = useState(initial?.formulas.join("\n") ?? "");
   const [example, setExample] = useState(initial?.example ?? "");
@@ -484,6 +488,7 @@ function ReviewClip({
     setSelectedPrepared(prepared);
     setTitle(prepared.title);
     setNotes(prepared.notes.join("\n"));
+    setStageJson(prepared.progressiveStages ? JSON.stringify(prepared.progressiveStages,null,2) : "");
     setFocus(prepared.focus.join("\n"));
     setFormulas(prepared.formulas.join("\n"));
     setExample(prepared.example ?? "");
@@ -500,7 +505,10 @@ function ReviewClip({
       bilingualReading && !keepLegacyExample && (currentEnglish.trim() || currentBurmese.trim())
         ? { english: currentEnglish, burmese: currentBurmese }
         : undefined;
+    let progressiveStages: unknown;
+    try { progressiveStages=stageJson.trim()?JSON.parse(stageJson):undefined; } catch { setMessage("Invalid stage JSON. Fix it before approval."); return; }
     const support = boardSupportSchema.safeParse({
+      progressiveStages,
       title,
       notes: lines(notes),
       focus: lines(focus),
@@ -626,6 +634,7 @@ function ReviewClip({
           </label>
         ))}
       </div>
+      <details className="space-y-2 rounded border p-3"><summary className="cursor-pointer">Progressive teaching stages</summary><p className="text-xs text-muted-foreground">Review the stage notes and exact narration anchors. Approve content first, then mark audio timings using the separate timing review. Empty keeps the static board.</p><textarea aria-label="Progressive stage JSON" className="min-h-48 w-full rounded border bg-background p-2 font-mono text-xs" value={stageJson} onChange={event=>setStageJson(event.target.value)} /></details>
       {skill === "writing" && (
         <label className="block text-sm">
           Writing stage
