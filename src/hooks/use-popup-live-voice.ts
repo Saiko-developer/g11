@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { PopupCloudTransport, type PopupCloudContext } from "@/lib/popup-cloud-transport";
 
 export type JarvisVoiceProposal={unit:number;skill:"reading"|"vocabulary"|"grammar"|"listening"|"speaking"|"writing";limit?:number};
+export type JarvisAudioProposal={scope:{grade:10|11|12;unit:number;skill:JarvisVoiceProposal["skill"]};clips:{id:string;hash:string;lesson:string;order:number}[]};
 type LiveMessage = {
+  jarvisAudioProposal?:JarvisAudioProposal;
   jarvisProposal?: JarvisVoiceProposal;
   jarvisRetry?: {inputChars:number;outputChars:number;audioFrames:number};
   jarvisTurnStats?: {inputChars:number;outputChars:number;audioFrames:number;retries:number};
@@ -37,7 +39,8 @@ function encodePcm(samples: Float32Array, rate: number) {
   return btoa(String.fromCharCode(...bytes));
 }
 
-export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposal)=>void) {
+export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposal)=>void,onAudioProposal?:(proposal:JarvisAudioProposal)=>void) {
+  const audioProposalRef=useRef(onAudioProposal);audioProposalRef.current=onAudioProposal;
   const proposalRef=useRef(onJarvisProposal);proposalRef.current=onJarvisProposal;
   const [level,setLevel]=useState(0);
   const lastLevel=useRef(0);
@@ -293,6 +296,7 @@ export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposa
           const message = JSON.parse(event.data) as LiveMessage;
           if(popup.jarvis&&message.jarvisTurnStats)jarvisStats=message.jarvisTurnStats;
           if(popup.jarvis&&message.jarvisRetry){clearTimeout(responseTimeout);setAwaitingReply(true);responseTimeout=setTimeout(()=>fail("JARVIS audio recovery timed out. Input transcript characters: "+message.jarvisRetry!.inputChars),25000);}
+          if(popup.jarvis&&message.jarvisAudioProposal)audioProposalRef.current?.(message.jarvisAudioProposal);
           if(popup.jarvis&&message.jarvisProposal)proposalRef.current?.(message.jarvisProposal);
           if (message.relayRetrieval) setUsage(old => ({ ...old, retrieval: message.relayRetrieval }));
           if (message.speakingReady && typeof message.durationMs === "number") setSessionSeconds(Math.ceil(message.durationMs / 1000));
