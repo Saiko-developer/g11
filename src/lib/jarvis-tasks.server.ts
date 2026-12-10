@@ -52,7 +52,7 @@ export async function runMission(owner:string,id:string,maxClips=5,background=fa
  let writeQueue:Promise<void>=Promise.resolve();
  const persist=(state:string,release=false)=>{
  const write=async()=>{
-  const {data,error}=await table().update({items:task.items,events:task.events,state,updated_at:stamp(),...(release?{lease_token:null,lease_until:null,...(state==="failed"||state==="completed"?{background_remaining:0,background_until:null}:{})}:{})}).eq("id",id).eq("lease_token",token).select("id").maybeSingle();
+  const {data,error}=await table().update({items:task.items,events:task.events,state,updated_at:stamp(),...(release?{lease_token:null,lease_until:null,...(background&&(state==="failed"||state==="completed")?{background_remaining:0,background_until:null}:{})}:{})}).eq("id",id).eq("lease_token",token).select("id").maybeSingle();
   if(error||!data)throw Error("Mission lease or storage unavailable.");
  };
  const next=writeQueue.then(write);writeQueue=next.catch(()=>{});return next;
@@ -67,6 +67,7 @@ export async function runMission(owner:string,id:string,maxClips=5,background=fa
    if(entry.support||entry.generatedDraft||entry.preparedDraft){item.state="existing";continue;}
    ready.push(entry);
   }
+  const pendingBefore=task.items.filter(i=>i.state==="pending").length;
   const plan=whiteboardBatchPlan(ready.slice(0,maxClips));
   const batch=ready.filter(e=>plan.ids.includes(e.id));
   log(task,"Running "+batch.length+" missing clips.");
@@ -86,7 +87,8 @@ export async function runMission(owner:string,id:string,maxClips=5,background=fa
    await save(boards);
   }
   task.state=task.items.some(i=>i.state==="pending")?"paused":"completed";
-  log(task,task.state==="completed"?"Mission finished. Drafts await review; stale clips require a new mission.":"Batch finished. Resume for the next batch.");
+  if(background&&task.state==="paused"&&task.items.filter(i=>i.state==="pending").length>=pendingBefore)task.state="failed";
+  log(task,task.state==="failed"?"Background batch made no progress; authorization stopped.":task.state==="completed"?"Mission finished. Drafts await review; stale clips require a new mission.":"Batch finished. Resume for the next batch.");
  }catch{
   task.state="failed";log(task,"Batch interrupted. Saved drafts are retained; resume to reconcile missing clips.");
  }
