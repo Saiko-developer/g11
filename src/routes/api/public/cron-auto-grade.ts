@@ -12,6 +12,8 @@ export const Route = createFileRoute("/api/public/cron-auto-grade")({
         const authFailure = await authenticateCronRequest(request);
         if (authFailure) return authFailure;
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+        // Reuse the existing authenticated scheduler; isolate failures from exam marking.
+        try { const {runStudyJobs}=await import("@/lib/past-papers/study-scheduler.server"); await runStudyJobs(db as unknown as import("@supabase/supabase-js").SupabaseClient); } catch { console.warn("[study-scheduler] job run unavailable"); }
 
         const { data: control } = await db.from("class_exam_ai_control").select("paused,reason").eq("id", true).maybeSingle();
         if (control?.paused) return Response.json({ status: "paused", reason: control.reason });
