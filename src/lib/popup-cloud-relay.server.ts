@@ -192,7 +192,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
           const batch = session.outbound.splice(0, 8);
           for (const encoded of batch) {
             const frame = JSON.parse(encoded) as { realtimeInput: { activityStart?: unknown } };
-            if ("activityStart" in frame.realtimeInput) { session.retrieval.beginTurn(); session.transcript = ""; session.turnLookups = 0; }
+            if ("activityStart" in frame.realtimeInput) { session.retrieval.beginTurn(); session.transcript = ""; session.turnLookups = 0; if(popup.jarvis){clearTimeout(tutorRetryTimer);jarvisAudioFrames=0;jarvisEmptyRetries=0;jarvisOutputChars=0;jarvisTurnOpen=true;} }
             socket.send(encoded);
             session.queuedBytes -= encoded.length;
           }
@@ -204,6 +204,8 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       socket.addEventListener("open", () => { try { socket.send(JSON.stringify({ setup })); } catch { fail("Gemini setup send failed."); } });
       let toolCalls = 0;
       let tutorAudioFrames = 0, tutorEmptyRetries = 0;
+      let jarvisAudioFrames=0,jarvisEmptyRetries=0,jarvisTurnOpen=false,jarvisToolsPending=0;
+      let jarvisOutputChars=0;
 
       socket.addEventListener("message", async event => {
         if (closed) return;
@@ -229,6 +231,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
           const calls = message.toolCall?.functionCalls;
           if (popup.jarvis && Array.isArray(calls) && calls.length) {
             if(calls.length>4||(toolCalls+=calls.length)>24){fail("JARVIS tool limit reached.");return;}
+            jarvisToolsPending++;
             const functionResponses=[];
             for(const call of calls){
               let response:unknown={error:"Unknown or invalid tool"};
@@ -240,6 +243,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
               }catch{response={error:"Tool unavailable or invalid scope"};}
               functionResponses.push({id:call.id,name:call.name,response});
             }
+            jarvisToolsPending--;
             if(!closed)socket.send(JSON.stringify({toolResponse:{functionResponses}}));
           } else if (Array.isArray(calls) && calls.length) {
             if ((!retrievalEnabled && !popup.tutor) || calls.length > 8 || (toolCalls += calls.length) > 40) { fail("Textbook lookup limit reached."); return; }
@@ -260,6 +264,28 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
               return { id: call.id, name: call.name, response };
             });
             socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
+          }
+          if(popup.jarvis){
+            const content=message.serverContent;
+            const parts=content?.modelTurn?.parts;
+            if(Array.isArray(parts))jarvisAudioFrames+=parts.filter((p:{inlineData?:{mimeType?:string;data?:string};thought?:boolean})=>!p.thought&&p.inlineData?.mimeType?.startsWith("audio/pcm")&&p.inlineData.data).length;
+            if(typeof content?.outputTranscription?.text==="string")jarvisOutputChars+=content.outputTranscription.text.length;
+            if(jarvisAudioFrames>0)clearTimeout(tutorRetryTimer);
+            if(content?.turnComplete){
+              // Some Live sessions emit an initial empty turn or an intermediate tool completion.
+              if(!jarvisTurnOpen||jarvisToolsPending>0){return;}
+              if(jarvisAudioFrames===0&&jarvisEmptyRetries===0){
+                jarvisEmptyRetries++;
+                emit({jarvisRetry:{inputChars:session.transcript.length,outputChars:jarvisOutputChars,audioFrames:0}});
+                tutorRetryTimer=setTimeout(()=>{
+                  if(closed||jarvisAudioFrames>0||!jarvisTurnOpen)return;
+                  try{socket.send(JSON.stringify({realtimeInput:{text:"Respond aloud now to the administrator's last spoken request in the same language. If you did not hear a clear request, say so briefly and ask them to repeat it. Do not repeat any tool calls or claim any action was executed."}}));}catch{fail("JARVIS audio recovery failed.");}
+                },300);
+                return;
+              }
+              emit({jarvisTurnStats:{inputChars:session.transcript.length,outputChars:jarvisOutputChars,audioFrames:jarvisAudioFrames,retries:jarvisEmptyRetries}});
+              jarvisTurnOpen=false;
+            }
           }
           if (popup.tutor) {
             const content = message.serverContent;
