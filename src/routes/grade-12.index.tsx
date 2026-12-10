@@ -1,3 +1,4 @@
+import {useAuth} from "@/components/AuthGate";
 import {Grade12Companion} from "@/components/grade12/Grade12Companion";
 import { Grade12RevisionPlan } from "@/components/grade12/RevisionPlan";
 import { Grade12PracticeHub } from "@/components/grade12/Grade12PracticeHub";
@@ -176,13 +177,14 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
 }
 
 function Grade12Home() {
+  const {session,access}=useAuth();const adminCompanion=!!session&&access?.status==="active"&&access.is_admin===true;
   const { skill, unit: selectedUnit, review, poem, area, category, practiceView, agentCount, agentUnit, revisionMinutes } = Route.useSearch();
   const supplement = poem ?? review;
   const metadata = supplement ? grade12Reviews[supplement - 1] : undefined;
   const title = supplement && (poem ? `Poem ${poem} · ${metadata?.poem}` : `Review ${review}`);
   const returnUnit = textbookUnitNumbers.find((number) => number === (supplement ?? 0) * 3);
   const unit = selectedUnit ?? 1;
-  const dashboardTab=area??(selectedUnit?"units":"lessons");
+  const dashboardTab=area==="companion"&&!adminCompanion?"lessons":area??(selectedUnit?"units":"lessons");
   const lessonCategory=category;
   const focused=area==="lessons";
   const section = unit1Sections.find((item) => item.id === skill);
@@ -278,7 +280,7 @@ function Grade12Home() {
               <p className="mt-2 text-sm opacity-90" lang="my">သင်ခန်းစာများ လေ့လာပြီး မေးခွန်းဟောင်းများ လေ့ကျင့်ပါ။</p>
             </header>
             <nav aria-label="Grade 12 learning areas" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1 sm:grid-cols-6">
-              {([{id:"units",label:"All Units"},{id:"lessons",label:"Lessons"},{id:"practice",label:"Practice"},{id:"exam",label:"AI Exam"},{id:"revision",label:"Revision Plan"},{id:"companion",label:"AI Companion"}] as const).map(t=><Link key={t.id} to="/grade-12" search={{area:t.id}} aria-current={dashboardTab===t.id?"page":undefined} className={`flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold ${dashboardTab===t.id?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{t.label}</Link>)}
+              {([{id:"units",label:"All Units"},{id:"lessons",label:"Lessons"},{id:"practice",label:"Practice"},{id:"exam",label:"AI Exam"},{id:"revision",label:"Revision Plan"},{id:"companion",label:"AI Companion"}] as const).filter(t=>t.id!=="companion"||adminCompanion).map(t=><Link key={t.id} to="/grade-12" search={{area:t.id}} aria-current={dashboardTab===t.id?"page":undefined} className={`flex min-h-11 items-center justify-center rounded-lg text-sm font-semibold ${dashboardTab===t.id?"bg-primary text-primary-foreground":"hover:bg-muted"}`}>{t.label}</Link>)}
             </nav>
             {dashboardTab==="units"&&<div data-saya-home-section><Curriculum key={unit} unit={unit}/></div>}
             {dashboardTab==="lessons"&&<div data-saya-home-section className="space-y-3">
