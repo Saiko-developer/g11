@@ -531,7 +531,7 @@ function refineUnit1ReadingBoard(support: Grade12BoardSupport, clip: string, tex
 }
 
 // Whiteboard-only fallback. Never use the Lovable gateway or retry a malformed request.
-export const WHITEBOARD_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"] as const;
+export const WHITEBOARD_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"] as const;
 export type WhiteboardAttempt = { modelId: string; outcome: "success" | "failed"; durationMs: number; statusCode?: number; reason: string };
 export function whiteboardFailureReason(error: unknown): string {
   const status = (error as {statusCode?:number}|null)?.statusCode;
@@ -559,15 +559,18 @@ function isFreeRouterModel(id: string) {
 }
 function independentWhiteboardModels(): BoardModel[] {
   const models: BoardModel[] = [];
-  const groqKey = process.env.GROQ_API_KEY?.trim();
-  const groqId = process.env.GROQ_WHITEBOARD_MODEL?.trim();
-  if (groqKey && groqId) models.push(createOpenAI({ name: "groq", baseURL: "https://api.groq.com/openai/v1", apiKey: groqKey }).chat(groqId));
   const routerKey = process.env.OPENROUTER_API_KEY?.trim();
-  const routerId = process.env.OPENROUTER_WHITEBOARD_MODEL?.trim();
-  // Explicit free variants only; no automatic paid routing.
-  if (routerKey && routerId && isFreeRouterModel(routerId)) models.push(createOpenAI({ name: "openrouter", baseURL: "https://openrouter.ai/api/v1", apiKey: routerKey }).chat(routerId));
+  const routerId = process.env.OPENROUTER_WHITEBOARD_MODEL?.trim() || "openrouter/free";
+  if (routerKey && isFreeRouterModel(routerId)) models.push(createOpenAI({ name: "openrouter", baseURL: "https://openrouter.ai/api/v1", apiKey: routerKey }).chat(routerId));
+  const kiloKey = process.env.KILO_API_KEY?.trim();
+  const kiloId = process.env.KILO_WHITEBOARD_MODEL?.trim() || "kilo-auto/free";
+  if (kiloKey && (kiloId === "kilo-auto/free" || isFreeRouterModel(kiloId) && kiloId !== "openrouter/free")) models.push(createOpenAI({ name: "kilo", baseURL: "https://ai-gateway.kilo.ai/api/v1", apiKey: kiloKey }).chat(kiloId));
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  const groqId = process.env.GROQ_WHITEBOARD_MODEL?.trim() || "openai/gpt-oss-120b";
+  if (groqKey) models.push(createOpenAI({ name: "groq", baseURL: "https://api.groq.com/openai/v1", apiKey: groqKey }).chat(groqId));
   return models;
 }
+const whiteboardGeminiModel = () => getDirectGeminiChatModel(process.env.GEMINI_WHITEBOARD_MODEL?.trim() || "gemini-4-hydrogen");
 const boardCooldowns = new Map<string, number>();
 
 // Normalize representation only. Never invent required titles, notes or clip IDs.
@@ -619,7 +622,7 @@ function retryAfterMs(value: string | null): number | undefined {
 }
 
 function isIndependentBoardModel(model: BoardModel) {
-  return /^(groq|openrouter)(\.|$)/.test(model.provider);
+  return /^(groq|openrouter|kilo)(\.|$)/.test(model.provider);
 }
 
 /** Keep the exact local Zod validation, but avoid provider-specific strict JSON-schema
@@ -633,13 +636,14 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
     return await generateText({ ...options, output: Output.object({ schema }) });
   }
   const groq = options.model.provider.startsWith("groq");
-  const key = (groq ? process.env.GROQ_API_KEY : process.env.OPENROUTER_API_KEY)?.trim();
+  const kilo = options.model.provider.startsWith("kilo");
+  const key = (groq ? process.env.GROQ_API_KEY : kilo ? process.env.KILO_API_KEY : process.env.OPENROUTER_API_KEY)?.trim();
   if (!key) throw Object.assign(Error("Whiteboard provider key missing"), { statusCode: 401 });
-  if (!groq && !isFreeRouterModel(options.model.modelId))
-    throw Object.assign(Error("Paid OpenRouter model blocked"), { statusCode: 400 });
+  if (!groq && !(kilo && options.model.modelId === "kilo-auto/free") && !isFreeRouterModel(options.model.modelId))
+    throw Object.assign(Error("Paid free-router model blocked"), { statusCode: 400 });
   const response = await fetch(groq
     ? "https://api.groq.com/openai/v1/chat/completions"
-    : "https://openrouter.ai/api/v1/chat/completions", {
+    : kilo ? "https://ai-gateway.kilo.ai/api/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
     signal: options.abortSignal,
@@ -649,7 +653,7 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
         { role: "system", content: options.system + "\nReturn only a JSON object matching this schema. No markdown. Omit unsupported optional fields.\n" + JSON.stringify(z.toJSONSchema(schema)) },
         { role: "user", content: options.prompt },
       ],
-      response_format: { type: "json_object" },
+      ...(kilo || options.model.modelId === "openrouter/free" ? {} : { response_format: { type: "json_object" } }),
       max_tokens: Math.min(options.maxOutputTokens, 8192),
     }),
   });
@@ -680,7 +684,7 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
   };
 }
 async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortSignal, run: (model: BoardModel) => Promise<T>, onAttempt?: (attempt: WhiteboardAttempt) => void, geminiOnly = false): Promise<T> {
-  const candidates = [primary, ...WHITEBOARD_FALLBACK_MODELS.map(id => getDirectGeminiChatModel(id)), ...(!geminiOnly ? independentWhiteboardModels() : [])];
+  const candidates = [...(!geminiOnly ? independentWhiteboardModels() : []), primary, ...WHITEBOARD_FALLBACK_MODELS.map(id => getDirectGeminiChatModel(id))];
   const tried = new Set<string>();
   let last: unknown = Error("No configured whiteboard model available");
   for (const model of candidates) {
@@ -707,15 +711,16 @@ async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortS
       const invalidOutput = status === undefined &&
         (/Invalid structured JSON or schema mismatch|Model returned fewer boards|Model returned unexpected or duplicate/.test(whiteboardFailureReason(error)) ||
           /NoObjectGeneratedError|NoOutputGeneratedError|TypeValidationError|JSONParseError/i.test(error instanceof Error ? error.name : ""));
-      const independentFailure = isIndependentBoardModel(model) && [400, 401, 402, 403, 413, 422].includes(status ?? 0);
-      if (!invalidOutput && !independentFailure && status !== 429 && status !== 404 && status !== 503 && status !== 502 && status !== 504) throw error;
+      const independentFailure = [400, 401, 402, 403, 413, 422].includes(status ?? 0);
+      const transient = /timeout|timed out|abort|fetch failed|network/i.test(error instanceof Error ? error.name + " " + error.message : "");
+      if (!invalidOutput && !independentFailure && !transient && status !== 429 && status !== 404 && status !== 503 && status !== 502 && status !== 504) throw error;
       if (!geminiOnly && (status === 429 || status === 503)) boardCooldowns.set(id, Date.now() + ((error as {retryAfterMs?: number})?.retryAfterMs ?? (status === 429 ? 60000 : 15000)));
       console.warn("[whiteboard] model unavailable", { model: model.modelId, status });
     }
   }
   if (!geminiOnly && !candidates.some(m => m?.provider.startsWith("openrouter"))) {
     const key = process.env.OPENROUTER_API_KEY?.trim();
-    const model = process.env.OPENROUTER_WHITEBOARD_MODEL?.trim();
+    const model = process.env.OPENROUTER_WHITEBOARD_MODEL?.trim() || "openrouter/free";
     onAttempt?.({ modelId: "OpenRouter", outcome: "failed", durationMs: 0,
       reason: !key ? "OPENROUTER_API_KEY not configured" : !model ? "OPENROUTER_WHITEBOARD_MODEL not configured" : "OpenRouter model blocked: use openrouter/free or a :free model" });
   }
@@ -729,7 +734,7 @@ export async function generateGrade12BoardSupport(
   unit?: number,
   onAttempt?: (attempt: WhiteboardAttempt) => void,
 ) {
-  const model = getDirectGeminiChatModel();
+  const model = whiteboardGeminiModel();
   if (!model && !independentWhiteboardModels().length) return null;
   const unitOneReading = unit === 1 && skill === "reading";
   const clip = unitOneReading ? readingBoardKey(narration) : "";
@@ -777,7 +782,7 @@ export type WhiteboardBenchmarkMetrics = {
 };
 
 export async function whiteboardBenchmarkModel(signal: AbortSignal, selected?: BoardModel) {
-  const model = selected ?? getDirectGeminiChatModel();
+  const model = selected ?? whiteboardGeminiModel();
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!model || !key) return null;
   const id = model.modelId.replace(/^models\//, "");
@@ -809,7 +814,7 @@ export async function generateGrade12BoardBatch(
     const support = await generateGrade12BoardSupport(entries[0].text, skill, signal, unit, onAttempt);
     return support ? [{ id: entries[0].id, support }] : null;
   }
-  const model = getDirectGeminiChatModel();
+  const model = whiteboardGeminiModel();
   if (!model && (benchmark || !independentWhiteboardModels().length)) return null;
   const unitOneReading = unit === 1 && skill === "reading";
   const plan = whiteboardBatchPlan(entries);
@@ -897,7 +902,7 @@ export async function generateGrade12BoardBatch(
     if (!remaining.length) return { output: { boards: [...completed].map(([id, support]) => ({ id, support })) } };
     if (isIndependentBoardModel(selected)) {
       const combined: { id: string; support: Grade12BoardSupport }[] = [...completed].map(([id, support]) => ({ id, support }));
-      const groupSize = selected.provider.startsWith("openrouter") ? 1 : 3;
+      const groupSize = selected.provider.startsWith("groq") ? 3 : 1;
       for (let i = 0; i < remaining.length; i += groupSize) {
         signal.throwIfAborted();
         const part = await requestSmaller(remaining.slice(i, i + groupSize));
