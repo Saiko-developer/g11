@@ -54,7 +54,7 @@ export const jarvisCreateMission=createServerFn({method:"POST"}).middleware([req
   const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
   return (await import("./jarvis-tasks.server")).createMission(context.userId,data.unit,data.skill);
 });
-export const jarvisRunMission=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid()}).parse).handler(async({context,data})=>{
+export const jarvisRunMission=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid(),maxClips:z.number().int().min(1).max(5).optional()}).parse).handler(async({context,data})=>{
   const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
-  return (await import("./jarvis-tasks.server")).runMission(context.userId,data.id);
+  return (await import("./jarvis-tasks.server")).runMission(context.userId,data.id,data.maxClips);
 });
