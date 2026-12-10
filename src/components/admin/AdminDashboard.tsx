@@ -262,6 +262,7 @@ export function AdminDashboard({
           aria-label="Admin navigation"
           className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:gap-1.5 lg:px-4 lg:pt-5"
         >
+          <a href="/admin?panel=jarvis" className="flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-background/80 hover:bg-background/10 focus-visible:outline focus-visible:outline-2"><Sparkles className="h-[18px] w-[18px]" />JARVIS Command Center</a>
           {NAV.map((item) => (
             <button
               key={item.id}
