@@ -1,5 +1,6 @@
 import { generateText, tool, stepCountIs } from "ai";
 import { z } from "zod";
+import { createOpenAI } from "@ai-sdk/openai";
 import { getDirectGeminiChatModel } from "./ai-gateway.server";
 import { audioCatalog, supplementalClip } from "./permanent-audio/catalog.server";
 import { rows } from "./permanent-audio/store.server";
@@ -47,7 +48,8 @@ export async function readJarvisSnapshot() {
   return {
     checkedAt:new Date().toISOString(),
     audio:audio ? { ...summarize(audio.clips), jobStates:Object.fromEntries([...new Set(audio.jobs.map(j=>j.state))].map(s=>[s,audio.jobs.filter(j=>j.state===s).length])), grades:([10,11,12] as const).map(grade=>({grade,...summarize(audio.clips.filter(c=>c.grade===grade)),units:teachingUnits(grade).map(u=>({unit:u.number,...summarize(audio.clips.filter(c=>c.grade===grade&&c.unit===u.number))}))})) } : null,
-    providerConfigured:Boolean(process.env.GEMINI_API_KEY?.trim()),
+    providerConfigured:jarvisProviders().length > 0,
+    providers:jarvisProviders().map(p=>({provider:p.provider,model:p.model.modelId})),
     limitation:"Audio counts reflect catalog metadata, not physical MP3 playback or full curriculum completion. Alternative lesson layouts may both occur in the audio catalog. Whiteboard status requires section inspection. Job states are audio jobs, not JARVIS tasks.",
   };
 }
@@ -70,9 +72,39 @@ export async function inspectJarvisUnit(grade:Grade,unit:number) {
 }
 
 type History = {role:"user"|"assistant";content:string}[];
+function jarvisProviders() {
+  const openKey=process.env.OPENROUTER_API_KEY?.trim();
+  const kiloKey=process.env.KILO_API_KEY?.trim();
+  const openId=process.env.JARVIS_OPENROUTER_MODEL?.trim()||"openrouter/free";
+  const kiloId=process.env.JARVIS_KILO_MODEL?.trim()||"";
+  const providers:{provider:string;model:NonNullable<ReturnType<typeof getDirectGeminiChatModel>>}[]=[];
+  if(openKey&&(openId==="openrouter/free"||openId.endsWith(":free"))) providers.push({provider:"OpenRouter",model:createOpenAI({name:"openrouter",apiKey:openKey,baseURL:"https://openrouter.ai/api/v1"}).chat(openId)});
+  if(kiloKey&&kiloId.endsWith(":free")) providers.push({provider:"Kilo",model:createOpenAI({name:"kilo",apiKey:kiloKey,baseURL:"https://ai-gateway.kilo.ai/api/v1"}).chat(kiloId)});
+  if(process.env.JARVIS_ALLOW_GEMINI_FALLBACK==="true"){
+    const model=getDirectGeminiChatModel();
+    if(model)providers.push({provider:"Gemini",model});
+  }
+  return providers;
+}
+
 export async function runJarvisBrain(command:string,history:History) {
-  const model = getDirectGeminiChatModel();
-  if (!model) return {ok:false as const,text:"Direct Gemini is not configured. You can still inspect project data manually.",model:null,tools:[] as string[],usage:null};
+  const attempts:string[]=[];
+  const signal=AbortSignal.timeout(55000);
+  for(const {provider,model} of jarvisProviders()){
+    if(signal.aborted)break;
+    try{
+      const result=await runProvider(command,history,provider,model,AbortSignal.any([signal,AbortSignal.timeout(18000)]));
+      if(!result.text)throw new Error("Empty answer");
+      return {...result,attempts:[...attempts,provider+": success"]};
+    }catch(error){
+      const status=(error as {statusCode?:number})?.statusCode;
+      attempts.push(provider+": "+(typeof status==="number"?"HTTP "+status:"unavailable or timed out"));
+    }
+  }
+  return {ok:false as const,text:attempts.length?"Configured AI providers failed. Try again or inspect project data manually.":"No free AI provider configured. Set OPENROUTER_API_KEY or KILO_API_KEY and JARVIS_KILO_MODEL (:free).",model:null,provider:null,attempts,tools:[] as string[],usage:null};
+}
+
+async function runProvider(command:string,history:History,provider:string,model:NonNullable<ReturnType<typeof getDirectGeminiChatModel>>,signal:AbortSignal) {
   const actions:string[]=[];
   let unitReads=0;
   let snapshot:Awaited<ReturnType<typeof readJarvisSnapshot>>|undefined;
@@ -87,7 +119,7 @@ export async function runJarvisBrain(command:string,history:History) {
     stopWhen:stepCountIs(4),
     maxOutputTokens:1800,
     maxRetries:0,
-    abortSignal:AbortSignal.timeout(45000),
+    abortSignal:signal,
   });
-  return {ok:true as const,text:result.text.trim()||"The model did not return a final answer. Review the tools used and try a narrower request.",model:model.modelId,tools:actions,usage:{inputTokens:result.totalUsage.inputTokens??null,outputTokens:result.totalUsage.outputTokens??null}};
+  return {ok:true as const,text:result.text.trim(),model:model.modelId,provider,attempts:[] as string[],tools:actions,usage:{inputTokens:result.totalUsage.inputTokens??null,outputTokens:result.totalUsage.outputTokens??null}};
 }
