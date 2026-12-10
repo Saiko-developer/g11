@@ -71,3 +71,19 @@ export const jarvisPauseBackground=createServerFn({method:"POST"}).middleware([r
  const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
  await (await import("./jarvis-tasks.server")).pauseBackground(context.userId,data.id);return {ok:true};
 });
+
+const agentAudioScope=z.object({grade:gradeSchema,unit:z.number().int().min(1).max(12),skill:missionSkill});
+export const jarvisEnqueueAudio=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.object({scope:agentAudioScope,clips:z.array(z.object({id:z.string().min(1).max(150),hash:z.string().min(1).max(128)})).min(1).max(5)}).parse).handler(async({context,data})=>{
+ const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
+ return (await import("./permanent-audio/admin.server")).enqueueJarvisAudio(context.userId,data.scope,data.clips);
+});
+export const jarvisProcessAudio=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.object({ids:z.array(z.string().min(1).max(150)).min(1).max(5)}).parse).handler(async({context,data})=>{
+ const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
+ const {voxCloudEnabled}=await import("./permanent-audio/vox-cloud-profile.server");if(!(await voxCloudEnabled()))throw Error("VoxCPM2 Cloud disabled.");
+ const {audioDb}=await import("./permanent-audio/store.server");
+ const {data:jobs,error}=await audioDb().from("lesson_mp3_jobs").select("clip_id,lesson_mp3_versions!inner(created_by)").eq("engine","voxcpm2_cloud").eq("state","queued").eq("lesson_mp3_versions.created_by",context.userId).in("clip_id",data.ids);
+ if(error)throw Error("Could not verify selected audio jobs.");
+ const ids=(jobs??[]).map(j=>String(j.clip_id));
+ if(!ids.length)return {state:"idle",message:"No authorized queued jobs."};
+ return (await import("./permanent-audio/vox-cloud-worker.server")).workOneVoxCloudJob(ids);
+});
