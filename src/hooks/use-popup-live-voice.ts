@@ -120,6 +120,8 @@ export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposa
     let responseTimeout: ReturnType<typeof setTimeout> | undefined;
     let restarting = false;
     let activityStarted = false;
+    let jarvisSpeechMs=0,jarvisQuietMs=0;
+    let jarvisAudioFrames=0;
     let preRoll: string[] = [];
     let pendingQuiet: { frame: string; ms: number }[] = [];
     const playing = new Set<AudioBufferSourceNode>();
@@ -151,7 +153,7 @@ export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposa
       if (signalEnd && activityStarted && socket?.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
         activityStarted = false;
-        if (popup.speaking||popup.jarvis) responseTimeout = setTimeout(() => fail("No Live audio response. Please retry or use the backup model."), 20000);
+        if (popup.speaking||popup.jarvis) responseTimeout = setTimeout(() => fail("No Live audio response within 20 seconds. Please restart the voice session."), 20000);
       }
     }
     function finishIfDrained() {
@@ -199,7 +201,7 @@ export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposa
         const stream = await navigator.mediaDevices.getUserMedia({ audio: cleanMicConstraints });
         if (!current()) { stream.getTracks().forEach(t => t.stop()); return; }
         registerMic(stream);
-        inputEnded = false; turnComplete = false; voiced = false; gate = createSpeechGate(); quietMs = 0; capturedMs = 0; sentAudioMs = 0; questionEnd = 0; firstAudio = false; activityStarted = false; preRoll = []; pendingQuiet = [];
+        inputEnded = false; turnComplete = false; voiced = false; gate = createSpeechGate(); quietMs = 0; capturedMs = 0; sentAudioMs = 0; questionEnd = 0; firstAudio = false; activityStarted = false; preRoll = []; pendingQuiet = []; jarvisSpeechMs=0;jarvisQuietMs=0;jarvisAudioFrames=0;
         setTokens(null);
         setMuted(false); muteRef.current = false;
         setUsage(old => ({ setupChars: old.setupChars, retrieval: old.retrieval ? { ...old.retrieval, turnCalls: 0, turnChars: 0 } : undefined }));
@@ -223,6 +225,14 @@ export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposa
         const detected = gate.push(samples, ms, e.inputBuffer.sampleRate);
         voiced = detected.heard;
         quietMs = detected.quietMs;
+        if(popup.jarvis){
+          // Short greetings and quieter microphones may never pass the classroom gate.
+          const audible=detected.rms>=0.006;
+          jarvisSpeechMs=audible?jarvisSpeechMs+ms:Math.max(0,jarvisSpeechMs-ms);
+          jarvisQuietMs=audible?0:jarvisQuietMs+ms;
+          voiced=activityStarted||detected.heard||jarvisSpeechMs>=100;
+          quietMs=jarvisQuietMs;
+        }
         const frame = JSON.stringify({ realtimeInput: { audio: { mimeType: "audio/pcm;rate=16000", data: encodePcm(samples, e.inputBuffer.sampleRate) } } });
         if (!activityStarted) {
           preRoll.push(frame);
@@ -243,7 +253,7 @@ export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposa
           socket.send(frame);
           sentAudioMs += ms;
         }
-        if (voiced && (quietMs >= 1800 || capturedMs >= 45000)) {
+        if (voiced && (quietMs >= (popup.jarvis?1100:1800) || (popup.jarvis?sentAudioMs>=45000:capturedMs >= 45000))) {
           pendingQuiet = [];
           finishInput(true);
         }
@@ -314,7 +324,8 @@ export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposa
               const v = raw.charCodeAt(2*i) | (raw.charCodeAt(2*i+1) << 8);
               samples[i] = (v >= 32768 ? v - 65536 : v) / 32768;
             }
-            if (popup.speaking && !samples.some(v => Math.abs(v) > 0.0001)) continue;
+            if ((popup.speaking||popup.jarvis) && !samples.some(v => Math.abs(v) > 0.0001)) continue;
+            if(popup.jarvis)jarvisAudioFrames++;
             clearTimeout(responseTimeout);
             const source = ctx.createBufferSource();
             source.buffer = buffer;
@@ -331,7 +342,7 @@ export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposa
           const meta = message.usageMetadata;
           if (typeof meta?.totalTokenCount === "number") setTokens(meta.totalTokenCount);
           if (meta) setUsage(old => ({ ...old, input: meta.promptTokenCount ?? old.input, output: meta.responseTokenCount ?? old.output, cached: meta.cachedContentTokenCount ?? old.cached, toolPrompt: meta.toolUsePromptTokenCount ?? old.toolPrompt, audio: meta.promptTokensDetails?.find(x => x.modality === "AUDIO")?.tokenCount ?? old.audio }));
-          if (message.serverContent?.turnComplete) { if(popup.jarvis)clearTimeout(responseTimeout); if (popup.speaking) { clearTimeout(responseTimeout); if (!firstAudio) { fail("Live model returned no audio. Try the backup model."); return; } const lines: {role:"student"|"ai";text:string}[] = []; if (studentText.trim()) lines.push({role:"student",text:studentText.trim()}); if (assistantText.trim()) lines.push({role:"ai",text:assistantText.trim()}); setHistory(old=>[...old,...lines]); studentText=""; assistantText=""; } finishInput(false); turnComplete = true; finishIfDrained(); }
+          if (message.serverContent?.turnComplete) { if(popup.jarvis){clearTimeout(responseTimeout);if(!jarvisAudioFrames){fail("JARVIS received a completed turn without playable audio. Start a new session to retry.");return;}} if (popup.speaking) { clearTimeout(responseTimeout); if (!firstAudio) { fail("Live model returned no audio. Try the backup model."); return; } const lines: {role:"student"|"ai";text:string}[] = []; if (studentText.trim()) lines.push({role:"student",text:studentText.trim()}); if (assistantText.trim()) lines.push({role:"ai",text:assistantText.trim()}); setHistory(old=>[...old,...lines]); studentText=""; assistantText=""; } finishInput(false); turnComplete = true; finishIfDrained(); }
           if (message.goAway && current()) fail("Google requested the session to end. Start again to continue.");
         } catch { fail("Unable to process Live audio response."); }
       };
