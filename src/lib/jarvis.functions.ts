@@ -58,3 +58,16 @@ export const jarvisRunMission=createServerFn({method:"POST"}).middleware([requir
   const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
   return (await import("./jarvis-tasks.server")).runMission(context.userId,data.id,data.maxClips);
 });
+
+export const jarvisBackgroundStatus=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).handler(async({context})=>{
+ const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
+ return {enabled:(await import("./jarvis-tasks.server")).backgroundConfigured()};
+});
+export const jarvisAuthorizeBackground=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid(),limit:z.number().int().min(1).max(30).optional()}).parse).handler(async({context,data})=>{
+ const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
+ return (await import("./jarvis-tasks.server")).authorizeBackground(context.userId,data.id,data.limit);
+});
+export const jarvisPauseBackground=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid()}).parse).handler(async({context,data})=>{
+ const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
+ await (await import("./jarvis-tasks.server")).pauseBackground(context.userId,data.id);return {ok:true};
+});
