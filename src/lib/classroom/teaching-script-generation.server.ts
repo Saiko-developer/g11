@@ -766,22 +766,42 @@ async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortS
 const groundedBoardRules = [
   "The board is visual support for this exact saved narration, not an independent lesson. Do not add any fact, explanation, grammar rule, translation, question, example, or answer not actually taught in the narration.",
   "Use a short specific title based on the actual question or teaching point. Never prefix it with Grade 12, Reading, Unit, or generic classroom labels unless they are part of the taught text.",
-  "Preserve English questions, phrases and examples verbatim. Do not correct, complete, paraphrase or extend the teacher's English examples. Burmese notes may be shortened without changing meaning.",
+  "Preserve English questions, phrases and examples verbatim. Do not correct, complete, paraphrase or extend the teacher's English examples. Burmese notes may be shortened without changing meaning. For fill-in-the-blank English sentences, render the spoken Burmese placeholder ကွက်လပ် as ________. Never mix Burmese narration markers into an English example. Omit incomplete fragments, conversational filler, and malformed examples; answer starters belong in formulas or notes, not Example.",
   "For comprehension, opinion, and personal-response questions, show only the question, meaning, grammar and answer starters explicitly taught. Never supply a completed answer or invent a reason, opinion or personal experience. Leave the example field absent unless a complete example is explicitly spoken in a non-answer teaching context. Use an exact spoken answer starter in notes or formulas; do not finish it.",
   "For grammar and vocabulary lessons, use only examples actually spoken. Keep the fields sparse, no repeated notes, no invented incorrect examples or understanding checks. If there is no supported content for an optional field, omit it.",
 ].join(" ");
 const normalizeGroundedText = (text:string) => text.normalize("NFC").replace(/\s+/g," ").trim();
 export function groundWhiteboardExamples(support:Grade12BoardSupport,narration:string):Grade12BoardSupport {
-  const source=normalizeGroundedText(narration);
-  const quoted=(value:string|undefined)=>Boolean(value?.trim() && source.includes(normalizeGroundedText(value)));
-  // Never show an English example or incorrect example that was not actually spoken.
+  // Normalize only explicit missing-word markers, never supply the missing answer.
+  // Keep narration anchors and the saved audio script untouched.
+  const displayBlank = (value:string) => value.replace(/ကွက်လပ်/g, "________").replace(/_{2,}/g,"________");
+  const source=normalizeGroundedText(displayBlank(narration));
+  const quoted=(value:string|undefined)=>Boolean(value?.trim() && source.includes(normalizeGroundedText(displayBlank(value))));
+  const safeExample=(value:string|undefined):string|undefined=>{
+    if(!value || !quoted(value)) return undefined;
+    const display=displayBlank(value).trim();
+    // English examples cannot contain Burmese oral markers, dangling punctuation,
+    // unfinished connectors, or unrelated non-English narration.
+    if(/[\u1000-\u109f\uaa60-\uaa7f\ua9e0-\ua9ff]/u.test(display) ||
+       !/[A-Za-z]/.test(display) ||
+       !/[.!?]["'”’)]?$/.test(display) ||
+       /(?:\b(?:because|and|or|but|by|to|than|with|of|for|the|a|an|is|are|was|were)\s*)[.!?]["'”’)]?$/i.test(display)) return undefined;
+    return display;
+  };
   const clean={...support};
-  if(!quoted(clean.example)) delete clean.example;
-  if(!quoted(clean.incorrect)) delete clean.incorrect;
-  if(clean.currentSentence && (!quoted(clean.currentSentence.english)||!quoted(clean.currentSentence.burmese))) delete clean.currentSentence;
+  const example=safeExample(clean.example);
+  if(example) clean.example=example; else delete clean.example;
+  const incorrect=safeExample(clean.incorrect);
+  if(incorrect) clean.incorrect=incorrect; else delete clean.incorrect;
+  if(clean.currentSentence) {
+    const english=safeExample(clean.currentSentence.english);
+    if(!english || !quoted(clean.currentSentence.burmese)) delete clean.currentSentence;
+    else clean.currentSentence={...clean.currentSentence,english};
+  }
   if(clean.progressiveStages) clean.progressiveStages=clean.progressiveStages.map(stage=>{
     const next={...stage};
-    if(!quoted(next.example)) delete next.example;
+    const example=safeExample(next.example);
+    if(example) next.example=example; else delete next.example;
     return next;
   });
   // For explicit personal/opinion prompts, avoid displaying example answers even if the
