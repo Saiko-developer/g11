@@ -445,6 +445,19 @@ async function persistGeneratedBoards(drafts: GeneratedBoard[], unit: number, sk
   );
   if (error) throw Error("Generated draft storage failed.");
 }
+// JARVIS may only insert a missing draft for the same current narration.
+export async function saveJarvisMissingBoard(unit:number,skill:Grade12Skill,clip:string,hash:string,support:z.infer<typeof boardSupportSchema>,userId:string){
+  const entries=await grade12BoardSection(unit,skill,true,unit===1&&skill==="reading");
+  const entry=entries.find(e=>e.id===clip&&e.registered&&e.narrationHash===hash);
+  if(!entry)return "stale" as const;
+  if(entry.support||entry.generatedDraft||entry.preparedDraft)return "existing" as const;
+  const {error}=await audioDb().from("grade12_classroom_board_support").upsert({
+    clip_id:clip,narration_hash:generatedDraftHash(clip,hash),unit,section:skill,
+    support:boardSupportSchema.parse(support),reviewed_by:userId,reviewed_at:new Date().toISOString()
+  },{onConflict:"clip_id,narration_hash",ignoreDuplicates:true});
+  if(error)throw Error("JARVIS draft storage failed");
+  return "saved" as const;
+}
 export async function grade12SupportReview(request: Request, userId: string) {
   if (!(await classroomAdmin(request)))
     return Response.json({ error: "forbidden" }, { status: 403 });
