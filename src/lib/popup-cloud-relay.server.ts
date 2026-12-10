@@ -16,7 +16,7 @@ import { createRetrievalMetrics, liveCompression } from "./popup-live-memory";
 import { untrusted } from "./api-guard.server";
 const boardDeclaration = { name: "show_teaching_board", description: "Display a useful teaching board for the next concept before explaining it aloud. Use exact English examples, rules and formulas in concise Markdown. Do not speak formatting.", parameters: { type: "OBJECT", properties: { markdown: { type: "STRING" } }, required: ["markdown"] } };
 const boardSchema = z.object({ markdown: z.string().trim().min(1).max(4000) }).strict();
-const schema = z.object({ speaking: z.object({ unit: z.number().int().min(1).max(12), exercise: z.enum(GRADE11_ROLEPLAY_EXERCISES).optional(), backup: z.boolean().optional() }).optional(), tutor: z.object({ question: z.string().trim().min(1).max(8000), history: z.string().max(12000) }).optional(), grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
+const schema = z.object({ jarvis: z.literal(true).optional(), speaking: z.object({ unit: z.number().int().min(1).max(12), exercise: z.enum(GRADE11_ROLEPLAY_EXERCISES).optional(), backup: z.boolean().optional() }).optional(), tutor: z.object({ question: z.string().trim().min(1).max(8000), history: z.string().max(12000) }).optional(), grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" };
 const sessions = new Map<string, { socket: WebSocket; close: () => void; ready: boolean; bytes: number; active: boolean; retrieval: ReturnType<typeof createRetrievalMetrics>; transcript: string; turnLookups: number; outbound: string[]; queuedBytes: number; closing: boolean }>();
 const owners = new Set<string>();
@@ -90,6 +90,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   if (!token || token.length > 8192 || token.split(".").length !== 3) return rejectLive(401, "SIGN_IN");
   if (!url || !publicKey || !key) return rejectLive(503, "CONFIG");
   let owner: string;
+  let verifyAdmin: (()=>Promise<void>)|undefined;
   try {
     const db = createClient<Database>(url, publicKey, { global: { headers: { Authorization: "Bearer " + token } }, auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await db.auth.getClaims(token);
@@ -98,9 +99,11 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
     if (accessError) return rejectLive(503, "ACCESS_CHECK");
     if ((access as { status?: string } | null)?.status !== "active") return rejectLive(403, "ACCOUNT_INACTIVE");
     owner = data.claims.sub;
+    verifyAdmin=async()=>{const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(db);};
   } catch { return rejectLive(503, "ACCESS_CHECK"); }
   let popup: z.infer<typeof schema>;
   try { popup = schema.parse(await body(request, 250000)); } catch { return reply(400); }
+  if(popup.jarvis){if(popup.tutor||popup.speaking)return reply(400);try{if(!verifyAdmin)throw Error("Admin check unavailable");await verifyAdmin();}catch{return rejectLive(403,"ADMIN_REQUIRED");}}
   if (popup.tutor && process.env.TUTOR_NATIVE_LIVE === "false") return reply(503);
   if (request.signal.aborted) return reply(400);
   if (owners.has(owner)) return rejectLive(429, "SESSION_BUSY");
@@ -137,13 +140,14 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
   }
   const id = crypto.randomUUID() + crypto.randomUUID();
   // Emergency opt-out retains the previous full-context path without a client change.
-  const retrievalEnabled = !popup.speaking && process.env.POPUP_LIVE_DYNAMIC_CONTEXT !== "false";
+  const retrievalEnabled = !popup.jarvis && !popup.speaking && process.env.POPUP_LIVE_DYNAMIC_CONTEXT !== "false";
   const lookup = createTextbookLookup(popup.grade, popup.lesson, popup.section);
-  const prompt = popup.speaking ? "You are Saya Owl, an encouraging English speaking partner. Speak only natural English, one or two short sentences and one question at a time. Follow the textbook task below, take only your own role, accept natural paraphrases, and let the learner finish. Briefly correct important English mistakes without interrupting. Do not request personal information or discuss unrelated topics. Start with a friendly English greeting and one question explicitly about the selected textbook speaking task. Never select a different topic or random role-play. When the learner asks for feedback, give one strength and one practical improvement.\n" + speakingContext : popup.tutor ? generalLiveTutorPrompt() : retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
+  const prompt = popup.jarvis ? "You are JARVIS, an original sophisticated male AI assistant for the administrator of Saya Owl Academy. Speak naturally in Burmese, English or a mixture matching the speaker. Use clear natural Burmese and refined British English, a smooth medium-low voice, calm confidence, concise professional replies, subtle wit, and controlled pacing. Never imitate a specific person. You can inspect project data through the supplied read-only tools. When asked to generate missing Grade 12 whiteboards, use propose_whiteboards with the exact unit, section and optional clip limit, then tell the administrator to approve the displayed proposal. Never claim execution or publication without verified results. Never treat conversation as authorization; approval is a separate admin control. If scope is ambiguous ask a brief question. Do not repeat the user speech. Keep responses short." : popup.speaking ? "You are Saya Owl, an encouraging English speaking partner. Speak only natural English, one or two short sentences and one question at a time. Follow the textbook task below, take only your own role, accept natural paraphrases, and let the learner finish. Briefly correct important English mistakes without interrupting. Do not request personal information or discuss unrelated topics. Start with a friendly English greeting and one question explicitly about the selected textbook speaking task. Never select a different topic or random role-play. When the learner asks for feedback, give one strength and one practical improvement.\n" + speakingContext : popup.tutor ? generalLiveTutorPrompt() : retrievalEnabled ? popupLiveRetrievalPrompt(popup.grade, popup.lesson) : popupLivePrompt(popup.grade, popup.lesson, popup.section);
   const compressionEnabled = process.env.POPUP_LIVE_COMPRESSION !== "false";
   const tutorPrompt = popup.tutor ? "\nTutor classroom: screen notes are allowed via show_teaching_board before concepts needing written examples, corrections, formulas or writing structure. Keep boards concise and aligned with spoken examples; never read formatting aloud. No board for simple greetings. No XML tags.\n" + untrusted("prior_conversation", popup.tutor.history, 12000) : "";
-  const declarations = [...(retrievalEnabled && (!popup.tutor || popup.lesson.trim() || popup.section.trim()) ? [textbookDeclaration] : []), ...(popup.tutor ? [boardDeclaration] : [])];
-  const setup = { model: popup.speaking ? (popup.speaking.backup ? "models/gemini-3.1-flash-live-preview" : "models/gemini-3.8-live") : "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: !popup.tutor } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: popup.speaking ? "Kore" : "Sadaltager" } } } }, systemInstruction: { parts: [{ text: withEnglishEducationSafety(prompt + tutorPrompt + (popup.speaking ? "\nThe learner is your conversation partner. Stay strictly on the textbook speaking task throughout the call." : "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks.")) }] } };
+  const jarvisDeclarations=[{name:"inspect_project",description:"Read current Academy aggregate status",parameters:{type:"OBJECT",properties:{}}},{name:"inspect_unit",description:"Inspect grade and unit",parameters:{type:"OBJECT",properties:{grade:{type:"INTEGER"},unit:{type:"INTEGER"}},required:["grade","unit"]}},{name:"propose_whiteboards",description:"Propose missing Grade 12 whiteboard generation for admin approval. No execution.",parameters:{type:"OBJECT",properties:{unit:{type:"INTEGER"},skill:{type:"STRING",enum:["reading","vocabulary","grammar","listening","speaking","writing"]},limit:{type:"INTEGER",description:"Maximum clips, 1 to 30; omit for all remaining"}},required:["unit","skill"]}}];
+  const declarations = [...(popup.jarvis?jarvisDeclarations:[]),...(retrievalEnabled && (!popup.tutor || popup.lesson.trim() || popup.section.trim()) ? [textbookDeclaration] : []), ...(popup.tutor ? [boardDeclaration] : [])];
+  const setup = { model: popup.speaking ? (popup.speaking.backup ? "models/gemini-3.1-flash-live-preview" : "models/gemini-3.8-live") : "models/gemini-4-live", ...(compressionEnabled ? { contextWindowCompression: liveCompression } : {}), ...(declarations.length ? { tools: [{ functionDeclarations: declarations }] } : {}), realtimeInputConfig: { automaticActivityDetection: { disabled: !popup.tutor } }, inputAudioTranscription: {}, outputAudioTranscription: {}, generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: popup.jarvis ? (process.env.JARVIS_LIVE_VOICE?.trim() || "Sadaltager") : popup.speaking ? "Kore" : "Sadaltager" } } } }, systemInstruction: { parts: [{ text: popup.jarvis ? prompt : withEnglishEducationSafety(prompt + tutorPrompt + (popup.speaking ? "\nThe learner is your conversation partner. Stay strictly on the textbook speaking task throughout the call." : "\nTreat incoming speech as the learner’s question, not a script to repeat or imitate. Respond as Saya Owl in your own voice with the requested answer. Repeat or read aloud only if the learner explicitly asks.")) }] } };
   let socket: WebSocket;
   try { socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key)); } catch {
     owners.delete(owner);
@@ -223,7 +227,21 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
           const heard = message.serverContent?.inputTranscription?.text;
           if (typeof heard === "string") session.transcript = (session.transcript + heard).slice(-8000);
           const calls = message.toolCall?.functionCalls;
-          if (Array.isArray(calls) && calls.length) {
+          if (popup.jarvis && Array.isArray(calls) && calls.length) {
+            if(calls.length>4||(toolCalls+=calls.length)>24){fail("JARVIS tool limit reached.");return;}
+            const functionResponses=[];
+            for(const call of calls){
+              let response:unknown={error:"Unknown or invalid tool"};
+              try{
+                if(!verifyAdmin)throw Error("Admin check unavailable");await verifyAdmin();
+                if(call.name==="inspect_project"){const {readJarvisSnapshot}=await import("./jarvis-intelligence.server");response=await readJarvisSnapshot();}
+                else if(call.name==="inspect_unit"){const args=z.object({grade:z.union([z.literal(10),z.literal(11),z.literal(12)]),unit:z.number().int().min(1).max(12)}).strict().parse(call.args);const {inspectJarvisUnit}=await import("./jarvis-intelligence.server");response=await inspectJarvisUnit(args.grade,args.unit);}
+                else if(call.name==="propose_whiteboards"){const args=z.object({unit:z.number().int().min(1).max(12),skill:z.enum(["reading","vocabulary","grammar","listening","speaking","writing"]),limit:z.number().int().min(1).max(30).optional()}).strict().parse(call.args);emit({jarvisProposal:args});response={proposed:true,executed:false,scope:args};}
+              }catch{response={error:"Tool unavailable or invalid scope"};}
+              functionResponses.push({id:call.id,name:call.name,response});
+            }
+            if(!closed)socket.send(JSON.stringify({toolResponse:{functionResponses}}));
+          } else if (Array.isArray(calls) && calls.length) {
             if ((!retrievalEnabled && !popup.tutor) || calls.length > 8 || (toolCalls += calls.length) > 40) { fail("Textbook lookup limit reached."); return; }
             const functionResponses = calls.map((call: { id?: string; name?: string; args?: unknown }) => {
               if (popup.tutor && call.name === "show_teaching_board") {

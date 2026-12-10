@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type PopupCloudContext = { grade: 10 | 11 | 12; lesson: string; section: string; speaking?: { unit: number; exercise?: string; backup?: boolean }; tutor?: { question: string; history: string } };
+export type PopupCloudContext = { jarvis?: true; grade: 10 | 11 | 12; lesson: string; section: string; speaking?: { unit: number; exercise?: string; backup?: boolean }; tutor?: { question: string; history: string } };
 
 // WebSocket-shaped adapter; HTTP stream receives provider frames, ordered POSTs send audio.
 export class PopupCloudTransport {
