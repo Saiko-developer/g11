@@ -87,18 +87,55 @@ function jarvisProviders() {
   return providers;
 }
 
+function describeJarvisFailure(error: unknown) {
+  const e = error as {name?:string;statusCode?:number;message?:string;cause?:{code?:string;name?:string}};
+  const status=e?.statusCode;
+  const msg=(e?.message??"").toLowerCase();
+  if(status===401||status===403)return "HTTP "+status+" — authentication or permission denied";
+  if(status===429)return "HTTP 429 — rate limit or quota";
+  if(status===402)return "HTTP 402 — billing or credits required";
+  if(status===404)return "HTTP 404 — model or endpoint unavailable";
+  if(status===400||status===422)return "HTTP "+status+" — model rejected request or tool schema";
+  if(typeof status==="number")return "HTTP "+status+" — provider error";
+  if(e?.name==="TimeoutError"||e?.name==="AbortError"||/timeout|timed out|aborted/.test(msg))return "Request deadline exceeded";
+  if(/empty answer/.test(msg))return "No final text returned";
+  if(/tool|schema|json/.test(msg))return "Tool or response format error";
+  if(/fetch|network|connect|dns/.test(msg)||e?.cause?.code)return "Network or connection failure";
+  return "Unexpected provider or SDK error ("+(["Error","TypeError","AI_APICallError","AI_NoOutputGeneratedError","AI_InvalidResponseDataError"].includes(e?.name??"")?e.name:"unknown")+")";
+}
+
+export async function diagnoseJarvisProvider(provider:"OpenRouter"|"Kilo",mode:"text"|"tool") {
+  const selected=jarvisProviders().find(p=>p.provider===provider);
+  const keyConfigured=Boolean((provider==="OpenRouter"?process.env.OPENROUTER_API_KEY:process.env.KILO_API_KEY)?.trim());
+  if(!selected)return {provider,mode,keyConfigured,model:null,ok:false,ms:0,detail:keyConfigured?"Configured model is not an allowed free route":"API key not configured",actualModel:null};
+  const started=Date.now();
+  let called=false;
+  try {
+    const result=await generateText({
+      model:selected.model,
+      prompt:mode==="text"?"Reply with the single word OK.":"Call the diagnostic_ping tool with value ping.",
+      ...(mode==="tool"?{tools:{diagnostic_ping:tool({description:"Return pong for a connection test only",inputSchema:z.object({value:z.literal("ping")}),execute:async()=>{called=true;return {value:"pong"};}})},toolChoice:{type:"tool" as const,toolName:"diagnostic_ping"},stopWhen:stepCountIs(1)}:{}),
+      maxOutputTokens:256,maxRetries:0,abortSignal:AbortSignal.timeout(45000),
+    });
+    const ok=mode==="tool"?called:Boolean(result.text.trim());
+    return {provider,mode,keyConfigured,model:selected.model.modelId,ok,ms:Date.now()-started,detail:ok?(mode==="tool"?"Tool executed successfully":"Text response received"):(mode==="tool"?"No valid tool execution":"No text returned"),actualModel:result.response.modelId??null};
+  }catch(error){
+    return {provider,mode,keyConfigured,model:selected.model.modelId,ok:false,ms:Date.now()-started,detail:describeJarvisFailure(error),actualModel:null};
+  }
+}
+
 export async function runJarvisBrain(command:string,history:History) {
   const attempts:string[]=[];
-  const signal=AbortSignal.timeout(55000);
+  const signal=AbortSignal.timeout(95000);
   for(const {provider,model} of jarvisProviders()){
     if(signal.aborted)break;
+    const started=Date.now();
     try{
-      const result=await runProvider(command,history,provider,model,AbortSignal.any([signal,AbortSignal.timeout(18000)]));
+      const result=await runProvider(command,history,provider,model,AbortSignal.any([signal,AbortSignal.timeout(45000)]));
       if(!result.text)throw new Error("Empty answer");
-      return {...result,attempts:[...attempts,provider+": success"]};
+      return {...result,attempts:[...attempts,provider+": success ("+(Date.now()-started)+" ms)"]};
     }catch(error){
-      const status=(error as {statusCode?:number})?.statusCode;
-      attempts.push(provider+": "+(typeof status==="number"?"HTTP "+status:"unavailable or timed out"));
+      attempts.push(provider+": "+describeJarvisFailure(error)+" ("+(Date.now()-started)+" ms)");
     }
   }
   return {ok:false as const,text:attempts.length?"Configured AI providers failed. Try again or inspect project data manually.":"No free AI provider configured. Set OPENROUTER_API_KEY or KILO_API_KEY. Free model routes are selected by default.",model:null,provider:null,attempts,tools:[] as string[],usage:null};
