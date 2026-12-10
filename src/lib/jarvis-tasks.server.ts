@@ -42,9 +42,13 @@ export async function runMission(owner:string,id:string){
  claim=task.lease_token?claim.eq("lease_token",task.lease_token):claim.is("lease_token",null);
  const {data,error}=await claim.select("id").maybeSingle();
  if(error||!data)throw Error("Mission could not be claimed; refresh and retry.");
- const persist=async(state:string,release=false)=>{
+ let writeQueue:Promise<void>=Promise.resolve();
+ const persist=(state:string,release=false)=>{
+ const write=async()=>{
   const {data,error}=await table().update({items:task.items,events:task.events,state,updated_at:stamp(),...(release?{lease_token:null,lease_until:null}:{})}).eq("id",id).eq("lease_token",token).select("id").maybeSingle();
   if(error||!data)throw Error("Mission lease or storage unavailable.");
+ };
+ const next=writeQueue.then(write);writeQueue=next.catch(()=>{});return next;
  };
  try{
   const entries=await grade12BoardSection(task.unit,task.skill,true,task.unit===1&&task.skill==="reading");
@@ -68,9 +72,9 @@ export async function runMission(owner:string,id:string){
      item.state=await saveJarvisMissingBoard(task.unit,task.skill,item.id,item.hash,board.support,owner);
      log(task,item.id+" · "+item.state);
     }
-    // Concurrent provider callbacks only mutate disjoint items. Final state is persisted below.
+    await persist("running"); // Serialize progress writes across provider callbacks.
    };
-   const boards=await generateGrade12BoardBatch(batch,task.skill,AbortSignal.timeout(100000),task.unit,undefined,a=>log(task,a.modelId+" · "+a.outcome+" · "+a.reason),save);
+   const boards=await generateGrade12BoardBatch(batch,task.skill,AbortSignal.timeout(100000),task.unit,undefined,a=>{log(task,a.modelId+" · "+a.outcome+" · "+a.reason);},save);
    if(!boards)throw Error("No configured whiteboard provider.");
    await save(boards);
   }
