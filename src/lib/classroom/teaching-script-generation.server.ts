@@ -957,6 +957,89 @@ export async function whiteboardBenchmarkModel(signal: AbortSignal, selected?: B
 }
 
 /** One structured Gemini call; every board remains bound to its own saved clip. */
+
+/** A bounded request-local scheduler. Each provider has one worker and each clip
+ * has exactly one owner at a time. Save completed drafts before taking more work.
+ * This is not a persistent background job; callers resume missing drafts. */
+async function scheduleWhiteboardClips(
+  entries:readonly {id:string;text:string}[],
+  skill:Grade12Skill,signal:AbortSignal,unit:number|undefined,
+  onAttempt?: (attempt:WhiteboardAttempt)=>void,
+  onCompleted?: (boards:{id:string;support:Grade12BoardSupport}[])=>Promise<void>,
+) {
+  const configured=[...independentWhiteboardModels(),whiteboardGeminiModel(),
+    ...WHITEBOARD_FALLBACK_MODELS.map(id=>getDirectGeminiChatModel(id))].filter((model):model is BoardModel=>Boolean(model));
+  const unique=new Map(configured.map(model=>[boardRouteKey(model),model]));
+  // One route per provider at a time. Gemini variants are sequential fallback,
+  // not additional parallel quota consumers.
+  const lanes=new Map<string,BoardModel[]>();
+  for(const model of unique.values()){
+    const name=isIndependentBoardModel(model)?model.provider.split(".")[0]:"gemini";
+    const list=lanes.get(name)??[];list.push(model);lanes.set(name,list);
+  }
+  if(!lanes.size)return null;
+  const pending=entries.map(entry=>({entry,tried:new Set<string>()}));
+  const done=new Map<string,Grade12BoardSupport>();
+  let fatal:unknown;let last:unknown;
+  const deadline=Date.now()+90000;
+  // Do not automatically spend Gemini quota while free providers are healthy.
+  const freeLanes=[...lanes].filter(([name])=>name!=="gemini");
+  const gemini=lanes.get("gemini");
+  async function worker(_name:string,models:BoardModel[]){
+    try{
+      for(const model of models){
+        const key=boardRouteKey(model);
+        if((boardCooldowns.get(key)?.until??0)>Date.now())continue;
+        while(!fatal && !signal.aborted && Date.now()<deadline){
+          const index=pending.findIndex(job=>!job.tried.has(key));
+          if(index<0)break;
+          const [job]=pending.splice(index,1);
+          job.tried.add(key);
+          const started=Date.now();
+          let support:Grade12BoardSupport|null=null;
+          let metrics:BoardProbeMetrics={};
+          try{
+            const requestSignal=AbortSignal.any([signal,AbortSignal.timeout(Math.max(1,deadline-Date.now()))]);
+            support=await generateGrade12BoardSupport(job.entry.text,skill,requestSignal,unit,undefined,{model,probe:value=>{metrics={...metrics,...value};}});
+            if(!support)throw Error("Invalid structured JSON: missing content");
+          }catch(error){
+            pending.push(job);last=error;
+            if(signal.aborted||Date.now()>=deadline)break;
+            const status=(error as {statusCode?:number}|null)?.statusCode;
+            const reason=whiteboardFailureReason(error);
+            onAttempt?.({provider:model.provider,actualModel:metrics.actualModel,modelId:model.modelId,outcome:"failed",durationMs:Date.now()-started,statusCode:status,reason:job.entry.id+" · "+reason});
+            const wait=status===429?((error as {retryAfterMs?:number})?.retryAfterMs??60000):status===503?15000:/timed out|cancelled/.test(reason)?120000:300000;
+            boardCooldowns.set(key,{until:Date.now()+wait,reason});
+            break;
+          }
+          if(!support)break;
+          try{
+            // Never retry a storage error through a different AI provider.
+            await onCompleted?.([{id:job.entry.id,support}]);
+            done.set(job.entry.id,support);
+            boardCooldowns.delete(key);
+            rememberBoardSuccess(model,Date.now()-started,metrics.actualModel);
+            onAttempt?.({provider:model.provider,actualModel:metrics.actualModel,modelId:model.modelId,outcome:"success",durationMs:Date.now()-started,reason:job.entry.id+" · Validated response"+(metrics.actualModel?" from "+metrics.actualModel:"")});
+          }catch(error){fatal=error;break;}
+        }
+      }
+    }finally{ /* provider lane released */ }
+  }
+  // Round 1: at most three free/independent providers, separate clips.
+  await Promise.all(freeLanes.map(([name,models])=>worker(name,models)));
+  // A fast worker may finish before a slower worker returns a failed clip.
+  // Re-run healthy lanes once to pick up those returned jobs.
+  if(pending.length&&!fatal&&!signal.aborted&&Date.now()<deadline)
+    await Promise.all(freeLanes.map(([name,models])=>worker(name,models)));
+  // Gemini is final fallback only, preserving the existing cost policy.
+  if(pending.length&&!fatal&&!signal.aborted&&Date.now()<deadline&&gemini)
+    await worker("gemini",gemini);
+  if(fatal)throw fatal;
+  signal.throwIfAborted();
+  if(done.size!==entries.length)throw last??Error("Generation timed out; completed drafts retained");
+  return entries.map(entry=>({id:entry.id,support:done.get(entry.id)!}));
+}
+
 export async function generateGrade12BoardBatch(
   entries: readonly { id: string; text: string }[],
   skill: Grade12Skill,
@@ -977,6 +1060,7 @@ export async function generateGrade12BoardBatch(
   const unitOneReading = unit === 1 && skill === "reading";
   const plan = whiteboardBatchPlan(entries);
   if (!benchmark && plan.ids.length !== entries.length) throw Error("Whiteboard batch exceeds estimated generation budget");
+  if (!benchmark) return scheduleWhiteboardClips(entries,skill,signal,unit,onAttempt,onCompleted);
   const inputs = entries.map(({ id, text }) => {
     const clip = unitOneReading ? readingBoardKey(text) : "";
     const textbook = unitOneReading ? grade12Unit1Lessons.reading.segments
