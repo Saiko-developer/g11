@@ -462,6 +462,21 @@ export async function grade12SupportReview(request: Request, userId: string) {
     const raw = await request.text();
     if (raw.length > 1200000) return Response.json({ error: "invalid_support" }, { status: 400 });
     const input: unknown = await new Response(raw).json().catch(() => null);
+    const diagnostic = z.object({
+      action:z.literal("diagnose-provider"),
+      provider:z.enum(["openrouter","kilo","groq","gemini"]),
+      mode:z.enum(["text","json","full"]),
+      clip:z.string().min(1).max(200).optional(),
+    }).safeParse(input);
+    if(diagnostic.success){
+      const {provider,mode,clip}=diagnostic.data;
+      const selected=entries.find(entry=>entry.id===clip && entry.registered);
+      if(mode==="full" && (!selected || selected.text.length>20000))
+        return Response.json({error:"Select one saved narration clip of at most 20,000 characters."},{status:400,headers});
+      const {diagnoseWhiteboardProvider}=await import("./teaching-script-generation.server");
+      const result=await diagnoseWhiteboardProvider(provider,mode,request.signal,selected?.text??"",skill,unit);
+      return Response.json({result},{headers});
+    }
     const bulk = bulkApproval.safeParse(input);
     if (bulk.success) {
       if (unit === 1 && skill === "reading" && !splitReading)
