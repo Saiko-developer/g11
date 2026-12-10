@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { grade12Skills, type Grade12Skill } from "@/data/grade12/syllabus";
 
+export const progressiveStageSchema = z.object({
+  anchor: z.string().trim().min(1).max(300),
+  title: z.string().trim().min(1).max(120),
+  notes: z.array(z.string().trim().min(1).max(220)).min(1).max(3),
+  focus: z.array(z.string().trim().min(1).max(120)).max(3).default([]),
+  formulas: z.array(z.string().trim().min(1).max(160)).max(2).default([]),
+  example: z.string().trim().max(260).optional(),
+});
 export const boardSupportSchema = z.object({
   title: z.string().trim().min(1).max(180),
   notes: z.array(z.string().trim().min(1).max(220)).min(1).max(6),
@@ -13,6 +21,7 @@ export const boardSupportSchema = z.object({
   example: z.string().trim().max(260).optional(),
   incorrect: z.string().trim().max(260).optional(),
   check: z.string().trim().max(220).optional(),
+  progressiveStages: z.array(progressiveStageSchema).min(2).max(6).optional(),
   guidanceOnly: z.boolean().optional(),
   writingPhase: z.number().int().min(0).max(3).optional(),
   parts: z
