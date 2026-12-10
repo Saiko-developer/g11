@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LanguageProvider } from "../lib/i18n";
 import { AuthGate } from "@/components/AuthGate";
+import { StudyAutomationRunner } from "@/components/grade12/StudyAutomation";
 import { GlobalCompanion } from "@/components/grade12/Grade12Companion";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Toaster } from "@/components/ui/sonner";
@@ -159,6 +160,7 @@ function RootComponent() {
             </div>
             <MobileBottomNav />
             <GlobalCompanion />
+            <StudyAutomationRunner />
           </LessonCompletionProvider>
         </AuthGate>
       </LanguageProvider>
