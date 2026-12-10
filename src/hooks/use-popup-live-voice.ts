@@ -2,7 +2,9 @@ import { cleanMicConstraints, createSpeechGate } from "@/lib/voice-input";
 import { useEffect, useRef, useState } from "react";
 import { PopupCloudTransport, type PopupCloudContext } from "@/lib/popup-cloud-transport";
 
+export type JarvisVoiceProposal={unit:number;skill:"reading"|"vocabulary"|"grammar"|"listening"|"speaking"|"writing";limit?:number};
 type LiveMessage = {
+  jarvisProposal?: JarvisVoiceProposal;
   setupComplete?: object;
   speakingReady?: boolean;
   durationMs?: number;
@@ -33,7 +35,10 @@ function encodePcm(samples: Float32Array, rate: number) {
   return btoa(String.fromCharCode(...bytes));
 }
 
-export function usePopupLiveVoice() {
+export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposal)=>void) {
+  const proposalRef=useRef(onJarvisProposal);proposalRef.current=onJarvisProposal;
+  const [level,setLevel]=useState(0);
+  const lastLevel=useRef(0);
   const [state, setState] = useState<"idle" | "connecting" | "live">("idle");
   const [error, setError] = useState("");
   const [tokens, setTokens] = useState<number | null>(null);
@@ -57,6 +62,7 @@ export function usePopupLiveVoice() {
     resumeTurn.current = null;
     contextKey.current = "";
     setState("idle");
+    setLevel(0);
     setMicTracks(0);
     setUploading(false);
     setSpeaking(false);
@@ -145,16 +151,16 @@ export function usePopupLiveVoice() {
       if (signalEnd && activityStarted && socket?.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify({ realtimeInput: { activityEnd: {} } }));
         activityStarted = false;
-        if (popup.speaking) responseTimeout = setTimeout(() => fail("No Live audio response. Please retry or use the backup model."), 20000);
+        if (popup.speaking||popup.jarvis) responseTimeout = setTimeout(() => fail("No Live audio response. Please retry or use the backup model."), 20000);
       }
     }
     function finishIfDrained() {
       if (current() && turnComplete && !playing.size && ready) {
         setAwaitingReply(false);
         setSpeaking(false);
-        if (!popup.speaking) setState("idle");
+        if (!popup.speaking&&!popup.jarvis) setState("idle");
         resumeTurn.current = nextQuestion;
-        if (popup.speaking) void nextQuestion();
+        if (popup.speaking||popup.jarvis) void nextQuestion();
       }
     }
     function clearAudio() {
@@ -211,6 +217,7 @@ export function usePopupLiveVoice() {
         if (!current() || !ready || inputEnded || muteRef.current || !mic?.getAudioTracks().some(t => t.readyState === "live" && t.enabled) || socket?.readyState !== WebSocket.OPEN) return;
         if (socket.bufferedAmount > 256000) { fail("Network too slow for live audio."); return; }
         const samples = e.inputBuffer.getChannelData(0);
+        if(popup.jarvis&&performance.now()-lastLevel.current>80){lastLevel.current=performance.now();setLevel(Math.min(1,Math.sqrt(samples.reduce((s,v)=>s+v*v,0)/samples.length)*5));}
         const ms = samples.length / e.inputBuffer.sampleRate * 1000;
         capturedMs += ms;
         const detected = gate.push(samples, ms, e.inputBuffer.sampleRate);
@@ -240,7 +247,7 @@ export function usePopupLiveVoice() {
           pendingQuiet = [];
           finishInput(true);
         }
-        else if (!voiced && capturedMs >= 20000 && !popup.speaking) stop();
+        else if (!voiced && capturedMs >= 20000 && !popup.speaking && !popup.jarvis) stop();
       };
       highpass = ctx.createBiquadFilter(); highpass.type = "highpass"; highpass.frequency.value = 90;
       lowpass = ctx.createBiquadFilter(); lowpass.type = "lowpass"; lowpass.frequency.value = 7600;
@@ -271,6 +278,7 @@ export function usePopupLiveVoice() {
         if (!current() || !ctx || !socket) return;
         try {
           const message = JSON.parse(event.data) as LiveMessage;
+          if(popup.jarvis&&message.jarvisProposal)proposalRef.current?.(message.jarvisProposal);
           if (message.relayRetrieval) setUsage(old => ({ ...old, retrieval: message.relayRetrieval }));
           if (message.speakingReady && typeof message.durationMs === "number") setSessionSeconds(Math.ceil(message.durationMs / 1000));
           if (message.setupComplete && !ready) {
@@ -312,6 +320,7 @@ export function usePopupLiveVoice() {
             source.buffer = buffer;
             source.connect(ctx.destination);
             playing.add(source);
+            if(popup.jarvis){const rms=Math.sqrt(samples.reduce((s,v)=>s+v*v,0)/samples.length);setLevel(Math.min(1,rms*4));}
             source.onended = () => { playing.delete(source); source.disconnect(); finishIfDrained(); };
             setAwaitingReply(false);
             setSpeaking(true);
@@ -322,7 +331,7 @@ export function usePopupLiveVoice() {
           const meta = message.usageMetadata;
           if (typeof meta?.totalTokenCount === "number") setTokens(meta.totalTokenCount);
           if (meta) setUsage(old => ({ ...old, input: meta.promptTokenCount ?? old.input, output: meta.responseTokenCount ?? old.output, cached: meta.cachedContentTokenCount ?? old.cached, toolPrompt: meta.toolUsePromptTokenCount ?? old.toolPrompt, audio: meta.promptTokensDetails?.find(x => x.modality === "AUDIO")?.tokenCount ?? old.audio }));
-          if (message.serverContent?.turnComplete) { if (popup.speaking) { clearTimeout(responseTimeout); if (!firstAudio) { fail("Live model returned no audio. Try the backup model."); return; } const lines: {role:"student"|"ai";text:string}[] = []; if (studentText.trim()) lines.push({role:"student",text:studentText.trim()}); if (assistantText.trim()) lines.push({role:"ai",text:assistantText.trim()}); setHistory(old=>[...old,...lines]); studentText=""; assistantText=""; } finishInput(false); turnComplete = true; finishIfDrained(); }
+          if (message.serverContent?.turnComplete) { if(popup.jarvis)clearTimeout(responseTimeout); if (popup.speaking) { clearTimeout(responseTimeout); if (!firstAudio) { fail("Live model returned no audio. Try the backup model."); return; } const lines: {role:"student"|"ai";text:string}[] = []; if (studentText.trim()) lines.push({role:"student",text:studentText.trim()}); if (assistantText.trim()) lines.push({role:"ai",text:assistantText.trim()}); setHistory(old=>[...old,...lines]); studentText=""; assistantText=""; } finishInput(false); turnComplete = true; finishIfDrained(); }
           if (message.goAway && current()) fail("Google requested the session to end. Start again to continue.");
         } catch { fail("Unable to process Live audio response."); }
       };
@@ -331,5 +340,5 @@ export function usePopupLiveVoice() {
     }
   }
 
-  return { state, speaking, awaitingReply, sessionSeconds, history, micTracks, uploading, muted, error, tokens, usage, start, stop, toggleMute: () => { muteRef.current = !muteRef.current; setMuted(muteRef.current); } };
+  return { state, level, speaking, awaitingReply, sessionSeconds, history, micTracks, uploading, muted, error, tokens, usage, start, stop, toggleMute: () => { muteRef.current = !muteRef.current; setMuted(muteRef.current); } };
 }
