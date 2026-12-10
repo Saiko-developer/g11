@@ -13,16 +13,16 @@ export const Route = createFileRoute("/api/public/cron-auto-grade")({
         if (authFailure) return authFailure;
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
         // Reuse the existing authenticated scheduler; isolate failures from exam marking.
-        try { const {runStudyJobs}=await import("@/lib/past-papers/study-scheduler.server"); await runStudyJobs(db as unknown as import("@supabase/supabase-js").SupabaseClient); } catch { console.warn("[study-scheduler] job run unavailable"); }
+        let study:unknown;try { const {runStudyJobs}=await import("@/lib/past-papers/study-scheduler.server"); study=await runStudyJobs(db as unknown as import("@supabase/supabase-js").SupabaseClient); console.info("[study-scheduler]",JSON.stringify(study)); } catch { study={status:"failed"};console.warn("[study-scheduler] job run unavailable"); }
 
         const { data: control } = await db.from("class_exam_ai_control").select("paused,reason").eq("id", true).maybeSingle();
-        if (control?.paused) return Response.json({ status: "paused", reason: control.reason });
+        if (control?.paused) return Response.json({ status: "paused", reason: control.reason, study });
 
         const { data: atts } = await db.from("class_exam_attempts").select("id")
           .not("submitted_at", "is", null).is("graded_at", null)
           .order("submitted_at", { ascending: true }).limit(100);
         const ids = (atts ?? []).map((a) => a.id as string);
-        if (!ids.length) return Response.json({ status: "idle", processed: 0 });
+        if (!ids.length) return Response.json({ status: "idle", processed: 0, study });
         const { data: drafts } = await db.from("class_exam_ai_drafts").select("attempt_id,status,lease_until").in("attempt_id", ids);
         const dm = new Map((drafts ?? []).map((d) => [d.attempt_id as string, d]));
         const now = Date.now();
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api/public/cron-auto-grade")({
           results.push({ id, status: r.status });
           if (r.status === "blocked" || r.status === "rate_limited") break; // circuit breaker
         }
-        return Response.json({ status: "ok", processed: results.length, results });
+        return Response.json({ status: "ok", processed: results.length, results, study });
       },
     },
   },

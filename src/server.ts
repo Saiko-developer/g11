@@ -77,6 +77,7 @@ export default {
         const bot = await import("./lib/companion/telegram.server");
         return await (new URL(request.url).pathname.endsWith("webhook") ? bot.telegramWebhook(request) : bot.telegramAccount(request));
       }
+      if(new URL(request.url).pathname==="/api/study-plan"){const {studyPlanRequest}=await import("./lib/past-papers/study-plan-api.server");return await studyPlanRequest(request);}
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
