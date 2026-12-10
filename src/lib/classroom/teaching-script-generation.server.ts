@@ -643,13 +643,20 @@ function isIndependentBoardModel(model: BoardModel) {
 
 /** Keep the exact local Zod validation, but avoid provider-specific strict JSON-schema
  * parameters on OpenAI-compatible endpoints. Never log raw response bodies. */
+export type WhiteboardDiagnosticProvider = "openrouter" | "kilo" | "groq" | "gemini";
+export type WhiteboardDiagnosticMode = "text" | "json" | "full";
+type BoardProbeMetrics = { actualModel?:string; inputTokens?:number; outputTokens?:number; reasoningTokens?:number; finishReason?:string; headersMs?:number; requestedOutputTokens?:number };
+
 async function requestWhiteboardObject<S extends z.ZodType>(args: {
   model: BoardModel; abortSignal: AbortSignal; maxRetries: 0;
-  maxOutputTokens: number; schema: S; system: string; prompt: string;
+  maxOutputTokens: number; schema: S; system: string; prompt: string; probe?: (metrics:BoardProbeMetrics)=>void;
 }): Promise<{ output: z.output<S>; usage?: { inputTokens?: number; outputTokens?: number }; finishReason?: string }> {
-  const { schema, ...options } = args;
+  const { schema, probe, ...options } = args;
   if (!isIndependentBoardModel(options.model)) {
-    return await generateText({ ...options, output: Output.object({ schema }) });
+    probe?.({requestedOutputTokens:options.maxOutputTokens});
+    const result=await generateText({ ...options, output: Output.object({ schema }) });
+    probe?.({actualModel:result.response.modelId,inputTokens:result.usage.inputTokens,outputTokens:result.usage.outputTokens,finishReason:result.finishReason});
+    return result;
   }
   const groq = options.model.provider.startsWith("groq");
   const kilo = options.model.provider.startsWith("kilo");
@@ -657,6 +664,9 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
   if (!key) throw Object.assign(Error("Whiteboard provider key missing"), { statusCode: 401 });
   if (!groq && !(kilo && options.model.modelId === "kilo-auto/free") && !isFreeRouterModel(options.model.modelId))
     throw Object.assign(Error("Paid free-router model blocked"), { statusCode: 400 });
+  const requestedOutputTokens=Math.min(groq ? 8192 : 12288, groq ? options.maxOutputTokens : options.maxOutputTokens + 4096);
+  probe?.({requestedOutputTokens});
+  const requestStarted=Date.now();
   const response = await fetch(groq
     ? "https://api.groq.com/openai/v1/chat/completions"
     : kilo ? "https://ai-gateway.kilo.ai/api/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions", {
@@ -670,9 +680,10 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
         { role: "user", content: options.prompt },
       ],
       ...(groq ? { response_format: { type: "json_object" } } : kilo ? {} : { response_format: { type: "json_object" }, reasoning: { effort: "low" }, provider: { require_parameters: true, sort: "latency" } }),
-      max_tokens: Math.min(groq ? 8192 : 12288, groq ? options.maxOutputTokens : options.maxOutputTokens + 4096),
+      max_tokens: requestedOutputTokens,
     }),
   });
+  probe?.({headersMs:Date.now()-requestStarted});
   if (!response.ok) {
     const raw: unknown = await response.json().catch(() => null);
     const err = (raw as {error?: {code?: unknown; message?: unknown}} | null)?.error;
@@ -692,6 +703,7 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
     usage?: { prompt_tokens?: number; completion_tokens?: number; completion_tokens_details?: { reasoning_tokens?: number } };
   };
   const choice = data.choices?.[0];
+  probe?.({actualModel:typeof data.model==="string" && /^[\w./:-]{1,180}$/.test(data.model)?data.model:undefined,inputTokens:data.usage?.prompt_tokens,outputTokens:data.usage?.completion_tokens,reasoningTokens:data.usage?.completion_tokens_details?.reasoning_tokens,finishReason:choice?.finish_reason});
   if (choice?.finish_reason === "length") {
     const actualModel = typeof data.model === "string" && /^[\w./:-]{1,180}$/.test(data.model) ? data.model : undefined;
     const count = (n:unknown) => typeof n==="number" && Number.isFinite(n) && n>=0 ? n : undefined;
@@ -841,8 +853,9 @@ export async function generateGrade12BoardSupport(
   signal: AbortSignal,
   unit?: number,
   onAttempt?: (attempt: WhiteboardAttempt) => void,
+  diagnostic?: {model:BoardModel; probe:(metrics:BoardProbeMetrics)=>void},
 ) {
-  const model = whiteboardGeminiModel();
+  const model = diagnostic?.model ?? whiteboardGeminiModel();
   if (!model && !independentWhiteboardModels().length) return null;
   const unitOneReading = unit === 1 && skill === "reading";
   const clip = unitOneReading ? readingBoardKey(narration) : "";
@@ -851,11 +864,12 @@ export async function generateGrade12BoardSupport(
         .filter(({ id, english }) => id.startsWith("p") && clip.includes(readingBoardKey(english)))
         .map(({ english }) => english)
     : [];
-  const { output } = await withWhiteboardModel(model, signal, async selected => {
+  const generateBoard = async (selected:BoardModel) => {
     const result=await requestWhiteboardObject({
     model: selected,
     abortSignal: AbortSignal.any([signal, AbortSignal.timeout(whiteboardRequestTimeout(selected,false))]),
     maxRetries: 0,
+    probe:diagnostic?.probe,
     maxOutputTokens: Math.min(8192, Math.max(3200, 2200 + narration.length * 2)),
     schema: boardSupportSchema.pick({
       title: true,
@@ -882,9 +896,40 @@ export async function generateGrade12BoardSupport(
   });
     validateProgressiveAnchors(boardSupportSchema.parse(result.output), narration);
     return result;
-  }, onAttempt);
+  };
+  const {output}=diagnostic ? await generateBoard(diagnostic.model) : await withWhiteboardModel(model,signal,generateBoard,onAttempt);
   const support = groundWhiteboardExamples(boardSupportSchema.parse(output), narration);
   return unitOneReading ? refineUnit1ReadingBoard(support, clip, textbook) : support;
+}
+
+
+/** One isolated admin probe. No fallback, persistence, or route-priority changes. */
+export async function diagnoseWhiteboardProvider(provider:WhiteboardDiagnosticProvider, mode:WhiteboardDiagnosticMode, signal:AbortSignal, narration:string, skill:Grade12Skill, unit:number) {
+  const model=provider==="gemini"?whiteboardGeminiModel():independentWhiteboardModels().find(candidate=>candidate.provider.startsWith(provider));
+  const started=Date.now();
+  let metrics:BoardProbeMetrics={};
+  const probe=(value:BoardProbeMetrics)=>{metrics={...metrics,...value};};
+  const base={provider,mode,modelId:model?.modelId??"Not configured"};
+  if(!model) return {...base,ok:false,durationMs:0,reason:"Provider key or permitted model not configured",metrics};
+  const abortSignal=AbortSignal.any([signal,AbortSignal.timeout(whiteboardRequestTimeout(model,false))]);
+  try {
+    let stages:number|undefined;
+    if(mode==="text") {
+      const result=await generateText({model,abortSignal,maxRetries:0,maxOutputTokens:256,prompt:"Reply with exactly READY."});
+      probe({actualModel:result.response.modelId,inputTokens:result.usage.inputTokens,outputTokens:result.usage.outputTokens,finishReason:result.finishReason,requestedOutputTokens:256});
+      if(result.text.trim()!=="READY") throw Error("Invalid diagnostic text response");
+    } else if(mode==="json") {
+      const result=await requestWhiteboardObject({model,abortSignal,maxRetries:0,maxOutputTokens:256,schema:z.object({ready:z.literal(true)}),system:"Return exactly the requested JSON object.",prompt:'Return {"ready":true}.',probe});
+      if(!result.output.ready) throw Error("Invalid structured JSON");
+    } else {
+      const board=await generateGrade12BoardSupport(narration,skill,abortSignal,unit,undefined,{model,probe});
+      if(!board) throw Error("No diagnostic whiteboard returned");
+      stages=board.progressiveStages?.length??0;
+    }
+    return {...base,ok:true,durationMs:Date.now()-started,reason:"Validated response",metrics,stages};
+  } catch(error) {
+    return {...base,ok:false,durationMs:Date.now()-started,reason:error instanceof Error&&error.message==="Invalid diagnostic text response"?"Unexpected text response":whiteboardFailureReason(error),metrics};
+  }
 }
 
 export type WhiteboardBenchmarkMetrics = {
