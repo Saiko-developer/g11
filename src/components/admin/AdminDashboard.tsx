@@ -1,5 +1,5 @@
 import { AdminSpeakingUsage } from "./AdminSpeakingUsage";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   BookOpen,
@@ -188,6 +188,7 @@ export function AdminDashboard({
   const [localSection, setSection] = useState<Section>(initialSection);
   const section = activeSection ?? localSection;
   const [visited, setVisited] = useState<Set<Section>>(() => new Set([initialSection]));
+  useEffect(() => { setVisited(previous => previous.has(section) ? previous : new Set(previous).add(section)); }, [section]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [page, setPage] = useState(0);
