@@ -532,7 +532,7 @@ function refineUnit1ReadingBoard(support: Grade12BoardSupport, clip: string, tex
 
 // Whiteboard-only fallback. Never use the Lovable gateway or retry a malformed request.
 export const WHITEBOARD_FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"] as const;
-export type WhiteboardAttempt = { modelId: string; outcome: "success" | "failed"; durationMs: number; statusCode?: number; reason: string };
+export type WhiteboardAttempt = { provider?: string; actualModel?: string; modelId: string; outcome: "success" | "failed"; durationMs: number; statusCode?: number; reason: string };
 export function whiteboardFailureReason(error: unknown): string {
   const status = (error as {statusCode?:number}|null)?.statusCode;
   if (status === 429) return "Quota or rate limit reached (HTTP 429)";
@@ -549,6 +549,7 @@ export function whiteboardFailureReason(error: unknown): string {
   if (/Incomplete whiteboard batch/i.test(message)) return "Model returned fewer boards than requested";
   if (/Unexpected or duplicate whiteboard id/i.test(message)) return "Model returned unexpected or duplicate clip IDs";
   if (/Generated draft storage failed/i.test(message)) return "Valid output could not be saved to the database";
+  if (/^Invalid structured JSON(?:: (?:empty or oversized response|incomplete object|local repair failed|output token limit reached|missing content))$/.test(message)) return message;
   if (/^Invalid structured JSON or schema mismatch(?:: [a-zA-Z., ]+)?$/.test(message)) return message;
   if (/json|schema|parse|object|validation|zod/i.test(name + " " + message)) return "Invalid structured JSON or schema mismatch";
   return "Generation failed; provider did not return a recognized status";
@@ -571,7 +572,21 @@ function independentWhiteboardModels(): BoardModel[] {
   return models;
 }
 const whiteboardGeminiModel = () => getDirectGeminiChatModel(process.env.GEMINI_WHITEBOARD_MODEL?.trim() || "gemini-4-hydrogen");
-const boardCooldowns = new Map<string, number>();
+// Health is process-local, never a durable provider blacklist.
+const boardCooldowns = new Map<string, { until:number; reason:string }>();
+const boardHealth = new Map<string, { successes:number; lastSuccessAt:number; lastDurationMs:number; returnedModel?:string }>();
+const boardRouteKey = (model:BoardModel) => model.provider + ":" + model.modelId.replace(/^models\//, "");
+function whiteboardRequestTimeout(model:BoardModel, batch:boolean) {
+  if (model.provider.startsWith("openrouter") || model.provider.startsWith("kilo")) return 18000;
+  if (model.provider.startsWith("groq")) return 25000;
+  return batch ? 80000 : 60000;
+}
+function rememberBoardSuccess(model:BoardModel, durationMs:number, returnedModel?:string) {
+  const key=boardRouteKey(model);
+  const previous=boardHealth.get(key);
+  boardHealth.set(key,{successes:(previous?.successes??0)+1,lastSuccessAt:Date.now(),lastDurationMs:durationMs,returnedModel:returnedModel??previous?.returnedModel});
+}
+
 
 // Normalize representation only. Never invent required titles, notes or clip IDs.
 function normalizeBoardFields(value: unknown): unknown {
@@ -650,10 +665,10 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
     body: JSON.stringify({
       model: options.model.modelId,
       messages: [
-        { role: "system", content: options.system + "\nReturn only a JSON object matching this schema. No markdown. Omit unsupported optional fields.\n" + JSON.stringify(z.toJSONSchema(schema)) },
+        { role: "system", content: options.system + "\nReturn exactly one complete JSON object, not a transcript, explanation, markdown or code fence. Use the exact field names and value types. Required notes must be a nonempty array of short strings; omit optional fields when not applicable. Do not invent clip IDs.\n" + JSON.stringify(z.toJSONSchema(schema)) },
         { role: "user", content: options.prompt },
       ],
-      ...(kilo || options.model.modelId === "openrouter/free" ? {} : { response_format: { type: "json_object" } }),
+      ...(kilo ? {} : { response_format: { type: "json_object" } }),
       max_tokens: Math.min(options.maxOutputTokens, 8192),
     }),
   });
@@ -671,14 +686,23 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
     throw Object.assign(Error("Whiteboard provider rejected request"), { statusCode: response.status, safeDetail: category, retryAfterMs: retryAfterMs(response.headers.get("retry-after")) });
   }
   const data = await response.json() as {
+    model?: string;
     choices?: { message?: { content?: string }; finish_reason?: string }[];
     usage?: { prompt_tokens?: number; completion_tokens?: number };
   };
   const choice = data.choices?.[0];
   if (choice?.finish_reason === "length") throw Error("Invalid structured JSON: output token limit reached");
   if (typeof choice?.message?.content !== "string") throw Error("Invalid structured JSON: missing content");
+  const output = parseWhiteboardResponse(choice.message.content, schema);
+  // The provider-reported model is metadata only, not a new route or billing decision.
+  const actualModel = typeof data.model === "string" && /^[\w./:-]{1,180}$/.test(data.model) ? data.model : undefined;
+  if (actualModel) {
+    const route = boardRouteKey(options.model);
+    const previous = boardHealth.get(route);
+    boardHealth.set(route,{successes:previous?.successes??0,lastSuccessAt:previous?.lastSuccessAt??0,lastDurationMs:previous?.lastDurationMs??0,returnedModel:actualModel});
+  }
   return {
-    output: parseWhiteboardResponse(choice.message.content, schema),
+    output,
     usage: { inputTokens: data.usage?.prompt_tokens, outputTokens: data.usage?.completion_tokens },
     finishReason: choice.finish_reason,
   };
@@ -690,31 +714,42 @@ async function withWhiteboardModel<T>(primary: BoardModel | null, signal: AbortS
   for (const model of candidates) {
     if (!model) continue;
     signal.throwIfAborted();
-    const id = model.provider + ":" + model.modelId.replace(/^models\//, "");
+    const id = boardRouteKey(model);
     if (tried.has(id)) continue;
     tried.add(id);
     const started = Date.now();
-    if (!geminiOnly && (boardCooldowns.get(id) ?? 0) > started) {
-      onAttempt?.({ modelId: model.modelId, outcome: "failed", durationMs: 0, reason: "Provider cooling down after rate limit or overload" });
+    const cooldown=boardCooldowns.get(id);
+    if (!geminiOnly && cooldown && cooldown.until > started) {
+      onAttempt?.({ provider:model.provider, modelId: model.modelId, outcome: "failed", durationMs: 0, reason: "Skipped: "+cooldown.reason+"; retry in "+Math.ceil((cooldown.until-started)/1000)+"s" });
       continue;
     }
     try {
       const result = await run(model);
       boardCooldowns.delete(id);
-      onAttempt?.({ modelId: model.modelId, outcome: "success", durationMs: Date.now()-started, reason: "Model response received" });
+      const elapsed=Date.now()-started;
+      rememberBoardSuccess(model,elapsed);
+      const actualModel=boardHealth.get(id)?.returnedModel;
+      onAttempt?.({ provider:model.provider, actualModel, modelId: model.modelId, outcome: "success", durationMs: elapsed, reason: actualModel && actualModel!==model.modelId ? "Validated response from "+actualModel : "Model response received" });
       return result;
     } catch (error) {
       const status = (error as {statusCode?:number}|null)?.statusCode;
-      onAttempt?.({ modelId: model.modelId, outcome: "failed", durationMs: Date.now()-started, statusCode: status, reason: whiteboardFailureReason(error) });
+      onAttempt?.({ provider:model.provider, modelId: model.modelId, outcome: "failed", durationMs: Date.now()-started, statusCode: status, reason: whiteboardFailureReason(error) });
       signal.throwIfAborted();
       last = error;
       const invalidOutput = status === undefined &&
-        (/Invalid structured JSON or schema mismatch|Model returned fewer boards|Model returned unexpected or duplicate/.test(whiteboardFailureReason(error)) ||
+        (/Invalid structured JSON|Model returned fewer boards|Model returned unexpected or duplicate/.test(whiteboardFailureReason(error)) ||
           /NoObjectGeneratedError|NoOutputGeneratedError|TypeValidationError|JSONParseError/i.test(error instanceof Error ? error.name : ""));
       const independentFailure = [400, 401, 402, 403, 413, 422].includes(status ?? 0);
       const transient = /timeout|timed out|abort|fetch failed|network/i.test(error instanceof Error ? error.name + " " + error.message : "");
       if (!invalidOutput && !independentFailure && !transient && status !== 429 && status !== 404 && status !== 503 && status !== 502 && status !== 504) throw error;
-      if (!geminiOnly && (status === 429 || status === 503)) boardCooldowns.set(id, Date.now() + ((error as {retryAfterMs?: number})?.retryAfterMs ?? (status === 429 ? 60000 : 15000)));
+      if (!geminiOnly) {
+        const wait = status===429 || status===503 ? ((error as {retryAfterMs?:number})?.retryAfterMs??(status===429?60000:15000))
+          : invalidOutput ? 300000
+          : transient ? 120000
+          : status===400 || status===422 ? 300000
+          : status===401 || status===403 || status===402 || status===404 ? 600000 : 0;
+        if(wait>0) boardCooldowns.set(id,{until:Date.now()+wait,reason:whiteboardFailureReason(error)});
+      }
       console.warn("[whiteboard] model unavailable", { model: model.modelId, status });
     }
   }
@@ -745,7 +780,7 @@ export async function generateGrade12BoardSupport(
     : [];
   const { output } = await withWhiteboardModel(model, signal, selected => requestWhiteboardObject({
     model: selected,
-    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(whiteboardRequestTimeout(selected,false))]),
     maxRetries: 0,
     maxOutputTokens: 2600,
     schema: boardSupportSchema.pick({
@@ -850,7 +885,7 @@ export async function generateGrade12BoardBatch(
     const requestBatch = async (group: typeof inputs): Promise<{ output: { boards: { id: string; support: Grade12BoardSupport }[] }; usage?: { inputTokens?: number; outputTokens?: number }; finishReason?: string }> => {
     const result = await requestWhiteboardObject({
     model: selected,
-    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(80000)]),
+    abortSignal: AbortSignal.any([signal, AbortSignal.timeout(whiteboardRequestTimeout(selected,true))]),
     maxRetries: 0,
     maxOutputTokens: isIndependentBoardModel(selected) ? Math.min(maxOutputTokens, group.length * 2000) : maxOutputTokens,
     schema: z.object({ boards: z.array(z.object({
