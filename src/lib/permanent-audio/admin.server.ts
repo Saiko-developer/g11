@@ -503,6 +503,24 @@ async function requireClassroomPublication(clip: AudioClip, requiresPublication 
   if (!lesson || !(await publishedLesson(lesson)))
     throw Error("Review and publish the classroom script in Teaching setup first");
 }
+// JARVIS uses the same prepared-script check and Vox cloud queue as Audio Manager.
+export async function enqueueJarvisAudio(owner:string,scope:import("../jarvis-agents.server").AgentScope,selected:{id:string;hash:string}[]){
+ if(!selected.length||selected.length>5||new Set(selected.map(x=>x.id)).size!==selected.length)throw Error("Authorize one to five distinct clips.");
+ if(!(await voxCloudEnabled()))throw Error("VoxCPM2 Cloud API is disabled.");
+ const {audioCandidates}=await import("../jarvis-agents.server");
+ const current=await audioCandidates(scope,10000);
+ const eligible=new Map(current.clips.map(x=>[x.id,x.hash]));
+ const catalog=[...await audioCatalog(),...await supplementalClips(selected.map(x=>x.id))];
+ const ready=selected.map(s=>catalog.find(c=>c.id===s.id&&c.script_hash===s.hash&&eligible.get(s.id)===s.hash));
+ if(ready.some(c=>!c))throw Error("Audio selection changed. Request a fresh proposal.");
+ for(const clip of new Map(ready.map(c=>[c!.lesson_id,c!])).values())await requireClassroomPublication(clip,false);
+ const queued:string[]=[];
+ for(const clip of ready){
+  try{await rpc("lesson_mp3_vox_cloud_enqueue",{p_clip:clip!.id,p_user:owner,p_regenerate:false});queued.push(clip!.id);}
+  catch{break;}
+ }
+ return {queued,requested:selected.length};
+}
 export async function audioManagerPost(request: Request) {
   const access = await audioAdmin(request);
   if (access instanceof Response) return access;
