@@ -73,6 +73,10 @@ export default {
           return new Response(JSON.stringify({code:"RELAY_INTERNAL"}), {status:500,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
         }
       }
+      if (new URL(request.url).pathname === "/api/telegram-webhook" || new URL(request.url).pathname === "/api/telegram-account") {
+        const bot = await import("./lib/companion/telegram.server");
+        return await (new URL(request.url).pathname.endsWith("webhook") ? bot.telegramWebhook(request) : bot.telegramAccount(request));
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
