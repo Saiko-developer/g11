@@ -34,3 +34,13 @@ export const jarvisAsk = createServerFn({method:"POST"})
     const {runJarvisBrain} = await import("./jarvis-intelligence.server");
     return runJarvisBrain(data.command,data.history);
   });
+
+export const jarvisDiagnose = createServerFn({method:"POST"})
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({provider:z.enum(["OpenRouter","Kilo"]),mode:z.enum(["text","tool"])}).parse)
+  .handler(async ({data,context}) => {
+    const {assertActiveAdmin} = await import("./admin-account-service.server");
+    await assertActiveAdmin(context.supabase);
+    const {diagnoseJarvisProvider} = await import("./jarvis-intelligence.server");
+    return diagnoseJarvisProvider(data.provider,data.mode);
+  });
