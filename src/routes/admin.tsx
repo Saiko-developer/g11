@@ -1,5 +1,6 @@
 import { canGenerateTeachingScript, type GeneratedTeachingSkill } from "@/lib/classroom/teaching-script";
 import { PastPaperManager } from "@/components/admin/PastPaperManager";
+import { JarvisCommandCenter } from "@/components/admin/JarvisCommandCenter";
 import { AudioManager } from "@/components/admin/AudioManager";
 import { TeachingSetup } from "@/components/classroom/TeachingSetup";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -30,8 +31,8 @@ import { AdminGrade11Audio } from "@/components/admin/AdminGrade11Audio";
 import { AdminSupportInbox, AdminAnnouncements } from "@/components/Support";
 
 export const Route = createFileRoute("/admin")({
-  validateSearch: (search: Record<string, unknown>): { panel?: "teaching" | "audio"; teachingSkill?: GeneratedTeachingSkill } => ({
-    panel: search.panel === "teaching" || search.panel === "audio" ? search.panel : undefined,
+  validateSearch: (search: Record<string, unknown>): { panel?: "teaching" | "audio" | "jarvis"; teachingSkill?: GeneratedTeachingSkill } => ({
+    panel: search.panel === "teaching" || search.panel === "audio" || search.panel === "jarvis" ? search.panel : undefined,
     teachingSkill: search.panel === "audio" && typeof search.teachingSkill === "string" &&
       canGenerateTeachingScript(12, 1, search.teachingSkill) ? search.teachingSkill : undefined,
   }),
@@ -76,6 +77,7 @@ function AdminPage() {
       </main>
     );
   }
+  if (panel === "jarvis") return <JarvisCommandCenter />;
   return (
     <Dashboard key={panel + ":" + teachingSkill} myId={session.user.id} onSignOut={signOut} initialSection={panel} teachingSkill={teachingSkill} />
   );
