@@ -53,6 +53,18 @@ try {
   assert.equal(speaking.rows[0].result.ok, true);
   await db.exec(`SET request.jwt.claim.sub = '${userB}';`);
   assert.deepEqual((await db.query("SELECT id FROM public.speaking_sessions")).rows, []);
+  await assert.rejects(db.query("SELECT public.create_classroom('Fixture', 'English')"), {
+    message: "Only teachers can create classrooms",
+  });
+  await db.exec("RESET ROLE");
+  await db.query("INSERT INTO public.user_roles(user_id, role) VALUES ($1, 'teacher')", [userA]);
+  await db.exec(`SET ROLE authenticated; SET request.jwt.claim.sub = '${userA}';`);
+  const classroom = await db.query(
+    "SELECT (public.create_classroom('Fixture', 'English')).teacher_id AS teacher_id",
+  );
+  assert.deepEqual(classroom.rows, [{ teacher_id: userA }]);
+  await db.exec(`SET request.jwt.claim.sub = '${userB}';`);
+  assert.deepEqual((await db.query("SELECT id FROM public.classrooms")).rows, []);
   await db.exec("RESET ROLE; SET ROLE service_role");
   assert.equal(
     (await db.query("SELECT public.jarvis_worker_admin_allowed($1) AS allowed", [userA])).rows[0]
@@ -85,7 +97,7 @@ try {
     5,
   );
   console.log(
-    `PASS: ${schemaFiles.length} SQL files, private buckets, auth lifecycle, student/admin permissions, speaking isolation, RLS and manual-only JARVIS defaults`,
+    `PASS: ${schemaFiles.length} SQL files, private buckets, auth lifecycle, student/teacher/admin permissions, speaking isolation, RLS and manual-only JARVIS defaults`,
   );
 } finally {
   await db.close();

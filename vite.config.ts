@@ -2,13 +2,41 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import tsconfigPaths from "vite-tsconfig-paths";
+
+function validatePublicSupabaseKey(): Plugin {
+  return {
+    name: "validate-public-supabase-key",
+    config(config, { mode }) {
+      const envDir =
+        typeof config.envDir === "string" ? config.envDir : (config.root ?? process.cwd());
+      const env = loadEnv(mode, envDir, "VITE_SUPABASE_");
+      const key = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+      if (!key || key.startsWith("sb_publishable_")) return;
+      const parts = key.split(".");
+      if (parts.length === 3) {
+        try {
+          const claims: unknown = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+          if (claims && typeof claims === "object" && "role" in claims && claims.role === "anon") {
+            return;
+          }
+        } catch {
+          // Reject malformed and non-publishable credentials without printing them.
+        }
+      }
+      throw new Error(
+        "VITE_SUPABASE_PUBLISHABLE_KEY requires a publishable key or legacy anon key.",
+      );
+    },
+  };
+}
 
 export default defineConfig({
   resolve: { dedupe: ["react", "react-dom", "@tanstack/react-router"] },
   plugins: [
+    validatePublicSupabaseKey(),
     tsconfigPaths(),
     tailwindcss(),
     tanstackStart({
