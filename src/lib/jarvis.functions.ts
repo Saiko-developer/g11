@@ -44,3 +44,17 @@ export const jarvisDiagnose = createServerFn({method:"POST"})
     const {diagnoseJarvisProvider} = await import("./jarvis-intelligence.server");
     return diagnoseJarvisProvider(data.provider,data.mode);
   });
+
+const missionSkill=z.enum(["reading","vocabulary","grammar","listening","speaking","writing"]);
+export const jarvisListMissions=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).handler(async({context})=>{
+  const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
+  return (await import("./jarvis-tasks.server")).listMissions(context.userId);
+});
+export const jarvisCreateMission=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.object({unit:z.number().int().min(1).max(12),skill:missionSkill}).parse).handler(async({context,data})=>{
+  const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
+  return (await import("./jarvis-tasks.server")).createMission(context.userId,data.unit,data.skill);
+});
+export const jarvisRunMission=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid()}).parse).handler(async({context,data})=>{
+  const {assertActiveAdmin}=await import("./admin-account-service.server");await assertActiveAdmin(context.supabase);
+  return (await import("./jarvis-tasks.server")).runMission(context.userId,data.id);
+});
