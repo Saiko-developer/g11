@@ -47,3 +47,18 @@ Source, remix and destination are independent projects. Obtain an authorized rea
 After a restore, compare student, teacher and admin role counts and ownership. Verify classroom progress, teacher scripts, approved and pending boards, catalog approval/version pointers, object paths, exam submissions, revision records and JARVIS missions. Audit in-flight or interrupted jobs and signed URLs before allowing background processing. Old signed URLs will expire or still point at the old project.
 
 **Recovery status:** no original-backend SQL export, Storage listing, account list or credentials were provided, and no source backend was accessed. Original UUIDs and identities, generated MP3/WAV files, published whiteboards, Teacher Setup scripts, classroom and student progress, exam and credit records, Telegram links, JARVIS missions and other database rows remain unverified and unrecovered. The remix's data and repository assets do not establish source completeness.
+
+## Validation results
+
+| Check | Observed result |
+| --- | --- |
+| Production build | Passed with Node 24 and public fixture settings. Nitro emitted the standalone server. One client-only Workbox pass keeps the service-worker bytes consistent with Nitro's static metadata. |
+| Production HTTP and voice smoke | Passed with local Supabase REST and Gemini WebSocket fixtures. Checked Grade 10 home, Grade 11 and 12 SSR, readiness, PWA assets, byte ranges and invalid range responses, cross-origin and anonymous relay denial, incremental NDJSON, outgoing audio frames, Telegram secret denial, and the disabled JARVIS worker default. |
+| Chromium | Passed service-worker registration, MP3 decoding and seek, offline Grade 11 navigation, and cached MP3 fetch. |
+| Disposable database | All 63 SQL inputs replayed under PGlite and PostgreSQL 17 with Supabase-managed schemas represented by fixtures. Verified private buckets, signup trigger, owner RLS, denial of student access to job tables, speaking-session isolation, and privileged JARVIS eligibility. Injected a late PostgreSQL failure and verified rollback of the full bootstrap. |
+| Restore rehearsal | PostgreSQL backup and restore preserved fixture account and OAuth identity UUIDs, roles, JARVIS mission state and the circular approved MP3 catalog/version pointer. Local rclone copy and restore preserved the fixture object path and bytes. |
+| Unit suite | The full run completed with 1,398 passed, 61 failed and 3 skipped before the test-only Supabase fixture environment was added. A focused provider, auth, streaming, quota and audio run passed 102 tests. The isolated OAuth and transcription run passed 17 tests. Selected failing feature suites reproduced 23 of the failures on the original commit. |
+| Docker build | The cloud build initially needed its trusted registry proxy CA. With the CA mounted as a build secret, dependencies installed. The container image build then ran out of workspace disk copying the build layer. The native Node production build and runtime checks passed separately. |
+| Hosted staging | Live Google OAuth, deployed Supabase REST/Storage permissions, actual provider model access, Telegram delivery, and an authenticated JARVIS mission run remain open pending a designated staging project and credentials. |
+
+Treat the full-suite failures and hosted checks as cutover blockers. Rehearse source recovery separately when an authorized export or connection is available.
