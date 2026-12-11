@@ -129,7 +129,7 @@ async function missingAudioDetails(entries:Entries,signal:AbortSignal) {
     const retained=stored.find(version=>!version.script_text || createHash("sha256").update(version.script_text).digest("hex")===entry.narrationHash);
     const version=pending ?? approved ?? active ?? retained;
     const status=pending?"review":approved?"check-approval":active?"in-progress":retained?"check-version":"generate";
-    return {clip:entry.id,narration:entry.text,narrationHash:entry.narrationHash,status,
+    return {clip:entry.id,narration:entry.text,narrationHash:entry.narrationHash,status,source:entry.audioSource,
       version:version?{id:version.id,status:version.status,scriptHash:version.script_hash}:null};
   })};
 }

@@ -13,7 +13,7 @@ import { grade12Publication, orderedClips } from "./grade12-review.server";
 import type { ReadingLesson } from "./types";
 import { buildGrade12BoardLesson } from "./grade12-board-lesson";
 import { WHITEBOARD_BATCH_SIZE, whiteboardBatchPlan, boardSupportSchema, grade12BoardSupportKey } from "./grade12-board";
-import { audioCatalog, supplementalClip } from "@/lib/permanent-audio/catalog.server";
+import { audioCatalog, supplementalClip, usesTeachingScriptReview } from "@/lib/permanent-audio/catalog.server";
 import { clipDisplayPositions } from "@/lib/permanent-audio/clip-order";
 import { audioDb, stored } from "@/lib/permanent-audio/store.server";
 import { inspectMp3 } from "@/lib/permanent-audio/codec.server";
@@ -352,6 +352,11 @@ export async function grade12BoardSection(
       title: base.lessonTitle,
       order: splitReading ? base.segment_order : index + 1,
       registered: Boolean(row),
+      ...(progressSignal && row ? {audioSource:{
+        lessonId:row.lesson_id, segmentId:row.segment_id, order:row.segment_order,
+        scriptHash:row.script_hash, scriptVersion:row.script_version,
+        importable:row.script_draft == null && !usesTeachingScriptReview(base) && !splitReading,
+      }} : {}),
       audioApproved: !!version && (version.script_text ?? base.text) === text,
     };
   });
