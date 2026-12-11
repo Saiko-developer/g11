@@ -31,6 +31,7 @@ vi.mock("./teaching-script-generation.server", () => ({
 vi.mock("./db.server", () => ({ classroomAdmin: mock.admin }));
 vi.mock("@/lib/permanent-audio/catalog.server", () => ({
   audioCatalog: async () => mock.authored(),
+  usesTeachingScriptReview: (clip: {source: string; unit: number}) => clip.source === "classroom" && clip.unit === 1,
   supplementalClip: (row: { authored_script?: string }) =>
     row.authored_script ? [{ ...row, source: "supplemental" }] : [],
 }));
@@ -618,4 +619,14 @@ it("checks source authentication and refuses already-drafted or locally approved
     expect(missing.status).toBe(200);
     expect(await missing.json()).toMatchObject({ clip: id, narration: script, hash: narrationHash });
   } finally { vi.unstubAllEnvs(); }
+});
+
+it("offers the exact saved supplemental script for Unit 10 audio authorization", async () => {
+  const draft="Exact saved supplemental revision.";
+  const hash=createHash("sha256").update(draft).digest("hex");
+  mock.catalog.mockReturnValue({data:[{...row,unit:10,section:"reading",script_draft:draft}]});
+  const entries=await grade12BoardSection(10,"reading",true,false,new AbortController().signal);
+  expect(entries).toMatchObject([{id,text:draft,narrationHash:hash,audioApproved:false,
+    audioSource:{scriptHash:hash,importable:true}}]);
+  expect(mock.write).not.toHaveBeenCalled();
 });
