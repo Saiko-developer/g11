@@ -326,9 +326,12 @@ export async function grade12BoardSection(
       narrationHash,
       support,
       ...(generatedDraft ? { generatedDraft } : {}),
-      ...(prepared && (matchingDraft
+      ...((prepared && (matchingDraft
         ? { preparedDraft: boardSupportSchema.parse(prepared.support) }
-        : { preparedDraftOutdated: true as const })),
+        : { preparedDraftOutdated: true })) as {
+          preparedDraft?: z.infer<typeof boardSupportSchema>;
+          preparedDraftOutdated?: true;
+        } | undefined),
 
       readingTiming,
       version: playbackVersion,
