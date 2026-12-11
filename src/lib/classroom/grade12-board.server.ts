@@ -247,6 +247,10 @@ export async function grade12BoardSection(
       : version;
     const text = playbackVersion && !review ? (playbackVersion.script_text ?? base.text) : saved;
     const narrationHash = digest(text);
+    // Audio Manager already accepts an explicitly selected saved supplemental
+    // script. Keep that exact revision separate from the catalog's base script.
+    const savedSupplemental = base.source === "supplemental" &&
+      row?.script_draft != null && row.script_draft === text;
     const key = grade12BoardSupportKey(id, narrationHash);
     const sheet =
       unit === 1 && skill === "reading" && version ? sheetsByVersion.get(version.id) : undefined;
@@ -354,8 +358,9 @@ export async function grade12BoardSection(
       registered: Boolean(row),
       ...(progressSignal && row ? {audioSource:{
         lessonId:row.lesson_id, segmentId:row.segment_id, order:row.segment_order,
-        scriptHash:row.script_hash, scriptVersion:row.script_version,
-        importable:row.script_draft == null && !usesTeachingScriptReview(base) && !splitReading,
+        scriptHash:savedSupplemental ? narrationHash : row.script_hash,
+        scriptVersion:row.script_version,
+        importable:(row.script_draft == null || savedSupplemental) && !usesTeachingScriptReview(base) && !splitReading,
       }} : {}),
       audioApproved: !!version && (version.script_text ?? base.text) === text,
     };
