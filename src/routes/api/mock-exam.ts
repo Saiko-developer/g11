@@ -336,9 +336,16 @@ No conversational text.`;
             if(paper.sections.length!==config.sections.length||paper.sections.some((s,i)=>s.id!==config.sections[i]))throw Error("Generated sections do not match request");
             return paper;
           };
-          const generation=gradeNo===12
+          const {studioExam}=await import("@/lib/academy-studio-ai.server");
+          const remote=await studioExam("exam.generate",generationOptions);
+          let studioGeneration: {paper:MockExamPaper;provider:string;model:string}|undefined;
+          if(remote){
+            try { studioGeneration={paper:validatePaper(remote.result as unknown as MockExamPaper),provider:remote.provider,model:remote.model}; }
+            catch { /* Preserve the existing validated generation path. */ }
+          }
+          const generation=studioGeneration??(gradeNo===12
             ? await generateExamWithFallback(generationOptions,validatePaper)
-            : {paper:validatePaper(await generateJson<MockExamPaper>(generationOptions)),provider:undefined,model:undefined};
+            : {paper:validatePaper(await generateJson<MockExamPaper>(generationOptions)),provider:undefined,model:undefined});
           const paper=generation.paper;
           if(generation.provider&&generation.model)paper.generationSource={provider:generation.provider,model:generation.model};
           paper.totalMarks = totals.marks;
