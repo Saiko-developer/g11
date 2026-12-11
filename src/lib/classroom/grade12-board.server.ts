@@ -135,7 +135,6 @@ export async function grade12BoardSection(
         .from("classroom_script_drafts")
         .select("revision,reviewed_revision,reviewed_narration,narration")
         .eq("lesson_id", `g12-u1-${skill}`)
-        .maybeSingle()
     : null;
   const supportQuery = db
     .from("grade12_classroom_board_support")
@@ -154,7 +153,7 @@ export async function grade12BoardSection(
   const [{ data, error }, catalog, draftResult, { data: reviewed, error: supportError }] = await Promise.all([
     query,
     audioCatalog(),
-    draftQuery ?? { data: null, error: null },
+    draftQuery?.maybeSingle() ?? { data: null, error: null },
     supportQuery,
   ]);
   if (error || draftResult.error) throw Error("Could not load the Grade 12 classroom catalog.");
