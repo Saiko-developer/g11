@@ -10,10 +10,13 @@ export const catalogScope = z.object({
   unit: z.number().int().min(1).max(12).optional(),
   section: z.enum(grade12Skills).optional(),
   clip: z.string().regex(/^[a-zA-Z0-9:_.-]{1,200}$/).optional(),
+  audioDetails: z.literal(true).optional(),
   whiteboards: z.literal(true).optional(),
   layout: z.enum(["standard", "split"]).optional(),
 }).strict().refine(({ layout, grade, unit, section }) =>
   !layout || (grade === 12 && unit === 1 && section === "reading"),
+).refine(({audioDetails,grade,unit,section}) =>
+  !audioDetails || (grade === 12 && !!unit && !!section),
 );
 
 type Scope = z.infer<typeof catalogScope>;
