@@ -9,6 +9,8 @@ import { grade12BoardSection, grade12PublishedBoard, grade12SupportReview } from
 
 const mock = vi.hoisted(() => ({
   catalog: vi.fn(),
+  abortSignal: vi.fn(),
+  filter: vi.fn(),
   authored: vi.fn(),
   publications: vi.fn(),
   drafts: vi.fn(),
@@ -39,7 +41,9 @@ vi.mock("@/lib/permanent-audio/store.server", () => ({
       const query = {
         select: () => query,
         eq: () => query,
-        not: () => query,
+        not: (...args: unknown[]) => { mock.filter(table, ...args); return query; },
+        or: (...args: unknown[]) => { mock.filter(table, ...args); return query; },
+        abortSignal: (signal: AbortSignal) => { mock.abortSignal(table, signal); return query; },
         order: () => query,
         limit: () => query,
         maybeSingle: () =>
@@ -126,6 +130,28 @@ beforeEach(() => {
   mock.support.mockReturnValue({ data: [{ clip_id: id, narration_hash: narrationHash, support }] });
   mock.write.mockResolvedValue({ error: null });
   mock.admin.mockResolvedValue(true);
+});
+
+it("loads Unit 6 Grammar progress in parallel and keeps exact current board and audio status", async () => {
+  let finishCatalog!: (result: unknown) => void;
+  mock.catalog.mockReturnValue(new Promise(resolve => { finishCatalog = resolve; }));
+  const signal = new AbortController().signal;
+  const pending = grade12BoardSection(6, "grammar", true, false, signal);
+  await Promise.resolve();
+  expect(mock.support).toHaveBeenCalledOnce();
+  expect(mock.drafts).not.toHaveBeenCalled();
+  expect(mock.abortSignal.mock.calls).toEqual([
+    ["lesson_mp3_catalog", signal],
+    ["grade12_classroom_board_support", signal],
+  ]);
+  expect(mock.filter).toHaveBeenCalledWith("lesson_mp3_catalog", "removed_from_lesson", "is", true);
+  expect(mock.filter).toHaveBeenCalledWith(
+    "grade12_classroom_board_support", "support->>kind.is.null,support->>kind.neq.reading-timing",
+  );
+  finishCatalog({ data: [{ ...row, unit: 6, section: "grammar" }] });
+  expect(await pending).toMatchObject([
+    { id, narrationHash, support, registered: true, audioApproved: true },
+  ]);
 });
 
 it("opens a later section only for approved audio and exactly matching reviewed support", async () => {

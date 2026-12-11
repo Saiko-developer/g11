@@ -110,11 +110,16 @@ export async function unit1PublishedSupport(lesson: ReadingLesson, narration: st
 
 export async function grade12BoardSection(
   unit: number, skill: Grade12Skill, review = false, splitReading = false,
+  progressSignal?: AbortSignal,
 ) {
-  const query = audioDb()
+  const db = audioDb();
+  const catalogColumns = progressSignal
+    ? "id,grade,unit,section,lesson_id,segment_id,segment_order,script_hash,script_version,approved_version,created_at,removed_from_lesson,split_source,script_draft,authored_script"
+    : "*";
+  const query = db
     .from("lesson_mp3_catalog")
     .select(
-      "*,approved:lesson_mp3_versions!lesson_mp3_approved_fk(id,clip_id,script_hash,script_text,status,storage_path,audio_deleted_at,bytes,duration),latest:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(script_text)",
+      `${catalogColumns},approved:lesson_mp3_versions!lesson_mp3_approved_fk(id,clip_id,script_hash,script_text,status,storage_path,audio_deleted_at,bytes,duration),latest:lesson_mp3_versions!lesson_mp3_versions_clip_id_fkey(script_text)`,
     )
     .eq("grade", 12)
     .eq("unit", unit)
@@ -126,16 +131,31 @@ export async function grade12BoardSection(
   const reviewedUnitOne = unit === 1 && (skill === "listening" || skill === "speaking");
   const reviewSplitScripts = splitReading && review;
   const draftQuery = reviewedUnitOne || reviewSplitScripts
-    ? audioDb()
+    ? db
         .from("classroom_script_drafts")
         .select("revision,reviewed_revision,reviewed_narration,narration")
         .eq("lesson_id", `g12-u1-${skill}`)
         .maybeSingle()
-    : Promise.resolve({ data: null, error: null });
-  const [{ data, error }, catalog, draftResult] = await Promise.all([
+    : null;
+  const supportQuery = db
+    .from("grade12_classroom_board_support")
+    .select("clip_id,narration_hash,support")
+    .eq("unit", unit)
+    .eq("section", skill);
+  if (progressSignal) {
+    query.abortSignal(progressSignal);
+    if (!reviewedUnitOne && !reviewSplitScripts) query.not("removed_from_lesson", "is", true);
+    draftQuery?.abortSignal(progressSignal);
+    supportQuery.abortSignal(progressSignal);
+    // Only archival Unit 1 Reading timing can affect whether a board exists.
+    if (unit !== 1 || skill !== "reading")
+      supportQuery.or("support->>kind.is.null,support->>kind.neq.reading-timing");
+  }
+  const [{ data, error }, catalog, draftResult, { data: reviewed, error: supportError }] = await Promise.all([
     query,
     audioCatalog(),
-    draftQuery,
+    draftQuery ?? { data: null, error: null },
+    supportQuery,
   ]);
   if (error || draftResult.error) throw Error("Could not load the Grade 12 classroom catalog.");
   const draft = draftResult.data;
@@ -184,11 +204,6 @@ export async function grade12BoardSection(
       (lessonRanks.get(b.displayLessonId) ?? Infinity),
   );
 
-  const { data: reviewed, error: supportError } = await audioDb()
-    .from("grade12_classroom_board_support")
-    .select("clip_id,narration_hash,support")
-    .eq("unit", unit)
-    .eq("section", skill);
   if (supportError) {
     if (!["42P01", "PGRST205"].includes(supportError.code))
       throw Error("Could not read the reviewed classroom support.");
@@ -277,7 +292,7 @@ export async function grade12BoardSection(
         : null);
     // Progressive stages use the same reviewed timing storage as archival reading cues.
     // The cue digest binds timings to the exact stage content and approved recording.
-    if (!readingTiming && support?.progressiveStages?.length && version?.duration &&
+    if (!progressSignal && !readingTiming && support?.progressiveStages?.length && version?.duration &&
         version.script_text === text) {
       const stages = support.progressiveStages;
       let previous = -1;
