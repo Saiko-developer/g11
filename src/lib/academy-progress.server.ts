@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { grade12Skills } from "@/data/grade12/syllabus";
-import { bridgeBody, studioAuthorized } from "./academy-bridge.server";
+import { bridgeBody, bridgeEnabled, studioAuthorized } from "./academy-bridge.server";
 import { grade12BoardSection } from "./classroom/grade12-board.server";
 import { pilotReply } from "./classroom/whiteboard-pilot-config.server";
 
@@ -13,7 +13,22 @@ const scope = z
   .strict();
 
 export async function academyProgress(request: Request) {
-  if (!studioAuthorized(request)) return pilotReply({ error: "Unauthorized" }, 401);
+  if (!studioAuthorized(request)) {
+    if (request.headers.has("authorization")) {
+      const configured = /^[A-Za-z0-9_-]{43,128}$/.test(
+        process.env.OWL_WHITEBOARD_PILOT_SOURCE_TOKEN ?? "",
+      );
+      console.warn(
+        "[academy-progress]",
+        !bridgeEnabled()
+          ? "bridge disabled"
+          : !configured
+            ? "source token missing or malformed"
+            : "source token mismatch",
+      );
+    }
+    return pilotReply({ error: "Unauthorized" }, 401);
+  }
   if (request.method !== "POST") return pilotReply({ error: "Method unavailable" }, 405);
   let selected: z.infer<typeof scope>;
   try {
@@ -52,6 +67,7 @@ export async function academyProgress(request: Request) {
       missing: missing.slice(0, 12).map((entry) => ({ clip: entry.id, hash: entry.narrationHash })),
     });
   } catch {
+    console.warn("[academy-progress]", "Teacher Setup read failed");
     return pilotReply({ error: "Academy review data unavailable" }, 503);
   }
 }
