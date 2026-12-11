@@ -4,6 +4,9 @@ import { bridgeBody, bridgeEnabled, studioAuthorized } from "./academy-bridge.se
 import { grade12BoardSection } from "./classroom/grade12-board.server";
 import { pilotReply } from "./classroom/whiteboard-pilot-config.server";
 
+// Leave time for the Academy response to reach Studio before its 8-second bridge deadline.
+const ACADEMY_PROGRESS_READ_TIMEOUT_MS = 7000;
+
 const scope = z
   .object({
     grade: z.literal(12),
@@ -39,7 +42,8 @@ export async function academyProgress(request: Request) {
   try {
     const { unit, section } = selected;
     const split = unit === 1 && section === "reading";
-    const entries = await grade12BoardSection(unit, section, true, split);
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(ACADEMY_PROGRESS_READ_TIMEOUT_MS)]);
+    const entries = await grade12BoardSection(unit, section, true, split, signal);
     const missing = entries.filter(
       (entry) =>
         entry.registered &&
