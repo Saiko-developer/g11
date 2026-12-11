@@ -9,6 +9,7 @@ import { pilotReply } from "./classroom/whiteboard-pilot-config.server";
 
 // Leave time for the Academy response to reach Studio before its 8-second bridge deadline.
 const ACADEMY_PROGRESS_READ_TIMEOUT_MS = 7000;
+const ACADEMY_AUDIO_READ_TIMEOUT_MS = 20000;
 
 const scope = z
   .object({
@@ -43,7 +44,10 @@ export async function academyProgress(request: Request) {
     return pilotReply({ error: "Invalid Academy scope" }, 400);
   }
   try {
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(ACADEMY_PROGRESS_READ_TIMEOUT_MS)]);
+    const audioRequested = "version" in selected && selected.audioDetails === true;
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(
+      audioRequested ? ACADEMY_AUDIO_READ_TIMEOUT_MS : ACADEMY_PROGRESS_READ_TIMEOUT_MS,
+    )]);
     if ("version" in selected) {
       const { grade, unit, section, layout, clip } = selected;
       const split = layout !== "standard" && unit === 1 && section === "reading";
@@ -52,10 +56,14 @@ export async function academyProgress(request: Request) {
       const boardRead = entries?.then(rows=>summarizeBoards(rows,split)) ?? null;
       const audioRead = selected.audioDetails && entries
         ? entries.then(rows=>missingAudioDetails(rows,signal)) : null;
-      const catalogRead = academyCatalogProgress(selected, signal);
+      // Scoped audio details use Teacher Setup and the affected versions only.
+      // The aggregate catalog is a separate read and does not validate those details.
+      const catalogRead = audioRequested && !selected.whiteboards
+        ? Promise.resolve(null) : academyCatalogProgress(selected, signal);
       const boardOverview = selected.whiteboards && !(grade === 12 && unit && section) && (!grade || grade === 12)
-        ? catalogRead.then(async ({groups}) => {
-            const scopes = groups.filter(group => group.grade === 12 && grade12Skills.some(skill => skill === group.section))
+        ? catalogRead.then(async catalog => {
+            const groups = catalog?.groups;
+            const scopes = (groups ?? []).filter(group => group.grade === 12 && grade12Skills.some(skill => skill === group.section))
               .sort((a,b) => a.unit-b.unit || a.section.localeCompare(b.section));
             const results = await Promise.allSettled(scopes.slice(0,6).map(({unit,section}) =>
               readBoards(unit,section as (typeof grade12Skills)[number],unit===1 && section==="reading",signal,clip)
@@ -65,6 +73,8 @@ export async function academyProgress(request: Request) {
           })
         : null;
       const [catalog, boards, overview, audio] = await Promise.allSettled([catalogRead, boardRead, boardOverview, audioRead]);
+      if (audioRequested && audio.status === "rejected")
+        return pilotReply({ error: "Academy scoped audio evidence unavailable" }, 503);
       return pilotReply({
         scope: selected,
         checkedAt: new Date().toISOString(),

@@ -4,9 +4,10 @@ import { academyProgress } from "./academy-progress.server";
 
 const section = vi.hoisted(() => vi.fn());
 const versions = vi.hoisted(() => vi.fn());
+const catalog = vi.hoisted(() => vi.fn(async()=>({totals:{},groups:[]})));
 vi.mock("./academy-catalog-progress.server", async importOriginal=>({
   ...await importOriginal<typeof import("./academy-catalog-progress.server")>(),
-  academyCatalogProgress:async()=>({totals:{},groups:[]}),
+  academyCatalogProgress:catalog,
 }));
 vi.mock("./permanent-audio/store.server",()=>({audioDb:()=>({from:()=>{
   const query={select:()=>query,in:()=>query,order:()=>query,limit:()=>query,abortSignal:versions};
@@ -17,6 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   section.mockReset();
+  catalog.mockClear();
 });
 
 it("diagnoses runtime authentication failure without exposing either token", async () => {
@@ -76,7 +78,10 @@ it("separates pending review, existing jobs, and genuine missing narration for U
   expect(versions).not.toHaveBeenCalled();
   const response=await send(token);
   expect(response.status).toBe(200);
-  expect((await response.json()).audioDetails).toMatchObject({total:3,clips:[
+  expect(catalog).not.toHaveBeenCalled();
+  const payload = await response.json();
+  expect(payload.catalog).toBeNull();
+  expect(payload.audioDetails).toMatchObject({total:3,clips:[
     {clip:"review",narration,narrationHash:hash,status:"review",version:{id:"saved",status:"pending"}},
     {clip:"missing",narration,narrationHash:hash,status:"generate",version:null},
     {clip:"job",narration,narrationHash:hash,status:"in-progress",version:{id:"queued",status:"queued"}},
