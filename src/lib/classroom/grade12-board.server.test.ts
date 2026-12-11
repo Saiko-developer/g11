@@ -21,6 +21,7 @@ const mock = vi.hoisted(() => ({
     (_, offset) => [0xff, 0xfb, 0x90, 0x00][offset % 417] ?? 0,
   ),
   stored: vi.fn(),
+  sourceClip: vi.fn(),
 }));
 vi.mock("./teaching-script-generation.server", () => ({
   generateGrade12BoardSupport: mock.generate,
@@ -47,7 +48,7 @@ vi.mock("@/lib/permanent-audio/store.server", () => ({
               ? mock.publications()
               : table === "classroom_script_drafts"
                 ? mock.drafts()
-                : { data: null, error: null },
+                : table === "lesson_mp3_catalog" ? mock.sourceClip() : { data: null, error: null },
           ),
         then: (resolve: (value: unknown) => void) => Promise.resolve(read()).then(resolve),
         upsert: mock.write,
@@ -524,4 +525,71 @@ it("reloads generated drafts without publishing them and supports explicit bulk 
   expect((await submit({ action: "approve-generated-batch", drafts: [{ clip: id, narrationHash, support }] })).status).toBe(200);
   expect((await grade12PublishedBoard(12, "speaking"))?.support).toEqual([support]);
   expect((await submit({ action: "approve-generated-batch", drafts: [{ clip: id, narrationHash, support }] })).status).toBe(409);
+});
+
+it("displays a single approved Studio fallback through the existing classroom builder", async () => {
+  const token = "p".repeat(48);
+  for (const [name, value] of Object.entries({
+    OWL_WHITEBOARD_PILOT: "true", OWL_WHITEBOARD_PILOT_UNIT: "12",
+    OWL_WHITEBOARD_PILOT_SECTION: "speaking", OWL_WHITEBOARD_PILOT_CLIP: id,
+    OWL_WHITEBOARD_PILOT_HASH: narrationHash, OWL_WHITEBOARD_PILOT_READ_TOKEN: token,
+    OWL_WHITEBOARD_PILOT_STUDIO_ORIGIN: "https://studio.example",
+  })) vi.stubEnv(name, value);
+  const remote = { title: "Studio cue", notes: ["Student-facing board"], focus: [], formulas: [] };
+  const fetchBoard = vi.fn().mockImplementation(async () => Response.json({
+    unit: 12, skill: "speaking", clip: id, hash: narrationHash, support: remote,
+  }));
+  vi.stubGlobal("fetch", fetchBoard);
+  try {
+    // Existing local support wins, with no remote request.
+    expect((await grade12PublishedBoard(12, "speaking"))?.support).toEqual([support]);
+    expect(fetchBoard).not.toHaveBeenCalled();
+    mock.support.mockReturnValue({ data: [] });
+    const published = await grade12PublishedBoard(12, "speaking");
+    expect(published?.lesson.id).toBe("g12-u12-speaking-board");
+    expect(published?.support).toEqual([remote]);
+    expect(published?.entries[0].version?.id).toBe(row.approved_version);
+    expect(published?.narration).toEqual([script]);
+    expect(fetchBoard).toHaveBeenCalledWith(expect.any(URL), expect.objectContaining({
+      headers: { Authorization: "Bearer " + token }, redirect: "error",
+    }));
+    fetchBoard.mockResolvedValueOnce(Response.json({ unit: 12, skill: "speaking", clip: id, hash: "a".repeat(64), support: remote }));
+    await expect(grade12PublishedBoard(12, "speaking")).resolves.toBeNull();
+    fetchBoard.mockRejectedValueOnce(new Error("Studio unavailable"));
+    await expect(grade12PublishedBoard(12, "speaking")).resolves.toBeNull();
+    fetchBoard.mockClear();
+    mock.catalog.mockReturnValue({ data: [{ ...row, approved: null }] });
+    await expect(grade12PublishedBoard(12, "speaking")).resolves.toBeNull();
+    expect(fetchBoard).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+});
+
+it("checks source authentication and refuses already-drafted or locally approved clips", async () => {
+  const { academyWhiteboardPilotSource } = await import("./whiteboard-pilot-source.server");
+  const token = "s".repeat(48);
+  for (const [name, value] of Object.entries({
+    OWL_WHITEBOARD_PILOT: "true", OWL_WHITEBOARD_PILOT_UNIT: "12",
+    OWL_WHITEBOARD_PILOT_SECTION: "speaking", OWL_WHITEBOARD_PILOT_CLIP: id,
+    OWL_WHITEBOARD_PILOT_HASH: narrationHash, OWL_WHITEBOARD_PILOT_SOURCE_TOKEN: token,
+  })) vi.stubEnv(name, value);
+  const url = "https://academy.example/api/whiteboard-pilot/source";
+  const authorized = () => new Request(url, { headers: { Authorization: "Bearer " + token } });
+  try {
+    expect((await academyWhiteboardPilotSource(new Request(url))).status).toBe(401);
+    expect(mock.catalog).not.toHaveBeenCalled();
+    expect((await academyWhiteboardPilotSource(authorized())).status).toBe(409);
+    const draftHash = createHash("sha256").update(JSON.stringify(["g12-generated-board-draft-v1", id, narrationHash])).digest("hex");
+    mock.support.mockReturnValue({ data: [{ clip_id: id, narration_hash: draftHash, support }] });
+    const drafted = await academyWhiteboardPilotSource(authorized());
+    expect(drafted.status).toBe(409);
+    expect(await drafted.json()).toMatchObject({ error: expect.stringContaining("a draft") });
+    mock.support.mockReturnValue({ data: [] });
+    mock.sourceClip.mockReturnValue({ data: { lesson_id: row.lesson_id, segment_id: "speech", segment_order: 1, script_hash: "b".repeat(64), script_version: "v1" } });
+    const missing = await academyWhiteboardPilotSource(authorized());
+    expect(missing.status).toBe(200);
+    expect(await missing.json()).toMatchObject({ clip: id, narration: script, hash: narrationHash });
+  } finally { vi.unstubAllEnvs(); }
 });
