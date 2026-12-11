@@ -47,6 +47,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (new URL(request.url).pathname === "/api/academy-bridge/progress")
+        return await (await import("./lib/academy-progress.server")).academyProgress(request);
+      if (new URL(request.url).pathname === "/api/whiteboard-pilot/source") {
+        const { academyWhiteboardPilotSource } = await import("./lib/classroom/whiteboard-pilot-source.server");
+        return await academyWhiteboardPilotSource(request);
+      }
       if (new URL(request.url).pathname === "/api/admin/cloud-websocket-probe") {
         const { cloudWebSocketProbe } = await import("./lib/cloud-websocket-probe.server");
         return cloudWebSocketProbe(request);

@@ -46,6 +46,14 @@ ANSWER KEY:
 ${untrusted("answer_key", body.paper, 60000)}`;
 
 
+  const prompt = `Here are my ${images.length} answer page photo(s). Please mark my exam.`;
+  const remote = await (await import("./academy-studio-ai.server")).studioExam("exam.grade", {
+    system: withTone(system), prompt, images,
+  });
+  if (remote && typeof remote.result.score === "number" && typeof remote.result.totalMarks === "number" &&
+      Array.isArray(remote.result.items) && Array.isArray(remote.result.sections) && Array.isArray(remote.result.mistakes))
+    return remote.result as unknown as GradeResult;
+
   const modelId = process.env.LOVABLE_CHAT_MODEL?.trim() || DEFAULT_LOVABLE_CHAT_MODEL;
   const result = streamText({
     model: getChatModel(modelId),
@@ -54,7 +62,7 @@ ${untrusted("answer_key", body.paper, 60000)}`;
     abortSignal: AbortSignal.timeout(90000),
     system: withTone(system),
     messages: [{ role: "user", content: [
-      { type: "text", text: `Here are my ${images.length} answer page photo(s). Please mark my exam.` },
+      { type: "text", text: prompt },
       ...images.map((url) => ({ type: "image" as const, image: url })),
     ] }],
   });

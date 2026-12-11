@@ -326,9 +326,12 @@ export async function grade12BoardSection(
       narrationHash,
       support,
       ...(generatedDraft ? { generatedDraft } : {}),
-      ...(prepared && (matchingDraft
+      ...((prepared && (matchingDraft
         ? { preparedDraft: boardSupportSchema.parse(prepared.support) }
-        : { preparedDraftOutdated: true as const })),
+        : { preparedDraftOutdated: true })) as {
+          preparedDraft?: z.infer<typeof boardSupportSchema>;
+          preparedDraftOutdated?: true;
+        } | undefined),
 
       readingTiming,
       version: playbackVersion,
@@ -358,6 +361,10 @@ export async function grade12PublishedBoard(unit: number, skill: Grade12Skill) {
     }
   }
   entries ??= await grade12BoardSection(unit, skill);
+  if (!ready(entries) && process.env.OWL_WHITEBOARD_PILOT === "true") {
+    const { withStudioWhiteboard } = await import("./whiteboard-pilot-fallback.server");
+    entries = await withStudioWhiteboard(unit, skill, entries);
+  }
   if (!ready(entries)) return null;
   const title = grade12Units[unit - 1].title;
   const version = digest(
