@@ -1,3 +1,4 @@
+import {learningRead} from "@/lib/offline-learning";
 import {grammarPool} from "@/lib/companion/study-command";
 import {MistakeNotebook,recordMistake} from "./MistakeNotebook";
 import {useState,useEffect} from "react";
@@ -32,8 +33,8 @@ function Hub({uid,initialPage,agentCount,agentUnit}:{uid:string;initialPage:"hom
  useEffect(()=>{try{if(uid)setProgress(JSON.parse(localStorage.getItem(storageKey)??"{}"));}catch{}},[storageKey,uid]);
  function record(id:string){setProgress(old=>{const next={...old,[id]:true};try{if(uid)localStorage.setItem(storageKey,JSON.stringify(next));}catch{}return next;});}
  const list=useServerFn(listPublishedPastPapers),load=useServerFn(openPublishedPastPaper);
- const papers=useQuery({queryKey:["topic-bank-papers",uid],queryFn:()=>list(),enabled:!!uid&&(page==="sections"||page==="topics"&&examSection==="III")});
- const details=useQuery({queryKey:["topic-bank-details",uid,papers.data?.map(p=>p.id)],enabled:!!uid&&!!papers.data&&(page==="sections"||page==="topics"&&examSection==="III"),queryFn:async()=>{const out=[];for(const p of papers.data??[]){const paper=await load({data:p.id});out.push({id:p.id,paper});}return out;},retry:false});
+ const papers=useQuery({queryKey:["topic-bank-papers",uid],queryFn:()=>learningRead(uid,"past-paper-list",()=>list()),networkMode:"always",enabled:!!uid&&(page==="sections"||page==="topics"&&examSection==="III")});
+ const details=useQuery({queryKey:["topic-bank-details",uid,papers.data?.map(p=>p.id)],enabled:!!uid&&!!papers.data&&(page==="sections"||page==="topics"&&examSection==="III"),networkMode:"always",queryFn:async()=>{const out=[];for(const p of papers.data??[]){const paper=await learningRead(uid,"past-paper:"+p.id,()=>load({data:p.id}));out.push({id:p.id,paper});}return out;},retry:false});
  const old=(details.data??[]).flatMap(({id,paper})=>paper.sections.flatMap(s=>s.questions.map(q=>({id,paper,s,q,topics:[...new Set(q.topics.map(topicName).filter(Boolean))]}))));
  const [active,setActive]=useState<{id:string;keys:string[]}|null>(null);
  const [localSet,setLocalSet]=useState<TopicItem[]|null>(()=>{if(initialPage!=="topics"||!agentCount)return null;const pool=grammarPool(textbook,agentUnit);return pool.length?shuffled(pool).slice(0,agentCount):null;});
