@@ -36,6 +36,16 @@ export default defineConfig({
           skipWaiting: true,
           runtimeCaching: [
             {
+              urlPattern: ({request,url,sameOrigin}) => sameOrigin && request.mode === "navigate" && (/^\/(?:practice\/\d+\/(?:reading|vocabulary|grammar|listening|speaking|writing)|grade-11(?:\/\d+\/(?:reading|vocabulary|grammar|listening|speaking|writing))?|grade-12|progress|exam-builder)?\/?$/.test(url.pathname)),
+              handler: "NetworkFirst",
+              options: {
+                cacheName: "academy-textbook-pages-v1",
+                networkTimeoutSeconds: 4,
+                cacheableResponse: {statuses:[200]},
+                plugins: [{cacheKeyWillBeUsed: async ({request}) => {const url = new URL(request.url);url.searchParams.sort();return url.href;}}],
+              },
+            },
+            {
               urlPattern: ({ request, url }) =>
                 request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
               handler: "NetworkFirst",
