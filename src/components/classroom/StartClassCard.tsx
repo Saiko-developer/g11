@@ -16,17 +16,17 @@ export function StartClassCard({
   return (
     <section
       aria-label={`Grade ${grade} Unit ${unit} learning modes`}
-      className={compact ? "px-5 pt-4" : "mx-auto max-w-6xl px-4 pt-6"}
+      className={compact ? "pt-1 sm:px-2 sm:pt-2" : "mx-auto max-w-6xl pt-2 sm:px-4 sm:pt-6"}
     >
-      <div className="flex flex-col gap-4 rounded-2xl bg-primary p-5 text-primary-foreground sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <SayaOwlAvatar state="ready" size={48} />
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary p-2.5 text-primary-foreground sm:flex-nowrap sm:gap-4 sm:rounded-2xl sm:p-5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:items-start sm:gap-3">
+          <span className="hidden shrink-0 sm:block"><SayaOwlAvatar state="ready" size={48} /></span>
           <div>
-            <p className="text-xs opacity-80">
+            <p className="hidden text-xs opacity-80 sm:block">
               Grade {grade} · Unit {unit}
             </p>
-            <h2 className="mt-1 text-lg font-bold">Saya Owl နဲ့ သင်မလား၊ ကိုယ်တိုင် လေ့လာမလား?</h2>
-            <p className="mt-2 text-sm leading-loose opacity-90">
+            <h2 className="text-sm font-bold sm:mt-1 sm:text-lg">Saya Owl နဲ့ သင်မလား၊ ကိုယ်တိုင် လေ့လာမလား?</h2>
+            <p className="hidden text-sm leading-loose opacity-90 sm:mt-2 sm:block">
               {grade === 12 && unit > 1
                 ? "ဆရာ အတည်ပြုထားတဲ့ ရှင်းလင်းချက်တွေကို နားထောင်ပြီး သင်ယူနိုင်ပါတယ်။"
                 : ready
@@ -39,7 +39,7 @@ export function StartClassCard({
           <Link
             to="/class"
             search={{ start: true, grade, unit, skill: undefined }}
-            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-background px-5 py-3 font-bold text-foreground hover:bg-secondary"
+            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-background px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary sm:min-h-12 sm:rounded-xl sm:px-5 sm:py-3 sm:text-base"
           >
             <Play className="h-4 w-4" />
             {grade === 12 && unit > 1 ? "အတန်းစမယ်" : "အတန်းစမယ် / ဆက်သင်မယ်"}
@@ -47,7 +47,7 @@ export function StartClassCard({
         )}
       </div>
       {compact && (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="hidden mt-3 text-xs text-muted-foreground sm:block">
           Self-study — အောက်က section များကို ကိုယ်တိုင်ရွေး လေ့လာနိုင်ပါတယ်။
         </p>
       )}
