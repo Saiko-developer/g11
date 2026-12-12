@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, CreditCard, FileText, LogOut, Zap } from "lucide-react";
+import { BarChart3, CreditCard, Download, FileText, LogOut, Zap } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -44,6 +44,64 @@ function Ring({ value, max, label, sub, icon, glow }: {
       <span className="text-[11px] font-medium text-muted-foreground">{sub}</span>
     </div>
   );
+}
+
+type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{outcome: "accepted" | "dismissed"}> };
+let pendingInstall: InstallPrompt | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    pendingInstall = event as InstallPrompt;
+  });
+  window.addEventListener("appinstalled", () => { pendingInstall = null; });
+}
+
+function InstallAppMenuItem({onSelect}:{onSelect:()=>void}) {
+  const [installed,setInstalled]=useState(false);
+  const [instructions,setInstructions]=useState(false);
+  const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    const media=window.matchMedia("(display-mode: standalone)");
+    const refresh=()=>setInstalled(media.matches || (navigator as Navigator & {standalone?:boolean}).standalone===true);
+    const complete=()=>setInstalled(true);
+    refresh();
+    media.addEventListener("change",refresh);
+    window.addEventListener("appinstalled",complete);
+    return()=>{media.removeEventListener("change",refresh);window.removeEventListener("appinstalled",complete);};
+  },[]);
+  async function install(){
+    if(busy)return;
+    if(window.self!==window.top || /(^|\\.)lovableproject(-dev)?\\.com$/.test(location.hostname)){
+      setInstructions(true);
+      return;
+    }
+    if(!pendingInstall){setInstructions(true);return;}
+    const prompt=pendingInstall;
+    pendingInstall=null;
+    setBusy(true);
+    try{
+      await prompt.prompt();
+      const choice=await prompt.userChoice;
+      if(choice.outcome==="accepted")onSelect();
+    }catch{setInstructions(true);}
+    finally{setBusy(false);}
+  }
+  if(installed)return null;
+  return <>
+    <button type="button" disabled={busy} onClick={()=>void install()} className="flex w-full items-center gap-3 border-t border-border px-4 py-3 text-sm hover:bg-muted disabled:opacity-60">
+      <span className="rounded-lg bg-primary/10 p-1.5 text-primary"><Download className="h-4 w-4"/></span>
+      <span className="flex-1 text-left">Download App<span className="block text-[11px] text-muted-foreground">အက်ပ် ထည့်သွင်းရန် / Install App</span></span>
+    </button>
+    {instructions&&<div role="status" className="mx-3 mb-3 rounded-lg border bg-muted/40 p-3 text-xs space-y-2">
+      <p className="font-medium">Install Saya Owl Academy</p>
+      <p>Open the published app directly in your browser, not inside Lovable Preview.</p>
+      <p>Android / Chrome / Edge: open the browser menu and choose Install app or Add to home screen, if available.</p>
+      <p>iPhone / iPad: open in Safari, tap Share, then Add to Home Screen.</p>
+      <p>Mac Safari: File → Add to Dock, if available.</p>
+      <p>Installing does not guarantee offline readiness. Open online first.</p>
+      <button type="button" className="font-medium text-primary" onClick={()=>setInstructions(false)}>Close</button>
+    </div>}
+  </>;
 }
 
 export function AccountMenu({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
@@ -132,6 +190,7 @@ export function AccountMenu({ session, onSignOut }: { session: Session; onSignOu
           <span className="rounded-lg bg-primary/10 p-1.5 text-primary"><BarChart3 className="h-4 w-4" /></span>
           <span className="flex-1 text-left">My Progress<span className="block text-[11px] text-muted-foreground">တိုးတက်မှု မှတ်တမ်း</span></span>
         </Link>
+        <InstallAppMenuItem onSelect={()=>setMenuOpen(false)} />
         <button
           onClick={() => { setMenuOpen(false); setHelpOpen(true); }}
           className="flex w-full items-center gap-3 border-t border-border px-4 py-3 text-sm hover:bg-muted"
