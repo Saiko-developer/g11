@@ -226,7 +226,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
             }
             session.ready = true; clearTimeout(timer); timer = setTimeout(close, popup.speaking ? speakingDeadline : 4 * 60000);
             if (popup.speaking) emit({ speakingReady: true, durationMs: speakingDeadline, model: setup.model });
-            if (popup.tutor) { session.transcript = popup.tutor.question; socket.send(JSON.stringify({ realtimeInput: { text: popup.tutor.question } })); } }
+            if (popup.tutor) { session.transcript = popup.tutor.question; socket.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: popup.tutor.question }] }], turnComplete: true } })); } }
           const heard = message.serverContent?.inputTranscription?.text;
           if (typeof heard === "string") session.transcript = (session.transcript + heard).slice(-8000);
           const calls = message.toolCall?.functionCalls;
@@ -301,7 +301,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
               emit({ tutorRetry: "Empty provider turn; requesting spoken answer once" });
               tutorRetryTimer = setTimeout(() => {
                 if (closed || tutorAudioFrames > 0) return;
-                try { socket.send(JSON.stringify({ realtimeInput: { text: "Please answer the learner's last question aloud now in natural Burmese. Continue any appropriate teaching board already displayed; do not repeat tool calls unnecessarily. Follow the mandatory English education safety policy; if the request is restricted, give only the brief spoken refusal." } })); } catch { fail("Tutor retry send failed."); }
+                try { socket.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: "Please answer the learner’s last question aloud now in natural Burmese. Continue any appropriate teaching board already displayed; do not repeat tool calls unnecessarily. Follow the mandatory English education safety policy; if the request is restricted, give only the brief spoken refusal." }] }], turnComplete: true } })); } catch { fail("Tutor retry send failed."); }
               }, 300);
               // Suppress only the first empty completion so the client does not fall back prematurely.
               return;
