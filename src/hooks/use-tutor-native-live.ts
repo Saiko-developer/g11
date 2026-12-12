@@ -16,6 +16,7 @@ export function useTutorNativeLive() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let next = 0, transcript = "";
     let frames = 0, tools = 0, turnEnds = 0;
+    let recoveringEmptyTurn = false;
     const boards: string[] = [];
     const sources = new Set<AudioBufferSourceNode>();
     const update = (patch: Partial<LiveState>) => { if (!closed) setState(old => ({ ...old, ...patch })); };
@@ -57,7 +58,16 @@ export function useTutorNativeLive() {
         try {
           const message = JSON.parse(event.data);
           if (message.setupComplete) update({ phase: "waiting", setupMs: Math.round(performance.now() - began) });
-          if (typeof message.tutorRetry === "string") update({ retry: message.tutorRetry });
+          if (typeof message.tutorRetry === "string") {
+            recoveringEmptyTurn = true;
+            update({ retry: message.tutorRetry });
+            // A recovery request can interrupt the previous empty provider turn.
+            // Give the single recovery attempt its own bounded first-audio window.
+            if (!delivered) {
+              clearTimeout(timer);
+              timer = setTimeout(() => fail("Live recovery / first audio timeout"), 20000);
+            }
+          }
           if (Array.isArray(message.toolCall?.functionCalls)) { tools += message.toolCall.functionCalls.length; update({ tools }); }
           if (typeof message.tutorBoard === "string" && boards.length < 20) {
             boards.push(message.tutorBoard.slice(0, 4000));
@@ -65,7 +75,14 @@ export function useTutorNativeLive() {
           }
           const content = message.serverContent;
           if (!content) return;
-          if (content.interrupted) { fail("Live turn interrupted"); return; }
+          if (content.interrupted) {
+            if (!delivered && recoveringEmptyTurn) {
+              // Ignore the interrupted empty turn, not an interrupted audible reply.
+              // The existing recovery deadline still guarantees fallback on failure.
+              return;
+            }
+            fail("Live turn interrupted"); return;
+          }
           if (typeof content.outputTranscription?.text === "string") {
             transcript = (transcript + content.outputTranscription.text).slice(0, 24000);
             update({ transcript });
@@ -92,7 +109,7 @@ export function useTutorNativeLive() {
             next = Math.max(next, ctx.currentTime + 0.03);
             source.start(next); next += buffer.duration;
             if (!delivered) {
-              delivered = true; clearTimeout(timer);
+              delivered = true; recoveringEmptyTurn = false; clearTimeout(timer);
               timer = setTimeout(() => fail("Live turn timed out"), 180000);
               update({ phase: "playing", model: "gemini-4-live", firstAudioMs: Math.round(performance.now() - began) });
             }
