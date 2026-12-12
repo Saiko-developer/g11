@@ -2,6 +2,7 @@ import { classroomBoardVersion, grade12BoardId, type Grade12BoardSupport } from 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isClassroomCancellation, CLASSROOM_PAUSED_NOTICE } from "@/lib/classroom/cancellation";
 import { createClassAudioBuffer } from "./class-audio-buffer";
+import { readBoardAudio, rememberBoardAudio } from "./board-audio-cache";
 import {
   lessonClipCount,
   stepAt,
@@ -14,6 +15,7 @@ export async function classroomRequest(
   grade: number,
   body: Record<string, unknown>,
   signal?: AbortSignal,
+  cachedVersion?: string,
 ) {
   const controller = new AbortController();
   const cancel = () => controller.abort(signal?.reason);
@@ -41,7 +43,7 @@ export async function classroomRequest(
     for (;;) {
       const response = await fetch("/api/classroom", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(cachedVersion ? { "X-Classroom-Cached-Version": cachedVersion } : {}) },
         body: JSON.stringify({ grade, ...body }),
         signal: requestSignal,
       });
@@ -78,6 +80,20 @@ export async function classroomRequest(
     signal?.removeEventListener("abort", cancel);
   }
 }
+async function loadAudio(lesson: ReadingLesson, userId: string, cursor: number, signal: AbortSignal): Promise<Blob | null> {
+  const version = classroomBoardVersion(lesson).boardVersion;
+  const key = version ? { userId, lessonId: lesson.id, version, cursor } : null;
+  const cached = key ? await readBoardAudio(key) : null;
+  if (signal.aborted) throw signal.reason;
+  const body = { action: "audio", cursor, ...classroomBoardVersion(lesson), ...((lesson.section || lesson.grade === 12) ? { lessonId: lesson.id } : {}) };
+  const response = await classroomRequest(lesson.grade, body, signal, cached && version ? version : undefined);
+  if (cached && version && response.status === 204 && response.headers.get("X-Classroom-Cache-Confirmed") === version) return cached;
+  if (response.status === 204) return null;
+  const blob = await response.blob();
+  if (key && !signal.aborted) void rememberBoardAudio(key, blob, signal);
+  return blob;
+}
+
 export function useClassroom(
   lesson: ReadingLesson,
   userId?: string,
@@ -291,12 +307,7 @@ export function useClassroom(
               await response.body?.cancel();
             },
             load: async (cursor, signal) => {
-              const response = await classroomRequest(
-                lesson.grade,
-                { action: "audio", cursor, ...classroomBoardVersion(lesson), ...((lesson.section || lesson.grade === 12) ? { lessonId: lesson.id } : {}) },
-                signal,
-              );
-              return response.status === 204 ? null : response.blob();
+              return loadAudio(lesson, userId, cursor, signal);
             },
           })
         : null;
@@ -412,12 +423,7 @@ export function useClassroom(
           if (token !== generation.current || !active.current) return;
           blob = await buffer.playback(cursor);
         } else {
-          const response = await classroomRequest(
-            lesson.grade,
-            { action: "audio", cursor, ...classroomBoardVersion(lesson), ...((lesson.section || lesson.grade === 12) ? { lessonId: lesson.id } : {}) },
-            abort.signal,
-          );
-          blob = response.status === 204 ? null : await response.blob();
+          blob = await loadAudio(lesson, userId, cursor, abort.signal);
         }
         if (token !== generation.current || !active.current) return;
         setPreparing(false);

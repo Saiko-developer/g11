@@ -153,6 +153,16 @@ export async function postClassroom(request: Request) {
     const publication = board ? { hash: lesson.version, narration: board.narration }
       : lesson.grade === 12 && body.action !== "approve" ? await grade12Publication(lesson) : null;
     if (board && (body.action === "audio" || body.action === "warm_audio")) {
+      // The board version includes every approved recording version. Authorize and
+      // resolve the current board before confirming reuse; never bypass revocation.
+      if (body.action === "audio" &&
+          request.headers.get("X-Classroom-Cached-Version") === board.lesson.version &&
+          board.entries[body.cursor]?.version?.storage_path) {
+        return new Response(null, { status: 204, headers: {
+          "Cache-Control": "private, no-store",
+          "X-Classroom-Cache-Confirmed": board.lesson.version,
+        } });
+      }
       const { grade12BoardAudio } = await import("./grade12-board.server");
       return await grade12BoardAudio(board, body.cursor, body.action === "warm_audio");
     }
