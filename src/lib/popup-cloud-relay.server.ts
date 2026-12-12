@@ -14,7 +14,7 @@ import { detectReference } from "./popup-live-reference";
 import { createRetrievalMetrics, liveCompression } from "./popup-live-memory";
 
 import { untrusted } from "./api-guard.server";
-const boardDeclaration = { name: "show_teaching_board", description: "Display a useful teaching board for the next concept before explaining it aloud. Use exact English examples, rules and formulas in concise Markdown. Do not speak formatting.", parameters: { type: "OBJECT", properties: { markdown: { type: "STRING" } }, required: ["markdown"] } };
+const boardDeclaration = { name: "show_teaching_board", behavior: "NON_BLOCKING", description: "Display a useful teaching board for the next concept before explaining it aloud. Use exact English examples, rules and formulas in concise Markdown. Do not speak formatting.", parameters: { type: "OBJECT", properties: { markdown: { type: "STRING" } }, required: ["markdown"] } };
 const boardSchema = z.object({ markdown: z.string().trim().min(1).max(4000) }).strict();
 const schema = z.object({ jarvis: z.literal(true).optional(), speaking: z.object({ unit: z.number().int().min(1).max(12), exercise: z.enum(GRADE11_ROLEPLAY_EXERCISES).optional(), backup: z.boolean().optional() }).optional(), tutor: z.object({ question: z.string().trim().min(1).max(8000), history: z.string().max(12000) }).optional(), grade: z.union([z.literal(10), z.literal(11), z.literal(12)]), lesson: z.string().max(40000), section: z.string().max(16000) });
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/x-ndjson", "X-Content-Type-Options": "nosniff" };
@@ -205,6 +205,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
       socket.addEventListener("open", () => { try { socket.send(JSON.stringify({ setup })); } catch { fail("Gemini setup send failed."); } });
       let toolCalls = 0;
       let tutorAudioFrames = 0, tutorEmptyRetries = 0;
+      const tutorBoardResponses: { id?: string; name?: string; response: unknown }[] = [];
       let jarvisAudioFrames=0,jarvisEmptyRetries=0,jarvisTurnOpen=false,jarvisToolsPending=0;
       let jarvisOutputChars=0;
 
@@ -267,7 +268,13 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
               session.retrieval.record({ evidence: "evidence" in response ? response.evidence : undefined, requested: requested?.scope, actual: "scope" in response ? response.scope : undefined, reason: reference ? "transcript reference" : supplied ? "structured reference" : "scope" in response && response.scope === "all" && requested?.scope !== "all" ? "narrow lookup fallback" : "model request" });
               return { id: call.id, name: call.name, response };
             });
-            socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
+            if (popup.tutor) {
+              // Gemini 4 Live board calls are asynchronous. Acknowledge them at the
+              // provider turn boundary, with scheduling on the response envelope.
+              const immediate = functionResponses.filter(response => response.name !== "show_teaching_board");
+              tutorBoardResponses.push(...functionResponses.filter(response => response.name === "show_teaching_board"));
+              if (immediate.length) socket.send(JSON.stringify({ toolResponse: { functionResponses: immediate } }));
+            } else socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
           }
           if(popup.jarvis){
             const content=message.serverContent;
@@ -296,14 +303,26 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
             const parts = content?.modelTurn?.parts;
             if (Array.isArray(parts)) tutorAudioFrames += parts.filter((p: { inlineData?: { mimeType?: string; data?: string }; thought?: boolean }) => !p.thought && p.inlineData?.mimeType?.startsWith("audio/pcm") && p.inlineData.data).length;
             if (tutorAudioFrames > 0) clearTimeout(tutorRetryTimer);
-            if (content?.turnComplete && tutorAudioFrames === 0 && tutorEmptyRetries === 0) {
-              tutorEmptyRetries++;
-              emit({ tutorRetry: "Empty provider turn; requesting spoken answer once" });
-              tutorRetryTimer = setTimeout(() => {
-                if (closed || tutorAudioFrames > 0) return;
-                try { socket.send(JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text: "Please answer the learner’s last question aloud now in natural Burmese. Continue any appropriate teaching board already displayed; do not repeat tool calls unnecessarily. Follow the mandatory English education safety policy; if the request is restricted, give only the brief spoken refusal." }] }], turnComplete: true } })); } catch { fail("Tutor retry send failed."); }
-              }, 300);
-              // Suppress only the first empty completion so the client does not fall back prematurely.
+            if (content?.turnComplete && tutorBoardResponses.length) {
+              const scheduling = tutorAudioFrames > 0 ? "SILENT" : "WHEN_IDLE";
+              const functionResponses = tutorBoardResponses.splice(0).map(response => ({ ...response, scheduling }));
+              socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
+            }
+            if (content?.turnComplete && tutorAudioFrames === 0) {
+              // An empty completion can belong to the asynchronous board call,
+              // not the spoken answer. Let the provider continue before prompting.
+              if (tutorEmptyRetries === 0) {
+                tutorEmptyRetries++;
+                emit({ tutorRetry: "Waiting for Live speech after tool/empty turn" });
+                tutorRetryTimer = setTimeout(() => {
+                  if (closed || tutorAudioFrames > 0) return;
+                  emit({ tutorRetry: "No speech after continuation; requesting spoken answer once" });
+                  try { socket.send(JSON.stringify({ realtimeInput: { text: "Please answer the learner’s original question aloud now in natural Burmese. Continue any appropriate teaching board already displayed. Do not call the board tool again. Follow the mandatory English education safety policy." } })); } catch { fail("Tutor retry send failed."); }
+                }, 3500);
+              }
+              // Do not mistake intermediate empty completions for final failure.
+              // The browser's bounded first-audio deadline still triggers fallback.
+              if (message.toolCall) emit({ toolCall: message.toolCall });
               return;
             }
           }
