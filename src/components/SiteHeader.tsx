@@ -68,7 +68,7 @@ export function SiteHeader({ compact = false, grade }: { compact?: boolean; grad
       className={`z-40 border-b border-border/60 bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur ${compact ? "relative" : "sticky top-0"}`}
     >
       <div
-        className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 sm:px-4 ${compact ? "max-w-[96rem] py-1" : "max-w-6xl py-2 sm:py-3"}`}
+        className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 sm:px-4 ${compact ? "max-w-[96rem] py-1" : "max-w-6xl py-1.5 sm:py-3"}`}
       >
         <Link to="/" className="flex min-w-0 items-center gap-2">
           <img
