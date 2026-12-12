@@ -1,7 +1,7 @@
 import { withTone } from "@/lib/tone-rules";
 import { streamText } from "ai";
 import { jsonrepair } from "jsonrepair";
-import { getChatModel, getDirectGeminiChatModel, DEFAULT_LOVABLE_CHAT_MODEL } from "@/lib/ai-gateway.server";
+import { getCostOptimizedChatModel, getDirectGeminiChatModel, DEFAULT_LOVABLE_CHAT_MODEL } from "@/lib/ai-gateway.server";
 
 /**
  * Uses the Lovable AI Gateway and returns parsed JSON.
@@ -22,7 +22,7 @@ export async function generateJson<T>(opts: {
 
   const model = opts.directGeminiOnly
     ? getDirectGeminiChatModel(process.env.GEMINI_SPEAKING_MODEL?.trim() || undefined)
-    : getChatModel(modelId);
+    : getCostOptimizedChatModel(modelId);
   if (!model) throw new Error("Direct Gemini API is not configured");
   const result = streamText({
     model,
