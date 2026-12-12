@@ -190,6 +190,8 @@ export function useClassroom(
   const active = useRef(true);
   const controller = useRef<AbortController | null>(null);
   const saveQueue = useRef(Promise.resolve());
+  const pendingKey = userId ? "saya-classroom-pending-v1:"+userId+":"+lesson.id+":"+lesson.version : "";
+  const pending = useRef<{cursor:number;offset:number;completed:number[];revision:number}|null>(null);
   const stale = useRef(false);
   const loadingRef = useRef(false);
   const playRef = useRef<(cursor: number, offset: number) => Promise<void>>(async () => {});
@@ -250,12 +252,11 @@ export function useClassroom(
       if (!userId || !ready || stale.current) return;
       setSaveStatus("သိမ်းနေသည်…");
       const snapshot = { ...next, completed: [...next.completed] };
-      if (classroomBoardVersion(lesson).boardVersion) {
-        saveLearning(userId, "classroom-local-progress:"+lesson.id+":"+lesson.version, snapshot);
-        if (!navigator.onLine) {
-          setSaveStatus("Progress saved on this device. Online synchronization is not available yet.");
-          return;
-        }
+      if (!navigator.onLine) {
+        const queued = {...snapshot,revision:revision.current};
+        try { localStorage.setItem(pendingKey,JSON.stringify(queued)); pending.current=queued; setSaveStatus("Progress saved on this device. Will sync when online."); }
+        catch { setSaveStatus("Device storage unavailable. Progress is not saved."); }
+        return;
       }
       saveQueue.current = saveQueue.current.then(async () => {
         if (!active.current || stale.current) return;
@@ -283,7 +284,7 @@ export function useClassroom(
         }
       });
     },
-    [userId, ready, lesson, pause],
+    [userId, ready, lesson, pause, pendingKey],
   );
   const invalidatePlayback = useCallback(() => {
     generation.current++;
@@ -345,12 +346,16 @@ export function useClassroom(
           );
           if (response && !response.ok)
             throw new Error("Account မှတ်တမ်း ချိတ်ဆက်မရပါ။ ယာယီ Manual Mode ဖြင့် ဖတ်နိုင်ပါတယ်။");
-          const data = cached ? {...cached,admin:false,progress:readLearning<ClassroomProgress>(userId,"classroom-local-progress:"+lesson.id+":"+lesson.version) ?? cached.progress} : await response!.json();
+          const data = cached ? {...cached,admin:false,progress:cached.progress} : await response!.json();
           if (!active.current || abort.signal.aborted) return;
           if (!cached && boardVersion && data.published) {
             saveLearning(userId,cacheKey,{progress:data.progress,published:true,narration:data.narration??[],support:data.support??[],contentHash:data.contentHash});
           }
-          const p = data.progress as ClassroomProgress;
+          let queued: ClassroomProgress | null = null;
+          try { queued=JSON.parse(localStorage.getItem(pendingKey)??"null") as ClassroomProgress|null; } catch {}
+          pending.current=queued;
+          const p = (queued && queued.revision===data.progress.revision ? queued : data.progress) as ClassroomProgress;
+          if (queued && queued.revision!==data.progress.revision) setNotice("Offline progress conflicts with a newer account revision. Local copy retained; automatic overwrite blocked.");
           const safe = {
             ...p,
             cursor:
@@ -401,7 +406,32 @@ export function useClassroom(
     update,
     releaseAudio,
     invalidatePlayback,
+    pendingKey,
   ]);
+  useEffect(() => {
+    if (!userId || !ready || !pendingKey) return;
+    let cancelled=false;
+    const sync=()=>{
+      if (!navigator.onLine || cancelled) return;
+      saveQueue.current=saveQueue.current.then(async()=>{
+        if(cancelled||!active.current||!navigator.onLine)return;
+        let raw:string|null=null;
+        try{raw=localStorage.getItem(pendingKey);}catch{return;}
+        if(!raw)return;
+        try{
+          const queued=JSON.parse(raw) as ClassroomProgress;
+          const response=await classroomRequest(lesson.grade,{action:"save",...((lesson.section||lesson.grade===12)?{lessonId:lesson.id}:{}),...queued,...classroomBoardVersion(lesson)});
+          const data=await response.json() as {revision:number};
+          if(cancelled||!active.current)return;
+          revision.current=data.revision;
+          if(localStorage.getItem(pendingKey)===raw){localStorage.removeItem(pendingKey);pending.current=null;setSaveStatus("Offline progress synchronized.");}
+          else setSaveStatus("Newer local progress retained; reopen to synchronize.");
+        }catch(err){if(!cancelled){setSaveStatus("Offline progress retained. Sync failed; account progress was not overwritten.");setError(err instanceof Error?err.message:"Sync failed");}}
+      });
+    };
+    window.addEventListener("online",sync);sync();
+    return()=>{cancelled=true;window.removeEventListener("online",sync);};
+  },[userId,ready,pendingKey,lesson]);
   const complete = useCallback(
     (cursor: number) => {
       if (cursor === maxCursor) setPassCompleted(true);
