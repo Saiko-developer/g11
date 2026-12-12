@@ -1,6 +1,6 @@
 import {parseMultipleChoice,questionCategory} from "./student-ui";
 import type {PastPaperImport} from "./import-schema";
-type Question=PastPaperImport["sections"][number]["questions"][number];
+type Question=Pick<PastPaperImport["sections"][number]["questions"][number],"text"|"acceptedAnswers"|"explanation"|"markingCriteria">;
 export function normalizePracticeAnswer(s:string){return s.normalize("NFC").trim().replace(/\s+/g," ").toLowerCase();}
 export function gradePracticeAnswer(q:Question,answer:string,instructions:string,sectionKey=""){
  const accepted=q.acceptedAnswers;
