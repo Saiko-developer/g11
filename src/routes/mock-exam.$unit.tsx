@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/components/AuthGate";
+import { useOnline } from "@/components/Offline";
+import { readLearning, saveLearning } from "@/lib/offline-learning";
 import { isExamPaperId, savedExamLink } from "@/lib/saved-exams";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PaperSubmission } from "@/components/PaperSubmission";
@@ -113,6 +115,7 @@ function useUnitMeta(units: number[], grade = 10) {
 function MockExamPage() {
   const { unit } = Route.useParams();
   const { session, ready } = useAuth();
+  const online = useOnline();
   const userId = session?.user.id;
   const navigate = useNavigate();
   const search = Route.useSearch();
@@ -169,6 +172,19 @@ function MockExamPage() {
     setRunning(false);
     loaded.current = null;
     try {
+      setQuota(null);
+      if (!navigator.onLine) {
+        if (!userId || !fromHistory || !isExamPaperId(search.paperId)) throw Error("New exam generation requires internet.");
+        const cached = readLearning<{paper: MockExamPaper; createdAt?: string}>(userId, "saved-exam:"+search.paperId);
+        if (!cached) throw Error("Open this saved paper online first.");
+        if (controller.signal.aborted) return;
+        setPaper(cached.paper);
+        setPaperOwner(userId);
+        setSeconds((cached.paper.durationMinutes ?? 120) * 60);
+        setSaved({id:search.paperId,createdAt:cached.createdAt});
+        loaded.current = {id:search.paperId,owner:userId};
+        return;
+      }
       const headers = {
         "content-type": "application/json",
         authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token ?? ""}`,
@@ -199,6 +215,7 @@ function MockExamPage() {
       setSeconds((raw.paper.durationMinutes ?? 120) * 60);
       setRunning(!fromHistory);
       if (isExamPaperId(raw.paperId)) {
+        if (userId) saveLearning(userId, "saved-exam:"+raw.paperId, {paper:raw.paper,createdAt:raw.createdAt});
         loaded.current = { id: raw.paperId, owner: userId };
         setSaved({ id: raw.paperId, createdAt: raw.createdAt });
         if (!fromHistory || !search.units) {
@@ -331,7 +348,7 @@ function MockExamPage() {
               variant="outline"
               size="sm"
               onClick={() => void generate(true)}
-              disabled={loading || limitReached}
+              disabled={!online || loading || limitReached}
             >
               <RefreshCw className="h-4 w-4" /> New paper
             </Button>
@@ -431,8 +448,8 @@ function MockExamPage() {
 
         {paper && userId && (
           <>
-            <PaperSubmission key={`${userId}:${saved?.id ?? "current"}`} paper={paper} paperId={saved?.id}
-              userId={userId} unit={paper.units?.[0] ?? unitNumber} onGraded={markSubmitted} />
+            {online ? <PaperSubmission key={`${userId}:${saved?.id ?? "current"}`} paper={paper} paperId={saved?.id}
+              userId={userId} unit={paper.units?.[0] ?? unitNumber} onGraded={markSubmitted} /> : <p className="mt-4 text-sm text-muted-foreground">Saved paper available offline. Connect to the internet to submit for grading.</p>}
             <div className="mt-6 flex justify-end">
               {canShowAnswers ? (
                 <Button variant="ghost" size="sm" onClick={() => setShowAnswers((v) => !v)}>

@@ -1,6 +1,6 @@
 import { SavedExamPapers } from "@/components/SavedExamPapers";
 import { useAuth } from "@/components/AuthGate";
-import { OfflineGuard } from "@/components/Offline";
+import { useOnline } from "@/components/Offline";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Clock, FileText, Rocket, Sparkles } from "lucide-react";
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/exam-builder")({
     };
   },
   validateSearch: (s: Record<string, unknown>): { grade?: Grade; origin?: "grade12" } => ({ grade: parseExamGrade(s.grade),origin:s.origin==="grade12"?"grade12":undefined }),
-  component: () => <OfflineGuard feature="Exam Generator"><ExamBuilderPage /></OfflineGuard>,
+  component: ExamBuilderPage,
 });
 
 const G10_UNITS = SYLLABUS.filter((n): n is SyllabusUnit => n.type === "unit");
@@ -51,6 +51,7 @@ function ExamBuilderPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
   const { session } = useAuth();
+  const online = useOnline();
   const [selectedGrade, setGradeState] = useState<Grade>(search.grade ?? 10);
   const locked=search.origin==="grade12";
   const grade=locked?12:selectedGrade;
@@ -67,13 +68,13 @@ function ExamBuilderPage() {
   const [quota, setQuota] = useState<Quota | null>(null);
 
   useEffect(() => {
-    void supabase.rpc("exam_quota").then(({ data }) => data && setQuota(data as unknown as Quota));
-  }, []);
+    if (online) void supabase.rpc("exam_quota").then(({ data }) => data && setQuota(data as unknown as Quota));
+  }, [online]);
 
   const chosenSections = mode === "full" ? [...ALL_SECTION_IDS] : sections;
   const chosenCount: 5 | 10 = mode === "full" ? 10 : count;
   const totals = useMemo(() => examTotals({ sections: chosenSections, count: chosenCount, grade }), [chosenSections, chosenCount, grade]);
-  const canGenerate = units.length > 0 && chosenSections.length > 0;
+  const canGenerate = online && units.length > 0 && chosenSections.length > 0;
 
   const toggleUnit = (n: number) =>
     setUnits((u) => (u.includes(n) ? u.filter((x) => x !== n) : [...u, n].sort((a, b) => a - b)));
@@ -114,6 +115,7 @@ function ExamBuilderPage() {
           </p>
         )}
 
+        {!online && <p className="mt-3 text-sm text-muted-foreground">Open previously cached exam papers below. New generation requires internet.</p>}
         {session && <SavedExamPapers key={session.user.id} userId={session.user.id} grade={grade} />}
         {!locked&&<div className="mt-6 inline-flex gap-2" role="group" aria-label="Grade">
           {([10, 11, 12] as const).map((g) => (
