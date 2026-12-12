@@ -72,7 +72,7 @@ export function GrammarExerciseGenerator({
       const nextCount = count + 1;
       setItems(nextItems);
       setCount(nextCount);
-      localStorage.setItem(storageKey, JSON.stringify({ date: today, count: nextCount, items: nextItems }));
+      localStorage.setItem(storageKey, JSON.stringify({ date: today, count: nextCount, items: nextItems, title, instructions, grade, reference }));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed");
     } finally {
