@@ -1,3 +1,4 @@
+import { readLearning, saveLearning } from "@/lib/offline-learning";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Search } from "lucide-react";
@@ -136,6 +137,16 @@ function ExamPaperList({
     setStatus("loading");
     void (async () => {
       try {
+        const cacheKey = "saved-exam-list:"+JSON.stringify([grade ?? null,search,page]);
+        if (!navigator.onLine) {
+          const cached = readLearning<{rows:SavedPaper[];hasMore:boolean}>(userId,cacheKey);
+          if (!cached) throw Error("No cached list");
+          if (controller.signal.aborted) return;
+          setPapers(previous => page === 0 ? cached.rows : [...new Map([...previous,...cached.rows].map(p=>[p.id,p])).values()]);
+          setHasMore(cached.hasMore);
+          setStatus("ready");
+          return;
+        }
         const start = page * EXAM_PAPERS_PAGE_SIZE;
         let query = supabase.from("exam_generations").select(columns).eq("user_id", userId).or("paper->>configKey.is.null,paper->>configKey.not.like.*|practice-set:*");
         if (grade) {
@@ -155,6 +166,7 @@ function ExamPaperList({
         if (controller.signal.aborted) return;
         if (error) throw error;
         const rows = data.slice(0, EXAM_PAPERS_PAGE_SIZE) as SavedPaper[];
+        saveLearning(userId,cacheKey,{rows,hasMore:data.length > EXAM_PAPERS_PAGE_SIZE});
         setPapers((previous) =>
           page === 0
             ? rows
