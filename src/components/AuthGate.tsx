@@ -42,7 +42,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       else {
         const { data: accessData } = await supabase.rpc("my_access");
         if (!active || current !== revision) return;
-        setAccess((accessData as unknown as Access) ?? null);
+        const nextAccess = (accessData as unknown as Access) ?? null;
+        if (nextAccess?.status === "suspended") {
+          clearLearning();
+          void clearBoardAudio();
+        }
+        setAccess(nextAccess);
         const next = safeAuthDestination(localStorage.getItem("postLoginRedirect"));
         localStorage.removeItem("postLoginRedirect");
         if (next && window.location.pathname !== next) void router.navigate({ to: next, replace: true });
