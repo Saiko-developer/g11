@@ -6,6 +6,8 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
 
 export default defineConfig({
   // Railway starts a Node listener. Keep the existing preset for other hosts.
@@ -61,6 +63,29 @@ export default defineConfig({
           ],
         },
       }),
+      {
+        name: "academy-worker-delivery",
+        apply: "build",
+        enforce: "post",
+        closeBundle: {
+          order: "post",
+          sequential: true,
+          handler() {
+            // Nitro packages public assets separately from Vite's client output.
+            // Copy only generated worker artifacts, not server code or source maps.
+            const source = resolve("dist/client");
+            if (!existsSync(resolve(source, "sw.js"))) return;
+            for (const destination of [resolve(".output/public"), resolve("dist/public")]) {
+              if (!existsSync(destination)) continue;
+              mkdirSync(destination, { recursive: true });
+              for (const file of readdirSync(source)) {
+                if (file === "sw.js" || /^workbox-[a-zA-Z0-9_-]+\.js$/.test(file))
+                  copyFileSync(resolve(source, file), resolve(destination, file));
+              }
+            }
+          },
+        },
+      },
     ],
   },
 });
