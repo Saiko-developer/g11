@@ -368,18 +368,36 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
     }
   }
   const processingQueue = processingProvider === engine;
-  const pollInterval = processingProvider || progress.running > 0 ? 4000 : 15000;
+  // Observe jobs across all grades/providers, not only the selected filter.
+  const hasActiveJobs = Boolean(processingProvider) || activeClips.some(
+    (clip) => clip.jobs.some((job) => job.state === "running"),
+  );
+  const pollInterval = hasActiveJobs ? 9000 : 60000;
   useEffect(() => {
     let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const poll = async () => {
-      await refresh();
-      if (!stopped) timer = setTimeout(poll, pollInterval);
+    let polling = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!stopped && document.visibilityState === "visible")
+        timer = setTimeout(poll, pollInterval);
     };
-    timer = setTimeout(poll, pollInterval);
+    const poll = async () => {
+      if (stopped || polling || document.visibilityState !== "visible") return;
+      polling = true;
+      try { await refresh(); }
+      finally { polling = false; schedule(); }
+    };
+    const onVisibility = () => {
+      clearTimeout(timer);
+      if (document.visibilityState === "visible") void poll();
+    };
+    schedule();
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       stopped = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [pollInterval, refresh]);
 
