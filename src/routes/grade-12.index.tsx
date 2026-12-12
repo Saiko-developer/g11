@@ -84,10 +84,10 @@ export const Route = createFileRoute("/grade-12/")({
 function UnitSkillCards({ unit, current }: { unit: number; current?: Grade12Skill }) {
   const topics = grade12SkillTopics[unit];
   const lessonUnit = textbookUnitNumbers.find(number=>number===unit);
-  return <nav aria-label={`Unit ${unit} sections`} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+  return <nav aria-label={`Unit ${unit} sections`} className={current?"flex gap-1.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 lg:grid-cols-3":"grid grid-cols-2 gap-2 lg:grid-cols-3"}>
     {grade12Skills.map(id=>{
-      const content=<><SectionIcon grade={12} unit={unit} skill={id}/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold capitalize">{id}</span><span className="block text-xs text-muted-foreground">{topics[id]}</span></span></>;
-      const card="flex min-h-16 items-center gap-3 rounded-xl border p-3 text-left "+(current===id?"border-primary bg-primary/10 ring-1 ring-primary":"border-border bg-card hover:border-primary/60");
+      const content=<><SectionIcon grade={12} unit={unit} skill={id}/><span className="min-w-0 flex-1"><span className="block text-sm font-semibold capitalize">{id}</span><span className={current?"hidden text-xs text-muted-foreground sm:block":"block text-xs text-muted-foreground"}>{topics[id]}</span></span></>;
+      const card=(current?"flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left sm:min-h-16 sm:gap-3 sm:p-3 ":"flex min-h-14 items-center gap-2 rounded-xl border p-2 text-left sm:min-h-16 sm:gap-3 sm:p-3 ")+(current===id?"border-primary bg-primary/10 ring-1 ring-primary":"border-border bg-card hover:border-primary/60");
       return unit===1||lessonUnit?<Link key={id} to="/grade-12" search={{skill:id,unit:lessonUnit,area:"units"}} aria-current={current===id?"page":undefined} className={card}>{content}</Link>:<div key={id} className={card}>{content}</div>;
     })}
   </nav>;
@@ -190,9 +190,9 @@ function Grade12Home() {
   const section = unit1Sections.find((item) => item.id === skill);
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader compact={false} />
+      <SiteHeader compact={Boolean(skill||supplement)} grade={12} />
       <main
-        className="mx-auto max-w-5xl space-y-4 px-3 py-5 sm:px-4 sm:py-8"
+        className="mx-auto max-w-5xl space-y-3 px-3 py-2 sm:space-y-4 sm:px-4 sm:py-8"
       >
         {supplement && metadata ? (
           <>
@@ -240,7 +240,7 @@ function Grade12Home() {
                 <UnitCompletionRing grade={12} unit={unit} />
               </div>
             </header>
-            <section className="rounded-2xl border bg-card p-3 sm:p-4 space-y-3"><div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 font-bold text-primary">{unit}</span><div><p className="text-xs text-muted-foreground">Unit {unit} · <span className="capitalize">{skill}</span></p><h1 className="font-semibold">{grade12Units[unit-1].title}</h1></div></div>{!focused&&<><StartClassCard grade={12} unit={unit} compact/><UnitSkillCards unit={unit} current={skill}/></>}{focused&&<Link to="/class" search={{start:true,grade:12,unit,skill}} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Study {skill} with Saya Owl</Link>}</section>
+            <section className="rounded-xl border bg-card p-2 sm:p-4 space-y-2 sm:space-y-3"><div className="flex items-center gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 font-bold text-primary sm:size-10">{unit}</span><div><p className="text-xs text-muted-foreground">Unit {unit} · <span className="capitalize">{skill}</span></p><h1 className="font-semibold">{grade12Units[unit-1].title}</h1></div></div>{!focused&&<><StartClassCard grade={12} unit={unit} compact/><UnitSkillCards unit={unit} current={skill}/></>}{focused&&<Link to="/class" search={{start:true,grade:12,unit,skill}} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Study {skill} with Saya Owl</Link>}</section>
             <div data-saya-home-section>
               <LessonSection
                 grade={12}
