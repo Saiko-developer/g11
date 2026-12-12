@@ -656,7 +656,7 @@ async function requestWhiteboardObject<S extends z.ZodType>(args: {
     probe?.({requestedOutputTokens:options.maxOutputTokens});
     const result=await generateText({ ...options, output: Output.object({ schema }) });
     probe?.({actualModel:result.response.modelId,inputTokens:result.usage.inputTokens,outputTokens:result.usage.outputTokens,finishReason:result.finishReason});
-    return result;
+    return {output:schema.parse(result.output),usage:result.usage,finishReason:result.finishReason};
   }
   const groq = options.model.provider.startsWith("groq");
   const kilo = options.model.provider.startsWith("kilo");

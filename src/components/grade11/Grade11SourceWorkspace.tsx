@@ -224,6 +224,7 @@ export function Grade11SourceWorkspace({
                         အောက်ပါ AI အပိုလေ့ကျင့်ခန်းများသည် မူရင်းဖတ်စာအုပ်ထဲမှ မဟုတ်ပါ။
                       </p>
                       <GrammarExerciseGenerator
+                      grade={11}
                         title={`Grade 11 ${section.code} ${ex.instruction.x.slice(0, 60)}`}
                         instructions={ex.instruction.x}
                         samples={ex.blocks

@@ -459,6 +459,7 @@ export function Grade12SupportReview({
                 draft={draft?.support}
                 draftError={draftErrors[clip.id]}
                 preparing={bulkBusy || benchmarkBusy || (!paused && pending.includes(clip.id))}
+                onImported={()=>setRefresh(current=>current+1)}
                 onApproved={(support) => {
                   setClips(current => current?.map(item => item.id === clip.id && item.narrationHash === clip.narrationHash ? { ...item, support, generatedDraft: undefined } : item) ?? null);
                   if (candidate)
@@ -497,6 +498,7 @@ function ReviewClip({
   draftError,
   preparing,
   onGenerate,
+  onImported,
   onApproved,
 }: {
   clip: Clip;
@@ -511,6 +513,7 @@ function ReviewClip({
   draftError?: string;
   preparing: boolean;
   onGenerate: () => void;
+  onImported: () => void;
   onApproved: (support: Grade12BoardSupport) => void;
 }) {
   const [selectedPrepared, setSelectedPrepared] = useState<Grade12BoardSupport | undefined>();
@@ -549,6 +552,18 @@ function ReviewClip({
     setCheck(prepared.check ?? "");
     setWritingPhase(prepared.writingPhase?.toString() ?? "");
     setMessage("Prepared whiteboard loaded. Review and approve to replace the saved support.");
+  }
+  async function importStudioBoard(){
+    if(!window.confirm("Import the approved Studio board as an Academy draft for review?"))return;
+    setBusy(true);
+    try{
+      const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action:"import-studio-board",confirmed:true,clip:clip.id,narrationHash:clip.narrationHash})});
+      if(!response.ok)throw Error((await response.json()).error);
+      setMessage("Studio board imported. Review and approve it in Academy.");
+      onImported();
+    }catch(error){setMessage(error instanceof Error?error.message:"Studio board unavailable");}
+    finally{setBusy(false);}
   }
   async function approve() {
     const keepLegacyExample = bilingualReading && !currentBurmese.trim() && currentEnglish === initial?.example;
@@ -642,6 +657,10 @@ function ReviewClip({
           Timed cues are available for the matching approved recordings in the Unit 1 archive. You
           can still review static support for this clip.
         </p>
+      )}
+      {!draft && !clip.support && !clip.preparedDraft && clip.registered && (
+        <Button type="button" variant="outline" disabled={busy || preparing}
+          onClick={()=>void importStudioBoard()}>Import approved Studio whiteboard</Button>
       )}
       {allowGenerate && (
         <Button

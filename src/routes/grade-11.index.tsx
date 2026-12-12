@@ -1,3 +1,4 @@
+import { PersonalizedStudyPlan } from "@/components/classroom/PersonalizedStudyPlan";
 import { StartClassCard } from "@/components/classroom/StartClassCard";
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -28,6 +29,7 @@ function Grade11Home() {
         <h1 className="mt-4 text-3xl font-bold">Grade 11 English</h1>
         <p className="mt-1 text-muted-foreground">Syllabus Curriculum Explorer — သင်ရိုးသစ် Unit 1–12</p>
         <div className="mt-6">
+          <PersonalizedStudyPlan grade={11} />
           <Grade11CurriculumExplorer />
         </div>
       </main>

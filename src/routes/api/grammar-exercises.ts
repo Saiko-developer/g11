@@ -3,7 +3,7 @@ import { requireUser, untrusted } from "@/lib/api-guard.server";
 import { withTone } from "@/lib/tone-rules";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { generateJson } from "@/lib/ai-json.server";
+import { studioGenerate,studioGenerationUnavailable } from "@/lib/academy-studio-ai.server";
 
 type Item = { text: string; translation: string; answer: string };
 
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/grammar-exercises")({
           const authed = await requireUser(request, { enforceAccountStatus: true });
           if (authed instanceof Response) return authed;
           const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-          const grade = body.grade === 12 ? 12 : 10;
+          const grade = body.grade === 12 ? 12 : body.grade === 11 ? 11 : 10;
           const reference = grade === 12 ? s(body.reference, 2400) : "";
           const title = s(body.title, 200);
           const instructions = s(body.instructions, 600);
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/api/grammar-exercises")({
             return Response.json({ error: "Invalid exercise" }, { status: 400 });
           }
           try {
-            const raw = await generateJson<Item[]>({
+            const raw = await studioGenerate<Item[]>("grammar.exercises",grade,{
               system: withTone`You are Saya Owl, a Myanmar Grade ${grade} English teacher. Write exactly 10 NEW practice items for the textbook grammar exercise below.
 Copy the exact task type, format, sentence length and difficulty of the real textbook items. Do not invent a different kind of task, do not add explanations or lessons.
 ${grade === 12 ? `Use the textbook instruction to determine the task type, including when it has no numbered examples. Include any options, word bank, or passage context needed to answer each new item in its question text so it can be answered on its own. For open-ended sentence-writing exercises, ask the student to write one sentence per item and give a valid model sentence as the answer.` : ""}
@@ -72,6 +72,7 @@ Do not repeat: ${avoid.join(" || ") || "none"}`,
             if (!items.length) throw new Error("No usable items generated");
             return Response.json({ items });
           } catch (error) {
+            if(error instanceof Error && error.message==="STUDIO_UNAVAILABLE")return studioGenerationUnavailable();
             console.error("[grammar-exercises]", error);
             const msg = error instanceof Error ? error.message : "unknown";
             const status = msg.includes("429") ? 429 : msg.includes("402") ? 402 : 500;

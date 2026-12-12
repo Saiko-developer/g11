@@ -282,6 +282,7 @@ export function Grade11Unit1Workspace({ kind }: { kind: G11SkillKind }) {
                 {kind === "grammar" && questions.length > 0 && (
                   <div className="mt-4">
                     <GrammarExerciseGenerator
+                      grade={11}
                       title={`Grade 11 ${section.code} ${ex.instruction.x.slice(0, 60)}`}
                       instructions={ex.instruction.x}
                       samples={questions.filter((b) => !b.scanPage).map((b) => ({ text: b.x }))}

@@ -194,6 +194,7 @@ function LegacyGrade11TextLesson({ unit, kind }: { unit: number; kind: G11SkillK
                 </div>
                 {kind === "grammar" && tasks.length > 0 && (
                   <GrammarExerciseGenerator
+                      grade={11}
                     title={`Grade 11 ${section.code} ${ex.ins.slice(0, 60)}`}
                     instructions={ex.ins}
                     samples={tasks.map((t) => ({ text: t.x }))}

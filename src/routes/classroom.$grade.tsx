@@ -1,3 +1,4 @@
+import { PersonalizedStudyPlan } from "@/components/classroom/PersonalizedStudyPlan";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ClassroomPlayer } from "@/components/classroom/ClassroomPlayer";
@@ -47,6 +48,7 @@ function ClassroomPage() {
           </Link>
         </div>
         <ClassroomPlayer lesson={lesson} />
+        <PersonalizedStudyPlan grade={lesson.grade} />
       </main>
     </div>
   );

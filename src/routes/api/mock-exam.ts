@@ -5,8 +5,7 @@ import { withTone } from "@/lib/tone-rules";
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 
-import { generateJson } from "@/lib/ai-json.server";
-import {generateExamWithFallback} from "@/lib/exam-generation.server";
+import { studioGenerationUnavailable } from "@/lib/academy-studio-ai.server";
 import type { MockExamPaper } from "@/lib/mockExam";
 import {
   configKey,
@@ -337,17 +336,12 @@ No conversational text.`;
             return paper;
           };
           const {studioExam}=await import("@/lib/academy-studio-ai.server");
-          const remote=await studioExam("exam.generate",generationOptions);
-          let studioGeneration: {paper:MockExamPaper;provider:string;model:string}|undefined;
-          if(remote){
-            try { studioGeneration={paper:validatePaper(remote.result as unknown as MockExamPaper),provider:remote.provider,model:remote.model}; }
-            catch { /* Preserve the existing validated generation path. */ }
-          }
-          const generation=studioGeneration??(gradeNo===12
-            ? await generateExamWithFallback(generationOptions,validatePaper)
-            : {paper:validatePaper(await generateJson<MockExamPaper>(generationOptions)),provider:undefined,model:undefined});
-          const paper=generation.paper;
-          if(generation.provider&&generation.model)paper.generationSource={provider:generation.provider,model:generation.model};
+          const remote=await studioExam("exam.generate",{...generationOptions,grade:gradeNo});
+          if(!remote)return studioGenerationUnavailable();
+          let paper:MockExamPaper;
+          try{paper=validatePaper(remote.result as unknown as MockExamPaper);}
+          catch{return studioGenerationUnavailable();}
+          paper.generationSource={provider:remote.provider,model:remote.model};
           paper.totalMarks = totals.marks;
           paper.durationMinutes = totals.minutes;
           paper.units = config.units;

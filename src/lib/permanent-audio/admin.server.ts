@@ -525,6 +525,8 @@ export async function audioManagerPost(request: Request) {
   const access = await audioAdmin(request);
   if (access instanceof Response) return access;
   const query = new URL(request.url).searchParams;
+  if (query.get("mp3") === "studio")
+    return (await import("./studio-transfer.server")).importApprovedStudioAudio(request,query.get("clip"),access.userId);
   if (query.get("mp3") === "import")
     return importLessonMp3(request, query.get("clip"), access.userId);
   if (query.get("vox-reference") === "1") {

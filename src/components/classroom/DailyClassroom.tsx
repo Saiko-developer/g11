@@ -448,13 +448,14 @@ function TeacherRoom({
             setAsking(true);
           }}
         >
-        {onDemandReadingPilot(lesson) ? (
+        {(onDemandReadingPilot(lesson) || engine.approvedSupport?.[engine.progress.cursor]) ? (
           <ReadingWhiteboard
             lesson={lesson}
             cursor={engine.progress.cursor}
             completed={completedSteps}
             total={plan.session.end - plan.session.start}
             transcript={narration}
+            support={engine.approvedSupport?.[engine.progress.cursor] ?? undefined}
           />
         ) : (
           <article

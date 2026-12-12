@@ -19,7 +19,7 @@ export function GrammarExerciseGenerator({
   title: string;
   instructions: string;
   samples: { text: string; answer?: string; choices?: readonly string[] }[];
-  grade?: 12;
+  grade?: 10 | 11 | 12;
   reference?: string;
   placeholder?: string;
 }) {

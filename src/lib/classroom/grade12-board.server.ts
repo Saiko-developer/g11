@@ -506,6 +506,31 @@ export async function grade12SupportReview(request: Request, userId: string) {
     const raw = await request.text();
     if (raw.length > 1200000) return Response.json({ error: "invalid_support" }, { status: 400 });
     const input: unknown = await new Response(raw).json().catch(() => null);
+    const studioImport=update.omit({support:true}).extend({action:z.literal("import-studio-board"),confirmed:z.literal(true)}).strict().safeParse(input);
+    if(studioImport.success){
+      if(request.headers.get("origin")!==new URL(request.url).origin)
+        return Response.json({error:"Forbidden"},{status:403});
+      const {clip,narrationHash}=studioImport.data;
+      const entry=entries.find(item=>item.id===clip&&item.registered&&item.narrationHash===narrationHash);
+      if(!entry || entry.support || entry.generatedDraft || entry.preparedDraft)
+        return Response.json({error:"Clip changed or already has board content"},{status:409});
+      const {bridgePost}=await import("../academy-bridge.server");
+      const expected={unit,skill,clip,narrationHash,split:splitReading};
+      const result=z.object({unit:z.literal(unit),skill:z.literal(skill),clip:z.literal(clip),
+        narrationHash:z.literal(narrationHash),split:z.literal(splitReading),support:boardSupportSchema})
+        .safeParse(await bridgePost("studio","/api/academy-bridge/approved-board",expected,12000,request.signal));
+      if(!result.success)return Response.json({error:"Matching approved Studio board unavailable"},{status:503});
+      const current=(await grade12BoardSection(unit,skill,true,splitReading)).find(item=>item.id===clip);
+      if(!current?.registered || current.narrationHash!==narrationHash || current.support || current.generatedDraft || current.preparedDraft)
+        return Response.json({error:"Clip changed or already has board content"},{status:409});
+      const {data,error}=await audioDb().from("grade12_classroom_board_support").upsert({
+        clip_id:clip,narration_hash:generatedDraftHash(clip,narrationHash),unit,section:skill,
+        support:result.data.support,reviewed_by:userId,reviewed_at:new Date().toISOString(),
+      },{onConflict:"clip_id,narration_hash",ignoreDuplicates:true}).select("clip_id").maybeSingle();
+      if(error)throw Error("Studio draft could not be imported");
+      return data ? Response.json({narrationHash,support:result.data.support},{headers,status:201})
+        : Response.json({error:"A draft already exists"},{status:409});
+    }
     const diagnostic = z.object({
       action:z.literal("diagnose-provider"),
       provider:z.enum(["openrouter","kilo","groq","gemini"]),

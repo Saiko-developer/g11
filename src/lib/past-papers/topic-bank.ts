@@ -29,7 +29,7 @@ export function textbookTopicItems():TopicItem[]{
  const category=/reading/i.test(str(sec.lesson))?"reading":/vocabulary/i.test(str(sec.lesson))?"vocabulary":/grammar/i.test(str(sec.lesson))?"grammar":"";
  if(category!=="grammar")continue;
  const passage=arr(obj(sec.reading_passage).paragraphs).map(p=>str(obj(p).english_text)).filter(Boolean).join("\n\n");
- for(const [part,value] of Object.entries(category==="reading"?obj(sec.comprehension):sec)){
+ for(const [part,value] of Object.entries(sec)){
  if(!part.startsWith("part_"))continue;const p=obj(value),instruction=str(p.instructions);
  if(/\b(?:table|column|exercise [a-z])\b/i.test(instruction))continue;
  for(const [i,v] of arr(p.exercises).entries()){const q=obj(v);const answer=str(q.correct_answer)||str(q.answer)||str(q.function)||strings(q.apposition_phrases).join("; ");

@@ -1,3 +1,4 @@
+import { ClipBoardReview } from "@/components/classroom/ClipBoardReview";
 import { readAudioResponse } from "@/lib/permanent-audio/response";
 import { canGenerateTeachingScript, type GeneratedTeachingSkill } from "@/lib/classroom/teaching-script";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -592,6 +593,20 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
       setBusy(false);
     }
   };
+  async function pullStudioMp3(id:string){
+    if(!window.confirm("Import the matching approved Studio MP3 into Academy for review?"))return;
+    setBusy(true);
+    setError("");
+    try {
+      await requestJson("/api/audio-manager?mp3=studio&clip="+encodeURIComponent(id),{
+        method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmed:true}),
+      });
+      await refresh();
+      setMessage("Studio MP3 imported. Review it in Academy before approving playback.");
+    } catch(error) {
+      setError(error instanceof Error ? error.message : "Studio transfer unavailable");
+    } finally {setBusy(false);}
+  }
   const dequeue = async (clip?: Clip) => {
     const scope = clip
       ? { grade: clip.grade, unit: clip.unit, section: clip.section }
@@ -1405,6 +1420,8 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
               {latest?.last_error && (
                 <p className="mt-2 text-sm text-destructive">{latest.last_error}</p>
               )}
+              {clip.grade!==12 && clip.id.startsWith("classroom-") && !clip.removed_from_lesson &&
+                <ClipBoardReview clip={clip.id} studio={false} />}
               <div className="mt-3 flex flex-wrap gap-2">
                 {asset && (
                   <Button
@@ -1425,6 +1442,11 @@ export function AudioManager({ teachingSkill }: { teachingSkill?: GeneratedTeach
                   >
                     Upload MP3
                   </Button>
+                )}
+                <details className="self-center text-xs"><summary>Clip ID</summary><code className="break-all">{clip.id}</code></details>
+                {!clip.approved_version && !clip.removed_from_lesson && !active && (
+                  <Button size="sm" variant="outline" disabled={busy || clip.teachingAudioPrepared === false}
+                    onClick={()=>void pullStudioMp3(clip.id)}>Import approved Studio MP3</Button>
                 )}
                 {eligible(clip) && !clip.removed_from_lesson && (
                   <Button

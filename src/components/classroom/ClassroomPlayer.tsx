@@ -3,8 +3,9 @@ import { useAuth } from "@/components/AuthGate";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { AnswerTryBox } from "@/components/lesson/ExerciseKit";
 import { Button } from "@/components/ui/button";
-import { readingFinished, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
+import { lessonClipCount, readingFinished, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
 import { isClassroomCancellation } from "@/lib/classroom/cancellation";
+import { ReadingWhiteboard } from "./ReadingWhiteboard";
 import { classroomRequest, useClassroom } from "./useClassroom";
 import {
   Pause,
@@ -105,6 +106,10 @@ function Player({ lesson, userId }: { lesson: ReadingLesson; userId?: string }) 
             value={engine.progress.completed.length}
             max={lesson.segments.length * 4}
           />
+          {engine.approvedSupport[engine.progress.cursor] && <ReadingWhiteboard
+            lesson={lesson} cursor={engine.progress.cursor} transcript={text}
+            completed={engine.progress.completed.length} total={lessonClipCount(lesson)}
+            support={engine.approvedSupport[engine.progress.cursor]??undefined}/>}
           <p className="mt-6 text-xs font-semibold text-primary">{labels[step]}</p>
           <p
             lang={step === "english" ? "en" : "my"}

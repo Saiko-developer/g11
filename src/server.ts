@@ -47,6 +47,10 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (new URL(request.url).pathname === "/api/classroom-clip-board")
+        return await (await import("./lib/classroom/classroom-clip-board.server")).academyClipBoard(request);
+      if (new URL(request.url).pathname === "/api/academy-bridge/audio-source")
+        return await (await import("./lib/permanent-audio/studio-transfer.server")).academyAudioSource(request);
       if (new URL(request.url).pathname === "/api/academy-bridge/progress")
         return await (await import("./lib/academy-progress.server")).academyProgress(request);
       if (new URL(request.url).pathname === "/api/whiteboard-pilot/source") {
@@ -83,7 +87,10 @@ export default {
         const bot = await import("./lib/companion/telegram.server");
         return await (new URL(request.url).pathname.endsWith("webhook") ? bot.telegramWebhook(request) : bot.telegramAccount(request));
       }
-      if(new URL(request.url).pathname==="/api/study-plan"){const {studyPlanRequest}=await import("./lib/past-papers/study-plan-api.server");return await studyPlanRequest(request);}
+      if(new URL(request.url).pathname==="/api/study-plan"){
+        if(new URL(request.url).searchParams.get("mode")==="ai")
+          return (await import("./lib/past-papers/ai-study-plan.server")).aiStudyPlan(request);
+const {studyPlanRequest}=await import("./lib/past-papers/study-plan-api.server");return await studyPlanRequest(request);}
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

@@ -1,3 +1,4 @@
+import { PersonalizedStudyPlan } from "@/components/classroom/PersonalizedStudyPlan";
 import {useAuth} from "@/components/AuthGate";
 import {Grade12Companion} from "@/components/grade12/Grade12Companion";
 import { Grade12RevisionPlan } from "@/components/grade12/RevisionPlan";
@@ -292,7 +293,7 @@ function Grade12Home() {
             </div>}
             {dashboardTab==="practice"&&<Grade12PracticeHub key={JSON.stringify([practiceView,agentCount,agentUnit])} initialPage={practiceView} agentCount={agentCount} agentUnit={agentUnit}/>}
             {dashboardTab==="companion"&&<Grade12Companion/>}
-            {dashboardTab==="revision"&&<Grade12RevisionPlan key={revisionMinutes??0} requestedMinutes={revisionMinutes}/>}
+            {dashboardTab==="revision"&&<><Grade12RevisionPlan key={revisionMinutes??0} requestedMinutes={revisionMinutes}/><PersonalizedStudyPlan grade={12}/></>}
             {dashboardTab==="exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12,origin:"grade12"}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><AccountExamPapers grade={12} origin="grade12"/></div>}
           </>
         )}
