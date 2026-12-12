@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto";
 import { issueTutorVoiceTicket, voiceSettings } from "@/lib/tutor/voice.server";
 import { splitPopupReply, takePopupVoiceChunks } from "@/lib/popup-transcript";
 import type { TutorVoiceData } from "@/lib/tutor/adaptive";
-import { getLovableChatModel } from "@/lib/ai-gateway.server";
+import { getCostOptimizedChatModel, DEFAULT_LOVABLE_CHAT_MODEL } from "@/lib/ai-gateway.server";
 
 /**
  * HOME PAGE ONLY — backend for the Syllabus Curriculum Explorer chatbox
@@ -130,7 +130,7 @@ export const Route = createFileRoute("/api/chat-home")({
               );
             return new Response("AI provider unavailable", { status: 500 });
           }
-          const model = getLovableChatModel("LOVABLE_CHAT_MODEL", 8000);
+          const model = getCostOptimizedChatModel(process.env.LOVABLE_CHAT_MODEL?.trim() || DEFAULT_LOVABLE_CHAT_MODEL, 8000);
 
           let system = upperGrade ? GRADE11_HOME_PROMPT : HOME_PROMPT;
           if (body.grade === 12) {
