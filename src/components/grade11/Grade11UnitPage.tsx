@@ -25,26 +25,26 @@ export function Grade11UnitPage({
 }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <SiteHeader compact grade={11} />
+      <main className="mx-auto max-w-6xl px-3 py-2 sm:px-4 sm:py-6">
         <Link to="/grade-11" className="text-sm text-primary">
           ← Grade 11 Units
         </Link>
         <StartClassCard grade={11} unit={unitNumber} />
         <p className="mt-3 text-sm font-semibold text-primary">Unit {unitNumber}</p>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-bold">{title}</h1>
+          <h1 className="text-xl font-bold sm:text-3xl">{title}</h1>
           <UnitCompletionRing grade={11} unit={unitNumber} />
         </div>
         <p className="text-muted-foreground">{mmTitle}</p>
-        <nav aria-label={`Unit ${unitNumber} skills`} className="mt-5 flex flex-wrap gap-2">
+        <nav aria-label={`Unit ${unitNumber} skills`} className="mt-2 flex gap-1.5 overflow-x-auto pb-1 sm:mt-5 sm:flex-wrap">
           {GRADE11_SKILLS.map(({ kind, label }) => (
             <Link
               key={kind}
               to="/grade-11/$unit/$skill"
               params={{ unit: String(unitNumber), skill: kind }}
               aria-current={kind === skill ? "page" : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${kind === skill ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"}`}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1.5 text-xs sm:px-3 sm:text-sm ${kind === skill ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"}`}
             >
               <SectionIcon grade={11} unit={unitNumber} skill={kind} />
               {label}
