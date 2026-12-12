@@ -132,13 +132,20 @@ export async function generateSpeech({
       return null;
     }
   };
-  const primary = await gateway(provider === "openai");
-  if (primary) return primary;
+  // Preserve explicit OpenAI voice requests; prefer direct Gemini otherwise.
+  if (provider === "openai") {
+    const primary = await gateway(true);
+    if (primary) return primary;
+  }
   if (signal?.aborted) return cancelled();
-  // Includes explicit OpenAI requests from Grade 10/11 speaking and Gemini-only classrooms.
   const pcm = await geminiDirectSpeech(input, geminiVoice, fetcher, signal);
   if (signal?.aborted) return cancelled();
   if (pcm) return wav(pcm);
+  if (process.env.ACADEMY_AI_ALLOW_LOVABLE_FALLBACK === "false") return providerUnavailable();
+  if (provider !== "openai") {
+    const primary = await gateway(false);
+    if (primary) return primary;
+  }
   // Keep legacy alternative voice for general callers, but avoid the same exhausted gateway.
   if (
     provider !== "openai" &&

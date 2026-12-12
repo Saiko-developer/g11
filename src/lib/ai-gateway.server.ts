@@ -190,6 +190,22 @@ export function getChatModel(modelId: string, firstTokenTimeoutMs?: number): Lan
   );
 }
 
+/** Prefer the owner's direct Gemini API for selected cost-sensitive routes.
+ * Keep existing gateway behavior as a compatibility fallback when enabled.
+ * Never retry after partial output has been delivered.
+ */
+export function getCostOptimizedChatModel(modelId: string, firstTokenTimeoutMs?: number): LanguageModelV3 {
+  const direct = geminiFallbackModel();
+  const allowGateway = process.env.ACADEMY_AI_ALLOW_LOVABLE_FALLBACK !== "false";
+  if (!direct) {
+    if (!allowGateway) throw providerFailure();
+    return getChatModel(modelId, firstTokenTimeoutMs);
+  }
+  // The existing failover wrapper only supports direct Gemini as its backup.
+  // Avoid double Gemini requests or unintentional gateway calls.
+  return withGeminiFallback(direct, false, firstTokenTimeoutMs);
+}
+
 export function getLovableChatModel(setting = "LOVABLE_CHAT_MODEL", firstTokenTimeoutMs?: number) {
   const modelId = process.env[setting]?.trim() || DEFAULT_LOVABLE_CHAT_MODEL;
   return getChatModel(modelId, firstTokenTimeoutMs);
