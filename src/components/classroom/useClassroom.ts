@@ -2,6 +2,7 @@ import { classroomBoardVersion, grade12BoardId, type Grade12BoardSupport } from 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isClassroomCancellation, CLASSROOM_PAUSED_NOTICE } from "@/lib/classroom/cancellation";
 import { createClassAudioBuffer } from "./class-audio-buffer";
+import { readLearning, saveLearning } from "@/lib/offline-learning";
 import { readBoardAudio, rememberBoardAudio } from "./board-audio-cache";
 import {
   lessonClipCount,
@@ -85,6 +86,10 @@ async function loadAudio(lesson: ReadingLesson, userId: string, cursor: number, 
   const key = version ? { userId, lessonId: lesson.id, version, cursor } : null;
   const cached = key ? await readBoardAudio(key) : null;
   if (signal.aborted) throw signal.reason;
+  if (key && !navigator.onLine) {
+    if (cached) return cached;
+    throw Error("This recording has not been downloaded on this device.");
+  }
   const body = { action: "audio", cursor, ...classroomBoardVersion(lesson), ...((lesson.section || lesson.grade === 12) ? { lessonId: lesson.id } : {}) };
   const response = await classroomRequest(lesson.grade, body, signal, cached && version ? version : undefined);
   if (cached && version && response.status === 204 && response.headers.get("X-Classroom-Cache-Confirmed") === version) return cached;
@@ -245,6 +250,13 @@ export function useClassroom(
       if (!userId || !ready || stale.current) return;
       setSaveStatus("သိမ်းနေသည်…");
       const snapshot = { ...next, completed: [...next.completed] };
+      if (classroomBoardVersion(lesson).boardVersion) {
+        saveLearning(userId, "classroom-local-progress:"+lesson.id+":"+lesson.version, snapshot);
+        if (!navigator.onLine) {
+          setSaveStatus("Progress saved on this device. Online synchronization is not available yet.");
+          return;
+        }
+      }
       saveQueue.current = saveQueue.current.then(async () => {
         if (!active.current || stale.current) return;
         try {
@@ -294,6 +306,10 @@ export function useClassroom(
             start: startCursor,
             end: endCursor,
             warm: async (cursor, signal) => {
+              if (!navigator.onLine && classroomBoardVersion(lesson).boardVersion) {
+                if (await readBoardAudio({userId, lessonId:lesson.id,version:lesson.version,cursor})) return;
+                throw Error("This recording has not been downloaded on this device.");
+              }
               const response = await classroomRequest(
                 lesson.grade,
                 {
@@ -316,17 +332,24 @@ export function useClassroom(
     if (userId) {
       void (async () => {
         try {
-          const response = await fetch(
+          const boardVersion = classroomBoardVersion(lesson).boardVersion;
+          const cacheKey = "classroom-player:"+lesson.id+":"+lesson.version;
+          const cached = boardVersion && !navigator.onLine ? readLearning<{progress:ClassroomProgress;published:boolean;narration:string[];support:Grade12BoardSupport[];contentHash:string}>(userId,cacheKey) : undefined;
+          if (boardVersion && !navigator.onLine && !cached) throw Error("Open this classroom online first.");
+          const response = cached ? null : await fetch(
             `/api/classroom?grade=${lesson.grade}${(lesson.section || lesson.grade === 12) ? `&lessonId=${lesson.id}` : ""}${classroomBoardVersion(lesson).boardVersion ? `&boardVersion=${lesson.version}` : ""}`,
             {
               signal: abort.signal,
               cache: "no-store",
             },
           );
-          if (!response.ok)
+          if (response && !response.ok)
             throw new Error("Account မှတ်တမ်း ချိတ်ဆက်မရပါ။ ယာယီ Manual Mode ဖြင့် ဖတ်နိုင်ပါတယ်။");
-          const data = await response.json();
+          const data = cached ? {...cached,admin:false,progress:readLearning<ClassroomProgress>(userId,"classroom-local-progress:"+lesson.id+":"+lesson.version) ?? cached.progress} : await response!.json();
           if (!active.current || abort.signal.aborted) return;
+          if (!cached && boardVersion && data.published) {
+            saveLearning(userId,cacheKey,{progress:data.progress,published:true,narration:data.narration??[],support:data.support??[],contentHash:data.contentHash});
+          }
           const p = data.progress as ClassroomProgress;
           const safe = {
             ...p,
@@ -346,7 +369,7 @@ export function useClassroom(
           setApprovedSupport(data.support ?? []);
           setAdmin(data.admin);
           setContentHash(data.contentHash);
-          setSaveStatus("Account မှတ်တမ်း ပြန်ယူပြီးပါပြီ။");
+          setSaveStatus(cached ? "Offline classroom — progress stored on this device." : "Account မှတ်တမ်း ပြန်ယူပြီးပါပြီ။");
           setReady(true);
         } catch (err) {
           if (active.current && !abort.signal.aborted) {
@@ -409,7 +432,7 @@ export function useClassroom(
       setNotice("");
       try {
         let blob: Blob | null;
-        const buffer = classBuffer.current;
+        const buffer = !navigator.onLine && classroomBoardVersion(lesson).boardVersion ? null : classBuffer.current;
         if (buffer) {
           if (!buffer.canPlay(cursor)) setPreparing(true);
           await buffer.prepare(
