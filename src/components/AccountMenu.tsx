@@ -47,14 +47,8 @@ function Ring({ value, max, label, sub, icon, glow }: {
 }
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{outcome: "accepted" | "dismissed"}> };
-let pendingInstall: InstallPrompt | null = null;
-if (typeof window !== "undefined") {
-  window.addEventListener("beforeinstallprompt", event => {
-    event.preventDefault();
-    pendingInstall = event as InstallPrompt;
-  });
-  window.addEventListener("appinstalled", () => { pendingInstall = null; });
-}
+type InstallWindow = Window & { __academyInstallPrompt?: InstallPrompt | null };
+function installWindow(){return window as InstallWindow;}
 
 function InstallAppMenuItem({onSelect}:{onSelect:()=>void}) {
   const [installed,setInstalled]=useState(false);
@@ -71,13 +65,13 @@ function InstallAppMenuItem({onSelect}:{onSelect:()=>void}) {
   },[]);
   async function install(){
     if(busy)return;
-    if(window.self!==window.top || /(^|\\.)lovableproject(-dev)?\\.com$/.test(location.hostname)){
+    if(window.self!==window.top || /(^|\.)lovableproject(-dev)?\.com$/.test(location.hostname)){
       setInstructions(true);
       return;
     }
-    if(!pendingInstall){setInstructions(true);return;}
-    const prompt=pendingInstall;
-    pendingInstall=null;
+    const prompt=installWindow().__academyInstallPrompt;
+    if(!prompt){setInstructions(true);return;}
+    installWindow().__academyInstallPrompt=null;
     setBusy(true);
     try{
       await prompt.prompt();
@@ -94,11 +88,8 @@ function InstallAppMenuItem({onSelect}:{onSelect:()=>void}) {
     </button>
     {instructions&&<div role="status" className="mx-3 mb-3 rounded-lg border bg-muted/40 p-3 text-xs space-y-2">
       <p className="font-medium">Install Saya Owl Academy</p>
-      <p>Open the published app directly in your browser, not inside Lovable Preview.</p>
-      <p>Android / Chrome / Edge: open the browser menu and choose Install app or Add to home screen, if available.</p>
-      <p>iPhone / iPad: open in Safari, tap Share, then Add to Home Screen.</p>
-      <p>Mac Safari: File → Add to Dock, if available.</p>
-      <p>Installing does not guarantee offline readiness. Open online first.</p>
+      {typeof window!=="undefined"&&window.self!==window.top?<p>Open the published app in a separate browser tab to install.</p>:typeof navigator!=="undefined"&&/iPhone|iPad|iPod/.test(navigator.userAgent)?<p>Safari → Share → Add to Home Screen.</p>:typeof navigator!=="undefined"&&/Safari/.test(navigator.userAgent)&&!/Chrome|Chromium|Edg/.test(navigator.userAgent)?<p>Safari → File → Add to Dock (if available).</p>:<p>Use the install icon at the right of the browser address bar, or choose Install app in the browser menu.</p>}
+      <p className="text-muted-foreground">The browser controls installation availability.</p>
       <button type="button" className="font-medium text-primary" onClick={()=>setInstructions(false)}>Close</button>
     </div>}
   </>;
@@ -151,7 +142,7 @@ export function AccountMenu({ session, onSignOut }: { session: Session; onSignOu
           {unread > 0 && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-background bg-destructive" />}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 rounded-2xl p-0">
+      <PopoverContent align="end" className="w-72 max-w-[calc(100vw-1rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-2xl p-0">
         <div className="p-4">
           <div className="truncate font-semibold">{name}</div>
           <div className="truncate text-xs text-muted-foreground">{session.user.email}</div>
