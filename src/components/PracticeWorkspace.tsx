@@ -56,7 +56,7 @@ export function PracticeWorkspace({
         <ArrowLeft className="h-4 w-4" /> {backLabel}
       </button>
 
-      <header className="mt-4 flex items-start gap-4 rounded-2xl border border-border bg-card p-5">
+      <header className="mt-2 flex items-center gap-2 rounded-xl border border-border bg-card p-2.5 sm:mt-4 sm:gap-4 sm:p-5">
         <SectionIcon grade={10} unit={unitNumber} skill={skill} />
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -71,9 +71,9 @@ export function PracticeWorkspace({
         </div>
       </header>
       {syllabus && (
-        <nav aria-label={`Unit ${unitNumber} skills`} className="mt-3 flex flex-wrap gap-1.5">
+        <nav aria-label={`Unit ${unitNumber} skills`} className="mt-2 flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap">
           {lessonSkills.map((item) => {
-            const style = `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm capitalize bg-card hover:bg-muted`;
+            const style = `inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1.5 text-xs capitalize sm:px-3 sm:text-sm bg-card hover:bg-muted`;
             return item === skill ? (
               <span key={item} aria-current="page" className={style}>
                 <SectionIcon grade={10} unit={unitNumber} skill={item} />
@@ -104,7 +104,7 @@ export function PracticeWorkspace({
         </a>
       )}
 
-      <div className="mt-5" {...(chatVariant === "home" ? { "data-saya-home-section": true } : {})}>
+      <div className="mt-3 sm:mt-5" {...(chatVariant === "home" ? { "data-saya-home-section": true } : {})}>
         <LessonSection
           grade={10}
           unit={unitNumber}
