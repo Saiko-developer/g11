@@ -1,3 +1,4 @@
+import { SavedGrammarLessons } from "@/components/SavedGrammarLessons";
 import { SavedExamPapers } from "@/components/SavedExamPapers";
 import { CompletionRing, LessonSkillLink } from "@/components/lesson/LessonCompletion";
 import { lessonSkills, useLessonCompletions } from "@/lib/lessonCompletion";
@@ -34,6 +35,7 @@ function ProgressPage() {
           🏫 Classrooms — အတန်းဖွင့်ရန် / Class Code ဖြင့် ဝင်ရန်
         </Link>
         {session && <SavedExamPapers key={session.user.id} userId={session.user.id} />}
+        {session && <SavedGrammarLessons key={session.user.id} userId={session.user.id} />}
         {session && <LessonProgressSummary />}
         {session && <UnitProgressSummary key={session.user.id} userId={session.user.id} />}
         {session && <TeacherRequestCard userId={session.user.id} />}

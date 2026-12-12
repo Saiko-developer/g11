@@ -20,7 +20,8 @@ export const openPublishedPastPaper=createServerFn({method:"POST"}).middleware([
  const r=await db.from("past_paper_drafts").select("payload,revision").eq("grade",12).eq("id",data).not("published_at","is",null).single();
  if(r.error||!r.data) throw new Error("Paper unavailable.");
  const {studentPaper}=await import("./publication");
- return {...studentPaper(parsePastPaperImport(JSON.stringify(r.data.payload))),revision:Number(r.data.revision)};
+ const paper=parsePastPaperImport(JSON.stringify(r.data.payload));
+ return {...studentPaper(paper),revision:Number(r.data.revision),practiceKeys:paper.sections.flatMap(s=>s.questions.filter(q=>!q.aiAnswerPending).map(q=>({sectionKey:s.key,number:q.number,acceptedAnswers:q.acceptedAnswers,explanation:q.explanation??null,markingCriteria:q.markingCriteria??null})))};
 });
 
 export const checkPastPaperPracticeAnswer=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(z.object({id:z.string().uuid(),revision:z.number().int().positive(),sectionKey:z.string().min(1).max(500),number:z.string().min(1).max(500),answer:z.string().trim().min(1).max(20000)}).parse).handler(async({data,context})=>{

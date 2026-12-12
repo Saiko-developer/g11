@@ -1,3 +1,4 @@
+import { readLearning, saveLearning } from "@/lib/offline-learning";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthGate";
 import { RequireSignIn } from "@/components/RequireSignIn";
@@ -93,6 +94,12 @@ function ApprovedBoard({
   useEffect(() => {
     const abort = new AbortController();
     const id = grade12BoardId(unit, section);
+    if (!navigator.onLine) {
+      const cached = readLearning<BoardState>(userId, "classroom-board:"+id);
+      if (cached?.published) setState(cached);
+      else setError(true);
+      return () => abort.abort();
+    }
     void fetch(`/api/classroom?grade=12&lessonId=${id}`, {
       cache: "no-store",
       signal: abort.signal,
@@ -100,13 +107,16 @@ function ApprovedBoard({
       .then(async (r) => {
         if (!r.ok) throw Error();
         const result: BoardState = await r.json();
-        if (!abort.signal.aborted) setState(result);
+        if (!abort.signal.aborted) {
+          saveLearning(userId, "classroom-board:"+id, result);
+          setState(result);
+        }
       })
       .catch(() => {
         if (!abort.signal.aborted) setError(true);
       });
     return () => abort.abort();
-  }, [unit, section, attempt]);
+  }, [unit, section, attempt, userId]);
 
   if (error)
     return (
