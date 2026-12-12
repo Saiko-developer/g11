@@ -1,3 +1,4 @@
+import { learningRead } from "@/lib/offline-learning";
 import { useState } from "react";
 import {PastPaperPractice} from "./PastPaperPractice";
 import {Button} from "@/components/ui/button";
@@ -21,8 +22,8 @@ export function PastPaperCenter({initiallyOpen=false}:{initiallyOpen?:boolean}) 
   const category="all";
   function choose(paperId:string,nextMode:"view"|"practice"){setSection(null);setMode(nextMode);setId(paperId);}
   function start(s:string|null){setSection(s);setMode("practice");}
-  const papers=useQuery({queryKey:["published-grade12-papers",session?.user.id],queryFn:()=>list(),enabled:open&&!!session,retry:false,staleTime:0});
-  const detail=useQuery({queryKey:["published-grade12-paper",session?.user.id,id],queryFn:()=>load({data:id!}),enabled:open&&!!session&&!!id,retry:false,staleTime:0});
+  const papers=useQuery({queryKey:["published-grade12-papers",session?.user.id],queryFn:()=>learningRead(session!.user.id,"past-paper-list",()=>list()),networkMode:"always",enabled:open&&!!session,retry:false,staleTime:0});
+  const detail=useQuery({queryKey:["published-grade12-paper",session?.user.id,id],queryFn:()=>learningRead(session!.user.id,"past-paper:"+id,()=>load({data:id!})),networkMode:"always",enabled:open&&!!session&&!!id,retry:false,staleTime:0});
   if(session&&id&&detail.data&&mode==="practice")return <PastPaperPractice key={JSON.stringify([session.user.id,id,detail.data.revision,section])} paper={detail.data} id={id} initialSection={section} onExit={()=>{setId(null);setMode("view");}}/>;
   return <section className="overflow-hidden rounded-2xl border border-primary/30 bg-card">
     <button type="button" aria-expanded={open} aria-controls="grade12-past-papers" onClick={()=>setOpen(v=>!v)} className="flex w-full items-center gap-3 p-4 text-left hover:bg-primary/5">
