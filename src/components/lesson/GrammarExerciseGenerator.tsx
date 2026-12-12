@@ -1,3 +1,5 @@
+import { useAuth } from "@/components/AuthGate";
+import { useOnline } from "@/components/Offline";
 import { useEffect, useState } from "react";
 import { Languages, Loader2, Sparkles } from "lucide-react";
 
@@ -23,7 +25,9 @@ export function GrammarExerciseGenerator({
   reference?: string;
   placeholder?: string;
 }) {
-  const storageKey = `grammar-gen:${title}:${instructions.slice(0, 80)}`;
+  const { session } = useAuth();
+  const online = useOnline();
+  const storageKey = `grammar-gen-account:${session?.user.id ?? "guest"}:${grade ?? "default"}:${reference ?? ""}:${title}:${instructions.slice(0, 80)}`;
   const [items, setItems] = useState<Item[]>([]);
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -31,6 +35,8 @@ export function GrammarExerciseGenerator({
 
   useEffect(() => {
     try {
+      setItems([]);
+      setCount(0);
       const raw = localStorage.getItem(storageKey);
       const s = normalizeState<Item>(raw ? (JSON.parse(raw) as GenState<Item>) : null);
       setItems(s.items);
@@ -44,7 +50,7 @@ export function GrammarExerciseGenerator({
 
   async function generate() {
     const today = normalizeState<Item>(null).date;
-    if (remaining <= 0) return;
+    if (!online || remaining <= 0) return;
     setLoading(true);
     setError(null);
     try {
@@ -81,7 +87,7 @@ export function GrammarExerciseGenerator({
           ✨ More practice{items.length ? ` (${items.length})` : ""}
         </p>
         {remaining > 0 ? (
-          <Button size="sm" className="gap-1.5" onClick={() => void generate()} disabled={loading}>
+          <Button size="sm" className="gap-1.5" onClick={() => void generate()} disabled={loading || !online}>
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
             {loading
               ? "Generating…"
@@ -93,6 +99,7 @@ export function GrammarExerciseGenerator({
           </span>
         )}
       </div>
+      {!online && <p className="mt-2 text-xs text-muted-foreground">Saved exercises are available offline. New generation requires internet.</p>}
       {error ? <p className="mt-2 text-xs text-destructive">ထုတ်လုပ်၍ မရပါ။ ထပ်ကြိုးစားပါ။ ({error})</p> : null}
       {items.length ? (
         <ol className="mt-4 space-y-4">
