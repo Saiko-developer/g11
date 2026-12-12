@@ -1,4 +1,5 @@
 import { installApiAuthFetch } from "@/lib/api-auth-fetch";
+import { clearBoardAudio } from "@/components/classroom/board-audio-cache";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { useRouter } from "@tanstack/react-router";
@@ -49,6 +50,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       const current = ++revision;
       if (event === "SIGNED_OUT") {
+        void clearBoardAudio();
         setSession(null);
         setAccess(null);
         setReady(true);
