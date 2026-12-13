@@ -41,7 +41,7 @@ const GROUPS: { title: string; hint: string; kinds: SkillKind[] }[] = [
 type Selection = { unit: number; skill: PracticeSkill };
 type ExtraView = "review1" | "review2" | "review3" | "review4" | "poem3" | "poem2" | "poem1" | "poem4";
 
-export function CurriculumExplorer() {
+export function CurriculumExplorer({ showExams = true }: { showExams?: boolean } = {}) {
   const [openUnit, setOpenUnit] = useState<number | null>(1);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [extra, setExtra] = useState<ExtraView | null>(null);
@@ -158,7 +158,7 @@ lessonContext={
 
   return (
     <div className="space-y-3">
-      <Link
+      {showExams && <>      <Link
         to="/exam-builder"
         className="flex items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/5 px-5 py-4 transition hover:bg-primary/10"
       >
@@ -173,7 +173,7 @@ lessonContext={
         </span>
         <span className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">Open</span>
       </Link>
-      <AccountExamPapers grade={10} />
+      <AccountExamPapers grade={10} /></>}
       {SYLLABUS.map((node) => {
 if (node.type === "banner") {
           const reviewTarget: ExtraView | null =
