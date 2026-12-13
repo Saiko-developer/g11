@@ -1,3 +1,7 @@
+import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { StudyNavigation, StudyPanel, type StudyTab } from "@/components/PersonalStudy";
+import { AccountExamPapers } from "@/components/SavedExamPapers";
 import { StartClassCard } from "@/components/classroom/StartClassCard";
 import { createFileRoute } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -19,6 +23,7 @@ export const Route = createFileRoute("/grade-11/")({
 });
 
 function Grade11Home() {
+  const [studyTab,setStudyTab]=useState<StudyTab>("study");
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
@@ -28,7 +33,12 @@ function Grade11Home() {
         <h1 className="mt-4 text-3xl font-bold">Grade 11 English</h1>
         <p className="mt-1 text-muted-foreground">Syllabus Curriculum Explorer — သင်ရိုးသစ် Unit 1–12</p>
         <div className="mt-6">
-          <Grade11CurriculumExplorer />
+          <div className="space-y-3"><StudyNavigation tab={studyTab} onChange={setStudyTab}/>
+      {studyTab==="study"&&<StudyPanel grade={11} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
+      {studyTab==="learn"&&<Grade11CurriculumExplorer showExams={false}/>}
+      {studyTab==="practice"&&<section className="space-y-3"><h2 className="text-lg font-semibold">Practice</h2><p className="text-sm text-muted-foreground">Choose a textbook unit and section to access its existing learning exercises.</p><Grade11CurriculumExplorer showExams={false}/></section>}
+      {studyTab==="exam"&&<section className="space-y-3"><Link to="/exam-builder" search={{grade:11}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Exam Builder with Sayar Owl</Link><AccountExamPapers grade={11}/></section>}
+      </div>
         </div>
       </main>
     </div>
