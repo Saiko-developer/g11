@@ -1,6 +1,6 @@
 import { StudyNavigation, StudyPanel, type StudyTab } from "@/components/PersonalStudy";
 import { AccountExamPapers } from "@/components/SavedExamPapers";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import {
   BookOpen,
   FileUp,
@@ -10,7 +10,7 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/AuthGate";
 import { signInWithGoogle } from "@/components/RequireSignIn";
@@ -57,6 +57,8 @@ const FEATURES = [
 
 function Landing() {
   const [studyTab,setStudyTab]=useState<StudyTab>("study");
+  const hash=useRouterState({select:s=>s.location.hash});
+  useEffect(()=>{if(hash==="lessons"||hash==="#lessons")setStudyTab("learn");},[hash]);
   const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { session } = useAuth();
@@ -172,12 +174,12 @@ function Landing() {
             </div>
           </div>
           <div className="mt-8">
-            <div className="space-y-3"><StudyNavigation tab={studyTab} onChange={setStudyTab}/>
+            <div className="space-y-3"><StudyNavigation tab={studyTab} onChange={setStudyTab}/><div className="min-h-[max(32rem,70svh)] min-w-0 [overflow-anchor:none]">
       {studyTab==="study"&&<StudyPanel grade={10} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
       {studyTab==="learn"&&<CurriculumExplorer showExams={false}/>}
       {studyTab==="practice"&&<section className="space-y-3"><h2 className="text-lg font-semibold">Practice</h2><p className="text-sm text-muted-foreground">Choose a unit to practise grammar and vocabulary with Saya Owl. New AI exercises require internet.</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{Array.from({length:12},(_,i)=>i+1).map(n=><Link key={n} to="/practice/$unit" params={{unit:String(n)}} className="rounded-xl border bg-card p-3 text-sm font-semibold hover:border-primary">Unit {n} practice</Link>)}</div></section>}
       {studyTab==="exam"&&<section className="space-y-3"><Link to="/exam-builder" search={{grade:10}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Exam Builder with Sayar Owl</Link><AccountExamPapers grade={10}/></section>}
-      </div>
+      </div></div>
           </div>
         </div>
       </section>
