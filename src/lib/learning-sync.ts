@@ -1,3 +1,4 @@
+import { migrateStudyProfile } from "@/lib/personal-study-profile";
 import type { MockExamPaper } from "@/lib/mockExam";
 import { examQuestions } from "@/lib/saved-exams";
 import { supabase } from "@/integrations/supabase/client";
@@ -294,9 +295,10 @@ export function startLearningSync(
       report({ state: "syncing" });
       await upload();
       const complete = await pull();
+      if (complete && !signal.aborted) await migrateStudyProfile(uid);
       const hasPending = (await pendingOperations(uid, 1)).length > 0;
       await refresh();
-      report({ state: classroomFailures ? "incomplete" : "idle" });
+      report({ state: classroomFailures ? "incomplete" : complete ? "idle" : "syncing" });
       last = Date.now();
       retries = classroomFailures ? Math.min(7, retries + 1) : 0;
       schedule(
