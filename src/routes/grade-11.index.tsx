@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { StudyNavigation, StudyPanel, type StudyTab } from "@/components/PersonalStudy";
 import { AccountExamPapers } from "@/components/SavedExamPapers";
 import { StartClassCard } from "@/components/classroom/StartClassCard";
@@ -24,6 +24,8 @@ export const Route = createFileRoute("/grade-11/")({
 
 function Grade11Home() {
   const [studyTab,setStudyTab]=useState<StudyTab>("study");
+  const hash=useRouterState({select:s=>s.location.hash});
+  useEffect(()=>{if(hash==="lessons"||hash==="#lessons")setStudyTab("learn");},[hash]);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
@@ -32,7 +34,7 @@ function Grade11Home() {
         <GradeSwitcher current={11} />
         <h1 className="mt-4 text-3xl font-bold">Grade 11 English</h1>
         <p className="mt-1 text-muted-foreground">Syllabus Curriculum Explorer — သင်ရိုးသစ် Unit 1–12</p>
-        <div className="mt-6">
+        <div id="lessons" className="mt-6 scroll-mt-20">
           <div className="space-y-3"><StudyNavigation tab={studyTab} onChange={setStudyTab}/><div className="min-h-[max(32rem,70svh)] min-w-0 [overflow-anchor:none]">
       {studyTab==="study"&&<StudyPanel grade={11} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
       {studyTab==="learn"&&<Grade11CurriculumExplorer showExams={false}/>}
