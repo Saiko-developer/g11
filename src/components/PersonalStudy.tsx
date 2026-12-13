@@ -15,7 +15,7 @@ type Profile = { weak: string[]; focus: string[]; coverage: string; minutes: num
 const initial: Profile = { weak: [], focus: [], coverage: "", minutes: 30 };
 const tile = "flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 py-2 text-xs font-semibold sm:text-sm";
 export function StudyNavigation({ tab, onChange }: { tab: StudyTab; onChange: (tab: StudyTab) => void }) {
-  return <nav aria-label="Learning areas" className="grid grid-cols-4 gap-1 rounded-xl border bg-card p-1">{studyTabs.map(({id,label,Icon}) => <button key={id} type="button" aria-current={tab===id?"page":undefined} onClick={()=>onChange(id)} className={tile+" flex-col sm:flex-row "+(tab===id?"bg-primary text-primary-foreground":"hover:bg-muted")}><Icon aria-hidden="true" className="size-4 shrink-0"/>{label}</button>)}</nav>;
+  return <nav aria-label="Learning areas" className="grid w-full min-w-0 grid-cols-4 gap-1 rounded-xl border bg-card p-1">{studyTabs.map(({id,label,Icon}) => <button key={id} type="button" aria-current={tab===id?"page":undefined} onClick={()=>{if(tab!==id)onChange(id);}} className={tile+" min-w-0 whitespace-nowrap flex-col sm:flex-row focus-visible:outline-2 focus-visible:outline-primary "+(tab===id?"bg-primary text-primary-foreground":"hover:bg-muted")}><Icon aria-hidden="true" className="size-4 shrink-0"/>{label}</button>)}</nav>;
 }
 export function StudyPanel({ grade, revision, onLearn, onPractice, onExam }: { grade: 10|11|12; revision?: ReactNode; onLearn:()=>void; onPractice:()=>void; onExam:()=>void }) {
   const {account}=useAuth();
@@ -29,7 +29,7 @@ function ProfilePanel({uid,grade,revision,onLearn,onPractice,onExam}:{uid?:strin
   async function save(){if(!uid||saving)return;setSaving(true);setError("");try{await putLearning(uid,"snapshot",key,profile);const stored=await getLearning<Profile>(uid,"snapshot",key);if(!stored||JSON.stringify(stored)!==JSON.stringify(profile))throw new Error("Profile not saved");setEditing(false);}catch{setError("Could not save your profile. Please try again.");}finally{setSaving(false);}}
   const toggle=(field:"weak"|"focus",value:string)=>setProfile(p=>({...p,[field]:p[field].includes(value)?p[field].filter(s=>s!==value):[...p[field],value]}));
   if(!uid)return <section className="rounded-xl border bg-card p-4 space-y-2"><h2 className="font-semibold">My Study</h2><p className="text-sm text-muted-foreground">Sign in to save your learning profile. You can still browse lessons.</p><button className={tile+" bg-primary text-primary-foreground px-4"} onClick={onLearn}>Browse lessons</button></section>;
-  if(!ready)return <p role="status" className="text-sm text-muted-foreground">Loading your learning profile…</p>;
+  if(!ready)return <section role="status" className="min-h-40 rounded-xl border bg-card p-4 text-sm text-muted-foreground">Loading your learning profile…</section>;
   return <section className="space-y-3">
     <header><h2 className="text-xl font-bold">My Study</h2><p className="text-sm text-muted-foreground" lang="my">နေ့စဉ် သင်ယူပြီး တဖြည်းဖြည်း တိုးတက်လာစေဖို့</p></header>
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
