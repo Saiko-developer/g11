@@ -36,7 +36,7 @@ function Grade11Home() {
           <div className="space-y-3"><StudyNavigation tab={studyTab} onChange={setStudyTab}/>
       {studyTab==="study"&&<StudyPanel grade={11} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
       {studyTab==="learn"&&<Grade11CurriculumExplorer showExams={false}/>}
-      {studyTab==="practice"&&<section className="space-y-3"><h2 className="text-lg font-semibold">Practice</h2><p className="text-sm text-muted-foreground">Choose a textbook unit and section to access its existing learning exercises.</p><Grade11CurriculumExplorer showExams={false}/></section>}
+      {studyTab==="practice"&&<section className="space-y-3"><h2 className="text-lg font-semibold">Practice</h2><p className="text-sm text-muted-foreground">Choose a unit and skill to open its existing textbook exercises.</p><div className="grid gap-2 sm:grid-cols-2">{Array.from({length:12},(_,i)=>i+1).map(n=><div key={n} className="rounded-xl border bg-card p-3 space-y-2"><h3 className="font-semibold">Unit {n}</h3><div className="grid grid-cols-2 gap-1">{(["reading","grammar","vocabulary","writing","listening","speaking"] as const).map(skill=><Link key={skill} to="/grade-11/$unit/$skill" params={{unit:String(n),skill}} className="rounded-md border p-2 text-sm capitalize hover:border-primary">{skill}</Link>)}</div></div>)}</div></section>}
       {studyTab==="exam"&&<section className="space-y-3"><Link to="/exam-builder" search={{grade:11}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Exam Builder with Sayar Owl</Link><AccountExamPapers grade={11}/></section>}
       </div>
         </div>
