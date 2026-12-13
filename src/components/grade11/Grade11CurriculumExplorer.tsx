@@ -34,7 +34,7 @@ type View = {
   kind?: G11SkillKind;
 };
 
-export function Grade11CurriculumExplorer() {
+export function Grade11CurriculumExplorer({ showExams = true }: { showExams?: boolean } = {}) {
   const [openUnit, setOpenUnit] = useState<number | null>(1);
   const [view, setView] = useState<View | null>(null);
 
@@ -121,7 +121,7 @@ export function Grade11CurriculumExplorer() {
 
   return (
     <div className="space-y-3">
-      <Link
+      {showExams && <>      <Link
         to="/exam-builder"
         search={{ grade: 11 }}
         className="flex items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/5 px-5 py-4 transition hover:bg-primary/10"
@@ -139,7 +139,7 @@ export function Grade11CurriculumExplorer() {
           Open
         </span>
       </Link>
-      <AccountExamPapers grade={11} />
+      <AccountExamPapers grade={11} /></>}
       {G11_SYLLABUS.map((node) => {
         if (node.type === "banner") {
           return (
