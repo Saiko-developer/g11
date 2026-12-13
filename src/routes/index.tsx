@@ -1,3 +1,5 @@
+import { StudyNavigation, StudyPanel, type StudyTab } from "@/components/PersonalStudy";
+import { AccountExamPapers } from "@/components/SavedExamPapers";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   BookOpen,
@@ -8,7 +10,7 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/AuthGate";
 import { signInWithGoogle } from "@/components/RequireSignIn";
@@ -54,6 +56,7 @@ const FEATURES = [
 
 
 function Landing() {
+  const [studyTab,setStudyTab]=useState<StudyTab>("study");
   const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { session } = useAuth();
@@ -169,7 +172,12 @@ function Landing() {
             </div>
           </div>
           <div className="mt-8">
-            <CurriculumExplorer />
+            <div className="space-y-3"><StudyNavigation tab={studyTab} onChange={setStudyTab}/>
+      {studyTab==="study"&&<StudyPanel grade={10} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
+      {studyTab==="learn"&&<CurriculumExplorer showExams={false}/>}
+      {studyTab==="practice"&&<section className="space-y-3"><h2 className="text-lg font-semibold">Practice</h2><p className="text-sm text-muted-foreground">Choose a textbook unit and section to access its existing learning exercises.</p><CurriculumExplorer showExams={false}/></section>}
+      {studyTab==="exam"&&<section className="space-y-3"><Link to="/exam-builder" search={{grade:10}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Exam Builder with Sayar Owl</Link><AccountExamPapers grade={10}/></section>}
+      </div>
           </div>
         </div>
       </section>
