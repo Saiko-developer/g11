@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { BookOpen, CalendarDays, ClipboardCheck, PenLine } from "lucide-react";
 import { useAuth } from "@/components/AuthGate";
-import { readLearning, saveLearning } from "@/lib/offline-learning";
+import { getLearning, putLearning } from "@/lib/offline-learning";
 
 export type StudyTab = "study" | "learn" | "practice" | "exam";
 export const studyTabs = [
@@ -25,8 +25,8 @@ function ProfilePanel({uid,grade,revision,onLearn,onPractice,onExam}:{uid?:strin
   const [profile,setProfile]=useState<Profile>(initial),[ready,setReady]=useState(false),[editing,setEditing]=useState(true),[error,setError]=useState(""),[saving,setSaving]=useState(false);
   const [tab,setTab]=useState<"today"|"weekly"|"monthly"|"analysis">("today");
   const key="personal-study-profile:"+grade;
-  useEffect(()=>{let alive=true;if(!uid){setReady(true);return;}void readLearning<Profile>(uid,key).then(p=>{if(alive){if(p){setProfile(p);setEditing(false);}setReady(true);}},()=>{if(alive){setError("Could not load your profile.");setReady(true);}});return()=>{alive=false;};},[uid,key]);
-  async function save(){if(!uid||saving)return;setSaving(true);setError("");try{await saveLearning(uid,key,profile);setEditing(false);}catch{setError("Could not save your profile. Please try again.");}finally{setSaving(false);}}
+  useEffect(()=>{let alive=true;if(!uid){setReady(true);return;}void getLearning<Profile>(uid,"snapshot",key).then(p=>{if(alive){if(p){setProfile(p);setEditing(false);}setReady(true);}},()=>{if(alive){setError("Could not load your profile.");setReady(true);}});return()=>{alive=false;};},[uid,key]);
+  async function save(){if(!uid||saving)return;setSaving(true);setError("");try{await putLearning(uid,"snapshot",key,profile);const stored=await getLearning<Profile>(uid,"snapshot",key);if(!stored||JSON.stringify(stored)!==JSON.stringify(profile))throw new Error("Profile not saved");setEditing(false);}catch{setError("Could not save your profile. Please try again.");}finally{setSaving(false);}}
   const toggle=(field:"weak"|"focus",value:string)=>setProfile(p=>({...p,[field]:p[field].includes(value)?p[field].filter(s=>s!==value):[...p[field],value]}));
   if(!uid)return <section className="rounded-xl border bg-card p-4 space-y-2"><h2 className="font-semibold">My Study</h2><p className="text-sm text-muted-foreground">Sign in to save your learning profile. You can still browse lessons.</p><button className={tile+" bg-primary text-primary-foreground px-4"} onClick={onLearn}>Browse lessons</button></section>;
   if(!ready)return <p role="status" className="text-sm text-muted-foreground">Loading your learning profile…</p>;
