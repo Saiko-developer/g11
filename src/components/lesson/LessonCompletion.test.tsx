@@ -13,46 +13,36 @@ import {
 
 const mock = vi.hoisted(() => ({
   account: "student",
-  records: new Map<string, Completion[]>(),
+  records: new Map<string, Map<string, unknown>>(),
+  listeners: new Set<() => void>(),
   rejectSave: false,
 }));
 
 vi.mock("@/components/AuthGate", () => ({
-  useAuth: () => ({ session: { user: { id: mock.account } } }),
+  useAuth: () => ({ account: { id: mock.account } }),
 }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => (
     <a href={to}>{children}</a>
   ),
 }));
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    from: () => ({
-      select: () => ({
-        eq: (_column: string, userId: string) => ({
-          abortSignal: async () => ({ data: [...(mock.records.get(userId) ?? [])], error: null }),
-        }),
-      }),
-      upsert: ({ user_id, ...entry }: Completion & { user_id: string }) => ({
-        select: async () => {
-          if (mock.rejectSave) return { data: null, error: Error("Offline") };
-          const rows = mock.records.get(user_id) ?? [];
-          if (
-            rows.some(
-              ({ grade, unit, skill }) =>
-                grade === entry.grade && unit === entry.unit && skill === entry.skill,
-            )
-          ) {
-            return { data: [], error: null };
-          }
-          mock.records.set(user_id, [...rows, entry]);
-          return { data: [entry], error: null };
-        },
-      }),
-    }),
+vi.mock("@/lib/offline-learning", () => ({
+  subscribeLearning: (listener: () => void) => {
+    mock.listeners.add(listener);
+    return () => mock.listeners.delete(listener);
+  },
+  learningList: async (uid: string, kind: string) => [...mock.records.get(uid+":"+kind) ?? []]
+    .map(([id, data]) => ({ id, data })),
+  putLearning: async (uid: string, kind: string, id: string, data: unknown) => {
+    if (mock.rejectSave) throw Error("Storage unavailable");
+    const key = uid+":"+kind;
+    const records = mock.records.get(key) ?? new Map();
+    if (kind === "activity" && records.has(id) && (data as { value: unknown }).value === true) return;
+    records.set(id, data);
+    mock.records.set(key, records);
+    mock.listeners.forEach((listener) => listener());
   },
 }));
-
 beforeEach(() => {
   localStorage.clear();
   mock.account = "student";
@@ -114,7 +104,7 @@ it("saves an automatic activity completion only once and offers retry after a fa
   fireEvent.click(screen.getByRole("button", { name: "Retry saving completion" }));
   expect(await screen.findByRole("heading", { name: "Listening complete" })).toBeVisible();
   view.rerender(lesson(client, "listening", true));
-  await waitFor(() => expect(mock.records.get("student")).toHaveLength(1));
+  await waitFor(() => expect(mock.records.get("student:completion")?.size).toBe(1));
 });
 
 function ReadingActivity() {
@@ -158,8 +148,8 @@ it("draws a half border for counted activity and keeps that activity private to 
       container.querySelectorAll("[data-section-stage=started] [data-filled=true]"),
     ).toHaveLength(5),
   );
-  mock.records.set("student", [{ grade: 11, unit: 4, skill: "reading" }]);
-  await client.invalidateQueries({ queryKey: ["lesson-section-completions", "student"] });
+  mock.records.set("student:completion", new Map([["11:4:reading", { grade: 11, unit: 4, skill: "reading" } satisfies Completion]]));
+  mock.listeners.forEach((listener) => listener());
   await waitFor(() =>
     expect(container.querySelector("[data-section-stage=complete]")).toBeInTheDocument(),
   );

@@ -1,3 +1,4 @@
+import { readLearning, saveLearning } from "@/lib/offline-learning";
 import { AudioPreparation } from "./AudioPreparation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -44,11 +45,11 @@ async function studyRequest(body?: Record<string, unknown>, signal?: AbortSignal
   return (await response.json()).plan as StudyPlan | null;
 }
 export function DailyClassroom({ autoStart = false }: { autoStart?: boolean }) {
-  const { session, ready } = useAuth();
+  const { account, ready } = useAuth();
   return (
     <DailyClassHome
-      key={session?.user.id ?? "guest"}
-      userId={session?.user.id}
+      key={account?.id ?? "guest"}
+      userId={account?.id}
       authReady={ready}
       autoStart={autoStart}
     />
@@ -72,8 +73,13 @@ function DailyClassHome({
   useEffect(() => {
     if (!userId) return;
     const abort = new AbortController();
-    void studyRequest(undefined, abort.signal)
-      .then((data) => {
+    const load = async () => {
+      if (!navigator.onLine) return await readLearning<StudyPlan>(userId, "daily-class-plan") ?? null;
+      const data = await studyRequest(undefined, abort.signal);
+      if (!abort.signal.aborted) void saveLearning(userId, "daily-class-plan", data);
+      return data;
+    };
+    void load().then((data) => {
         if (!abort.signal.aborted) {
           setPlan(data);
           if (data && autoStart) setRoom(true);
@@ -96,7 +102,9 @@ function DailyClassHome({
     setError("");
     setNotice("");
     try {
-      setPlan(await studyRequest({ action: "enroll", grade }));
+      const next = await studyRequest({ action: "enroll", grade });
+      if (userId) void saveLearning(userId, "daily-class-plan", next);
+      setPlan(next);
       if (autoStart) setRoom(true);
     } catch (err) {
       if (isClassroomCancellation(err))
@@ -318,9 +326,10 @@ function TeacherRoom({
     if (!userId || completed || !classDone || finishClaimed.current) return;
     finishClaimed.current = true;
     try {
-      await engine.flushProgress();
+      await engine.flushProgress(true);
       const next = await studyRequest({ action: "finish", session: plan.session.index });
       setCompleted(true);
+      void saveLearning(userId, "daily-class-plan", next);
       onFinished(next);
     } catch (err) {
       const cancelled = isClassroomCancellation(err);

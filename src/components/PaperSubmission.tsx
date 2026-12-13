@@ -1,3 +1,5 @@
+import { getLearning, putLearning } from "@/lib/offline-learning";
+import { cloudLearningSaved } from "@/lib/learning-sync";
 import {recordMistake} from "@/components/grade12/MistakeNotebook";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -39,7 +41,10 @@ type Row = {
   result: GradeResult | null;
   image_paths: string[] | null;
 };
-type Props = { paper: MockExamPaper; paperId?: string; userId: string; unit: number; onGraded?: () => void };
+type Props = {
+  paper: MockExamPaper; paperId?: string; userId: string; unit: number; onGraded?: () => void;
+  offlineDrafts?: boolean; canSubmit?: boolean; loadFullPaper?: (signal: AbortSignal) => Promise<MockExamPaper>;
+};
 type GradedAttempt = { id: string; result: GradeResult; pages: string[] };
 
 async function saveAttempt(attempt: GradedAttempt, { userId, unit, paper, paperId }: Props) {
@@ -66,10 +71,13 @@ async function saveAttempt(attempt: GradedAttempt, { userId, unit, paper, paperI
     image_paths: paths,
   }, { onConflict: "id", ignoreDuplicates: true });
   if (error) throw error;
+  cloudLearningSaved();
 }
 
 function PaperSubmissionInner(props: Props) {
-  const { paper, paperId, userId, onGraded } = props;
+  const { paper, paperId, userId, onGraded, canSubmit = true, loadFullPaper } = props;
+  const draftId = props.offlineDrafts && paperId ? "exam-photos:" + paperId : undefined;
+  const draftEdited = useRef(false);
   const [pages, setPages] = useState<string[]>([]);
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -86,7 +94,7 @@ function PaperSubmissionInner(props: Props) {
   const signedPhotos = useRef(0);
 
   const loadHistory = useCallback(async (signal?: AbortSignal) => {
-    if (!paperId) return;
+    if (!paperId || !canSubmit) return;
     try {
       let query = supabase.from("exam_submissions")
         .select("id,created_at,score,total_marks,result,image_paths")
@@ -106,7 +114,7 @@ function PaperSubmissionInner(props: Props) {
     } catch {
       if (!signal?.aborted) setHistoryError(true);
     }
-  }, [paperId, userId, historyLimit, onGraded]);
+  }, [paperId, userId, historyLimit, onGraded, canSubmit]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -118,6 +126,26 @@ function PaperSubmissionInner(props: Props) {
     request.current?.abort();
     signedPhotos.current += 1;
   }, []);
+
+  useEffect(() => {
+    if (!draftId) return;
+    let active = true;
+    void getLearning<string[]>(userId, "draft", draftId).then((saved) => {
+      if (active && !draftEdited.current && Array.isArray(saved)) {
+        setPages(saved.filter((image) => typeof image === "string" && image.startsWith("data:image/jpeg;base64,")).slice(0, 6));
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [draftId, userId]);
+
+  async function persistPages(next: string[]) {
+    draftEdited.current = true;
+    setPages(next);
+    if (draftId) {
+      try { await putLearning(userId, "draft", draftId, next); }
+      catch { setError("The browser could not save this photo draft. Keep this tab open to submit it."); }
+    }
+  }
 
   async function openHistory(attempt: Row) {
     const selection = ++signedPhotos.current;
@@ -143,7 +171,7 @@ function PaperSubmissionInner(props: Props) {
     setError(null);
     try {
       const next = await Promise.all(selected.map((file) => compressImage(file)));
-      setPages((previous) => [...previous, ...next].slice(0, 6));
+      await persistPages([...pages, ...next].slice(0, 6));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read photo");
     } finally {
@@ -152,7 +180,7 @@ function PaperSubmissionInner(props: Props) {
   }
 
   async function submit() {
-    if (request.current || adding || (finished && !pendingSave) || (!pendingSave && !pages.length)) return;
+    if (!canSubmit || request.current || adding || (finished && !pendingSave) || (!pendingSave && !pages.length)) return;
     const controller = new AbortController();
     request.current = controller;
     signedPhotos.current += 1;
@@ -166,7 +194,7 @@ function PaperSubmissionInner(props: Props) {
         const res = await fetch("/api/grade-exam", {
           method: "POST",
           headers: { "content-type": "application/json", authorization: `Bearer ${data.session.access_token}` },
-          body: JSON.stringify({ paper, images: pages }),
+          body: JSON.stringify({ paper: loadFullPaper ? await loadFullPaper(controller.signal) : paper, images: pages }),
           signal: controller.signal,
         });
         const result = (await res.json()) as GradeResult & { error?: string };
@@ -184,6 +212,7 @@ function PaperSubmissionInner(props: Props) {
       await saveAttempt(attempt, props);
       if (controller.signal.aborted) return;
       setPendingSave(null);
+      await persistPages([]);
       void loadHistory(controller.signal);
     } catch (err) {
       if (!controller.signal.aborted) setError(attempt
@@ -233,7 +262,7 @@ function PaperSubmissionInner(props: Props) {
                   <img src={src} alt={`Page ${index + 1}`} className="aspect-[3/4] w-full rounded-md border border-border object-cover" />
                   <span className="absolute left-1 top-1 rounded bg-background/90 px-1 text-xs">{index + 1}</span>
                   <button type="button" aria-label={`Remove page ${index + 1}`} disabled={busy || adding}
-                    onClick={() => setPages((previous) => previous.filter((_, i) => i !== index))}
+                    onClick={() => void persistPages(pages.filter((_, i) => i !== index))}
                     className="absolute right-1 top-1 rounded bg-background/90 p-1.5">
                     <Trash2 className="h-3.5 w-3.5 text-destructive" />
                   </button>
@@ -244,7 +273,7 @@ function PaperSubmissionInner(props: Props) {
         </>
       )}
       {!finished || pendingSave ? (
-        <Button className="mt-4" onClick={() => void submit()} disabled={busy || adding || (!pendingSave && !pages.length)}>
+        <Button className="mt-4" onClick={() => void submit()} disabled={!canSubmit || busy || adding || (!pendingSave && !pages.length)}>
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
           {pendingSave ? busy ? "Saving attempt…" : "Retry saving attempt"
             : busy ? "ဆရာအိုင် စစ်ဆေးနေပါတယ်…" : "ဆရာအိုင့်ကို စစ်ခိုင်းမယ်"}
@@ -329,6 +358,7 @@ export function ResultView({ r: raw, score, total }: { r: GradeResult | null | u
 }
 
 export function PaperSubmission(props: Props) {
+  if (props.offlineDrafts) return <PaperSubmissionInner {...props} />;
   return <RequireSignIn><PaperSubmissionInner {...props} /></RequireSignIn>;
 }
 

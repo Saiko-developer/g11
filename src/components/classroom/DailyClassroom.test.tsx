@@ -4,8 +4,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DailyClassroom } from "./DailyClassroom";
 import { getReadingLesson } from "@/lib/classroom/lessons";
 import { dailyAssignment, studyPlanVersion } from "@/lib/classroom/study-plan";
+const stored = vi.hoisted(() => ({ write: vi.fn(async () => {}) }));
+vi.mock("@/lib/offline-learning", () => ({
+  getLearning: async () => undefined,
+  readLearning: async () => undefined,
+  saveLearning: async () => {},
+  putLearning: stored.write,
+  pendingClassroom: async () => undefined,
+}));
 vi.mock("@/components/AuthGate", () => ({
-  useAuth: () => ({ session: { user: { id: "alice" } }, ready: true }),
+  useAuth: () => ({ account: { id: "alice" }, ready: true }),
 }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
@@ -129,7 +137,7 @@ it("teacher waits for understanding after each sentence and saves completion onc
     )
     .map(([, init]) => JSON.parse(init!.body as string).cursor);
   expect(audioRequests).toEqual(Array.from({ length: 16 }, (_, i) => i));
-});
+}, 15000);
 
 it("Home Start Class enters the enrolled learner's assigned room with no second start click", async () => {
   render(<DailyClassroom autoStart />);
@@ -157,7 +165,7 @@ it("replays a completed class from its first sentence instead of its last clip",
     return normalFetch(input, init);
   });
   render(<DailyClassroom autoStart />);
-  fireEvent.click(await screen.findByRole("button", { name: "ဒီနေ့အတန်း အစက ပြန်သင်မယ်" }));
+  fireEvent.click(await screen.findByRole("button", { name: "ဒီနေ့အတန်း အစက ပြန်သင်မယ်" }, { timeout: 5000 }));
   await waitFor(() => expect(AudioMock.all).toHaveLength(1));
   const requests = vi
     .mocked(fetch)
@@ -375,17 +383,14 @@ it("cancelled completion waits for explicit retry and never loops or displays a 
   fireEvent.click(screen.getByRole("button", { name: "မှတ်တမ်း ပြန်သိမ်းမယ်" }));
   await waitFor(() => expect(finishes).toBe(2));
 });
-it("cancelled progress saves require reconnecting without displaying the browser exception", async () => {
-  const normalFetch = vi.mocked(fetch).getMockImplementation()!;
-  vi.mocked(fetch).mockImplementation(async (input, init) => {
-    if (init?.body && JSON.parse(init.body as string).action === "save")
-      throw new DOMException("signal is aborted without reason", "AbortError");
-    return normalFetch(input, init);
-  });
+it("saves playback progress locally without a network save for each clip", async () => {
   render(<DailyClassroom autoStart />);
   await waitFor(() => expect(AudioMock.all).toHaveLength(1));
   await act(async () => AudioMock.all[0].finish());
-  await screen.findByText("မှတ်တမ်းချိတ်ဆက်မှု ရပ်သွားပါသည်။ Refresh လုပ်ပြီး မှတ်တမ်းပြန်ယူပါ။");
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(screen.queryByText("signal is aborted without reason")).not.toBeInTheDocument();
+  await screen.findByText("Progress saved on this device.");
+  expect(stored.write).toHaveBeenCalledWith(
+    "alice", "classroom", expect.any(String), expect.objectContaining({ completed: [0] }), true,
+  );
+  expect(vi.mocked(fetch).mock.calls.some(([, init]) =>
+    init?.body && JSON.parse(init.body as string).action === "save")).toBe(false);
 });

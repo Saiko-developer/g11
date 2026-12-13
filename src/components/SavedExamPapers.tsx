@@ -1,4 +1,5 @@
-import { readLearning, saveLearning } from "@/lib/offline-learning";
+import { isSavedExam, type SavedExam } from "@/lib/offline-exams";
+import { useLearningRecords } from "@/lib/use-learning";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Search } from "lucide-react";
@@ -6,27 +7,25 @@ import { useAuth } from "@/components/AuthGate";
 import { Input } from "@/components/ui/input";
 import type { Grade } from "@/lib/examBlueprint";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import { EXAM_PAPERS_PAGE_SIZE, savedExamLink } from "@/lib/saved-exams";
 
-const columns =
-  "id,unit,created_at,title:paper->>title,grade:paper->>grade,configKey:paper->>configKey";
-type SavedPaper = {
-  id: string;
-  unit: number;
-  created_at: string;
-  title: string | null;
-  grade: string | null;
-  configKey: string | null;
-};
-
 export function AccountExamPapers({ grade, origin }: { grade: Grade; origin?: "grade12" }) {
-  const { session } = useAuth();
-  const userId = session?.user?.id;
-  return userId ? <SavedExamPapers key={userId} userId={userId} grade={grade} origin={origin} /> : null;
+  const { account } = useAuth();
+  const userId = account?.id;
+  return userId ? (
+    <SavedExamPapers key={userId} userId={userId} grade={grade} origin={origin} />
+  ) : null;
 }
 
-export function SavedExamPapers({ userId, grade, origin }: { userId: string; grade?: Grade; origin?: "grade12" }) {
+export function SavedExamPapers({
+  userId,
+  grade,
+  origin,
+}: {
+  userId: string;
+  grade?: Grade;
+  origin?: "grade12";
+}) {
   const panelId = useId();
   const titleId = useId();
   const [open, setOpen] = useState(false);
@@ -126,60 +125,34 @@ function ExamPaperList({
   origin?: "grade12";
   search: string;
 }) {
-  const [papers, setPapers] = useState<SavedPaper[]>([]);
+  const { sync } = useAuth();
+  const { records, ready, error } = useLearningRecords<SavedExam>(userId, "paper");
   const [page, setPage] = useState(0);
-  const [retry, setRetry] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setStatus("loading");
-    void (async () => {
-      try {
-        const cacheKey = "saved-exam-list:"+JSON.stringify([grade ?? null,search,page]);
-        if (!navigator.onLine) {
-          const cached = readLearning<{rows:SavedPaper[];hasMore:boolean}>(userId,cacheKey);
-          if (!cached) throw Error("No cached list");
-          if (controller.signal.aborted) return;
-          setPapers(previous => page === 0 ? cached.rows : [...new Map([...previous,...cached.rows].map(p=>[p.id,p])).values()]);
-          setHasMore(cached.hasMore);
-          setStatus("ready");
-          return;
-        }
-        const start = page * EXAM_PAPERS_PAGE_SIZE;
-        let query = supabase.from("exam_generations").select(columns).eq("user_id", userId).or("paper->>configKey.is.null,paper->>configKey.not.like.*|practice-set:*");
-        if (grade) {
-          query = query.or(
-            `paper->>grade.eq.${grade},and(paper->>grade.is.null,paper->>configKey.like.g${grade}-v*)`,
-          );
-        }
-        if (search) {
-          const literal = search.replace(/[\\%_]/g, "\\$&");
-          query = query.ilike("paper->>title", `%${literal}%`);
-        }
-        const { data, error } = await query
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(start, start + EXAM_PAPERS_PAGE_SIZE)
-          .abortSignal(controller.signal);
-        if (controller.signal.aborted) return;
-        if (error) throw error;
-        const rows = data.slice(0, EXAM_PAPERS_PAGE_SIZE) as SavedPaper[];
-        saveLearning(userId,cacheKey,{rows,hasMore:data.length > EXAM_PAPERS_PAGE_SIZE});
-        setPapers((previous) =>
-          page === 0
-            ? rows
-            : [...new Map([...previous, ...rows].map((paper) => [paper.id, paper])).values()],
-        );
-        setHasMore(data.length > EXAM_PAPERS_PAGE_SIZE);
-        setStatus("ready");
-      } catch {
-        if (!controller.signal.aborted) setStatus("error");
-      }
-    })();
-    return () => controller.abort();
-  }, [userId, grade, search, page, retry]);
+  const [sort, setSort] = useState<"newest" | "oldest">("newest");
+  const matching = records
+    .map(({ data }) => data)
+    .filter(isSavedExam)
+    .map(({ id, unit, created_at, paper }) => ({
+      id,
+      unit,
+      created_at,
+      title: paper.title,
+      grade: paper.grade,
+      configKey: paper.configKey,
+    }))
+    .filter(
+      (paper) =>
+        (!grade || (savedExamLink(paper).search.grade ?? 10) === grade) &&
+        paper.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        (sort === "newest" ? -1 : 1) *
+        ((a.created_at ?? "").localeCompare(b.created_at ?? "") || a.id.localeCompare(b.id)),
+    );
+  const papers = matching.slice(0, (page + 1) * EXAM_PAPERS_PAGE_SIZE);
+  const hasMore = papers.length < matching.length;
+  const status = error ? "error" : ready ? "ready" : "loading";
 
   return (
     <>
@@ -188,12 +161,32 @@ function ExamPaperList({
           <p role="alert" className="text-sm text-destructive">
             Could not load your saved papers.
           </p>
-          <Button variant="outline" size="sm" onClick={() => setRetry((value) => value + 1)}>
-            Try again
-          </Button>
         </div>
       )}
-      {status === "ready" && papers.length === 0 && (
+      {status === "ready" && !sync.prepared && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {sync.state === "syncing"
+            ? "Preparing saved papers…"
+            : "Some saved papers may still need to sync."}
+        </p>
+      )}
+      {papers.length > 0 && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          Sort{" "}
+          <select
+            className="rounded border bg-background p-1"
+            value={sort}
+            onChange={(event) => {
+              setPage(0);
+              setSort(event.target.value === "oldest" ? "oldest" : "newest");
+            }}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
+      )}
+      {status === "ready" && sync.prepared && papers.length === 0 && (
         <p role="status" className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
           {search
             ? "No papers match your search."
@@ -205,13 +198,13 @@ function ExamPaperList({
       {papers.length > 0 && (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
           {papers.map((paper) => {
-            const link = savedExamLink({...paper,grade:paper.grade??grade});
+            const link = savedExamLink({ ...paper, grade: paper.grade ?? grade });
             const title = paper.title ?? `Unit ${paper.unit} Mock Exam`;
             return (
               <li key={paper.id}>
                 <Link
                   {...link}
-                  search={{...link.search,origin}}
+                  search={{ ...link.search, origin }}
                   aria-label={`Open paper: ${title}`}
                   className="flex items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
@@ -224,11 +217,12 @@ function ExamPaperList({
                         </span>
                       )}
                       <time dateTime={paper.created_at}>
-                        {new Date(paper.created_at).toLocaleDateString(undefined, {
-                          year: "numeric",
-                          month: "short",
-                          day: "numeric",
-                        })}
+                        {paper.created_at &&
+                          new Date(paper.created_at).toLocaleDateString(undefined, {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })}
                       </time>
                     </p>
                   </div>

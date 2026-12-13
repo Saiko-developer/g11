@@ -1,3 +1,6 @@
+import { useAuth } from "@/components/AuthGate";
+import { useLearningRecords } from "@/lib/use-learning";
+import { cloudLearningSaved } from "@/lib/learning-sync";
 import { isExamPaperId, savedExamLink } from "@/lib/saved-exams";
 import { ClassroomProgressSummary } from "@/components/classroom/ClassroomProgressSummary";
 import { useEffect, useState } from "react";
@@ -22,12 +25,17 @@ type Attempt = { unit: number; skill: string; correct: boolean };
 
 /** Shows one student's paper exams (with photos) and practice summary. Works for the student or an admin (RLS allows both). */
 export function StudentProgress({ userId, showSavedPaperLinks = false }: { userId: string; showSavedPaperLinks?: boolean }) {
-  const [exams, setExams] = useState<Exam[] | null>(null);
-  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const { account, session, sync } = useAuth();
+  const localOwner = showSavedPaperLinks && account?.id === userId;
+  const syncedExams = useLearningRecords<Exam & { paper_id?: string }>(localOwner ? userId : undefined, "result");
+  const syncedAttempts = useLearningRecords<Attempt>(localOwner ? userId : undefined, "attempt");
+  const [remoteExams, setExams] = useState<Exam[] | null>(null);
+  const [remoteAttempts, setAttempts] = useState<Attempt[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
 
   useEffect(() => {
+    if (localOwner) return;
     let alive = true;
     (async () => {
       const [e, a] = await Promise.all([
@@ -45,23 +53,30 @@ export function StudentProgress({ userId, showSavedPaperLinks = false }: { userI
     return () => {
       alive = false;
     };
-  }, [userId]);
+  }, [userId, localOwner]);
+
+  const exams = localOwner ? (syncedExams.ready ? syncedExams.records
+    .map(({ data }) => ({ ...data, result: data.result ?? (data.paper_id ? { examPaperId: data.paper_id } as Exam["result"] : null) }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at)) : null) : remoteExams;
+  const attempts = localOwner ? syncedAttempts.records.map(({ data }) => data) : remoteAttempts;
 
   const toggle = async (x: Exam) => {
     if (open === x.id) return setOpen(null);
     setOpen(x.id);
     setPhotos([]);
     const paths = x.image_paths ?? [];
-    if (!paths.length) return;
+    if (!session || !navigator.onLine || !paths.length) return;
     const { data } = await supabase.storage.from("exam-photos").createSignedUrls(paths, 3600);
     setPhotos((data ?? []).map((d) => d.signedUrl).filter(Boolean) as string[]);
   };
 
   const remove = async (x: Exam) => {
+    if (!session || !navigator.onLine) return;
     if (!confirm("ဤစာမေးပွဲမှတ်တမ်းကို ဖျက်မှာ သေချာပါသလား?")) return;
     const { error } = await supabase.from("exam_submissions").delete().eq("id", x.id);
     if (error) return alert(error.message);
     if (x.image_paths?.length) await supabase.storage.from("exam-photos").remove(x.image_paths);
+    if (localOwner) cloudLearningSaved();
     setExams((e) => (e ?? []).filter((y) => y.id !== x.id));
     if (open === x.id) setOpen(null);
   };
@@ -82,6 +97,7 @@ export function StudentProgress({ userId, showSavedPaperLinks = false }: { userI
   return (
     <div className="space-y-6">
       <ClassroomProgressSummary key={userId} userId={userId} />
+      {localOwner && !sync.prepared && <p className="text-sm text-muted-foreground">Learning history is still being prepared.</p>}
       <section>
         <h3 className="mb-2 font-semibold">လေ့ကျင့်ခန်း မှတ်တမ်း (Practice)</h3>
         {units.length === 0 ? (
@@ -99,7 +115,7 @@ export function StudentProgress({ userId, showSavedPaperLinks = false }: { userI
         )}
       </section>
 
-      <ClassExamHistory userId={userId} />
+      {(!localOwner || session) && <ClassExamHistory userId={userId} />}
 
 
       <section>

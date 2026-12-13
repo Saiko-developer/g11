@@ -19,7 +19,7 @@ export function TeacherClipClassroom({
   skill?: Grade12Skill;
   autoStart: boolean;
 }) {
-  const { session } = useAuth();
+  const { account } = useAuth();
   const [section, setSection] = useState<Grade12Skill>(skill ?? "reading");
   return (
     <section className="space-y-5 py-6">
@@ -56,10 +56,10 @@ export function TeacherClipClassroom({
           </Button>
         ))}
       </nav>
-      {session ? (
+      {account ? (
         <ApprovedBoard
-          key={`${session.user.id}:${unit}:${section}`}
-          userId={session.user.id}
+          key={`${account.id}:${unit}:${section}`}
+          userId={account.id}
           unit={unit}
           section={section}
           autoStart={autoStart}
@@ -95,9 +95,11 @@ function ApprovedBoard({
     const abort = new AbortController();
     const id = grade12BoardId(unit, section);
     if (!navigator.onLine) {
-      const cached = readLearning<BoardState>(userId, "classroom-board:"+id);
-      if (cached?.published) setState(cached);
-      else setError(true);
+      void readLearning<BoardState>(userId, "classroom-board:" + id).then((cached) => {
+        if (abort.signal.aborted) return;
+        if (cached?.published) setState(cached);
+        else setError(true);
+      });
       return () => abort.abort();
     }
     void fetch(`/api/classroom?grade=12&lessonId=${id}`, {

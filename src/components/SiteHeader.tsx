@@ -11,12 +11,12 @@ import { toast } from "sonner";
 
 /** Header sign-in / sign-out control driven by the current session. */
 function AccountButton() {
-  const { session, ready, signOut } = useAuth();
+  const { account, ready, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
   if (!ready) return null;
   const btn =
     "ml-1 inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm text-foreground hover:bg-muted disabled:opacity-60";
-  if (session) return <AccountMenu session={session} onSignOut={() => void signOut()} />;
+  if (account) return <AccountMenu account={account} onSignOut={() => void signOut()} />;
   return (
     <Button
       variant="outline"

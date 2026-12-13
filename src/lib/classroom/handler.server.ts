@@ -25,6 +25,8 @@ const bodySchema = z.object({
   offset: z.number().min(0).max(3600).default(0),
   completed: z.array(z.number().int().nonnegative()).max(1000).default([]),
   revision: z.number().int().nonnegative().default(0),
+  accountId: z.string().uuid().optional(),
+  operationId: z.string().uuid().optional(),
   question: z.string().trim().min(1).max(1000).optional(),
   contentHash: z
     .string()
@@ -133,6 +135,8 @@ export async function postClassroom(request: Request) {
   );
   if (!parsed.success) return Response.json({ error: "invalid_request" }, { status: 400 });
   const body = parsed.data;
+  if (body.operationId && (body.action !== "save" || body.accountId !== auth.userId))
+    return Response.json({ error: "account_changed" }, { status: 403 });
   const scope = body.grade === 12 ? parseGrade12BoardId(body.lessonId) : null;
   let board: Awaited<ReturnType<typeof loadGrade12Board>> = null;
   try {
@@ -172,7 +176,7 @@ export async function postClassroom(request: Request) {
       return Response.json({ error: "teacher_review_required" }, { status: 409 });
     if (body.action === "save") {
       const { data, error } = await supabaseAdmin.rpc(
-        "save_classroom_progress" as never,
+        (body.operationId ? "academy_sync_classroom" : "save_classroom_progress") as never,
         {
           p_user: auth.userId,
           p_lesson: lesson.id,
@@ -182,6 +186,7 @@ export async function postClassroom(request: Request) {
           p_completed: body.completed,
           p_revision: body.revision,
           p_steps: steps,
+          ...(body.operationId && { p_operation: body.operationId }),
         } as never,
       );
       if (error || !data) return classroomUnavailable();

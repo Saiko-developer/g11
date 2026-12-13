@@ -7,6 +7,17 @@ import { AdditionalTextbookLesson } from "./AdditionalTextbookLesson";
 import { TextbookUnitLesson } from "./TextbookUnitLesson";
 import { Unit1Lesson } from "./Unit1Lesson";
 
+vi.mock("@/components/AuthGate", () => ({
+  useAuth: () => ({
+    session: { access_token: "test-token", user: { id: "student" } },
+    account: { id: "student" },
+  }),
+}));
+vi.mock("@/lib/use-learning", () => ({
+  useLearningRecords: () => ({ records: [], ready: true, error: false }),
+}));
+vi.mock("@/lib/offline-learning", () => ({ putLearning: async () => {} }));
+
 afterEach(() => {
   cleanup();
   localStorage.clear();

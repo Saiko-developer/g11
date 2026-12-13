@@ -1,3 +1,5 @@
+import { useOnline } from "@/components/Offline";
+import { usePlaybackBookmark } from "@/lib/use-playback-bookmark";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, EyeOff, Pause, Play, RotateCcw, Volume2 } from "lucide-react";
 import type { ListeningScript } from "@/data/listeningScripts";
@@ -17,6 +19,8 @@ const fmt = (s: number) => {
  */
 export function SyncedListeningPlayer({ src, script, label, hint }: Props) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const online = useOnline();
+  const availableOffline = usePlaybackBookmark(audioRef, src);
   const listRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef<(HTMLDivElement | null)[]>([]);
   const stopAtRef = useRef<number | null>(null);
@@ -112,6 +116,9 @@ export function SyncedListeningPlayer({ src, script, label, hint }: Props) {
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card">
       <audio ref={audioRef} src={src} preload="metadata" />
+      {!online && <p className="px-4 pt-2 text-xs text-muted-foreground">
+        {availableOffline ? "Audio available on this device" : "Connect to prepare this recording."}
+      </p>}
 
       {/* Controls */}
       <div className="sticky top-0 z-10 space-y-3 border-b border-border bg-card p-4">

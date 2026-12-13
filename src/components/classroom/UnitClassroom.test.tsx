@@ -5,8 +5,25 @@ import { UnitClassroom } from "./UnitClassroom";
 import { UNIT_SKILLS, getUnitLesson } from "@/lib/classroom/unit-course";
 import { emptyProgress } from "@/lib/classroom/types";
 const auth = vi.hoisted(() => ({ user: "alice" as string | undefined }));
+const local = vi.hoisted(() => ({ queued: new Map() }));
+vi.mock("@/lib/offline-learning", () => ({
+  getLearning: async () => undefined,
+  readLearning: async () => undefined,
+  saveLearning: async () => {},
+  putLearning: async (_uid: string, _kind: string, key: string, data: object) =>
+    local.queued.set(key, data),
+  pendingClassroom: async (_uid: string, key: string) => local.queued.get(key),
+}));
+vi.mock("@/lib/learning-sync", () => ({
+  uploadClassroomProgress: async (_uid: string, data: object) => {
+    await fetch("/api/classroom", {
+      method: "POST",
+      body: JSON.stringify({ ...data, action: "save" }),
+    });
+  },
+}));
 vi.mock("@/components/AuthGate", () => ({
-  useAuth: () => ({ session: auth.user ? { user: { id: auth.user } } : null, ready: true }),
+  useAuth: () => ({ account: auth.user ? { id: auth.user } : null, ready: true }),
 }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
@@ -37,6 +54,7 @@ let completeReading = false;
 beforeEach(() => {
   auth.user = "alice";
   completeReading = false;
+  local.queued.clear();
   AudioMock.all = [];
   for (const key of Object.keys(records)) delete records[key];
   vi.stubGlobal("Audio", AudioMock);
@@ -193,9 +211,11 @@ it("opens Grade 12 Good Manners in the shared player while keeping a draft white
   expect(screen.getByRole("heading", { level: 1, name: "Good Manners" })).toBeVisible();
   expect(await screen.findByRole("button", { name: "သင်ကြားမှု ဆက်မယ်" })).toBeDisabled();
   expect(screen.queryByText(/Modal auxiliaries/)).toBeNull();
-  expect(fetcher).toHaveBeenCalledWith(
-    "/api/classroom?grade=12&lessonId=g12-u1-grammar",
-    expect.any(Object),
+  await waitFor(() =>
+    expect(fetcher).toHaveBeenCalledWith(
+      "/api/classroom?grade=12&lessonId=g12-u1-grammar",
+      expect.any(Object),
+    ),
   );
   expect(fetcher.mock.calls.every(([, init]) => !init?.method)).toBe(true);
 });

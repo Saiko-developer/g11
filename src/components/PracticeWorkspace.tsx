@@ -13,7 +13,7 @@ import { SayaOwlHome } from "@/components/SayaOwlHome";
 import { UnitSkillView } from "@/components/lesson/UnitSkillView";
 import { getSyllabusUnit } from "@/lib/localData";
 import type { PracticeSkill } from "@/lib/practice";
-import { PracticeProgressProvider, usePracticeProgress } from "@/lib/practiceProgress";
+import { usePracticeProgress } from "@/lib/practiceProgress";
 
 type PracticeWorkspaceProps = {
   unit: string;
@@ -111,10 +111,8 @@ export function PracticeWorkspace({
           skill={skill}
           title={syllabus?.title ?? "Grade 10 English"}
         >
-          <PracticeProgressProvider unit={unitNumber} skill={skill}>
             <ProgressSummary />
             <UnitSkillView unit={unitNumber} skill={skill} />
-          </PracticeProgressProvider>
         </LessonSection>
       </div>
 

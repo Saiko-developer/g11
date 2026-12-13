@@ -1822,6 +1822,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      academy_learning_pull: {
+        Args: { p_user: string; p_cursor: number }
+        Returns: { kind: string; record_id: string; revision: number; data: Json; deleted: boolean }[]
+      }
+      academy_learning_push: {
+        Args: { p_user: string; p_operations: Json }
+        Returns: Json
+      }
       merge_grade12_mistake: { Args: { p_entry: Json }; Returns: undefined }
       admin_account_summaries: {
         Args: Record<PropertyKey, never>

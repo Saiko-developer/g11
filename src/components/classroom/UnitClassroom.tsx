@@ -1,3 +1,4 @@
+import { readLearning, saveLearning } from "@/lib/offline-learning";
 import { activeReadingCue } from "@/lib/classroom/reading-cues";
 import { classroomBoardVersion, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { sampleReply } from "@/data/grade12/unit1-support";
@@ -36,12 +37,12 @@ type UnitClassroomProps = {
   autoStart: boolean;
 };
 export function UnitClassroom(props: UnitClassroomProps) {
-  const { session } = useAuth();
+  const { account } = useAuth();
   return (
     <UnitCourse
-      key={`${session?.user.id ?? "guest"}:${props.grade}:${props.unit}:${props.skill ?? "resume"}`}
+      key={`${account?.id ?? "guest"}:${props.grade}:${props.unit}:${props.skill ?? "resume"}`}
       {...props}
-      userId={session?.user.id}
+      userId={account?.id}
     />
   );
 }
@@ -58,6 +59,11 @@ function UnitCourse({
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const supported = (grade === 10 || grade === 12) && unit === 1;
+  const cacheKey = "unit-course:" + grade;
+  const updateCourse = (data: CourseState) => {
+    setCourse(data);
+    if (userId) void saveLearning(userId, cacheKey, data);
+  };
   useEffect(() => {
     setCourse(null);
     setError("");
@@ -67,8 +73,20 @@ function UnitCourse({
     }
     const abort = new AbortController();
     setLoading(true);
-    void courseRequest(undefined, abort.signal, grade === 12 ? 12 : 10)
-      .then((data) => {
+    const load = async () => {
+      if (!navigator.onLine) {
+        const cached = await readLearning<CourseState>(userId, cacheKey);
+        if (Array.isArray(cached?.sections)) return cached;
+        throw Error("This classroom has not been prepared on this device.");
+      }
+      const data = await courseRequest(undefined, abort.signal, grade === 12 ? 12 : 10);
+      if (!abort.signal.aborted && Array.isArray(data?.sections)) {
+        void saveLearning(userId, cacheKey, data);
+        return data;
+      }
+      throw Error("Could not load classroom progress.");
+    };
+    void load().then((data) => {
         if (abort.signal.aborted) return;
         setCourse(data);
         setSelected(skill ?? data.sections.find((s) => !s.completed)?.skill ?? "homework");
@@ -85,7 +103,7 @@ function UnitCourse({
         if (!abort.signal.aborted) setLoading(false);
       });
     return () => abort.abort();
-  }, [userId, supported, grade, skill, retry]);
+  }, [userId, supported, grade, skill, retry, cacheKey]);
   if (!supported)
     return (
       <section className="space-y-4 py-8">
@@ -164,7 +182,7 @@ function UnitCourse({
         <UnitHomework
           key={`${userId}:homework`}
           course={course}
-          onSaved={setCourse}
+          onSaved={updateCourse}
           grade={grade === 12 ? 12 : 10}
         />
       ) : (
@@ -176,7 +194,7 @@ function UnitCourse({
           saved={course?.sections.find((s) => s.skill === selected)}
           autoStart={autoStart}
           onCompleted={(next) => {
-            setCourse(next);
+            updateCourse(next);
             setSelected(next.sections.find((s) => !s.completed)?.skill ?? "homework");
           }}
         />
@@ -448,7 +466,11 @@ export function UnitTeachingBlock({
     setSaving(true);
     engine.pause();
     try {
-      await engine.flushProgress();
+      await engine.flushProgress(navigator.onLine);
+      if (!navigator.onLine) {
+        onDone(engine.progress.completed);
+        return;
+      }
       const version = classroomBoardVersion(lesson).boardVersion;
       const response = await fetch(`/api/classroom?grade=${lesson.grade}&lessonId=${lesson.id}${version ? `&boardVersion=${version}` : ""}`, {
         cache: "no-store",

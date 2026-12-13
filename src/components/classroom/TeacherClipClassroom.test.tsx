@@ -6,7 +6,7 @@ import { buildGrade12BoardLesson } from "@/lib/classroom/grade12-board-lesson";
 import { emptyProgress } from "@/lib/classroom/types";
 
 vi.mock("@/components/AuthGate", () => ({
-  useAuth: () => ({ session: { user: { id: "student" } } }),
+  useAuth: () => ({ account: { id: "student" } }),
 }));
 vi.mock("@/components/SayaOwlAvatar", () => ({ SayaOwlAvatar: () => null }));
 

@@ -1,13 +1,15 @@
 import { useAuth } from "@/components/AuthGate";
 import { useOnline } from "@/components/Offline";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Languages, Loader2, Sparkles } from "lucide-react";
 
 import { AnswerTryBox, ToggleReveal } from "@/components/lesson/ExerciseKit";
 import { Button } from "@/components/ui/button";
-import { normalizeState, remainingGenerations, type GenState } from "@/lib/grammarGenLimit";
+import { normalizeState, remainingGenerations } from "@/lib/grammarGenLimit";
 
-type Item = { text: string; translation: string; answer: string };
+import { putLearning } from "@/lib/offline-learning";
+import { useLearningRecords } from "@/lib/use-learning";
+import { grammarItems, type GrammarItem as Item, type SavedGrammar } from "@/lib/saved-grammar";
 
 /** "Practice 10 more" — AI items modelled on one real textbook grammar exercise. Max 2 per exercise per day. */
 export function GrammarExerciseGenerator({
@@ -25,38 +27,35 @@ export function GrammarExerciseGenerator({
   reference?: string;
   placeholder?: string;
 }) {
-  const { session } = useAuth();
+  const { session, account } = useAuth();
   const online = useOnline();
-  const storageKey = `grammar-gen-account:${session?.user.id ?? "guest"}:${grade ?? "default"}:${reference ?? ""}:${title}:${instructions.slice(0, 80)}`;
-  const [items, setItems] = useState<Item[]>([]);
-  const [count, setCount] = useState(0);
+  const source = `${grade ?? "default"}:${reference ?? ""}:${title}:${instructions.slice(0, 80)}`;
+  const today = normalizeState<Item>(null).date;
+  const { records } = useLearningRecords<SavedGrammar>(account?.id, "grammar");
+  const matching = records.filter(({ data }) => data.source === source);
+  const [last, setLast] = useState<SavedGrammar | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      setItems([]);
-      setCount(0);
-      const raw = localStorage.getItem(storageKey);
-      const s = normalizeState<Item>(raw ? (JSON.parse(raw) as GenState<Item>) : null);
-      setItems(s.items);
-      setCount(s.count);
-    } catch {
-      /* ignore */
-    }
-  }, [storageKey]);
-
+  const activeRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => activeRequest.current?.abort(), [account?.id, source]);
+  const items = [...new Map([
+    ...matching.flatMap(({ data }) => grammarItems(data.items)),
+    ...(last?.source === source ? last.items : []),
+  ].map((item) => [item.text, item])).values()];
+  const count = matching.reduce((total, { data }) => total + (data.date === today ? data.count : 0), 0);
   const remaining = remainingGenerations(count);
 
   async function generate() {
-    const today = normalizeState<Item>(null).date;
-    if (!online || remaining <= 0) return;
+    if (!session || !online || remaining <= 0 || activeRequest.current) return;
+    const controller = new AbortController();
+    activeRequest.current = controller;
     setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/grammar-exercises", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        signal: controller.signal,
         body: JSON.stringify({
           title,
           instructions,
@@ -68,15 +67,19 @@ export function GrammarExerciseGenerator({
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "Failed");
-      const nextItems = [...items, ...(d.items as Item[])];
-      const nextCount = count + 1;
-      setItems(nextItems);
-      setCount(nextCount);
-      localStorage.setItem(storageKey, JSON.stringify({ date: today, count: nextCount, items: nextItems, title, instructions, grade, reference }));
+      const received = grammarItems(d.items);
+      if (!received.length) throw Error("No usable exercises were returned.");
+      if (controller.signal.aborted) return;
+      const data = { source, title, instructions, grade, reference, date: today, count: 1, items: received };
+      setLast(data);
+      await putLearning(session.user.id, "grammar", crypto.randomUUID(), data, true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed");
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Failed");
     } finally {
-      setLoading(false);
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setLoading(false);
+      }
     }
   }
 
@@ -87,7 +90,7 @@ export function GrammarExerciseGenerator({
           ✨ More practice{items.length ? ` (${items.length})` : ""}
         </p>
         {remaining > 0 ? (
-          <Button size="sm" className="gap-1.5" onClick={() => void generate()} disabled={loading || !online}>
+          <Button size="sm" className="gap-1.5" onClick={() => void generate()} disabled={loading || !online || !session}>
             {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
             {loading
               ? "Generating…"

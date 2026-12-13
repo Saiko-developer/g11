@@ -1,3 +1,5 @@
+import { useOnline } from "@/components/Offline";
+import { usePlaybackBookmark } from "@/lib/use-playback-bookmark";
 import { getGrade11Captions } from "@/lib/grade11Captions";
 import { useGrade11CaptionClock } from "./useGrade11CaptionClock";
 import { Grade11CaptionText } from "./Grade11CaptionText";
@@ -38,6 +40,8 @@ export function ListeningTrackPlayer({
   playThrough?: boolean;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const online = useOnline();
+  const availableOffline = usePlaybackBookmark(audioRef, track.src);
   const [speed, setSpeed] = useState(1);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -114,6 +118,9 @@ export function ListeningTrackPlayer({
           if (audioRef.current) setSpeed(audioRef.current.playbackRate);
         }}
       />
+      {(availableOffline || !online) && <p className="text-xs text-muted-foreground">
+        {availableOffline ? "Audio available on this device" : "Connect to prepare this recording."}
+      </p>}
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <button
           type="button"

@@ -30,7 +30,7 @@ export const Route = createFileRoute("/class")({
 });
 function ClassPage() {
   const { start, grade, unit, skill, course } = Route.useSearch();
-  const { session } = useAuth();
+  const { account } = useAuth();
   const method = getMethodLesson(grade, unit, skill ?? "");
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -48,9 +48,9 @@ function ClassPage() {
           />
         ) : method && !(grade === 10 && unit === 1) ? (
           <MethodClassroom
-            key={`${method.id}:${session?.user.id ?? "guest"}`}
+            key={`${method.id}:${account?.id ?? "guest"}`}
             lesson={method}
-            userId={session?.user.id}
+            userId={account?.id}
             autoStart={start}
           />
         ) : (

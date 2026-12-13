@@ -24,22 +24,22 @@ export const Route = createFileRoute("/progress")({
 });
 
 function ProgressPage() {
-  const { session } = useAuth();
+  const { account, session } = useAuth();
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main className="mx-auto max-w-4xl px-4 py-6">
         <h1 className="mb-1 text-2xl font-bold">My Progress</h1>
-        <p className="mb-4 text-sm text-muted-foreground">{session?.user.email}</p>
+        <p className="mb-4 text-sm text-muted-foreground">{account?.email}</p>
         <Link to="/classrooms" className="mb-6 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted">
           🏫 Classrooms — အတန်းဖွင့်ရန် / Class Code ဖြင့် ဝင်ရန်
         </Link>
-        {session && <SavedExamPapers key={session.user.id} userId={session.user.id} />}
-        {session && <SavedGrammarLessons key={session.user.id} userId={session.user.id} />}
-        {session && <LessonProgressSummary />}
-        {session && <UnitProgressSummary key={session.user.id} userId={session.user.id} />}
-        {session && <TeacherRequestCard userId={session.user.id} />}
-        {session ? <StudentProgress key={session.user.id} userId={session.user.id} showSavedPaperLinks /> : <p>Sign in first.</p>}
+        {account && <SavedExamPapers key={account.id} userId={account.id} />}
+        {account && <SavedGrammarLessons key={account.id} userId={account.id} />}
+        {account && <LessonProgressSummary />}
+        {account && <UnitProgressSummary key={account.id} userId={account.id} />}
+        {account && session && <TeacherRequestCard userId={account.id} />}
+        {account ? <StudentProgress key={account.id} userId={account.id} showSavedPaperLinks /> : <p>Sign in first.</p>}
       </main>
     </div>
   );

@@ -1,18 +1,109 @@
-import {readLearning,saveLearning} from "@/lib/offline-learning";
-import {useState,useEffect} from "react";
-import {useAuth} from "@/components/AuthGate";
-import {Button} from "@/components/ui/button";
-import {supabase} from "@/integrations/supabase/client";
-import {examPracticeItems} from "@/lib/past-papers/exam-practice";
-import {practiceCategories} from "@/lib/past-papers/student-ui";
-import type {MockExamPaper} from "@/lib/mockExam";
-import type {TopicItem} from "@/lib/past-papers/topic-bank";
-type Row={id:string;created_at:string;title:string|null;configKey:string|null};
-export function MyPracticeSets({onOpen}:{onOpen:(items:TopicItem[],id:string)=>void}){
- const {session}=useAuth();const uid=session?.user.id;const [rows,setRows]=useState<Row[]>([]),[page,setPage]=useState(0),[more,setMore]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[opening,setOpening]=useState(""),[retry,setRetry]=useState(0),[search,setSearch]=useState("");
- useEffect(()=>{if(!uid){setLoading(false);return;}const c=new AbortController();setLoading(true);setError("");void (async()=>{try{const cacheKey="practice-set-list:"+page;if(!navigator.onLine){const cached=readLearning<{list:Row[];more:boolean}>(uid,cacheKey);if(!cached)throw Error("Open saved practice history online first.");setRows(old=>page===0?cached.list:[...new Map([...old,...cached.list].map(r=>[r.id,r])).values()]);setMore(cached.more);return;}const {data,error}=await supabase.from("exam_generations").select("id,created_at,title:paper->>title,configKey:paper->>configKey").eq("user_id",uid).like("paper->>configKey","%|practice-set:%").order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*10,page*10+10).abortSignal(c.signal);if(c.signal.aborted)return;if(error)throw error;const list=data.slice(0,10) as Row[];saveLearning(uid,cacheKey,{list,more:data.length>10});setRows(old=>page===0?list:[...new Map([...old,...list].map(r=>[r.id,r])).values()]);setMore(data.length>10);}catch{if(!c.signal.aborted)setError("Could not load saved practice sets.");}finally{if(!c.signal.aborted)setLoading(false);}})();return()=>c.abort();},[uid,page,retry]);
- const part=(r:Row)=>r.configKey?.split("|").find(s=>s.startsWith("practice-set:"))?.slice(13)??"";
- const title=(r:Row)=>r.configKey?.split("|").find(s=>s.startsWith("practice-topic:"))?.slice(15)||practiceCategories.find(c=>c.id===part(r))?.label||r.title||"Practice set";
- async function open(r:Row){if(!session||opening)return;setOpening(r.id);setError("");try{if(!navigator.onLine){const items=readLearning<TopicItem[]>(session.user.id,"practice-set:"+r.id);if(!items?.length)throw Error("Open this practice set online first.");onOpen(items,r.id);return;}const response=await fetch("/api/mock-exam?paperId="+encodeURIComponent(r.id),{headers:{Authorization:"Bearer "+session.access_token}});const d=await response.json() as {paper?:MockExamPaper;error?:string};if(!response.ok||!d.paper)throw Error(d.error||"Could not reopen practice.");const items=examPracticeItems(d.paper,part(r));if(!items.length)throw Error("No usable questions in this set.");saveLearning(session.user.id,"practice-set:"+r.id,items);onOpen(items,r.id);}catch(e){setError(e instanceof Error?e.message:"Could not reopen practice.");}finally{setOpening("");}}
- return <div className="space-y-3"><h2 className="text-xl font-bold">My Practice Sets</h2><p className="text-sm text-muted-foreground">Reopen saved AI questions without generating again.</p>{!uid?<p>Sign in to view your saved practice.</p>:<><input aria-label="Search practice sets" placeholder="Search loaded sets" className="w-full rounded-lg border bg-card p-3" value={search} onChange={e=>setSearch(e.target.value)}/>{error&&<div role="alert" className="text-sm text-destructive">{error} <Button variant="outline" size="sm" onClick={()=>setRetry(n=>n+1)}>Retry</Button></div>}{rows.filter(r=>title(r).toLowerCase().includes(search.toLowerCase())).map(r=><div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4"><div className="flex-1"><p className="text-xs text-primary">Section {part(r)}</p><p className="font-semibold">{title(r)}</p><p className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString()} · Saved AI questions</p></div><Button disabled={!!opening} onClick={()=>void open(r)}>{opening===r.id?"Opening…":"Open practice"}</Button></div>)}{loading?<p>Loading saved sets…</p>:!rows.length&&!error?<p>No saved practice sets yet. New AI practice sets will appear here.</p>:null}{more&&<Button disabled={loading} variant="outline" onClick={()=>setPage(p=>p+1)}>Load more</Button>}</>}</div>;
+import { useState } from "react";
+import { useAuth } from "@/components/AuthGate";
+import { Button } from "@/components/ui/button";
+import { examPracticeItems } from "@/lib/past-papers/exam-practice";
+import { practiceCategories } from "@/lib/past-papers/student-ui";
+import { isSavedExam, type SavedExam } from "@/lib/offline-exams";
+import { useLearningRecords } from "@/lib/use-learning";
+import type { TopicItem } from "@/lib/past-papers/topic-bank";
+
+function part(row: SavedExam) {
+  return (
+    row.paper.configKey
+      ?.split("|")
+      .find((item) => item.startsWith("practice-set:"))
+      ?.slice(13) ?? ""
+  );
+}
+function title(row: SavedExam) {
+  return (
+    row.paper.configKey
+      ?.split("|")
+      .find((item) => item.startsWith("practice-topic:"))
+      ?.slice(15) ||
+    practiceCategories.find((category) => category.id === part(row))?.label ||
+    row.paper.title
+  );
+}
+
+export function MyPracticeSets({ onOpen }: { onOpen: (items: TopicItem[], id: string) => void }) {
+  const { account, sync } = useAuth();
+  const { records, ready, error } = useLearningRecords<SavedExam>(account?.id, "practiceSet");
+  const [limit, setLimit] = useState(10);
+  const [search, setSearch] = useState("");
+  const [message, setMessage] = useState("");
+  const matching = records
+    .map(({ data }) => data)
+    .filter(isSavedExam)
+    .filter((row) => title(row).toLowerCase().includes(search.trim().toLowerCase()))
+    .sort(
+      (a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || b.id.localeCompare(a.id),
+    );
+  return (
+    <div className="space-y-3">
+      <h2 className="text-xl font-bold">My Practice Sets</h2>
+      {!account ? (
+        <p>Sign in to view your saved practice.</p>
+      ) : (
+        <>
+          <input
+            aria-label="Search practice sets"
+            placeholder="Search practice sets"
+            className="w-full rounded-lg border bg-card p-3"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setLimit(10);
+            }}
+          />
+          {(message || error) && (
+            <p role="alert" className="text-sm text-destructive">
+              {message || "Could not read saved practice sets."}
+            </p>
+          )}
+          {!ready || !sync.prepared ? (
+            <p role="status">Saved practice sets are still being prepared.</p>
+          ) : (
+            matching.length === 0 && (
+              <p>
+                {search ? "No practice sets match your search." : "No saved practice sets yet."}
+              </p>
+            )
+          )}
+          {matching.slice(0, limit).map((row) => (
+            <div
+              key={row.id}
+              className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4"
+            >
+              <div className="flex-1">
+                <p className="text-xs text-primary">Section {part(row)}</p>
+                <p className="font-semibold">{title(row)}</p>
+                {row.created_at && (
+                  <p className="text-xs text-muted-foreground">
+                    {new Date(row.created_at).toLocaleDateString()}
+                  </p>
+                )}
+              </div>
+              <Button
+                onClick={() => {
+                  const items = examPracticeItems(row.paper, part(row));
+                  if (items.length) {
+                    setMessage("");
+                    onOpen(items, row.id);
+                  } else setMessage("This set does not contain usable questions.");
+                }}
+              >
+                Open practice
+              </Button>
+            </div>
+          ))}
+          {matching.length > limit && (
+            <Button variant="outline" onClick={() => setLimit(limit + 10)}>
+              Load more
+            </Button>
+          )}
+        </>
+      )}
+    </div>
+  );
 }

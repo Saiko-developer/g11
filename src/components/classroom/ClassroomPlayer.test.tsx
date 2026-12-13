@@ -4,7 +4,7 @@ import { ClassroomPlayer } from "./ClassroomPlayer";
 import { getReadingLesson } from "@/lib/classroom/lessons";
 const state = vi.hoisted(() => ({ user: "alice" }));
 vi.mock("@/components/AuthGate", () => ({
-  useAuth: () => ({ session: { user: { id: state.user } }, ready: true }),
+  useAuth: () => ({ account: { id: state.user }, ready: true }),
 }));
 vi.mock("@/components/lesson/ExerciseKit", () => ({
   AnswerTryBox: ({ question }: { question: string }) => <p>{question}</p>,

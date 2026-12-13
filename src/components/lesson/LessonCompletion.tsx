@@ -1,3 +1,4 @@
+import { PracticeProgressProvider } from "@/lib/practiceProgress";
 import {
   createContext,
   useContext,
@@ -275,7 +276,7 @@ function LessonSectionState({ grade, unit, skill, title, children }: LessonSecti
   return (
     <finishActivity.Provider value={canSave ? () => void finish() : null}>
       <reportActivity.Provider value={userId && !done ? report : null}>
-        {children}
+        <PracticeProgressProvider grade={grade} unit={unit} skill={skill}>{children}</PracticeProgressProvider>
       </reportActivity.Provider>
       {loadError && (
         <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">

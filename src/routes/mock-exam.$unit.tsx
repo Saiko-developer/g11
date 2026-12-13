@@ -17,12 +17,15 @@ import {
 
 import { useAuth } from "@/components/AuthGate";
 import { useOnline } from "@/components/Offline";
-import { readLearning, saveLearning } from "@/lib/offline-learning";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useLearningRecords } from "@/lib/use-learning";
+import { getLearning, putLearning } from "@/lib/offline-learning";
+import { isSavedExam, rememberExam, type SavedExam } from "@/lib/offline-exams";
 import { isExamPaperId, savedExamLink } from "@/lib/saved-exams";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PaperSubmission } from "@/components/PaperSubmission";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import { signInWithGoogle } from "@/components/RequireSignIn";
 import type { ExamQuota } from "@/routes/api/mock-exam";
 import { SYLLABUS, type SyllabusUnit } from "@/data/syllabus";
@@ -112,11 +115,16 @@ function useUnitMeta(units: number[], grade = 10) {
   }, [units, grade]);
 }
 
+type ExamTimer = { seconds: number; startedAt?: number };
+
 function MockExamPage() {
   const { unit } = Route.useParams();
-  const { session, ready } = useAuth();
+  const { account, session, ready, sync } = useAuth();
   const online = useOnline();
-  const userId = session?.user.id;
+  const userId = account?.id;
+  const authorized = !!session;
+  const latestAuth = useRef({ session, prepared: sync.prepared });
+  latestAuth.current = { session, prepared: sync.prepared };
   const navigate = useNavigate();
   const search = Route.useSearch();
   const unitNumber = Number(unit);
@@ -138,6 +146,7 @@ function MockExamPage() {
   const meta = useUnitMeta(config.units, config.grade ?? 10);
 
   const [loadedPaper, setPaper] = useState<MockExamPaper | null>(null);
+  const [fullPaper, setFullPaper] = useState<MockExamPaper | null>(null);
   const [saved, setSaved] = useState<{ id: string; createdAt?: string } | null>(null);
   const [paperOwner, setPaperOwner] = useState<string | undefined>();
   const paper = userId && paperOwner === userId ? loadedPaper : null;
@@ -148,6 +157,8 @@ function MockExamPage() {
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [running, setRunning] = useState(false);
+  const timer = useRef<ExamTimer | undefined>(undefined);
+  const timerTouched = useRef(false);
   const [showAnswers, setShowAnswers] = useState(false);
   const [editing, setEditing] = useState(false);
   const [quota, setQuota] = useState<ExamQuota | null>(null);
@@ -163,6 +174,7 @@ function MockExamPage() {
     setNeedsSignIn(false);
     setError(null);
     setPaper(null);
+    setFullPaper(null);
     setSaved(null);
     setShowAnswers(false);
     setKeyOpen(false);
@@ -170,24 +182,32 @@ function MockExamPage() {
     setSubmitted(false);
     setGenAt(null);
     setRunning(false);
+    timer.current = undefined;
+    timerTouched.current = false;
     loaded.current = null;
     try {
       setQuota(null);
-      if (!navigator.onLine) {
-        if (!userId || !fromHistory || !isExamPaperId(search.paperId)) throw Error("New exam generation requires internet.");
-        const cached = readLearning<{paper: MockExamPaper; createdAt?: string}>(userId, "saved-exam:"+search.paperId);
-        if (!cached) throw Error("Open this saved paper online first.");
+      if (userId && fromHistory && isExamPaperId(search.paperId)) {
+        const cached = await getLearning<SavedExam>(userId, "paper", search.paperId).catch(() => undefined);
         if (controller.signal.aborted) return;
-        setPaper(cached.paper);
-        setPaperOwner(userId);
-        setSeconds((cached.paper.durationMinutes ?? 120) * 60);
-        setSaved({id:search.paperId,createdAt:cached.createdAt});
-        loaded.current = {id:search.paperId,owner:userId};
-        return;
+        if (isSavedExam(cached)) {
+          setPaper(cached.paper);
+          setPaperOwner(userId);
+          setSeconds((cached.paper.durationMinutes ?? 120) * 60);
+          setSaved({ id: search.paperId, createdAt: cached.created_at });
+          loaded.current = { id: search.paperId, owner: userId };
+          return;
+        }
+      }
+      const { session, prepared } = latestAuth.current;
+      if (!navigator.onLine || !session) {
+        throw Error(fromHistory
+          ? (prepared ? "This paper is unavailable on this device." : "This paper has not finished syncing.")
+          : "New exam generation requires an online verified account.");
       }
       const headers = {
         "content-type": "application/json",
-        authorization: `Bearer ${(await supabase.auth.getSession()).data.session?.access_token ?? ""}`,
+        authorization: `Bearer ${session.access_token}`,
       };
       const res = await fetch(fromHistory ? `/api/mock-exam?paperId=${encodeURIComponent(search.paperId ?? "")}` : "/api/mock-exam", {
         method: fromHistory ? "GET" : "POST",
@@ -211,11 +231,22 @@ function MockExamPage() {
       if (raw.quota) setQuota(raw.quota);
       if (!res.ok || !raw.paper) throw Error(raw.error ?? "Could not open the exam paper");
       setPaper(raw.paper);
+      setFullPaper(raw.paper);
       setPaperOwner(userId);
       setSeconds((raw.paper.durationMinutes ?? 120) * 60);
-      setRunning(!fromHistory);
+      if (!fromHistory) {
+        timer.current = { seconds: (raw.paper.durationMinutes ?? 120) * 60, startedAt: Date.now() };
+        timerTouched.current = true;
+        setRunning(true);
+      }
       if (isExamPaperId(raw.paperId)) {
-        if (userId) saveLearning(userId, "saved-exam:"+raw.paperId, {paper:raw.paper,createdAt:raw.createdAt});
+        if (userId) {
+          await rememberExam(userId, raw.paperId, raw.paper, raw.createdAt).catch(() => {});
+          if (timer.current && !fromHistory) {
+            void putLearning(userId, "draft", "exam-timer:" + raw.paperId, timer.current).catch(() => {});
+          }
+        }
+        if (controller.signal.aborted) return;
         loaded.current = { id: raw.paperId, owner: userId };
         setSaved({ id: raw.paperId, createdAt: raw.createdAt });
         if (!fromHistory || !search.units) {
@@ -236,7 +267,7 @@ function MockExamPage() {
   useEffect(() => {
     if (!ready) return;
     if (loaded.current && loaded.current.id === search.paperId && loaded.current.owner === userId) return;
-    if (userId) void generate();
+    if (userId && (search.paperId || authorized || !navigator.onLine)) void generate();
     else {
       setPaper(null);
       setSaved(null);
@@ -245,23 +276,68 @@ function MockExamPage() {
       setLoading(false);
     }
     return () => requestRef.current?.abort();
-  }, [generate, ready, search.paperId, userId]);
+  }, [generate, ready, search.paperId, userId, authorized || !!search.paperId]);
 
   useEffect(() => () => requestRef.current?.abort(), []);
 
+  const timerKey = saved ? "exam-timer:" + saved.id : undefined;
+  const remainingTime = (value: ExamTimer) => Math.max(0, value.seconds -
+    (value.startedAt ? Math.max(0, Math.floor((Date.now() - value.startedAt) / 1000)) : 0));
+
   useEffect(() => {
-    if (!running || seconds <= 0) return;
-    const id = window.setInterval(() => setSeconds((s) => (s > 0 ? s - 1 : 0)), 1000);
-    return () => window.clearInterval(id);
-  }, [running, seconds]);
+    if (!userId || !timerKey || timerTouched.current) return;
+    let active = true;
+    void getLearning<ExamTimer>(userId, "draft", timerKey).then((value) => {
+      if (!active || timerTouched.current || !value || !Number.isFinite(value.seconds) ||
+          (value.startedAt !== undefined && !Number.isFinite(value.startedAt))) return;
+      timer.current = value;
+      const left = remainingTime(value);
+      setSeconds(left);
+      setRunning(!!value.startedAt && left > 0);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [userId, timerKey]);
 
-  const limitReached =
-    !!quota && quota.limit >= 0 && quota.used >= quota.limit && (quota.extra ?? 0) <= 0;
+  useEffect(() => {
+    if (!running) return;
+    const interval = window.setInterval(() => {
+      if (!timer.current) return;
+      const left = remainingTime(timer.current);
+      setSeconds(left);
+      if (left === 0) setRunning(false);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [running]);
 
-  // Students: answer key download unlocks 30 min after the paper was generated;
-  // on-screen answers unlock only after they submit their paper for grading.
-  const isStaff =
-    !!quota && (quota.limit < 0 || quota.role === "teacher" || quota.role === "admin");
+  function toggleTimer() {
+    const left = running && timer.current ? remainingTime(timer.current) : seconds;
+    const next = { seconds: left, startedAt: running ? undefined : Date.now() };
+    timerTouched.current = true;
+    timer.current = next;
+    setSeconds(left);
+    setRunning(!running && left > 0);
+    if (timerKey && userId) void putLearning(userId, "draft", timerKey, next).catch(() => {});
+  }
+
+  const savedQuota = useQuery({
+    queryKey: ["exam-quota", userId],
+    enabled: !!saved && !!session && online && quota === null,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.rpc("exam_quota").abortSignal(signal);
+      if (error) throw error;
+      return data as unknown as ExamQuota;
+    },
+  });
+  const currentQuota = quota ?? savedQuota.data;
+  const limitReached = !!currentQuota && currentQuota.limit >= 0 &&
+    currentQuota.used >= currentQuota.limit && (currentQuota.extra ?? 0) <= 0;
+
+  // Staff entitlements are derived from the current online server authorization.
+  const isStaff = online && authorized && !!currentQuota &&
+    (currentQuota.limit < 0 || currentQuota.role === "teacher" || currentQuota.role === "admin");
+  const { records: results } = useLearningRecords<{ paper_id?: string }>(userId, "result");
   const storeKey = paper && saved && userId ? `mockexam:${userId}:${saved.id}` : null;
   const [genAt, setGenAt] = useState<number | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -291,10 +367,35 @@ function MockExamPage() {
   // Students: key unlocks at half the exam duration (or once they submit); staff: immediately.
   const halfMs = ((paper?.durationMinutes ?? 60) * 60 * 1000) / 2;
   const remainingMs = genAt ? Math.max(0, genAt + halfMs - now) : halfMs;
-  const keyUnlocked = isStaff || submitted || remainingMs === 0;
+  const previouslySubmitted = submitted || (!!saved && results.some(({ data }) => data.paper_id === saved.id));
+  const keyUnlocked = online && authorized && (isStaff || previouslySubmitted || remainingMs === 0);
+  const loadFullPaper = useCallback(async (signal?: AbortSignal) => {
+    if (!session || !navigator.onLine) throw Error("Answer keys and grading require internet.");
+    if (fullPaper) return fullPaper;
+    if (!saved?.id) throw Error("This paper is unavailable.");
+    const res = await fetch(`/api/mock-exam?paperId=${encodeURIComponent(saved.id)}`, {
+      headers: { Authorization: `Bearer ${session.access_token}` }, signal,
+    });
+    const raw = await res.json() as { paper?: MockExamPaper; quota?: ExamQuota; error?: string };
+    if (!res.ok || !raw.paper) throw Error(raw.error ?? "Could not load the online exam.");
+    if (!signal?.aborted) {
+      setFullPaper(raw.paper);
+      if (raw.quota) setQuota(raw.quota);
+    }
+    return raw.paper;
+  }, [session, fullPaper, saved?.id]);
+  const openAnswers = async (dialog: boolean) => {
+    try {
+      await loadFullPaper();
+      if (dialog) setKeyOpen(true);
+      else setShowAnswers((value) => !value);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not load answers.");
+    }
+  };
   const [keyOpen, setKeyOpen] = useState(false);
   const keyWait = `${String(Math.floor(remainingMs / 60000)).padStart(2, "0")}:${String(Math.floor((remainingMs % 60000) / 1000)).padStart(2, "0")}`;
-  const canShowAnswers = isStaff || submitted;
+  const canShowAnswers = online && authorized && (isStaff || previouslySubmitted);
 
   const clock = `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(
     Math.floor((seconds % 3600) / 60),
@@ -339,7 +440,7 @@ function MockExamPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setRunning((r) => !r)}
+              onClick={toggleTimer}
               disabled={!paper}
             >
               {running ? "Pause" : "Start"}
@@ -348,7 +449,7 @@ function MockExamPage() {
               variant="outline"
               size="sm"
               onClick={() => void generate(true)}
-              disabled={!online || loading || limitReached}
+              disabled={!online || !authorized || loading || limitReached}
             >
               <RefreshCw className="h-4 w-4" /> New paper
             </Button>
@@ -392,14 +493,14 @@ function MockExamPage() {
                   ? undefined
                   : "စာမေးပွဲချိန်၏ ထက်ဝက်ပြည့်မှ (သို့) အဖြေလွှာတင်ပြီးမှ ဖွင့်ပါမည်"
               }
-              onClick={() => setKeyOpen(true)}
+              onClick={() => void openAnswers(true)}
             >
               {keyUnlocked ? <FileCheck2 className="h-4 w-4" /> : <Lock className="h-4 w-4" />} View
               Answer Key
               {!keyUnlocked && paper && <span className="font-mono text-xs">({keyWait})</span>}
             </Button>
             <AnswerKeyDialog
-              paper={keyUnlocked ? paper : null}
+              paper={keyUnlocked ? fullPaper : null}
               open={keyOpen && keyUnlocked}
               onOpenChange={setKeyOpen}
             />
@@ -448,11 +549,13 @@ function MockExamPage() {
 
         {paper && userId && (
           <>
-            {online ? <PaperSubmission key={`${userId}:${saved?.id ?? "current"}`} paper={paper} paperId={saved?.id}
-              userId={userId} unit={paper.units?.[0] ?? unitNumber} onGraded={markSubmitted} /> : <p className="mt-4 text-sm text-muted-foreground">Saved paper available offline. Connect to the internet to submit for grading.</p>}
+            <PaperSubmission key={`${userId}:${saved?.id ?? "current"}`} paper={paper} paperId={saved?.id}
+              userId={userId} unit={paper.units?.[0] ?? unitNumber} onGraded={markSubmitted}
+              offlineDrafts canSubmit={online && authorized} loadFullPaper={loadFullPaper} />
+            {!online && <p className="mt-4 text-sm text-muted-foreground">Connect to the internet for answer keys and grading.</p>}
             <div className="mt-6 flex justify-end">
               {canShowAnswers ? (
-                <Button variant="ghost" size="sm" onClick={() => setShowAnswers((v) => !v)}>
+                <Button variant="ghost" size="sm" onClick={() => void openAnswers(false)}>
                   {showAnswers ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   {showAnswers ? "Hide answer key" : "Show answer key"}
                 </Button>
@@ -463,11 +566,11 @@ function MockExamPage() {
               )}
             </div>
             {editing && isStaff ? (
-              <PaperEditor paper={paper} onChange={setPaper} />
+              <PaperEditor paper={fullPaper ?? paper} onChange={(next) => { setFullPaper(next); setPaper(next); }} />
             ) : (
               <div className="mt-2 space-y-6">
-                {paper.sections.map((section) => (
-                  <SectionCard key={section.id} section={section} showAnswers={showAnswers} />
+                {(showAnswers && canShowAnswers && fullPaper ? fullPaper : paper).sections.map((section) => (
+                  <SectionCard key={section.id} section={section} showAnswers={showAnswers && canShowAnswers} />
                 ))}
               </div>
             )}

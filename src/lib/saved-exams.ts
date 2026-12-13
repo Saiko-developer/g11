@@ -1,3 +1,4 @@
+import type { MockExamPaper } from "./mockExam";
 import { parseExamGrade } from "./examBlueprint";
 
 export const EXAM_PAPERS_PAGE_SIZE = 10;
@@ -28,4 +29,21 @@ export function savedExamLink(paper: {
       count: count === "5" ? 5 : count === "10" ? 10 : undefined,
     },
   };
+}
+
+const protectedFields = new Set([
+  "answer",
+  "answerkey",
+  "answers",
+  "sampleanswers",
+  "sourceevidence",
+  "explanation",
+  "explanations",
+]);
+export function examQuestions(paper: MockExamPaper): MockExamPaper {
+  return JSON.parse(
+    JSON.stringify(paper, (key, value) =>
+      protectedFields.has(key.toLowerCase()) ? undefined : value,
+    ),
+  ) as MockExamPaper;
 }

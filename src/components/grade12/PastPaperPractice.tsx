@@ -1,8 +1,9 @@
+import {getLearning,putLearning} from "@/lib/offline-learning";
 import {gradePracticeAnswer} from "@/lib/past-papers/practice";
 import {useAuth} from "@/components/AuthGate";
 import {recordMistake} from "./MistakeNotebook";
 import {questionCategory,parseMultipleChoice} from "@/lib/past-papers/student-ui";
-import {useState,useRef} from "react";
+import {useState,useRef,useEffect} from "react";
 import {useServerFn} from "@tanstack/react-start";
 import {Button} from "@/components/ui/button";
 import {PaperExpressionBox,PaperPassages,PaperDialogueLine} from "@/components/PaperDialogue";
@@ -13,12 +14,24 @@ type Paper=ReturnType<typeof studentPaper>&{revision:number;practiceKeys?:{secti
 type Result={status:"correct"|"not_matched"|"self_review";acceptedAnswers:string[];explanation:string|null;markingCriteria:string|null};
 type Attempt={answer:string;result?:Result};
 export function PastPaperPractice({paper,id,initialSection,category="all",questionKeys,onChecked,onExit}:{paper:Paper;id:string;initialSection:string|null;category?:string;questionKeys?:string[];onChecked?:(key:string)=>void;onExit:()=>void}){
- const {session}=useAuth();
+ const {account}=useAuth();
+ const uid=account?.id;
+ const draftKey=JSON.stringify(["past-paper",id,paper.revision]);
  const check=useServerFn(checkPastPaperPracticeAnswer);
  const all=paper.sections.flatMap((s,si)=>s.questions.map((q,qi)=>({s,q,key:JSON.stringify([s.key,q.number]),si,qi})));
  const initial=all.filter(x=>(!initialSection||x.s.key===initialSection)&&(category==="all"||questionCategory(x.s.key)===category)&&(!questionKeys||questionKeys.includes(x.key))).map(x=>x.key);
  const [queue,setQueue]=useState(initial),[index,setIndex]=useState(0),[attempts,setAttempts]=useState<Record<string,Attempt>>({}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[summary,setSummary]=useState(false);
  const lock=useRef(false);
+ const edited=useRef(false);
+ const latest=useRef<Record<string,Attempt>>({});
+ useEffect(()=>{if(!uid)return;let active=true;void getLearning<Record<string,Attempt>>(uid,"draft",draftKey)
+  .then(data=>{if(active&&!edited.current&&data){latest.current=data;setAttempts(data);}}).catch(()=>{});
+  return()=>{active=false;};},[uid,draftKey]);
+ function persist(key:string,attempt:Attempt){
+  edited.current=true;
+  const data={...latest.current,[key]:attempt};latest.current=data;setAttempts(data);
+  if(uid)void putLearning(uid,"draft",draftKey,data).catch(()=>setError("Unable to save your answers on this device."));
+ }
  const [layout,setLayout]=useState<"all"|"single">("single");
  const items=queue.map(key=>all.find(x=>x.key===key)!).filter(Boolean);
  const current=items[index];const answered=items.filter(x=>attempts[x.key]?.answer.trim()).length;
@@ -26,10 +39,14 @@ export function PastPaperPractice({paper,id,initialSection,category="all",questi
  const correct=items.filter(x=>attempts[x.key]?.result?.status==="correct").length;
  const unmatched=items.filter(x=>attempts[x.key]?.result?.status==="not_matched");
  const review=items.filter(x=>attempts[x.key]?.result?.status==="self_review").length;
- function changeAnswer(key:string,answer:string){if(lock.current)return;setAttempts(old=>({...old,[key]:{answer}}));setError("");}
- async function submit(keys:string[]){if(lock.current)return;const jobs=items.filter(x=>keys.includes(x.key)&&attempts[x.key]?.answer.trim()&&!attempts[x.key]?.result);if(!jobs.length)return;lock.current=true;setBusy(true);setError("");const failures:string[]=[];try{for(const x of jobs){const answer=attempts[x.key].answer;try{const result= navigator.onLine ? await check({data:{id,revision:paper.revision,sectionKey:x.s.key,number:x.q.number,answer}}) : (()=>{const key=paper.practiceKeys?.find(k=>k.sectionKey===x.s.key&&k.number===x.q.number);if(!key)throw Error("Reviewed answers unavailable offline. Reopen this paper online first.");return gradePracticeAnswer({...key,text:x.q.text},answer,x.s.instructions,x.s.key);})();setAttempts(old=>({...old,[x.key]:{answer,result}}));onChecked?.(x.key);if(result.status!=="self_review"&&result.acceptedAnswers.length)recordMistake(session?.user.id??"",{id:JSON.stringify(["old",id,paper.revision,x.key]),topic:questionCategory(x.s.key),category:questionCategory(x.s.key),text:x.q.text,answer:result.acceptedAnswers[0],alternatives:result.acceptedAnswers.slice(1),hint:result.explanation??"",source:`${paper.year} · ${paper.region}`,instruction:x.s.instructions,context:undefined},answer,result.status==="correct");}catch(e){failures.push(x.s.key+" / "+x.q.number+": "+(e instanceof Error?e.message:"Could not check answer"));}}}finally{lock.current=false;setBusy(false);if(failures.length)setError(failures.join("\n"));}}
+ function changeAnswer(key:string,answer:string){if(lock.current)return;persist(key,{answer});setError("");}
+ async function submit(keys:string[]){if(lock.current)return;const jobs=items.filter(x=>keys.includes(x.key)&&attempts[x.key]?.answer.trim()&&!attempts[x.key]?.result);if(!jobs.length)return;lock.current=true;setBusy(true);setError("");const failures:string[]=[];try{for(const x of jobs){const answer=attempts[x.key].answer;try{const result= !paper.practiceKeys?.length && navigator.onLine ? await check({data:{id,revision:paper.revision,sectionKey:x.s.key,number:x.q.number,answer}}) : (()=>{const key=paper.practiceKeys?.find(k=>k.sectionKey===x.s.key&&k.number===x.q.number);if(!key)throw Error("This question requires the online answer checker.");return gradePracticeAnswer({...key,text:x.q.text,explanation:key.explanation??undefined,markingCriteria:key.markingCriteria??undefined},answer,x.s.instructions,x.s.key);})();persist(x.key,{answer,result});
+ const question=JSON.stringify([x.s.key,x.q.number]);
+ const scope="past-paper:"+id+":"+paper.revision;
+ if(uid)void putLearning(uid,"attempt",JSON.stringify([12,1,"past-paper",scope,question]),{grade:12,unit:1,skill:"past-paper",scope,question,answer:answer.slice(0,16000),correct:result.status==="correct"},true)
+ .catch(()=>setError("Unable to save your checked answer on this device."));onChecked?.(x.key);if(result.status!=="self_review"&&result.acceptedAnswers.length)recordMistake(uid??"",{id:JSON.stringify(["old",id,paper.revision,x.key]),topic:questionCategory(x.s.key),category:questionCategory(x.s.key),text:x.q.text,answer:result.acceptedAnswers[0],alternatives:result.acceptedAnswers.slice(1),hint:result.explanation??"",source:`${paper.year} · ${paper.region}`,instruction:x.s.instructions,context:undefined},answer,result.status==="correct");}catch(e){failures.push(x.s.key+" / "+x.q.number+": "+(e instanceof Error?e.message:"Could not check answer"));}}}finally{lock.current=false;setBusy(false);if(failures.length)setError(failures.join("\n"));}}
  function move(i:number){if(lock.current)return;setError("");setIndex(i);}
- function restart(keys:string[]){setQueue(keys);setAttempts({});setIndex(0);setSummary(false);setError("");}
+ function restart(keys:string[]){setQueue(keys);latest.current={};setAttempts({});setIndex(0);setSummary(false);setError("");}
  if(!current)return <div className="space-y-2"><p>No questions available for this category in this paper.</p><Button variant="outline" onClick={onExit}>Exit practice</Button></div>;
  return <div className="space-y-4 mx-auto max-w-3xl">
  <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Self Practice · {paper.year} · {paper.region}</h3><Button variant="outline" size="sm" disabled={busy} onClick={onExit}>Exit practice</Button></div>
@@ -47,6 +64,6 @@ export function PastPaperPractice({paper,id,initialSection,category="all",questi
  {layout==="all"?<div className="sticky bottom-2 rounded-xl border bg-card p-3 shadow-sm space-y-2"><Button className="w-full" disabled={busy||!items.some(x=>attempts[x.key]?.answer.trim()&&!attempts[x.key]?.result)} onClick={()=>void submit(items.map(x=>x.key))}>{busy?"Checking answers…":"Check my answers"}</Button><Button variant="outline" className="w-full" disabled={busy} onClick={()=>setSummary(true)}>Practice summary</Button></div>:<div className="flex flex-wrap justify-between gap-2"><Button variant="outline" disabled={busy||index===0} onClick={()=>move(index-1)}>Previous</Button><Button variant="outline" disabled={busy} onClick={()=>setSummary(true)}>Summary</Button><Button disabled={busy} onClick={()=>index===items.length-1?setSummary(true):move(index+1)}>{index===items.length-1?"Finish":"Next"}</Button></div>}
 
  </>}
- <p className="text-xs text-muted-foreground">Practice progress is kept for this session only. Open-ended answers require self-review; this is not an official exam score.</p>
+ <p className="text-xs text-muted-foreground">Open-ended answers require self-review. Official scores remain in your exam results.</p>
  </div>;
 }

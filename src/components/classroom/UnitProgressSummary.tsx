@@ -1,16 +1,25 @@
+import { useAuth } from "@/components/AuthGate";
+import { readLearning, saveLearning } from "@/lib/offline-learning";
 import { useEffect, useState } from "react";
 import { courseRequest, type CourseState } from "@/lib/classroom/unit-course-request";
 export function UnitProgressSummary({ userId }: { userId: string }) {
+  const { session } = useAuth();
+  const authorized = session?.user.id === userId;
   const [course, setCourse] = useState<CourseState | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void courseRequest(undefined, controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setCourse(data);
-      })
-      .catch(() => {});
+    void (async () => {
+      const cached = await readLearning<CourseState>(userId, "unit-course:10");
+      if (!controller.signal.aborted && Array.isArray(cached?.sections)) setCourse(cached);
+      if (!authorized || !navigator.onLine || controller.signal.aborted) return;
+      const data = await courseRequest(undefined, controller.signal);
+      if (!controller.signal.aborted && Array.isArray(data?.sections)) {
+        setCourse(data);
+        await saveLearning(userId, "unit-course:10", data);
+      }
+    })().catch(() => {});
     return () => controller.abort();
-  }, [userId]);
+  }, [authorized, userId]);
   if (!course) return null;
   return (
     <section className="mb-5 rounded-xl border p-4">

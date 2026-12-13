@@ -1,8 +1,9 @@
+import { uploadClassroomProgress } from "@/lib/learning-sync";
 import { classroomBoardVersion, grade12BoardId, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isClassroomCancellation, CLASSROOM_PAUSED_NOTICE } from "@/lib/classroom/cancellation";
 import { createClassAudioBuffer } from "./class-audio-buffer";
-import { readLearning, saveLearning } from "@/lib/offline-learning";
+import { getLearning, pendingClassroom, putLearning, readLearning, saveLearning } from "@/lib/offline-learning";
 import { readBoardAudio, rememberBoardAudio } from "./board-audio-cache";
 import {
   lessonClipCount,
@@ -82,20 +83,18 @@ export async function classroomRequest(
   }
 }
 async function loadAudio(lesson: ReadingLesson, userId: string, cursor: number, signal: AbortSignal): Promise<Blob | null> {
-  const version = classroomBoardVersion(lesson).boardVersion;
-  const key = version ? { userId, lessonId: lesson.id, version, cursor } : null;
-  const cached = key ? await readBoardAudio(key) : null;
+  const key = { userId, lessonId: lesson.id, version: lesson.version, cursor };
+  const cached = await readBoardAudio(key);
   if (signal.aborted) throw signal.reason;
-  if (key && !navigator.onLine) {
-    if (cached) return cached;
+  if (cached) return cached;
+  if (!navigator.onLine) {
     throw Error("This recording has not been downloaded on this device.");
   }
   const body = { action: "audio", cursor, ...classroomBoardVersion(lesson), ...((lesson.section || lesson.grade === 12) ? { lessonId: lesson.id } : {}) };
-  const response = await classroomRequest(lesson.grade, body, signal, cached && version ? version : undefined);
-  if (cached && version && response.status === 204 && response.headers.get("X-Classroom-Cache-Confirmed") === version) return cached;
+  const response = await classroomRequest(lesson.grade, body, signal);
   if (response.status === 204) return null;
   const blob = await response.blob();
-  if (key && !signal.aborted) void rememberBoardAudio(key, blob, signal);
+  if (!signal.aborted) void rememberBoardAudio(key, blob, signal);
   return blob;
 }
 
@@ -191,7 +190,7 @@ export function useClassroom(
   const controller = useRef<AbortController | null>(null);
   const saveQueue = useRef(Promise.resolve());
   const pendingKey = userId ? "saya-classroom-pending-v1:"+userId+":"+lesson.id+":"+lesson.version : "";
-  const pending = useRef<{cursor:number;offset:number;completed:number[];revision:number}|null>(null);
+  const recordId = JSON.stringify([lesson.id, lesson.version]);
   const stale = useRef(false);
   const loadingRef = useRef(false);
   const playRef = useRef<(cursor: number, offset: number) => Promise<void>>(async () => {});
@@ -251,40 +250,17 @@ export function useClassroom(
     (next: ClassroomProgress) => {
       if (!userId || !ready || stale.current) return;
       setSaveStatus("သိမ်းနေသည်…");
-      const snapshot = { ...next, completed: [...next.completed] };
-      if (!navigator.onLine) {
-        const queued = {...snapshot,revision:revision.current};
-        try { localStorage.setItem(pendingKey,JSON.stringify(queued)); pending.current=queued; setSaveStatus("Progress saved on this device. Will sync when online."); }
-        catch { setSaveStatus("Device storage unavailable. Progress is not saved."); }
-        return;
-      }
-      saveQueue.current = saveQueue.current.then(async () => {
-        if (!active.current || stale.current) return;
-        try {
-          const response = await classroomRequest(lesson.grade, {
-            action: "save",
-            ...((lesson.section || lesson.grade === 12) ? { lessonId: lesson.id } : {}),
-            ...snapshot,
-            revision: revision.current,
-            ...classroomBoardVersion(lesson),
-          });
-          const data = await response.json();
-          revision.current = data.revision;
-          if (active.current) setSaveStatus("Account ထဲ သိမ်းပြီးပါပြီ။");
-        } catch (err) {
-          // Never overwrite a newer device's cursor with queued stale writes.
-          stale.current = true;
-          if (active.current) {
-            pause();
-            setSaveStatus("မသိမ်းရသေးပါ။ Refresh လုပ်ပြီး Account မှတ်တမ်း ပြန်ယူပါ။");
-            if (isClassroomCancellation(err))
-              setNotice("မှတ်တမ်းချိတ်ဆက်မှု ရပ်သွားပါသည်။ Refresh လုပ်ပြီး မှတ်တမ်းပြန်ယူပါ။");
-            else setError(err instanceof Error ? err.message : "Save failed");
-          }
-        }
+      const snapshot = {
+        ...next, completed: [...next.completed], revision: revision.current,
+        grade: lesson.grade, lessonId: lesson.id, ...classroomBoardVersion(lesson),
+      };
+      saveQueue.current = putLearning(userId, "classroom", recordId, snapshot, true).then(() => {
+        if (active.current) setSaveStatus("Progress saved on this device.");
+      }).catch(() => {
+        if (active.current) setSaveStatus("Device storage unavailable. Progress is not saved.");
       });
     },
-    [userId, ready, lesson, pause, pendingKey],
+    [userId, ready, lesson, recordId],
   );
   const invalidatePlayback = useCallback(() => {
     generation.current++;
@@ -307,8 +283,8 @@ export function useClassroom(
             start: startCursor,
             end: endCursor,
             warm: async (cursor, signal) => {
-              if (!navigator.onLine && classroomBoardVersion(lesson).boardVersion) {
-                if (await readBoardAudio({userId, lessonId:lesson.id,version:lesson.version,cursor})) return;
+              if (await readBoardAudio({ userId, lessonId: lesson.id, version: lesson.version, cursor })) return;
+              if (!navigator.onLine) {
                 throw Error("This recording has not been downloaded on this device.");
               }
               const response = await classroomRequest(
@@ -335,8 +311,8 @@ export function useClassroom(
         try {
           const boardVersion = classroomBoardVersion(lesson).boardVersion;
           const cacheKey = "classroom-player:"+lesson.id+":"+lesson.version;
-          const cached = boardVersion && !navigator.onLine ? readLearning<{progress:ClassroomProgress;published:boolean;narration:string[];support:Grade12BoardSupport[];contentHash:string}>(userId,cacheKey) : undefined;
-          if (boardVersion && !navigator.onLine && !cached) throw Error("Open this classroom online first.");
+          const cached = !navigator.onLine ? await readLearning<{progress:ClassroomProgress;published:boolean;narration:string[];support:Grade12BoardSupport[];contentHash:string}>(userId,cacheKey) : undefined;
+          if (!navigator.onLine && !cached) throw Error("This classroom has not been prepared on this device.");
           const response = cached ? null : await fetch(
             `/api/classroom?grade=${lesson.grade}${(lesson.section || lesson.grade === 12) ? `&lessonId=${lesson.id}` : ""}${classroomBoardVersion(lesson).boardVersion ? `&boardVersion=${lesson.version}` : ""}`,
             {
@@ -348,14 +324,30 @@ export function useClassroom(
             throw new Error("Account မှတ်တမ်း ချိတ်ဆက်မရပါ။ ယာယီ Manual Mode ဖြင့် ဖတ်နိုင်ပါတယ်။");
           const data = cached ? {...cached,admin:false,progress:cached.progress} : await response!.json();
           if (!active.current || abort.signal.aborted) return;
-          if (!cached && boardVersion && data.published) {
+          if (!cached && data.published) {
             saveLearning(userId,cacheKey,{progress:data.progress,published:true,narration:data.narration??[],support:data.support??[],contentHash:data.contentHash});
           }
-          let queued: ClassroomProgress | null = null;
-          try { queued=JSON.parse(localStorage.getItem(pendingKey)??"null") as ClassroomProgress|null; } catch {}
-          pending.current=queued;
-          const p = (queued && queued.revision===data.progress.revision ? queued : data.progress) as ClassroomProgress;
-          if (queued && queued.revision!==data.progress.revision) setNotice("Offline progress conflicts with a newer account revision. Local copy retained; automatic overwrite blocked.");
+          let queued = await getLearning<ClassroomProgress & { audio_offset?: number; lessonId?: string }>(
+            userId, "classroom", recordId).catch(() => undefined);
+          const legacy = localStorage.getItem(pendingKey);
+          if (legacy) {
+            try {
+              const old = JSON.parse(legacy) as ClassroomProgress;
+              if (!queued?.lessonId && Number.isInteger(old.cursor) && Array.isArray(old.completed)) {
+                const payload = { ...old, grade: lesson.grade, lessonId: lesson.id, ...classroomBoardVersion(lesson) };
+                await putLearning(userId, "classroom", recordId, payload, true);
+                queued = payload;
+              }
+              if (localStorage.getItem(pendingKey) === legacy) localStorage.removeItem(pendingKey);
+            } catch { /* Keep any legacy progress that could not be migrated. */ }
+          }
+          if (!active.current || abort.signal.aborted) return;
+          const server = data.progress as ClassroomProgress;
+          const p = queued ? {
+            ...(queued.lessonId || cached || queued.revision > server.revision
+              ? { ...queued, offset: queued.audio_offset ?? queued.offset } : server),
+            completed: [...new Set([...server.completed, ...queued.completed])],
+          } : server;
           const safe = {
             ...p,
             cursor:
@@ -407,31 +399,20 @@ export function useClassroom(
     releaseAudio,
     invalidatePlayback,
     pendingKey,
+    recordId,
   ]);
   useEffect(() => {
-    if (!userId || !ready || !pendingKey) return;
-    let cancelled=false;
-    const sync=()=>{
-      if (!navigator.onLine || cancelled) return;
-      saveQueue.current=saveQueue.current.then(async()=>{
-        if(cancelled||!active.current||!navigator.onLine)return;
-        let raw:string|null=null;
-        try{raw=localStorage.getItem(pendingKey);}catch{return;}
-        if(!raw)return;
-        try{
-          const queued=JSON.parse(raw) as ClassroomProgress;
-          const response=await classroomRequest(lesson.grade,{action:"save",...((lesson.section||lesson.grade===12)?{lessonId:lesson.id}:{}),...queued,...classroomBoardVersion(lesson)});
-          const data=await response.json() as {revision:number};
-          if(cancelled||!active.current)return;
-          revision.current=data.revision;
-          if(localStorage.getItem(pendingKey)===raw){localStorage.removeItem(pendingKey);pending.current=null;setSaveStatus("Offline progress synchronized.");}
-          else setSaveStatus("Newer local progress retained; reopen to synchronize.");
-        }catch(err){if(!cancelled){setSaveStatus("Offline progress retained. Sync failed; account progress was not overwritten.");setError(err instanceof Error?err.message:"Sync failed");}}
-      });
+    if (!userId) return;
+    const saved = (event: Event) => {
+      const { uid, id, data } = (event as CustomEvent).detail;
+      if (uid === userId && id === recordId && typeof data?.revision === "number") {
+        revision.current = Math.max(revision.current, data.revision);
+        setSaveStatus("Account ထဲ သိမ်းပြီးပါပြီ။");
+      }
     };
-    window.addEventListener("online",sync);sync();
-    return()=>{cancelled=true;window.removeEventListener("online",sync);};
-  },[userId,ready,pendingKey,lesson]);
+    window.addEventListener("academy-classroom-saved", saved);
+    return () => window.removeEventListener("academy-classroom-saved", saved);
+  }, [userId, recordId]);
   const complete = useCallback(
     (cursor: number) => {
       if (cursor === maxCursor) setPassCompleted(true);
@@ -691,7 +672,13 @@ export function useClassroom(
       update({ ...current.current, cursor: startCursor, offset: 0 });
       void playAt(startCursor, 0);
     },
-    flushProgress: () => saveQueue.current,
+    flushProgress: async (requireCloud = false) => {
+      await saveQueue.current;
+      if (!userId || !requireCloud) return;
+      if (!navigator.onLine) throw Error("Your progress is on this device. Connect to finish the assigned class.");
+      const pending = await pendingClassroom(userId, recordId);
+      if (pending) await uploadClassroomProgress(userId, pending);
+    },
     playing,
     loading,
     preparing,

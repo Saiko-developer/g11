@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Route, SectionCard } from "./mock-exam.$unit";
 
 const id = "aaaaaaaa-0000-4000-8000-000000000000";
-const route = vi.hoisted(() => ({ search: {} as Record<string, unknown>, navigate: vi.fn() }));
+const route = vi.hoisted(() => ({ search: {} as Record<string, unknown>, navigate: vi.fn(), cache: undefined as unknown }));
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   createFileRoute: () => (config: object) => ({
@@ -13,25 +13,29 @@ vi.mock("@tanstack/react-router", async (original) => ({
   }),
   useNavigate: () => route.navigate,
 }));
+vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: undefined }) }));
+vi.mock("@/lib/use-learning", () => ({ useLearningRecords: () => ({ records: [] }) }));
 vi.mock("@/components/SiteHeader", () => ({ SiteHeader: () => null }));
 vi.mock("@/components/AuthGate", () => ({
   useAuth: () => ({
     ready: true,
-    session: { user: { id: "student" } },
+    session: { access_token: "token", user: { id: "student" } },
+    account: { id: "student" }, sync: { prepared: true },
   }),
 }));
 vi.mock("@/components/AnswerKeyDialog", () => ({ AnswerKeyDialog: () => null }));
 vi.mock("@/components/PaperSubmission", () => ({
   PaperSubmission: ({ paperId }: { paperId: string }) => <p>Answer upload for {paperId}</p>,
 }));
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    auth: { getSession: async () => ({ data: { session: { access_token: "token" } } }) },
-  },
+vi.mock("@/lib/offline-learning", () => ({
+  getLearning: async () => route.cache,
+  putLearning: async (_uid: string, _kind: string, _id: string, data: unknown) => { route.cache = data; },
 }));
+vi.mock("@/lib/learning-sync", () => ({ cloudLearningSaved: vi.fn() }));
 
 afterEach(() => {
   cleanup();
+  route.cache = undefined;
   vi.unstubAllGlobals();
 });
 
@@ -63,7 +67,7 @@ it("retries a disconnected saved-paper link, then reopens the exact paper again 
   first.unmount();
   render(<Page />);
   await screen.findByText(`Answer upload for ${id}`);
-  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(fetcher).toHaveBeenCalledTimes(2);
   for (const [url, options] of fetcher.mock.calls)
     expect([url, options.method]).toEqual([`/api/mock-exam?paperId=${id}`, "GET"]);
 });

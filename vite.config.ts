@@ -1,101 +1,77 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
-import { VitePWA } from "vite-plugin-pwa";
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import type { Plugin } from "vite";
+
+const revision = (content: string | Uint8Array) =>
+  createHash("sha256").update(content).digest("hex").slice(0, 24);
+
+function offlineAssets(): Plugin {
+  return {
+    name: "academy-offline-assets",
+    apply: "build",
+    applyToEnvironment: (environment) => environment.name === "client",
+    generateBundle: {
+      order: "post",
+      handler(_, bundle) {
+        const entry = Object.values(bundle).find(
+          (file) =>
+            file.type === "chunk" &&
+            file.isEntry &&
+            file.facadeModuleId?.endsWith("/src/client.tsx"),
+        );
+        if (!entry) this.error("The offline shell requires the Academy browser entry.");
+        const shell =
+          '<!doctype html><html lang="en" data-academy-offline-shell><head>' +
+          '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+          "<title>Sayar Owl Academy</title></head><body>" +
+          '<script type="module" src="/' +
+          entry.fileName +
+          '"></script></body></html>';
+        const assets: Record<string, string> = { "/offline-shell.html": revision(shell) };
+        const audio: Record<string, string> = {};
+        for (const file of Object.values(bundle)) {
+          if (!file.fileName.startsWith("assets/") || file.fileName.endsWith(".map")) continue;
+          const target = file.fileName.endsWith(".mp3") ? audio : assets;
+          target["/" + file.fileName] = revision(file.type === "asset" ? file.source : file.code);
+        }
+        for (const file of readdirSync("public", { recursive: true, withFileTypes: true })) {
+          if (!file.isFile()) continue;
+          const path = file.parentPath + "/" + file.name;
+          const url = path.slice("public".length);
+          if (url.endsWith(".mp3")) {
+            audio[url] = revision(readFileSync(path));
+          } else if (
+            url.startsWith("/grade11/") ||
+            url.startsWith("/textbook/") ||
+            /^\/(?:favicon|icon-|manifest\.|lesson-owl)/.test(url)
+          ) {
+            assets[url] = revision(readFileSync(path));
+          }
+        }
+        const worker = readFileSync("scripts/offline-worker.js", "utf8");
+        const manifest = JSON.stringify(assets);
+        this.emitFile({ type: "asset", fileName: "offline-shell.html", source: shell });
+        this.emitFile({
+          type: "asset",
+          fileName: "sw.js",
+          source:
+            "const ASSETS = " +
+            manifest +
+            ";\nconst AUDIO = " +
+            JSON.stringify(audio) +
+            ";\nconst VERSION = " +
+            JSON.stringify(revision(manifest + JSON.stringify(audio) + worker)) +
+            ";\n" +
+            worker,
+        });
+      },
+    },
+  };
+}
 
 export default defineConfig({
-  // Railway starts a Node listener. Keep the existing preset for other hosts.
   ...(process.env.RAILWAY_ENVIRONMENT_ID ? { nitro: { preset: "node-server" } } : {}),
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-  },
-  vite: {
-    plugins: [
-      VitePWA({
-        strategies: "generateSW",
-        registerType: "autoUpdate",
-        injectRegister: null,
-        manifest: false,
-        filename: "sw.js",
-        outDir: "dist/client",
-        devOptions: { enabled: false },
-        workbox: {
-          globPatterns: ["**/*.{js,css,svg,png,ico,webmanifest,woff2}"],
-          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-          navigateFallback: null,
-          cleanupOutdatedCaches: true,
-          clientsClaim: true,
-          skipWaiting: true,
-          runtimeCaching: [
-            {
-              urlPattern: ({request,url,sameOrigin}) => sameOrigin && request.mode === "navigate" && (/^\/(?:practice\/\d+\/(?:reading|vocabulary|grammar|listening|speaking|writing)|grade-11(?:\/\d+\/(?:reading|vocabulary|grammar|listening|speaking|writing))?|grade-12|progress|exam-builder)?\/?$/.test(url.pathname)),
-              handler: "NetworkFirst",
-              options: {
-                cacheName: "academy-textbook-pages-v1",
-                networkTimeoutSeconds: 4,
-                cacheableResponse: {statuses:[200]},
-                plugins: [{cacheKeyWillBeUsed: async ({request}) => {const url = new URL(request.url);url.searchParams.sort();return url.href;}}],
-              },
-            },
-            {
-              urlPattern: ({ request, url }) =>
-                request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
-              handler: "NetworkFirst",
-              options: {
-                cacheName: "pages",
-                networkTimeoutSeconds: 4,
-                expiration: { maxEntries: 60 },
-              },
-            },
-            {
-              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/assets/"),
-              handler: "CacheFirst",
-              options: { cacheName: "assets", expiration: { maxEntries: 300 } },
-            },
-            {
-              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/audio/"),
-              handler: "CacheFirst",
-              options: {
-                cacheName: "lesson-audio",
-                rangeRequests: true,
-                cacheableResponse: { statuses: [200] },
-                expiration: { maxEntries: 30 },
-              },
-            },
-          ],
-        },
-      }),
-      {
-        name: "academy-worker-delivery",
-        apply: "build",
-        enforce: "post",
-        closeBundle: {
-          order: "post",
-          sequential: true,
-          handler() {
-            // Nitro packages public assets separately from Vite's client output.
-            // Copy only generated worker artifacts, not server code or source maps.
-            const source = resolve("dist/client");
-            if (!existsSync(resolve(source, "sw.js"))) return;
-            for (const destination of [resolve(".output/public"), resolve("dist/public")]) {
-              if (!existsSync(destination)) continue;
-              mkdirSync(destination, { recursive: true });
-              for (const file of readdirSync(source)) {
-                if (file === "sw.js" || /^workbox-[a-zA-Z0-9_-]+\.js$/.test(file))
-                  copyFileSync(resolve(source, file), resolve(destination, file));
-              }
-            }
-          },
-        },
-      },
-    ],
-  },
+  tanstackStart: { client: { entry: "client" }, server: { entry: "server" } },
+  vite: { plugins: [offlineAssets()] },
 });

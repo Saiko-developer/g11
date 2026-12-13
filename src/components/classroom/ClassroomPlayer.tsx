@@ -23,12 +23,12 @@ const labels = {
   reasoning: "Vocabulary / Grammar — ဘာကြောင့်လဲ",
 };
 export function ClassroomPlayer({ lesson }: { lesson: ReadingLesson }) {
-  const { session } = useAuth();
+  const { account } = useAuth();
   return (
     <Player
-      key={`${lesson.id}:${session?.user.id ?? "guest"}`}
+      key={`${lesson.id}:${account?.id ?? "guest"}`}
       lesson={lesson}
-      userId={session?.user.id}
+      userId={account?.id}
     />
   );
 }

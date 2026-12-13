@@ -1,35 +1,19 @@
-import { useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthGate";
+import { useLearningRecords } from "@/lib/use-learning";
 import { getReadingLesson } from "@/lib/classroom/lessons";
+import { lessonClipCount } from "@/lib/classroom/types";
+
 export function ClassroomProgressSummary({ userId }: { userId: string }) {
-  const { session } = useAuth();
-  const [rows, setRows] = useState<{ grade: number; done: number; total: number }[]>([]);
-  useEffect(() => {
-    if (session?.user.id !== userId) return;
-    const controller = new AbortController();
-    void Promise.all(
-      [10, 11].map(async (grade) => {
-        const response = await fetch(`/api/classroom?grade=${grade}`, {
-          signal: controller.signal,
-          cache: "no-store",
-        });
-        if (!response.ok) return null;
-        const { progress } = await response.json();
-        return {
-          grade,
-          done: progress.completed.length,
-          total: getReadingLesson(grade)!.segments.length * 4,
-        };
-      }),
-    )
-      .then((data) => {
-        if (!controller.signal.aborted)
-          setRows(data.filter((r): r is NonNullable<typeof r> => r !== null));
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [userId, session?.user.id]);
-  if (session?.user.id !== userId || !rows.length) return null;
+  const { account } = useAuth();
+  const owner = account?.id === userId ? userId : undefined;
+  const { records } = useLearningRecords<{ completed: number[] }>(owner, "classroom");
+  const rows = [10, 11].flatMap((grade) => {
+    const lesson = getReadingLesson(grade);
+    if (!lesson) return [];
+    const row = records.find(({ id }) => id === JSON.stringify([lesson.id, lesson.version]));
+    return row ? [{ grade, done: row.data.completed.length, total: lessonClipCount(lesson) }] : [];
+  });
+  if (!owner || !rows.length) return null;
   return (
     <section>
       <h3 className="mb-2 font-semibold">Reading Classroom</h3>
