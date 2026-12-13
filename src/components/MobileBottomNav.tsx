@@ -33,7 +33,7 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Main"
-      className={`fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur transition-transform duration-300 md:hidden ${shown ? "translate-y-0" : "translate-y-full"}`}
+      className={`fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur motion-safe:transition-transform motion-safe:duration-300 md:hidden ${shown ? "translate-y-0" : "translate-y-full"}`}
     >
       <div className="mx-auto flex max-w-md items-end">
         <Link to="/" className={`${item} ${tone(path === "/")}`}>
@@ -46,7 +46,7 @@ export function MobileBottomNav() {
           </span>
           Ask Owl
         </Link>
-        <Link to="/exam-builder" className={`${item} ${tone(path.startsWith("/exam-builder"))}`}>
+        <Link to="/exam-builder" search={path.startsWith("/grade-12")?{grade:12,origin:"grade12"}:path.startsWith("/grade-11")?{grade:11}:{grade:10}} className={`${item} ${tone(path.startsWith("/exam-builder"))}`}>
           <FileText className="h-5 w-5" /> Exam
         </Link>
         <Link to="/classrooms" className={`${item} ${tone(path.startsWith("/classrooms"))}`}>
