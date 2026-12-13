@@ -39,9 +39,7 @@ export function MobileBottomNav() {
         <Link to="/" className={`${item} ${tone(path === "/")}`}>
           <Home className="h-5 w-5" /> Home
         </Link>
-        <Link to="/" hash="lessons" className={`${item} ${tone(path.startsWith("/practice") || path.startsWith("/section"))}`}>
-          <BookOpen className="h-5 w-5" /> Lessons
-        </Link>
+        {path.startsWith("/grade-12")?<Link to="/grade-12" search={{area:"lessons"}} resetScroll={false} className={`${item} ${tone(path.startsWith("/grade-12"))}`}><BookOpen className="h-5 w-5" /> Lessons</Link>:path.startsWith("/grade-11")?<Link to="/grade-11" hash="lessons" className={`${item} ${tone(path.startsWith("/grade-11"))}`}><BookOpen className="h-5 w-5" /> Lessons</Link>:<Link to="/" hash="lessons" className={`${item} ${tone(path.startsWith("/practice") || path.startsWith("/section"))}`}><BookOpen className="h-5 w-5" /> Lessons</Link>}
         <Link to="/tutor" className={`${item} text-muted-foreground`}>
           <span className="-mt-5 grid h-12 w-12 place-items-center rounded-full border-2 border-border bg-card shadow-md">
             <img src={tutorLogo} alt="" className="h-9 w-9" />
