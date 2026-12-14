@@ -18,10 +18,10 @@ export const Route = createFileRoute("/class")({
         : 1,
     skill: isUnitSkill(search.skill) ? search.skill : undefined,
     ...((search.course === true || search.course === "true") && { course: true as const }),
-    studyTask: typeof search.studyTask==="string"&&search.studyTask.length<=200?search.studyTask:undefined,
-    studyFrom: search.studyFrom==="today"?"today" as const:search.studyFrom==="roadmap"?"roadmap" as const:undefined,
-    studyViaTextbook: search.studyViaTextbook===true||search.studyViaTextbook==="true",
-    start: search.start === true || search.start === "true" || search.start === "1",
+    ...(typeof search.studyTask==="string"&&search.studyTask.length<=200&&{studyTask:search.studyTask}),
+    ...((search.studyFrom==="today"||search.studyFrom==="roadmap")&&{studyFrom:search.studyFrom as "today"|"roadmap"}),
+    ...((search.studyViaTextbook===true||search.studyViaTextbook==="true")&&{studyViaTextbook:true as const}),
+    ...((search.start === true || search.start === "true" || search.start === "1")&&{start:true as const}),
   }),
   head: () => ({ meta: [
     { title: "Saya Owl Unit Classroom — Sayar Owl Academy" },
@@ -34,7 +34,7 @@ export const Route = createFileRoute("/class")({
   component: ClassPage,
 });
 function ClassPage() {
-  const { start, grade, unit, skill, course, studyTask, studyFrom, studyViaTextbook } = Route.useSearch();
+  const { start, grade, unit, skill, course, studyTask, studyFrom, studyViaTextbook: viaTextbook } = Route.useSearch(); const studyViaTextbook = viaTextbook === true;
   const { account } = useAuth();
   const method = getMethodLesson(grade, unit, skill ?? "");
   return (
@@ -50,14 +50,14 @@ function ClassPage() {
             key={`${unit}:${skill ?? "reading"}`}
             unit={unit}
             skill={skill}
-            autoStart={start}
+            autoStart={start === true}
           />
         ) : method && !(grade === 10 && unit === 1) ? (
           <MethodClassroom
             key={`${method.id}:${account?.id ?? "guest"}`}
             lesson={method}
             userId={account?.id}
-            autoStart={start}
+            autoStart={start === true}
           />
         ) : (
           <UnitClassroom
@@ -65,7 +65,7 @@ function ClassPage() {
             grade={grade}
             unit={unit}
             skill={skill}
-            autoStart={start}
+            autoStart={start === true}
           />
         )}
       </main>
