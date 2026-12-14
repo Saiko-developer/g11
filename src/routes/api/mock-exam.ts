@@ -383,15 +383,15 @@ No conversational text.`;
           paper.configKey = key;
           paper.grade = gradeNo;
           let setId:string|undefined;
+          let fingerprint:string|undefined;
           if(bank&&practiceSection){
             const items=examPracticeItems(paper,practiceSection);
             if(!items.length||items.some(item=>!item.text.trim()||!item.answer.trim()))throw Error("No usable shared practice questions.");
             const normalized=items.map(item=>[item.text,item.context??""].join("\n").toLowerCase().replace(/\s+/g," ").trim()).sort();
             if(new Set(normalized).size!==normalized.length)throw Error("Duplicate questions in generated set.");
-            const fingerprint=createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
-            const {data,error}=await bank.from("today_exam_bank").insert({config_key:bankKey,fingerprint,paper}).select("id").single();
-            if(error||!data)throw Error("Could not save a new distinct practice set. Please retry.");
-            setId=data.id;
+            fingerprint=createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
+            const existing=await bank.from("today_exam_bank").select("id").eq("config_key",bankKey).eq("fingerprint",fingerprint).maybeSingle();
+            if(existing.error||existing.data)throw Error("Generated practice duplicates an existing set. Please retry.");
           }
           const historyKey = crypto.randomUUID();
           const { data: q1, error: recErr } = await db.rpc("record_exam_generation", {
@@ -403,6 +403,11 @@ No conversational text.`;
               { error: "ယနေ့အတွက် မေးခွန်းထုတ်ခွင့် ပြည့်သွားပါပြီ။", quota, limitReached: true },
               { status: 429 },
             );
+          if(bank&&fingerprint){
+            const {data,error}=await bank.from("today_exam_bank").insert({config_key:bankKey,fingerprint,paper}).select("id").single();
+            if(error||!data)throw Error("Could not save shared practice. Please retry.");
+            setId=data.id;
+          }
           const { data: saved } = await db.from("exam_generations")
             .select("id,created_at").eq("user_id", auth.userId).eq("paper->>historyKey", historyKey).maybeSingle();
           return Response.json({ paper, paperId: saved?.id, setId, createdAt: saved?.created_at, quota: q1, cached: false });
@@ -422,7 +427,7 @@ No conversational text.`;
                 : 500;
           return Response.json({ error: msg }, { status });
         } finally {
-          if(bank&&claimed)await bank.from("today_exam_bank_leases").delete().eq("config_key",bankKey).eq("owner",lease);
+          if(bank&&claimed)try{await bank.from("today_exam_bank_leases").delete().eq("config_key",bankKey).eq("owner",lease);}catch{/* Lease expires automatically. */}
         }
       },
     },
