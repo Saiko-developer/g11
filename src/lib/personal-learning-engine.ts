@@ -43,13 +43,13 @@ export function objectiveStatus(items:TopicItem[],evidence:StudyEvidence[],day:s
  const assessed=latest.size;
  const last=rows.map(e=>e.day).sort().at(-1);
  const age=last?Math.floor((Date.parse(day)-Date.parse(last))/86400000):0;
- const proficient=assessed>=Math.min(5,items.length-1)&&matched/assessed>=0.8;
+ const proficient=assessed>=Math.min(5,items.length-2)&&matched/assessed>=0.8;
  return {assessed,matched,proficient,due:proficient&&age>=3,status:proficient?"Provisional proficiency":assessed?"Needs practice":"Not assessed"};
 }
 export function buildStudyPlan(profile:Profile,bank:TopicItem[],evidence:StudyEvidence[],day:string):StudyTask[]{
  const skills:StudySkill[]=["reading","vocabulary","grammar"];
  const groups=curriculumGroups(bank).map(g=>({...g,...objectiveStatus(g.items,evidence,day)}));
- const current=groups.find(g=>!g.proficient)?.unit??groups.at(-1)?.unit;
+ const current=groups.filter(g=>!g.proficient).reduce((n,g)=>Math.min(n,g.unit),13);
  const selected:typeof groups=[];
  for(const skill of skills){
  const candidates=groups.filter(g=>g.skill===skill&&!g.proficient);
@@ -62,10 +62,16 @@ export function buildStudyPlan(profile:Profile,bank:TopicItem[],evidence:StudyEv
  const focus=(skill:StudySkill)=>profile.weak.some(x=>x.toLowerCase()===skill)||profile.focus.some(x=>x.toLowerCase()===skill);
  return selected.map((g,i)=>{
  const independent=evidence.filter(e=>!e.assisted);
- const questions=[...g.items].sort((a,b)=>{
- const rank=(q:TopicItem)=>independent.some(e=>e.question===q.id&&e.matched)?2:independent.some(e=>e.question===q.id)?0:1;
- return rank(a)-rank(b);
- }).slice(0,focus(g.skill)?10:8);
+ const seen=new Set(evidence.map(e=>e.question));
+ const latest=new Map(independent.map(e=>[e.question,e]));
+ const rank=(q:TopicItem)=>latest.get(q.id)?.matched?3:latest.has(q.id)?0:seen.has(q.id)?2:1;
+ const ordered=[...g.items].sort((a,b)=>rank(a)-rank(b));
+ // Use already seen material for worked examples and guidance if possible.
+ // Reserve fresh items for independent assessment rather than showing their answers first.
+ const example=ordered.find(q=>seen.has(q.id))??ordered[ordered.length-1];
+ const remainder=ordered.filter(q=>q.id!==example.id);
+ const guided=remainder.find(q=>seen.has(q.id))??remainder[remainder.length-1];
+ const questions=[example,guided,...remainder.filter(q=>q.id!==guided.id)].slice(0,focus(g.skill)?12:10);
  return {id:day+":curriculum:"+i+":"+g.skill+":"+g.unit,unit:g.unit,skill:g.skill,title:g.title,minutes:0,questions};
  });
 }
