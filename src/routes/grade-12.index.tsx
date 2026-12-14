@@ -52,11 +52,15 @@ export const Route = createFileRoute("/grade-12/")({
     poem?: SupplementNumber;
     area?: "units" | "lessons" | "practice" | "exam" | "revision" | "companion" | "study";
     practiceView?: "mistakes" | "old" | "topics";
+    studyTask?: string;
+    studyFrom?: "today" | "roadmap";
     agentCount?: number;
     agentUnit?: number;
     revisionMinutes?: 15|30|60;
     category?: Grade12Skill | "poems" | "reviews";
   } => ({
+    studyTask: typeof search.studyTask==="string"&&search.studyTask.length<=200?search.studyTask:undefined,
+    studyFrom: search.studyFrom==="today"||search.studyFrom==="roadmap"?search.studyFrom:undefined,
     agentCount: Number.isInteger(Number(search.agentCount))&&Number(search.agentCount)>=1&&Number(search.agentCount)<=20?Number(search.agentCount):undefined,
     agentUnit: Number.isInteger(Number(search.agentUnit))&&Number(search.agentUnit)>=1&&Number(search.agentUnit)<=12?Number(search.agentUnit):undefined,
     revisionMinutes: ([15,30,60] as const).find(n=>n===Number(search.revisionMinutes)),
@@ -179,7 +183,7 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
 function Grade12Home() {
   const navigate=Route.useNavigate();
   const selectTab=(tab:StudyTab)=>void navigate({search:{area:tab==="learn"?"lessons":tab},resetScroll:false});
-  const { skill, unit: selectedUnit, review, poem, area, category, practiceView, agentCount, agentUnit, revisionMinutes } = Route.useSearch();
+  const { skill, unit: selectedUnit, review, poem, area, category, practiceView, agentCount, agentUnit, revisionMinutes, studyTask, studyFrom } = Route.useSearch();
   const supplement = poem ?? review;
   const metadata = supplement ? grade12Reviews[supplement - 1] : undefined;
   const title = supplement && (poem ? `Poem ${poem} · ${metadata?.poem}` : `Review ${review}`);
@@ -232,17 +236,17 @@ function Grade12Home() {
             <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Link
                 to="/grade-12"
-                search={focused?{area:"lessons",category:skill}:{area:"units",unit:selectedUnit}}
-                aria-label="Grade 12 Units"
+                search={studyFrom?{area:"study",studyFrom,studyTask}:focused?{area:"lessons",category:skill}:{area:"units",unit:selectedUnit}}
+                aria-label={studyFrom?"Back to My Study":"Grade 12 Units"}
                 className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-semibold text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary"
               >
-                <ArrowLeft aria-hidden="true" className="size-4" /> {focused?`${skill.charAt(0).toUpperCase()+skill.slice(1)} lessons`:"All units"}
+                <ArrowLeft aria-hidden="true" className="size-4" /> {studyFrom?(studyTask?"Back to Learning Session":"Back to Roadmap"):focused?`${skill.charAt(0).toUpperCase()+skill.slice(1)} lessons`:"All units"}
               </Link>
               <div className="ml-auto flex shrink-0 items-center">
                 <UnitCompletionRing grade={12} unit={unit} />
               </div>
             </header>
-            <section className="rounded-xl border bg-card p-2 sm:p-4 space-y-2 sm:space-y-3"><div className="flex items-center gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 font-bold text-primary sm:size-10">{unit}</span><div><p className="text-xs text-muted-foreground">Unit {unit} · <span className="capitalize">{skill}</span></p><h1 className="font-semibold">{grade12Units[unit-1].title}</h1></div></div>{!focused&&<><StartClassCard grade={12} unit={unit} compact/><UnitSkillCards unit={unit} current={skill}/></>}{focused&&<Link to="/class" search={{start:true,grade:12,unit,skill}} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Study {skill} with Saya Owl</Link>}</section>
+            <section className="rounded-xl border bg-card p-2 sm:p-4 space-y-2 sm:space-y-3"><div className="flex items-center gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 font-bold text-primary sm:size-10">{unit}</span><div><p className="text-xs text-muted-foreground">Unit {unit} · <span className="capitalize">{skill}</span></p><h1 className="font-semibold">{grade12Units[unit-1].title}</h1></div></div>{!focused&&<><StartClassCard grade={12} unit={unit} compact/><UnitSkillCards unit={unit} current={skill}/></>}{focused&&<Link to="/class" search={{start:true,grade:12,unit,skill,studyTask,studyFrom,studyViaTextbook:studyFrom?true:undefined}} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">Study {skill} with Saya Owl</Link>}</section>
             <div data-saya-home-section>
               <LessonSection
                 grade={12}
@@ -294,7 +298,7 @@ function Grade12Home() {
               </>}
             </div>}
             {dashboardTab==="practice"&&<Grade12PracticeHub key={JSON.stringify([practiceView,agentCount,agentUnit])} initialPage={practiceView} agentCount={agentCount} agentUnit={agentUnit}/>}
-            {dashboardTab==="study"&&<StudyPanel grade={12} onLearn={()=>selectTab("learn")} onPractice={()=>selectTab("practice")} onExam={()=>selectTab("exam")} revision={<Grade12RevisionPlan key={revisionMinutes??0} requestedMinutes={revisionMinutes}/>}/>}
+            {dashboardTab==="study"&&<StudyPanel key={JSON.stringify([studyFrom,studyTask])} grade={12} studyTask={studyTask} studyFrom={studyFrom} onLearn={()=>selectTab("learn")} onPractice={()=>selectTab("practice")} onExam={()=>selectTab("exam")} revision={<Grade12RevisionPlan key={revisionMinutes??0} requestedMinutes={revisionMinutes}/>}/>}
             {dashboardTab==="exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12,origin:"grade12"}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><PastPaperCenter/><AccountExamPapers grade={12} origin="grade12"/></div>}
             </div>
           </>
