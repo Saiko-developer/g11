@@ -36,7 +36,8 @@ export function buildStudyPlan(profile:Profile,bank:TopicItem[],evidence:StudyEv
   };
   const offset=Number(day.replace(/-/g,""))%3;
   const ordered=[...skills.slice(offset),...skills.slice(0,offset)].sort((a,b)=>priority(b)-priority(a));
-  const selected=ordered.slice(0,Math.min(3,Math.max(1,Math.floor(profile.minutes/15))));
+  const count=Math.min(3,Math.max(1,Math.floor(profile.minutes/15)));
+  const selected=count===1?[skills[offset]]:count===2?[ordered[0],...skills.slice(offset).concat(skills.slice(0,offset)).filter(s=>s!==ordered[0]).slice(0,1)]:ordered;
   const tasks:StudyTask[]=[];
   for(const skill of selected){
     const groups=new Map<string,TopicItem[]>();
@@ -55,7 +56,8 @@ export function buildStudyPlan(profile:Profile,bank:TopicItem[],evidence:StudyEv
 }
 export function assessmentPool(bank:TopicItem[],evidence:StudyEvidence[],start:string,end:string){
   const practiced=evidence.filter(e=>e.day>=start&&e.day<=end);
-  const learned=new Set(practiced.map(e=>e.skill+":"+e.unit));
+  const byId=new Map(bank.map(q=>[q.id,q]));
+  const learned=new Set(practiced.filter(e=>!e.assisted).flatMap(e=>{const q=byId.get(e.question);return q?[q.category+":"+studyUnit(q)+":"+q.topic+":"+q.instruction]:[];}));
   const seen=new Set(evidence.map(e=>e.question));
-  return bank.filter(q=>learned.has(q.category+":"+studyUnit(q))&&!seen.has(q.id));
+  return bank.filter(q=>learned.has(q.category+":"+studyUnit(q)+":"+q.topic+":"+q.instruction)&&!seen.has(q.id));
 }
