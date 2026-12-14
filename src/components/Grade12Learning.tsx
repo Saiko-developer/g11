@@ -7,7 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useLearningRecords } from "@/lib/use-learning";
 import { getLearning, putLearning } from "@/lib/offline-learning";
-import { buildStudyPlan, studyBank, studyDay, studyEvidence, studyMatch, studyUnit, assessmentPool, curriculumGroups, objectiveStatus, type StudyTask, type StudyEvidence } from "@/lib/personal-learning-engine";
+import { buildStudyPlan, studyBank, studyDay, studyEvidence, studyMatch, studyUnit, assessmentPool, balancedCheckpoint, unitCheckpointPool, curriculumGroups, objectiveStatus, type StudyTask, type StudyEvidence } from "@/lib/personal-learning-engine";
 import type { Profile } from "@/lib/personal-study-profile";
 import type { TopicItem } from "@/lib/past-papers/topic-bank";
 import { textbookUnitNumbers } from "@/data/grade12/textbookUnits";
@@ -37,13 +37,15 @@ export function Grade12Learning({uid,profile,view}:{uid:string;profile:Profile;v
  const status=(t:StudyTask)=>{const g=curriculumGroups(bank).find(g=>g.items.some(q=>q.id===t.questions[0]?.id));return g?objectiveStatus(g.items,evidence,day):null;};
  const groups=useMemo(()=>curriculumGroups(bank),[]);
  const [expanded,setExpanded]=useState<number|null>(null);
+ const [assessmentUnit,setAssessmentUnit]=useState<number|null>(null);
  const [exam,setExam]=useState<string|null>(null),[examStarted,setExamStarted]=useState(false);
  const coverage=useMemo(()=>examCoverage(attempts.records,evidence,day),[attempts.records,evidence,day]);
  const examTasks=examPlan(coverage,day);
 
  if(!records.ready||!attempts.ready||!completions.ready)return <p role="status">Loading your learning history…</p>;
  if(records.error||attempts.error||completions.error)return <p role="alert">Learning history unavailable. Your saved progress has not been replaced.</p>;
- if(view==="roadmap")return <section className="space-y-3"><h3 className="text-lg font-semibold">Curriculum roadmap</h3><p className="text-sm text-muted-foreground">Follow the textbook sequence. Proficiency requires independent answer evidence; unsupported objectives are not marked complete.</p>{grade12Units.map(u=><article key={u.number} className="rounded-xl border bg-card p-3"><button type="button" aria-expanded={expanded===u.number} className="w-full text-left font-semibold" onClick={()=>setExpanded(expanded===u.number?null:u.number)}>Unit {u.number} · {u.title}</button>{expanded===u.number&&<div className="mt-3 space-y-3">{grade12Skills.map(skill=>{const objectives=groups.filter(g=>g.unit===u.number&&g.skill===skill);return <div key={skill} className="border-t pt-2"><Link to="/grade-12" search={{area:"lessons",skill,unit:textbookUnitNumbers.find(n=>n===u.number)}} className="font-medium text-primary">{grade12SkillTopics[u.number][skill]}</Link><p className="text-xs capitalize text-muted-foreground">{skill}</p>{objectives.length?objectives.map(g=>{const result=objectiveStatus(g.items,evidence,day);return <p key={g.key} className="text-sm">{g.title} · {result.status} · {result.matched}/{result.assessed} matched</p>}):<p className="text-sm text-muted-foreground">Use existing lesson · automated assessment not available</p>}</div>})}</div>}</article>)}</section>;
+ if(view==="roadmap"&&assessmentUnit!==null)return <section className="space-y-3"><Button variant="outline" onClick={()=>setAssessmentUnit(null)}><ArrowLeft className="size-4"/> Back to Roadmap</Button><StudyAssessment key={"unit:"+assessmentUnit} uid={uid} period="unit" unit={assessmentUnit} day={day} evidence={evidence}/></section>;
+ if(view==="roadmap")return <section className="space-y-3"><h3 className="text-lg font-semibold">Curriculum roadmap</h3><p className="text-sm text-muted-foreground">Follow the textbook sequence. Proficiency requires independent answer evidence; unsupported objectives are not marked complete.</p>{grade12Units.map(u=><article key={u.number} className="rounded-xl border bg-card p-3"><button type="button" aria-expanded={expanded===u.number} className="w-full text-left font-semibold" onClick={()=>setExpanded(expanded===u.number?null:u.number)}>Unit {u.number} · {u.title}</button>{expanded===u.number&&<div className="mt-3 space-y-3"><Button variant="outline" onClick={()=>setAssessmentUnit(u.number)}>Unit knowledge checkpoint</Button>{grade12Skills.map(skill=>{const objectives=groups.filter(g=>g.unit===u.number&&g.skill===skill);return <div key={skill} className="border-t pt-2"><Link to="/grade-12" search={{area:"lessons",skill,unit:textbookUnitNumbers.find(n=>n===u.number)}} className="font-medium text-primary">{grade12SkillTopics[u.number][skill]}</Link><p className="text-xs capitalize text-muted-foreground">{skill}</p>{objectives.length?objectives.map(g=>{const result=objectiveStatus(g.items,evidence,day);return <p key={g.key} className="text-sm">{g.title} · {result.status} · {result.matched}/{result.assessed} matched</p>}):<p className="text-sm text-muted-foreground">Use existing lesson · automated assessment not available</p>}</div>})}</div>}</article>)}</section>;
  if(view==="analysis")return <section className="space-y-3"><h3 className="font-semibold">Learning evidence</h3><ExamCoverage coverage={coverage}/><div className="rounded-xl border bg-card p-4 space-y-2"><h4 className="font-semibold">Learning across the academy</h4><p className="text-sm">Lesson completions and saved practice answers from Learn, Practice and past papers. Completion does not certify mastery.</p>{summary.filter(x=>x.grade===12).map(x=><div key={x.unit+":"+x.skill} className="flex flex-wrap justify-between gap-2 text-sm"><span>{x.unit?"Unit "+x.unit+" · ":""}{x.skill}</span><span>{x.completed?"Lesson complete · ":""}{x.matched}/{x.attempted} saved matches</span></div>)}</div>{(["grammar","vocabulary","reading"] as const).map(skill=>{const rows=evidence.filter(e=>e.skill===skill&&!e.assisted);const unique=new Map(rows.map(e=>[e.question,e]));const matched=[...unique.values()].filter(e=>e.matched).length;return <article key={skill} className="rounded-xl border bg-card p-4"><h4 className="font-semibold capitalize">{skill}</h4><p className="text-sm">{unique.size?matched+" / "+unique.size+" independent answers matched":"Not assessed yet"}</p><p className="text-xs text-muted-foreground">Suggested-answer matching is evidence, not an official exam score or mastery certification.</p></article>;})}</section>;
  if(view==="weekly"||view==="monthly")return <StudyAssessment key={view+day} uid={uid} period={view} day={day} evidence={evidence} />;
  if(exam)return <section className="space-y-3"><Button variant="outline" onClick={()=>{setExam(null);setExamStarted(false);}}><ArrowLeft className="size-4"/> Back to My Study</Button>{examStarted?<Grade12PracticeHub initialExamSection={exam} onReturn={()=>setExamStarted(false)}/>:<article className="rounded-xl border bg-card p-4 space-y-3"><h3 className="text-lg font-semibold">Section {exam} · {coverage.find(c=>c.id===exam)?.label}</h3><h4 className="font-medium">How to answer</h4><p>{examGuidance[exam]}</p><p className="text-sm text-muted-foreground">Study the relevant textbook topic first. Published questions may include material you have not learned yet; use them as guided preparation, not a mastery test.</p><Button onClick={()=>setExamStarted(true)}>Open related past-paper practice</Button></article>}</section>;
@@ -68,24 +70,65 @@ function Session({task,uid,evidence,onExit}:{task:StudyTask;uid:string;day:strin
  </section>;
 }
 function Question({q}:{q:TopicItem}){return <div className="space-y-2"><p className="text-xs text-muted-foreground">{q.source}</p><p className="text-sm">{q.instruction}</p>{q.context&&<details><summary>Reference passage / example</summary><p className="whitespace-pre-wrap">{q.context}</p></details>}<p className="font-medium whitespace-pre-wrap">{q.text}</p></div>;}
-function StudyAssessment({uid,period,day,evidence}:{uid:string;period:"weekly"|"monthly";day:string;evidence:StudyEvidence[]}){
+function StudyAssessment({uid,period,day,evidence,unit}:{uid:string;period:"weekly"|"monthly"|"unit";day:string;evidence:StudyEvidence[];unit?:number}){
  const days=period==="weekly"?7:30;
- const first=[...evidence].sort((a,b)=>a.day.localeCompare(b.day))[0]?.day;
+ const first=[...evidence].filter(e=>!e.assisted).sort((a,b)=>a.day.localeCompare(b.day))[0]?.day;
  const elapsed=first?Math.floor((Date.parse(day)-Date.parse(first))/86400000):0;
- const cycle=Math.max(0,Math.floor((elapsed+1)/days)-1);
- const start=first?new Date(Date.parse(first)+cycle*days*86400000).toISOString().slice(0,10):day;
- const end=new Date(Date.parse(start)+(days-1)*86400000).toISOString().slice(0,10);
- const pool=assessmentPool(bank,evidence,period==="monthly"?(first??start):start,end);
- const id=period+":"+start;
+ const start=first??day;
+ const pool=period==="unit"?unitCheckpointPool(bank,evidence,unit??0,day):assessmentPool(bank,evidence,start,day);
  const records=useLearningRecords<unknown>(uid,"draft");
- const saved=records.records.find(r=>r.id==="study-assessment:"+id)?.data as {items?:string[];answers?:Record<string,string>;matched?:number}|undefined;
- const [items,setItems]=useState<TopicItem[]>([]),[answers,setAnswers]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const prefix="study-checkpoint:v2:"+period+":"+(unit??0)+":";
+ type Checkpoint={type:"checkpoint";items:string[];answers:Record<string,string>;matched?:number;day:string};
+ const history=records.records.filter(r=>r.id.startsWith(prefix)).map(r=>({id:r.id,data:r.data as Checkpoint})).filter(r=>r.data?.type==="checkpoint"&&Array.isArray(r.data.items)&&r.data.items.every(id=>bank.some(q=>q.id===id))).sort((a,b)=>b.data.day.localeCompare(a.data.day)||b.id.localeCompare(a.id));
+ const pending=history.find(r=>typeof r.data.matched!=="number");
+ const [opened,setOpened]=useState<string|null>(null),[answers,setAnswers]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const current=history.find(r=>r.id===opened);
+ const items=current?.data.items.map(id=>bank.find(q=>q.id===id)!).filter(Boolean)??[];
+ const label=period==="unit"?"Unit "+unit:period;
+ const latest=history.find(r=>typeof r.data.matched==="number");
+ const since=latest?Math.floor((Date.parse(day)-Date.parse(latest.data.day))/86400000):elapsed;
+ const ready=period==="unit"||since>=days-1;
+ async function startCheckpoint(){
+  setBusy(true);setError("");
+  try{
+   if(pending){setOpened(pending.id);setAnswers(pending.data.answers??{});return;}
+   const id=prefix+crypto.randomUUID();
+   const selected=balancedCheckpoint(pool,period==="weekly"?10:period==="unit"?15:20);
+   await putLearning(uid,"draft",id,{type:"checkpoint",items:selected.map(q=>q.id),answers:{},day} satisfies Checkpoint,true);
+   setOpened(id);setAnswers({});
+  }catch{setError("Could not save checkpoint.");}finally{setBusy(false);}
+ }
+ async function saveDraft(next:Record<string,string>){
+  if(!current||busy)return;
+  setAnswers(next);
+  try{await putLearning(uid,"draft",current.id,{...current.data,answers:next});}catch{setError("Draft could not be saved.");}
+ }
+ async function submit(){
+  if(!current||busy)return;
+  setBusy(true);setError("");
+  try{
+   const matched=items.filter(q=>studyMatch(q,answers[q.id]??"")).length;
+   for(const q of items){
+    const id="study-checkpoint-evidence:"+current.id+":"+q.id;
+    await putLearning(uid,"draft",id,{type:"study-evidence",grade:12,day:studyDay(),session:current.id,question:q.id,skill:q.category as StudyEvidence["skill"],unit:studyUnit(q),matched:studyMatch(q,answers[q.id]??""),assisted:false,answer:answers[q.id]??""} satisfies StudyEvidence,true);
+   }
+   await putLearning(uid,"draft",current.id,{...current.data,answers,matched,day:studyDay()} satisfies Checkpoint,true);
+   setOpened(null);
+  }catch{setError("Could not save checkpoint. Retry.");}finally{setBusy(false);}
+ }
  if(!records.ready)return <p>Loading assessments…</p>;
- if(saved&&typeof saved.matched==="number")return <div className="rounded-xl border p-4"><h3 className="font-semibold">{period} assessment</h3><p>{saved.matched}/{saved.items?.length??0} matched suggested answers</p><p className="text-sm">This is a learned-content checkpoint, not an official full examination.</p></div>;
- if(elapsed<days-1)return <div className="rounded-xl border p-4"><h3 className="font-semibold capitalize">{period} assessment</h3><p>Available after {days} calendar days from your first recorded learning activity. Day {first?elapsed+1:0} of {days}.</p></div>;
- if(!items.length)return <div className="rounded-xl border p-4 space-y-2"><h3 className="font-semibold capitalize">{period} assessment</h3><p>{pool.length} unused questions from previously practised units and skills.</p><Button disabled={pool.length<5} onClick={()=>setItems(pool.slice(0,period==="weekly"?10:20))}>Start learned-content checkpoint</Button>{pool.length<5&&<p>Not enough unused reviewed questions yet.</p>}</div>;
- async function submit(){setBusy(true);setError("");try{const matched=items.filter(q=>studyMatch(q,answers[q.id]??"")).length;for(const q of items){await record(uid,{type:"study-evidence",grade:12,day,session:"assessment:"+id,question:q.id,skill:q.category as StudyEvidence["skill"],unit:studyUnit(q),matched:studyMatch(q,answers[q.id]??""),assisted:false,answer:answers[q.id]??""});}await putLearning(uid,"draft","study-assessment:"+id,{items:items.map(q=>q.id),answers,matched},true);if(!await getLearning(uid,"draft","study-assessment:"+id))throw Error("Not saved");}catch{setError("Could not save assessment.");}finally{setBusy(false);}}
- return <section className="space-y-3"><h3 className="font-semibold capitalize">{period} learned-content checkpoint</h3>{items.map(q=><article key={q.id} className="rounded-xl border p-3 space-y-2"><Question q={q}/><textarea aria-label="Answer" className="w-full rounded border bg-background p-2" value={answers[q.id]??""} onChange={e=>setAnswers(a=>({...a,[q.id]:e.target.value}))}/></article>)}{error&&<p role="alert">{error}</p>}<Button disabled={busy||items.some(q=>!answers[q.id]?.trim())} onClick={()=>void submit()}>Submit checkpoint</Button></section>;
+ if(records.error)return <p role="alert">Saved assessments unavailable.</p>;
+ return <section className="space-y-3">
+ <h3 className="font-semibold capitalize">{label} knowledge checkpoint</h3>
+ <p className="text-sm text-muted-foreground">Reviewed questions from learned objectives only. This is not a full official examination.</p>
+ {opened&&current?<><Button variant="outline" disabled={busy} onClick={()=>setOpened(null)}><ArrowLeft className="size-4"/> Back to assessments</Button>{items.map(q=><article key={q.id} className="rounded-xl border p-3 space-y-2"><Question q={q}/><textarea aria-label="Answer" className="w-full rounded border bg-background p-2" disabled={busy} value={answers[q.id]??""} onChange={e=>setAnswers(a=>({...a,[q.id]:e.target.value}))} onBlur={()=>void saveDraft(answers)}/></article>)}<Button disabled={busy||items.some(q=>!answers[q.id]?.trim())} onClick={()=>void submit()}>Submit checkpoint</Button></>:<>
+ {latest&&<p className="rounded-xl border p-3">Latest result: {latest.data.matched}/{latest.data.items.length} matched suggested answers</p>}
+ <p className="text-sm">{pool.length} unused questions from learned objectives.</p>
+ <Button disabled={busy||(!pending&&(!ready||pool.length<5))} onClick={()=>void startCheckpoint()}>{pending?"Resume checkpoint":"Start checkpoint"}</Button>
+ {!pending&&!ready&&<p className="text-sm">The next checkpoint is available after the learning interval.</p>}
+ {!pending&&pool.length<5&&<p className="text-sm">Not enough unused reviewed questions. Continue learning; no unlearned content will be added.</p>}
+ {history.filter(r=>typeof r.data.matched==="number").slice(0,6).map(r=><p key={r.id} className="text-sm">{r.data.day} · {r.data.matched}/{r.data.items.length} matched</p>)}
+ </>}{error&&<p role="alert" className="text-destructive">{error}</p>}</section>;
 }
 
 function ExamCoverage({coverage,onSelect}:{coverage:ReturnType<typeof examCoverage>;onSelect?:(id:string)=>void}){return <div className="space-y-2 py-2">{coverage.map(c=><div key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-sm"><span>{c.id} · {c.label}</span><span className="text-muted-foreground">{c.attempted?c.matched+"/"+c.attempted+" saved matches":c.lastDay?"Practised · not scored":"Not assessed"} {onSelect&&<Button size="sm" variant="ghost" onClick={()=>onSelect(c.id)}>Open</Button>}</span></div>)}<p className="text-xs text-muted-foreground">Practice coverage is not an official exam score. Writing requires feedback and assessment.</p></div>;}
