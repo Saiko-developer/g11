@@ -1,4 +1,6 @@
 import { RelatedExamLearning, relatedExamSections } from "@/components/grade12/RelatedExamLearning";
+import { useAuth } from "@/components/AuthGate";
+import { prepareTodayExam, todayExamKey, type TodayExamSaved } from "@/lib/today-exam-preparation";
 import { ArrowLeft } from "lucide-react";
 
 import { examCoverage } from "@/lib/exam-study-planner";
@@ -21,6 +23,8 @@ function validPlan(value:unknown):value is Plan{
  return p?.type==="daily-study-plan"&&Array.isArray(p.tasks)&&p.tasks.every(t=>t.unit>=1&&t.unit<=12&&["grammar","reading","vocabulary"].includes(t.skill)&&Array.isArray(t.questions)&&t.questions.length>=4&&t.questions.every(q=>bank.some(b=>b.id===q.id)));
 }
 export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile:Profile;studyTask?:string;view:"today"|"weekly"|"monthly"|"analysis"|"roadmap"}){
+ const {session}=useAuth();
+ const token=session?.access_token??"";
  const records=useLearningRecords<unknown>(uid,"draft");
  const attempts=useLearningRecords<unknown>(uid,"attempt");
  const completions=useLearningRecords<unknown>(uid,"completion");
@@ -91,6 +95,24 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
  }
  useEffect(()=>{if(restoredTask||!studyTask||!records.ready||view!=="today")return;const saved=[choice,...savedChoices].find(c=>c?.id===studyTask);if(!saved)return;if(saved.task){setActive(saved.task);setRestoredTask(true);}else if(["listening","speaking","writing"].includes(saved.skill)){setExtraSkill(saved.skill as ExtraSkill);setRestoredTask(true);}},[studyTask,choice,savedChoices,restoredTask,records.ready,view]);
  const coach=useCallback((context:string|null,blocked:boolean)=>{window.dispatchEvent(new CustomEvent("saya-today-coach",{detail:{context,blocked}}));},[]);
+ const [preparation,setPreparation]=useState<Record<string,string>>({});
+ const prepId=choice?.id??"",prepUnit=choice?.unit??0,prepSections=choice?.sections.join(",")??"";
+ useEffect(()=>{
+  if(view!=="today"||!records.ready||!attempts.ready||!completions.ready||!token||!prepId||!prepSections)return;
+  let live=true;
+  for(const section of prepSections.split(",")){
+   const key=todayExamKey(prepId,section);
+   setPreparation(old=>({...old,[key]:"Preparing questions…"}));
+   void prepareTodayExam(uid,token,prepUnit,prepId,section).then(()=>{if(live)setPreparation(old=>({...old,[key]:"Ready"}));},()=>{if(live)setPreparation(old=>({...old,[key]:"Open to retry"}));});
+  }
+  return()=>{live=false;};
+ },[view,records.ready,attempts.ready,completions.ready,token,prepId,prepUnit,prepSections,uid]);
+ const examProgress=(section:string)=>{
+  const k=todayExamKey(prepId,section);
+  const saved=records.records.find(r=>r.id===k)?.data as TodayExamSaved|undefined;
+  if(saved?.items?.length){const count=saved.items.filter(q=>saved.checked?.[q.id]).length;return count===saved.items.length?"Completed · Learn More":count?count+"/"+saved.items.length+" checked":saved.items.length+" questions ready";}
+  return preparation[k]??"Preparing questions…";
+ };
  const chosenTask=choice?.task??tasks.find(t=>t.id===choice?.id);
  const lessonDone=!!choice&&(chosenTask?done(chosenTask):completions.records.some(r=>{const d=r.data as {grade?:number;unit?:number;skill?:string};return d?.grade===12&&d.unit===choice.unit&&d.skill===choice.skill;}));
 
@@ -103,7 +125,7 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
  if(exam&&choice)return <RelatedExamLearning uid={uid} unit={choice.unit} taskId={choice.id} skill={choice.skill} initialSection={exam} onExit={()=>setExam(null)} onCoach={coach}/>;
  if(extraSkill&&choice)return <section data-saya-home-section className="rounded-xl border bg-card p-4 space-y-3"><Button variant="outline" onClick={()=>setExtraSkill(null)}><ArrowLeft className="size-4"/> Back to My Study</Button><h3 className="text-xl font-semibold">{grade12SkillTopics[choice.unit][extraSkill]}</h3><p className="text-sm capitalize">Grade 12 · Unit {choice.unit} · {extraSkill}</p><Link to="/class" search={{start:true,grade:12,unit:choice.unit,skill:extraSkill,studyTask:choice.id,studyFrom:"today"}} className="block rounded-lg border p-3 text-primary">Study with Saya Owl</Link><Link to="/grade-12" search={{area:"lessons",skill:extraSkill,unit:textbookUnitNumbers.find(n=>n===choice.unit),studyTask:choice.id,studyFrom:"today"}} className="block rounded-lg border p-3 text-primary">Open textbook</Link><p className="text-sm">Complete the actual textbook activity. Mark the lesson complete on the textbook page when finished.</p><Button onClick={()=>setExtraSkill(null)}>Return to today's plan</Button></section>;
  if(active)return <Session key={active.id} task={active} uid={uid} day={day} evidence={evidence} onExit={()=>setActive(null)}/>;
- return <section className="space-y-3"><header className="rounded-xl border bg-card p-4"><h3 className="text-lg font-semibold">Today's study plan</h3><p className="text-sm text-muted-foreground">{day} · One focused learning objective with related exam application</p><Button className="mt-3" variant="outline" disabled={generating||!choice} onClick={()=>void generateAnother()}>{generating?"Preparing another plan…":"Generate another learning plan"}</Button><p className="mt-2 text-xs text-muted-foreground">Already know this lesson? Get a different learning objective and matching exam practice. Previous results are kept.</p></header>{error&&<p role="alert" className="text-destructive">{error}</p>}<h3 className="font-semibold">Curriculum Learning</h3>{choice&&<button type="button" onClick={()=>{if(chosenTask)setActive(chosenTask);else setExtraSkill(choice.skill as ExtraSkill);}} className="flex w-full items-center justify-between gap-3 rounded-xl border bg-card p-4 text-left hover:border-primary"><span><span className="block text-xs text-muted-foreground capitalize">{choice.skill} · Unit {choice.unit}</span><span className="block font-semibold">{chosenTask?.title??grade12SkillTopics[choice.unit][choice.skill]}</span><span className="block text-sm text-muted-foreground">Learn · apply · review</span></span><span className="shrink-0 text-sm">{lessonDone?"Reviewed":"Start"}</span></button>}<h3 className="font-semibold pt-2">Exam Preparation</h3><p className="text-sm text-muted-foreground">Practice today's lesson with Saya Owl. You may start here even before completing the lesson.</p>{choice?.sections.map(id=><button key={id} className="flex w-full items-center justify-between rounded-xl border bg-card p-4 text-left" onClick={()=>setExam(id)}><span><span className="block font-semibold">Section {id} · {coverage.find(c=>c.id===id)?.label}</span><span className="block text-xs text-muted-foreground">Unit {choice.unit} · {grade12SkillTopics[choice.unit][choice.skill]}</span></span><span className="text-sm text-primary">Open</span></button>)}{choice?.skill==="listening"&&<p className="text-sm">Today's application is the listening comprehension activity in the textbook, not an unrelated written exam section.</p>}<h3 className="font-semibold pt-2">Smart Revision</h3><p className="text-sm text-muted-foreground">Use Revision for previous mistakes and spaced review.</p></section>;
+ return <section className="space-y-3"><header className="rounded-xl border bg-card p-4"><h3 className="text-lg font-semibold">Today's study plan</h3><p className="text-sm text-muted-foreground">{day} · One focused learning objective with related exam application</p><Button className="mt-3" variant="outline" disabled={generating||!choice} onClick={()=>void generateAnother()}>{generating?"Preparing another plan…":"Generate another learning plan"}</Button><p className="mt-2 text-xs text-muted-foreground">Already know this lesson? Get a different learning objective and matching exam practice. Previous results are kept.</p></header>{error&&<p role="alert" className="text-destructive">{error}</p>}<h3 className="font-semibold">Curriculum Learning</h3>{choice&&<button type="button" onClick={()=>{if(chosenTask)setActive(chosenTask);else setExtraSkill(choice.skill as ExtraSkill);}} className="flex w-full items-center justify-between gap-3 rounded-xl border bg-card p-4 text-left hover:border-primary"><span><span className="block text-xs text-muted-foreground capitalize">{choice.skill} · Unit {choice.unit}</span><span className="block font-semibold">{chosenTask?.title??grade12SkillTopics[choice.unit][choice.skill]}</span><span className="block text-sm text-muted-foreground">Learn · apply · review</span></span><span className="shrink-0 text-sm">{lessonDone?"Reviewed":"Start"}</span></button>}<h3 className="font-semibold pt-2">Exam Preparation</h3><p className="text-sm text-muted-foreground">Practice today's lesson with Saya Owl. You may start here even before completing the lesson.</p>{choice?.sections.map(id=><button key={id} className="flex w-full items-center justify-between rounded-xl border bg-card p-4 text-left" onClick={()=>setExam(id)}><span><span className="block font-semibold">Section {id} · {coverage.find(c=>c.id===id)?.label}</span><span className="block text-xs text-muted-foreground">Unit {choice.unit} · {grade12SkillTopics[choice.unit][choice.skill]}</span></span><span className="text-sm text-primary">{examProgress(id)}</span></button>)}{choice?.skill==="listening"&&<p className="text-sm">Today's application is the listening comprehension activity in the textbook, not an unrelated written exam section.</p>}<h3 className="font-semibold pt-2">Smart Revision</h3><p className="text-sm text-muted-foreground">Use Revision for previous mistakes and spaced review.</p></section>;
 
 }
 async function record(uid:string,e:StudyEvidence){
