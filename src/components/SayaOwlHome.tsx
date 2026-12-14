@@ -1336,9 +1336,12 @@ export function SayaOwlPaper() {
 }
 
 export function SayaOwlHome(props: SayaOwlHomeProps) {
+  const [coach,setCoach]=useState<{context:string|null;blocked:boolean}>({context:null,blocked:false});
+  useEffect(()=>{const handle=(event:Event)=>{const detail=(event as CustomEvent<{context:string|null;blocked:boolean}>).detail;if(detail)setCoach(detail);};window.addEventListener("saya-today-coach",handle);return()=>window.removeEventListener("saya-today-coach",handle);},[]);
+  if(coach.blocked)return null;
   return (
     <RequireSignIn>
-      <SayaOwlHomeInner {...props} />
+      <SayaOwlHomeInner key={coach.context?.split("\n").slice(0,4).join("\n")??"default"} {...props} lessonContext={coach.context??props.lessonContext} />
     </RequireSignIn>
   );
 }
