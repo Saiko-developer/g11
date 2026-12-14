@@ -1,6 +1,6 @@
 import { practiceCategories, questionCategory } from "@/lib/past-papers/student-ui";
 import type { MemoryRow } from "@/lib/shared-learning-memory";
-import type { StudyEvidence } from "@/lib/personal-learning-engine";
+import { studyDay, type StudyEvidence } from "@/lib/personal-learning-engine";
 export const examSections=practiceCategories;
 export const examGuidance:Record<string,string>={
  I:"Read the sentence, identify the required word class, then use the initial letter and meaning to choose the word. Check spelling.",
@@ -31,18 +31,16 @@ export function examCoverage(attempts:MemoryRow[],guided:StudyEvidence[],day:str
   let section=localCategory(a.question);
   if(a.skill==="past-paper"){try{section=questionCategory(String(JSON.parse(a.question)[0]));}catch{section="";}}
   // Writing and self-review cannot be interpreted as an automatically scored failure.
-  add(section,a.skill==="past-paper"?(a.scope??"")+a.question:a.question,a.correct,new Date(row.updatedAt).toISOString().slice(0,10),!["VIII","IX"].includes(section));
+  add(section,a.skill==="past-paper"?(a.scope??"")+a.question:a.question,a.correct,studyDay(new Date(row.updatedAt)),!["VIII","IX"].includes(section));
  }
  for(const e of [...guided].reverse())if(!e.assisted)add(localCategory(e.question),e.question,e.matched,e.day);
  return stats.map(s=>({...s,needsReview:s.attempted>0&&s.matched/s.attempted<0.7,age:s.lastDay?Math.max(0,Math.floor((Date.parse(day)-Date.parse(s.lastDay))/86400000)):null}));
 }
-export function examPlan(stats:ReturnType<typeof examCoverage>,day:string){
- // Two rotating slots cover all ten sections every five days, plus one adaptive slot.
- // Calendar rotation is independent of grades and never eliminates a strong section.
- const index=Math.floor(Date.parse(day)/86400000);
- const offset=((index%5)+5)%5*2;
- const rotation=[stats[offset],stats[offset+1]].filter(Boolean);
- const extra=stats.filter(s=>!rotation.some(r=>r.id===s.id)).sort((a,b)=>
- Number(b.needsReview)-Number(a.needsReview)||(b.age??999)-(a.age??999)||a.id.localeCompare(b.id))[0];
- return [...rotation,...(extra?[extra]:[])];
+export function examPlan(stats:ReturnType<typeof examCoverage>,_day:string){
+ // No calendar cycle: prioritize actual coverage and overdue practice.
+ // Unpractised sections take precedence, then oldest practice; one extra weak section.
+ const ordered=[...stats].sort((a,b)=>(b.age??99999)-(a.age??99999)||a.id.localeCompare(b.id,undefined,{numeric:true}));
+ const coverage=ordered.slice(0,2);
+ const focus=ordered.filter(s=>!coverage.some(c=>c.id===s.id)).sort((a,b)=>Number(b.needsReview)-Number(a.needsReview)||(b.age??99999)-(a.age??99999))[0];
+ return [...coverage,...(focus?[focus]:[])];
 }
