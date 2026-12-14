@@ -5,6 +5,8 @@ import { withTone } from "@/lib/tone-rules";
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 
+import { createHash } from "node:crypto";
+import { examPracticeItems } from "@/lib/past-papers/exam-practice";
 import { generateJson } from "@/lib/ai-json.server";
 import {generateExamWithFallback} from "@/lib/exam-generation.server";
 import type { MockExamPaper } from "@/lib/mockExam";
@@ -32,6 +34,8 @@ type Body = {
   grade?: number;
   practiceTopic?: string;
   practiceSection?: string;
+  sharedPractice?: boolean;
+  excludeSets?: string[];
 };
 export type ExamQuota = { role: string; limit: number; used: number; extra?: number };
 
@@ -109,8 +113,23 @@ export const Route = createFileRoute("/api/mock-exam")({
         const matriculation = gradeNo !== 10;
         const limits = WRITING_LIMITS[gradeNo];
         const unitNo = config.units[0];
+        const shared=body.sharedPractice===true&&gradeNo===12&&!!practiceSection&&config.units.length===1;
+        if(body.sharedPractice&&!shared)return Response.json({error:"Invalid shared practice request."},{status:400});
+        const secret=process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if(shared&&!secret)return Response.json({error:"Shared question bank is not configured."},{status:503});
+        const bank=shared?createClient(process.env.SUPABASE_URL!,secret!,{auth:{persistSession:false,autoRefreshToken:false}}):null;
+        const bankKey="today:v1:"+key;
+        const excluded=new Set(Array.isArray(body.excludeSets)?body.excludeSets.filter(x=>typeof x==="string"&&/^[0-9a-f-]{36}$/i.test(x)).slice(0,500):[]);
+        async function lookup(){
+          if(!bank)return undefined;
+          const {data,error}=await bank.from("today_exam_bank").select("id,paper,created_at").eq("config_key",bankKey).order("created_at",{ascending:true}).limit(501);
+          if(error)throw Error("Shared question bank unavailable. Check database migration.");
+          return data?.find(row=>!excluded.has(row.id));
+        }
+        try{const hit=await lookup();if(hit)return Response.json({paper:hit.paper,setId:hit.id,createdAt:hit.created_at,quota,cached:true});}
+        catch(error){return Response.json({error:error instanceof Error?error.message:"Shared bank unavailable."},{status:503});}
         // Re-opening the page shows today's paper again without using the limit.
-        if (!body.fresh) {
+        if (!body.fresh&&!shared) {
           const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
           const { data: hit, error: lookupError } = await db
             .from("exam_generations")
@@ -253,7 +272,17 @@ RULE: for every writing section, sampleAnswers.length MUST equal prompts.length 
 ${matriculation ? "Section IV partB questions 6–9 require sourceUnit:number and sourceEvidence:string." : ""}
 No conversational text.`;
 
+        const lease=crypto.randomUUID();
+        let claimed=false;
         try {
+          if(bank){
+            const claim=await bank.rpc("claim_today_exam_bank",{p_key:bankKey,p_owner:lease});
+            if(claim.error)throw Error("Shared question bank migration required.");
+            if(!claim.data)return Response.json({error:"Another student is preparing these questions. Please retry shortly.",preparing:true},{status:409});
+            claimed=true;
+            const hit=await lookup();
+            if(hit)return Response.json({paper:hit.paper,setId:hit.id,createdAt:hit.created_at,quota,cached:true});
+          }
           const generationOptions = {
             system: withTone(system),
             maxOutputTokens:
@@ -353,6 +382,17 @@ No conversational text.`;
           paper.units = config.units;
           paper.configKey = key;
           paper.grade = gradeNo;
+          let setId:string|undefined;
+          if(bank&&practiceSection){
+            const items=examPracticeItems(paper,practiceSection);
+            if(!items.length||items.some(item=>!item.text.trim()||!item.answer.trim()))throw Error("No usable shared practice questions.");
+            const normalized=items.map(item=>[item.text,item.context??""].join("\n").toLowerCase().replace(/\s+/g," ").trim()).sort();
+            if(new Set(normalized).size!==normalized.length)throw Error("Duplicate questions in generated set.");
+            const fingerprint=createHash("sha256").update(JSON.stringify(normalized)).digest("hex");
+            const {data,error}=await bank.from("today_exam_bank").insert({config_key:bankKey,fingerprint,paper}).select("id").single();
+            if(error||!data)throw Error("Could not save a new distinct practice set. Please retry.");
+            setId=data.id;
+          }
           const historyKey = crypto.randomUUID();
           const { data: q1, error: recErr } = await db.rpc("record_exam_generation", {
             _unit: unit,
@@ -365,7 +405,7 @@ No conversational text.`;
             );
           const { data: saved } = await db.from("exam_generations")
             .select("id,created_at").eq("user_id", auth.userId).eq("paper->>historyKey", historyKey).maybeSingle();
-          return Response.json({ paper, paperId: saved?.id, createdAt: saved?.created_at, quota: q1, cached: false });
+          return Response.json({ paper, paperId: saved?.id, setId, createdAt: saved?.created_at, quota: q1, cached: false });
         } catch (error) {
           console.error("[mock-exam]", error);
           const msg = error instanceof Error ? error.message : "unknown";
@@ -381,6 +421,8 @@ No conversational text.`;
                 ? 402
                 : 500;
           return Response.json({ error: msg }, { status });
+        } finally {
+          if(bank&&claimed)await bank.from("today_exam_bank_leases").delete().eq("config_key",bankKey).eq("owner",lease);
         }
       },
     },
