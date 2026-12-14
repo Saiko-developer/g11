@@ -64,7 +64,8 @@ export function buildStudyPlan(profile:Profile,bank:TopicItem[],evidence:StudyEv
  const independent=evidence.filter(e=>!e.assisted);
  const seen=new Set(evidence.map(e=>e.question));
  const latest=new Map(independent.map(e=>[e.question,e]));
- const rank=(q:TopicItem)=>latest.get(q.id)?.matched?3:latest.has(q.id)?0:seen.has(q.id)?2:1;
+ const external=new Map(evidence.filter(e=>e.session.startsWith("external:")).map(e=>[e.question,e]));
+ const rank=(q:TopicItem)=>latest.get(q.id)?.matched?3:latest.has(q.id)?0:external.get(q.id)?.matched===false?0:seen.has(q.id)?2:1;
  const ordered=[...g.items].sort((a,b)=>rank(a)-rank(b));
  // Use already seen material for worked examples and guidance if possible.
  // Reserve fresh items for independent assessment rather than showing their answers first.
