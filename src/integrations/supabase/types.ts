@@ -14,10 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
-      grade12_mistakes: {
-        Row: { user_id: string; item_key: string; entry: Json; updated_at: number }
-        Insert: { user_id: string; item_key: string; entry: Json; updated_at: number }
-        Update: { user_id?: string; item_key?: string; entry?: Json; updated_at?: number }
+      academy_learning_receipts: {
+        Row: {
+          operation_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          operation_id: string
+          user_id: string
+        }
+        Update: {
+          operation_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      academy_learning_records: {
+        Row: {
+          data: Json | null
+          kind: string
+          record_id: string
+          revision: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          data?: Json | null
+          kind: string
+          record_id: string
+          revision?: number
+          user_id: string
+        }
+        Update: {
+          data?: Json | null
+          kind?: string
+          record_id?: string
+          revision?: number
+          user_id?: string
+        }
         Relationships: []
       }
       ai_credit_control: {
@@ -963,6 +998,160 @@ export type Database = {
           },
         ]
       }
+      grade12_mistakes: {
+        Row: {
+          entry: NonNullable<Json>
+          item_key: string
+          updated_at: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          entry: NonNullable<Json>
+          item_key: string
+          updated_at: number
+          user_id: string
+        }
+        Update: {
+          entry?: NonNullable<Json>
+          item_key?: string
+          updated_at?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      grade12_study_jobs: {
+        Row: {
+          created_at: string
+          plan: NonNullable<Json>
+          study_date: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          plan: NonNullable<Json>
+          study_date: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          plan?: NonNullable<Json>
+          study_date?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      grade12_study_settings: {
+        Row: {
+          enabled: boolean
+          exam_date: string | null
+          minutes: number
+          reminder: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          exam_date?: string | null
+          minutes?: number
+          reminder?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          enabled?: boolean
+          exam_date?: string | null
+          minutes?: number
+          reminder?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      grade12_telegram_codes: {
+        Row: {
+          digest: string
+          expires_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          digest: string
+          expires_at: string
+          user_id: string
+        }
+        Update: {
+          digest?: string
+          expires_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      grade12_telegram_deliveries: {
+        Row: {
+          created_at: string
+          kind: string
+          period: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          kind: string
+          period: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          kind?: string
+          period?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      grade12_telegram_links: {
+        Row: {
+          chat_id: number
+          linked_at: string
+          reminders_enabled: boolean
+          user_id: string
+          weekly_enabled: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          chat_id: number
+          linked_at?: string
+          reminders_enabled?: boolean
+          user_id: string
+          weekly_enabled?: boolean
+        }
+        Update: {
+          chat_id?: number
+          linked_at?: string
+          reminders_enabled?: boolean
+          user_id?: string
+          weekly_enabled?: boolean
+        }
+        Relationships: []
+      }
+      grade12_telegram_updates: {
+        Row: {
+          received_at: string
+          update_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          received_at?: string
+          update_id: number
+        }
+        Update: {
+          received_at?: string
+          update_id?: number
+        }
+        Relationships: []
+      }
       grammar_generated_questions: {
         Row: {
           batch: number
@@ -988,6 +1177,58 @@ export type Database = {
           questions?: NonNullable<Json>
           section_id?: string
           unit?: number
+        }
+        Relationships: []
+      }
+      jarvis_tasks: {
+        Row: {
+          background_remaining: number
+          background_until: string | null
+          created_at: string
+          events: NonNullable<Json>
+          id: string
+          items: NonNullable<Json>
+          kind: string
+          lease_token: string | null
+          lease_until: string | null
+          owner_id: string
+          skill: string
+          state: string
+          unit: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          background_remaining?: number
+          background_until?: string | null
+          created_at?: string
+          events?: NonNullable<Json>
+          id?: string
+          items?: NonNullable<Json>
+          kind?: string
+          lease_token?: string | null
+          lease_until?: string | null
+          owner_id: string
+          skill: string
+          state?: string
+          unit: number
+          updated_at?: string
+        }
+        Update: {
+          background_remaining?: number
+          background_until?: string | null
+          created_at?: string
+          events?: NonNullable<Json>
+          id?: string
+          items?: NonNullable<Json>
+          kind?: string
+          lease_token?: string | null
+          lease_until?: string | null
+          owner_id?: string
+          skill?: string
+          state?: string
+          unit?: number
+          updated_at?: string
         }
         Relationships: []
       }
@@ -1318,6 +1559,55 @@ export type Database = {
           skill?: string
           unit?: number
           user_id?: string
+        }
+        Relationships: []
+      }
+      past_paper_drafts: {
+        Row: {
+          created_at: string
+          created_by: string
+          exam_year: number
+          grade: number
+          id: string
+          paper_code: string
+          paper_type: string
+          payload: NonNullable<Json>
+          published_at: string | null
+          region: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          exam_year: number
+          grade: number
+          id?: string
+          paper_code: string
+          paper_type: string
+          payload: NonNullable<Json>
+          published_at?: string | null
+          region: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          exam_year?: number
+          grade?: number
+          id?: string
+          paper_code?: string
+          paper_type?: string
+          payload?: NonNullable<Json>
+          published_at?: string | null
+          region?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision?: number
         }
         Relationships: []
       }
@@ -1822,15 +2112,41 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      academy_array_key: { Args: { value: Json }; Returns: string }
+      academy_exam_questions: { Args: { value: Json }; Returns: Json }
+      academy_learning_account: { Args: { p_user: string }; Returns: boolean }
       academy_learning_pull: {
-        Args: { p_user: string; p_cursor: number }
-        Returns: { kind: string; record_id: string; revision: number; data: Json; deleted: boolean }[]
+        Args: { p_cursor?: number; p_user: string }
+        Returns: {
+          data: Json
+          deleted: boolean
+          kind: string
+          record_id: string
+          revision: number
+        }[]
       }
       academy_learning_push: {
-        Args: { p_user: string; p_operations: Json }
+        Args: { p_operations: Json; p_user: string }
         Returns: Json
       }
-      merge_grade12_mistake: { Args: { p_entry: Json }; Returns: undefined }
+      academy_project_learning: {
+        Args: { p_data: Json; p_id: string; p_kind: string; p_user: string }
+        Returns: undefined
+      }
+      academy_sync_classroom: {
+        Args: {
+          p_completed: number[]
+          p_cursor: number
+          p_lesson: string
+          p_offset: number
+          p_operation: string
+          p_revision: number
+          p_steps: number
+          p_user: string
+          p_version: string
+        }
+        Returns: Json
+      }
       admin_account_summaries: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -1872,6 +2188,10 @@ export type Database = {
           p_token: string
           p_version: string
         }
+        Returns: boolean
+      }
+      claim_grade12_telegram_code: {
+        Args: { p_chat: number; p_digest: string }
         Returns: boolean
       }
       class_chat: {
@@ -2065,6 +2385,10 @@ export type Database = {
       is_class_member: { Args: { _cid: string }; Returns: boolean }
       is_class_teacher: { Args: { _cid: string }; Returns: boolean }
       is_main_admin: { Args: { _user_id: string }; Returns: boolean }
+      jarvis_worker_admin_allowed: {
+        Args: { p_owner: string }
+        Returns: boolean
+      }
       join_classroom: { Args: { _code: string }; Returns: string }
       join_classroom_named: {
         Args: { _code: string; _name: string }
@@ -2382,6 +2706,7 @@ export type Database = {
         Args: { p_job: string; p_patch: Json; p_token: string }
         Returns: boolean
       }
+      merge_grade12_mistake: { Args: { p_entry: Json }; Returns: undefined }
       mm_today: { Args: Record<PropertyKey, never>; Returns: string }
       my_access: { Args: Record<PropertyKey, never>; Returns: Json }
       my_classes: {
