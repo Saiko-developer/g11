@@ -26,12 +26,12 @@ export function examCoverage(attempts:MemoryRow[],guided:StudyEvidence[],day:str
   seen.add(section+":"+key);s.attempted++;if(correct)s.matched++;
  }
  for(const row of [...attempts].sort((a,b)=>b.updatedAt-a.updatedAt)){
-  const a=row.data as {grade?:number;skill?:string;scope?:string;question?:string;correct?:boolean}|undefined;
+  const a=row.data as {grade?:number;skill?:string;scope?:string;question?:string;correct?:boolean;reviewRequired?:boolean}|undefined;
   if(a?.grade!==12||typeof a.question!=="string"||typeof a.correct!=="boolean"||!Number.isFinite(row.updatedAt))continue;
   let section=localCategory(a.question);
-  if(a.skill==="past-paper"){try{section=questionCategory(String(JSON.parse(a.question)[0]));}catch{section="";}}
+  if(a.skill==="exam-study"){section=/^exam-study:([^:]+):/.exec(a.scope??"")?.[1]??"";}else if(a.skill==="past-paper"){try{section=questionCategory(String(JSON.parse(a.question)[0]));}catch{section="";}}
   // Writing and self-review cannot be interpreted as an automatically scored failure.
-  add(section,a.skill==="past-paper"?(a.scope??"")+a.question:a.question,a.correct,studyDay(new Date(row.updatedAt)),!["VIII","IX"].includes(section));
+  add(section,["past-paper","exam-study"].includes(a.skill??"")?(a.scope??"")+a.question:a.question,a.correct,studyDay(new Date(row.updatedAt)),!a.reviewRequired&&!["VIII","IX"].includes(section));
  }
  for(const e of [...guided].reverse())if(!e.assisted)add(localCategory(e.question),e.question,e.matched,e.day);
  return stats.map(s=>({...s,needsReview:s.attempted>0&&s.matched/s.attempted<0.7,age:s.lastDay?Math.max(0,Math.floor((Date.parse(day)-Date.parse(s.lastDay))/86400000)):null}));
