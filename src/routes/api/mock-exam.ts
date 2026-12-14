@@ -7,6 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { createHash } from "node:crypto";
 import { examPracticeItems } from "@/lib/past-papers/exam-practice";
+import { chooseStudyObjective } from "@/lib/study-planner.server";
 import { generateJson } from "@/lib/ai-json.server";
 import {generateExamWithFallback} from "@/lib/exam-generation.server";
 import type { MockExamPaper } from "@/lib/mockExam";
@@ -103,6 +104,7 @@ export const Route = createFileRoute("/api/mock-exam")({
           return Response.json({ error: "Please sign in first." }, { status: 401 });
 
         const body = (await request.json()) as Body;
+        if((body as Body & {studyPlanner?:boolean}).studyPlanner===true)return chooseStudyObjective(body,auth.userId);
         const config = normalizeConfig(body, Number(body.unit ?? 1));
         const requestedTopic=body.practiceTopic;
         if(requestedTopic!==undefined&&(config.grade!==12||config.sections.length!==1||config.sections[0]!=="III"||!(EXAM_GRAMMAR_TOPICS as readonly string[]).includes(requestedTopic)))return Response.json({error:"Invalid grammar practice topic."},{status:400});
