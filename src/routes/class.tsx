@@ -1,7 +1,9 @@
 import { useAuth } from "@/components/AuthGate";
 import { getMethodLesson } from "@/lib/classroom/method-lessons";
 import { MethodClassroom, ClassroomLessonChooser } from "@/components/classroom/MethodClassroom";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowLeft } from "lucide-react";
+import { textbookUnitNumbers } from "@/data/grade12/textbookUnits";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TeacherClipClassroom } from "@/components/classroom/TeacherClipClassroom";
 import { UnitClassroom } from "@/components/classroom/UnitClassroom";
@@ -16,6 +18,9 @@ export const Route = createFileRoute("/class")({
         : 1,
     skill: isUnitSkill(search.skill) ? search.skill : undefined,
     ...((search.course === true || search.course === "true") && { course: true as const }),
+    studyTask: typeof search.studyTask==="string"&&search.studyTask.length<=200?search.studyTask:undefined,
+    studyFrom: search.studyFrom==="today"?"today" as const:search.studyFrom==="roadmap"?"roadmap" as const:undefined,
+    studyViaTextbook: search.studyViaTextbook===true||search.studyViaTextbook==="true",
     start: search.start === true || search.start === "true" || search.start === "1",
   }),
   head: () => ({ meta: [
@@ -29,13 +34,14 @@ export const Route = createFileRoute("/class")({
   component: ClassPage,
 });
 function ClassPage() {
-  const { start, grade, unit, skill, course } = Route.useSearch();
+  const { start, grade, unit, skill, course, studyTask, studyFrom, studyViaTextbook } = Route.useSearch();
   const { account } = useAuth();
   const method = getMethodLesson(grade, unit, skill ?? "");
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main className="mx-auto max-w-6xl px-4">
+        {grade===12&&<div className="py-3"><Link to="/grade-12" search={studyFrom?(studyViaTextbook?{area:"lessons",unit:textbookUnitNumbers.find(n=>n===unit),skill,studyTask,studyFrom}:{area:"study",studyTask,studyFrom}):{area:"lessons",unit:textbookUnitNumbers.find(n=>n===unit),skill}} className="inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm font-semibold text-primary"><ArrowLeft aria-hidden="true" className="size-4"/>{studyViaTextbook?"Back to Textbook":studyTask?"Back to Learning Session":studyFrom?"Back to Roadmap":"Back to Textbook"}</Link></div>}
         {grade !== 12 && (
           <ClassroomLessonChooser key={`${grade}:${unit}`} grade={grade} unit={unit} />
         )}
