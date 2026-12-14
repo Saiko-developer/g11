@@ -83,3 +83,20 @@ export function assessmentPool(bank:TopicItem[],evidence:StudyEvidence[],start:s
   const seen=new Set(evidence.map(e=>e.question));
   return bank.filter(q=>learned.has(q.category+":"+studyUnit(q)+":"+q.topic+":"+q.instruction)&&!seen.has(q.id));
 }
+
+/** Interleave learned objectives instead of letting one large question group dominate a checkpoint. */
+export function balancedCheckpoint(pool:TopicItem[],limit:number){
+ const groups=new Map<string,TopicItem[]>();
+ for(const q of pool){const key=q.category+":"+studyUnit(q)+":"+q.topic;groups.set(key,[...(groups.get(key)??[]),q]);}
+ const result:TopicItem[]=[];
+ const queues=[...groups.values()];
+ while(result.length<limit&&queues.some(q=>q.length)){
+  for(const queue of queues){const next=queue.shift();if(next)result.push(next);if(result.length>=limit)break;}
+ }
+ return result;
+}
+export function unitCheckpointPool(bank:TopicItem[],evidence:StudyEvidence[],unit:number,day:string){
+ const groups=curriculumGroups(bank).filter(g=>g.unit===unit);
+ if(!groups.length||groups.some(g=>!objectiveStatus(g.items,evidence,day).proficient))return [];
+ return balancedCheckpoint(assessmentPool(bank,evidence,"2000-01-01",day).filter(q=>studyUnit(q)===unit),15);
+}
