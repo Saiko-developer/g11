@@ -45,9 +45,22 @@ type PopupMessage = UIMessage<unknown, TutorVoiceData>;
  * answers out loud in Burmese, sentence by sentence. Typed chat lives on /tutor.
  */
 
+/** Include actual selected options and typed answers, not only static textContent. */
+function attachCurrentAnswers(source:Element,copy:Element){
+ const originals=source.querySelectorAll("textarea,input,select,[aria-pressed='true'],[role='radio'][aria-checked='true']");
+ const clones=copy.querySelectorAll("textarea,input,select,[aria-pressed='true'],[role='radio'][aria-checked='true']");
+ originals.forEach((node,index)=>{
+  const clone=clones[index];if(!clone)return;
+  if(node instanceof HTMLInputElement&&(node.type==="radio"||node.type==="checkbox")&&!node.checked)return;
+  if(node instanceof HTMLInputElement&&["password","hidden","file"].includes(node.type))return;
+  const value=node instanceof HTMLSelectElement?node.selectedOptions[0]?.textContent:node instanceof HTMLInputElement||node instanceof HTMLTextAreaElement?node.value:node.textContent;
+  if(value?.trim())clone.after(document.createTextNode(" [Student selection or answer: "+value.slice(0,2000)+"] "));
+ });
+}
+function captureStudyScreen(source:Element){const copy=source.cloneNode(true) as Element;attachCurrentAnswers(source,copy);return copy.textContent??"";}
 function readActiveSectionText(): string | null {
   const el = document.querySelector("[data-saya-home-section]");
-  const text = el?.textContent?.replace(/\s+/g, " ").trim();
+  const text = el ? captureStudyScreen(el).replace(/\s+/g, " ").trim() : "";
   if (!text) return null;
   return text.length > 12000 ? `${text.slice(0, 12000)}…` : text;
 }
@@ -58,6 +71,7 @@ function readLiveSectionText(): string {
   const section = document.querySelector("[data-saya-home-section]");
   if (!section) return "";
   const copy = section.cloneNode(true) as Element;
+  attachCurrentAnswers(section,copy);
   const uiLabels = new Set(["Check Answer", "Check Answer with AI", "Reveal answer", "Hide answer", "Translate question", "Translate instructions", "Hide translation", "More practice", "Check answer"]);
   for (const control of copy.querySelectorAll("button, [role='button']")) {
     const label = control.textContent?.replace(/\s+/g, " ").trim() ?? "";
@@ -619,7 +633,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     if (liveEligible && !standardOnly) {
       endCall();
       setLiveMode(true);
-      void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readLiveSectionText() });
+      void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readLiveSectionText() || lessonContext.slice(0,12000) });
       return;
     }
     if (startCall()) void listenOnce();
