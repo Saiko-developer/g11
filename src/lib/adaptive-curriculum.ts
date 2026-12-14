@@ -16,7 +16,7 @@ export function curriculumPath(bank:TopicItem[],evidence:StudyEvidence[],complet
   const make=(g?:typeof groups[number])=>{
    const objectiveId=g?g.key:u.number+":"+skill;
    const status=g?objectiveStatus(g.items,evidence,day):null;
-   const state=status?.proficient?"proficient":status?.assessed?"needs-practice":reviewed?"reviewed":"not-assessed";
+   const state=status?.proficient?"proficient":status?.assessed?"needs-practice":!g&&reviewed?"reviewed":"not-assessed";
    const seen=new Set(evidence.map(e=>e.question));
    const ordered=g?[...g.items].sort((a,b)=>Number(seen.has(a.id))-Number(seen.has(b.id))):[];
    const example=ordered.pop(),guided=ordered.pop();
@@ -30,13 +30,13 @@ export function curriculumPath(bank:TopicItem[],evidence:StudyEvidence[],complet
 export type CurriculumObjective=ReturnType<typeof curriculumPath>[number];
 export function nextObjectives(path:CurriculumObjective[],excluded:Set<string>){
  const available=path.filter(o=>!excluded.has(o.objectiveId));
- const unfinished=available.filter(o=>o.state!=="proficient"&&o.state!=="reviewed");
+ const unfinished=path.filter(o=>o.state!=="proficient"&&o.state!=="reviewed");
  const unit=unfinished[0]?.unit;
- const current=unfinished.filter(o=>o.unit===unit);
+ const current=unfinished.filter(o=>o.unit===unit&&!excluded.has(o.objectiveId));
  const reviews=available.filter(o=>o.due);
  // Preserve curriculum order while allowing targeted remediation or revision.
  const shortlist=[...current.slice(0,6),...reviews.slice(0,2)];
- return shortlist.length?shortlist:available.slice(0,6);
+ return shortlist.length?shortlist:unfinished.length?unfinished.filter(o=>o.unit===unit).slice(0,6):available.slice(0,6);
 }
 export function materializeChoice(objective:CurriculumObjective,day:string,sequence:number,sections:string[],reason:string,planner:string):CurriculumChoice{
  const id=day+":path:"+sequence+":"+objective.unit+":"+objective.skill+":"+encodeURIComponent(objective.objectiveId).slice(0,100);
