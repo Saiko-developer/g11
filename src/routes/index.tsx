@@ -1,4 +1,4 @@
-import { StudyNavigation, StudyPanel, type StudyTab } from "@/components/PersonalStudy";
+import { StudentLearningLayout, StudyPanel, type StudyTab } from "@/components/PersonalStudy";
 import { AccountExamPapers } from "@/components/SavedExamPapers";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import {
@@ -161,8 +161,8 @@ function Landing() {
 
       {/* Syllabus Curriculum Explorer */}
       <section id="lessons" className="border-t border-border/60">
-        <div className="mx-auto max-w-6xl px-4 py-16">
-          <div className="flex items-end justify-between gap-4">
+        <div className="mx-auto max-w-screen-2xl px-4 py-6">
+          <div className="sr-only">
             <div>
               <h2 className="text-3xl font-bold tracking-tight md:text-4xl">
                 Syllabus Curriculum Explorer
@@ -173,13 +173,13 @@ function Landing() {
               </p>
             </div>
           </div>
-          <div className="mt-8">
-            <div className="space-y-3"><StudyNavigation tab={studyTab} onChange={setStudyTab}/><div className="min-h-[max(32rem,70svh)] min-w-0 [overflow-anchor:none]">
+          <div>
+            <StudentLearningLayout grade={10} tab={studyTab} onChange={setStudyTab}><div className="min-w-0 [overflow-anchor:none]">
       {studyTab==="study"&&<StudyPanel grade={10} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
       {studyTab==="learn"&&<CurriculumExplorer showExams={false}/>}
       {studyTab==="practice"&&<section className="space-y-3"><h2 className="text-lg font-semibold">Practice</h2><p className="text-sm text-muted-foreground">Choose a unit to practise grammar and vocabulary with Saya Owl. New AI exercises require internet.</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{Array.from({length:12},(_,i)=>i+1).map(n=><Link key={n} to="/practice/$unit" params={{unit:String(n)}} className="rounded-xl border bg-card p-3 text-sm font-semibold hover:border-primary">Unit {n} practice</Link>)}</div></section>}
       {studyTab==="exam"&&<section className="space-y-3"><Link to="/exam-builder" search={{grade:10}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Exam Builder with Sayar Owl</Link><AccountExamPapers grade={10}/></section>}
-      </div></div>
+      </div></StudentLearningLayout>
           </div>
         </div>
       </section>
