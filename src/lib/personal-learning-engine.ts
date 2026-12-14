@@ -27,32 +27,47 @@ export function studyMatch(q:TopicItem,answer:string){return [q.answer,...(q.alt
 export function studyEvidence(rows:{data:unknown}[]):StudyEvidence[]{
   return rows.flatMap(({data})=>{const e=data as StudyEvidence;return e?.type==="study-evidence"&&e.grade===12&&["grammar","reading","vocabulary"].includes(e.skill)&&typeof e.matched==="boolean"&&typeof e.assisted==="boolean"&&typeof e.day==="string"&&typeof e.question==="string"?[e]:[];});
 }
+export function curriculumGroups(bank:TopicItem[]){
+ const groups=new Map<string,TopicItem[]>();
+ for(const q of bank){if(!studyUnit(q)||!["reading","vocabulary","grammar"].includes(q.category))continue;
+ const key=studyUnit(q)+":"+q.category+":"+q.topic+":"+q.instruction;
+ groups.set(key,[...(groups.get(key)??[]),q]);}
+ return [...groups.entries()].filter(([,items])=>items.length>=4).map(([key,items])=>({key,items,unit:studyUnit(items[0]),skill:items[0].category as StudySkill,title:items[0].topic}));
+}
+export function objectiveStatus(items:TopicItem[],evidence:StudyEvidence[],day:string){
+ const ids=new Set(items.map(q=>q.id));
+ const rows=evidence.filter(e=>ids.has(e.question)&&!e.assisted&&e.day<=day);
+ const latest=new Map<string,StudyEvidence>();
+ for(const e of [...rows].sort((a,b)=>a.day.localeCompare(b.day)))latest.set(e.question,e);
+ const matched=[...latest.values()].filter(e=>e.matched).length;
+ const assessed=latest.size;
+ const last=rows.map(e=>e.day).sort().at(-1);
+ const age=last?Math.floor((Date.parse(day)-Date.parse(last))/86400000):0;
+ const proficient=assessed>=Math.min(5,items.length-1)&&matched/assessed>=0.8;
+ return {assessed,matched,proficient,due:proficient&&age>=3,status:proficient?"Provisional proficiency":assessed?"Needs practice":"Not assessed"};
+}
 export function buildStudyPlan(profile:Profile,bank:TopicItem[],evidence:StudyEvidence[],day:string):StudyTask[]{
-  const skills:StudySkill[]=["grammar","vocabulary","reading"];
-  const prior=evidence.filter(e=>e.day<day&&!e.assisted);
-  const priority=(skill:StudySkill)=>{
-    const attempts=prior.filter(e=>e.skill===skill);
-    return (profile.weak.some(x=>x.toLowerCase()===skill)?2:0)+(profile.focus.some(x=>x.toLowerCase()===skill)?1:0)+(attempts.length?3*attempts.filter(e=>!e.matched).length/attempts.length:0);
-  };
-  const offset=Number(day.replace(/-/g,""))%3;
-  const ordered=[...skills.slice(offset),...skills.slice(0,offset)].sort((a,b)=>priority(b)-priority(a));
-  const count=Math.min(3,Math.max(1,Math.floor(profile.minutes/15)));
-  const selected=count===1?[skills[offset]]:count===2?[ordered[0],...skills.slice(offset).concat(skills.slice(0,offset)).filter(s=>s!==ordered[0]).slice(0,1)]:ordered;
-  const tasks:StudyTask[]=[];
-  for(const skill of selected){
-    const groups=new Map<string,TopicItem[]>();
-    for(const q of bank.filter(q=>q.category===skill&&studyUnit(q)>0)){
-      const k=studyUnit(q)+":"+q.topic+":"+q.instruction;
-      groups.set(k,[...(groups.get(k)??[]),q]);
-    }
-    const candidates=[...groups.values()].filter(q=>q.length>=4).sort((a,b)=>studyUnit(a[0])-studyUnit(b[0]));
-    const group=candidates.find(items=>items.filter(q=>prior.some(e=>e.question===q.id&&e.matched)).length<Math.min(5,items.length))??candidates[0];
-    if(!group)continue;
-    const unit=studyUnit(group[0]);
-    const questions=[...group].sort((a,b)=>Number(prior.some(e=>e.question===a.id&&e.matched))-Number(prior.some(e=>e.question===b.id&&e.matched))).slice(0,Math.min(10,Math.max(4,Math.floor(profile.minutes/selected.length/3))));
-    tasks.push({id:day+":"+skill+":"+unit,unit,skill,title:group[0].topic,minutes:Math.floor(profile.minutes/selected.length),questions});
-  }
-  return tasks;
+ const skills:StudySkill[]=["reading","vocabulary","grammar"];
+ const groups=curriculumGroups(bank).map(g=>({...g,...objectiveStatus(g.items,evidence,day)}));
+ const current=groups.find(g=>!g.proficient)?.unit??groups.at(-1)?.unit;
+ const selected:typeof groups=[];
+ for(const skill of skills){
+ const candidates=groups.filter(g=>g.skill===skill&&!g.proficient);
+ const next=candidates.find(g=>g.unit===current)??candidates[0];
+ if(next)selected.push(next);
+ }
+ const review=groups.find(g=>g.due&&!selected.some(s=>s.key===g.key));
+ if(review)selected.unshift(review);
+ if(!selected.length){const g=groups[Number(day.slice(-2))%Math.max(1,groups.length)];if(g)selected.push(g);}
+ const focus=(skill:StudySkill)=>profile.weak.some(x=>x.toLowerCase()===skill)||profile.focus.some(x=>x.toLowerCase()===skill);
+ return selected.map((g,i)=>{
+ const independent=evidence.filter(e=>!e.assisted);
+ const questions=[...g.items].sort((a,b)=>{
+ const rank=(q:TopicItem)=>independent.some(e=>e.question===q.id&&e.matched)?2:independent.some(e=>e.question===q.id)?0:1;
+ return rank(a)-rank(b);
+ }).slice(0,focus(g.skill)?10:8);
+ return {id:day+":curriculum:"+i+":"+g.skill+":"+g.unit,unit:g.unit,skill:g.skill,title:g.title,minutes:0,questions};
+ });
 }
 export function assessmentPool(bank:TopicItem[],evidence:StudyEvidence[],start:string,end:string){
   const practiced=evidence.filter(e=>e.day>=start&&e.day<=end);
