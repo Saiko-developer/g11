@@ -1,4 +1,4 @@
-import { curriculumPath,nextObjectives,materializeChoice,type CurriculumChoice } from "@/lib/adaptive-curriculum";
+import { curriculumPath,materializeChoice,type CurriculumChoice } from "@/lib/adaptive-curriculum";
 import { RelatedExamLearning } from "@/components/grade12/RelatedExamLearning";
 import { useAuth } from "@/components/AuthGate";
 import { prepareTodayExam, todayExamKey, type TodayExamSaved } from "@/lib/today-exam-preparation";
@@ -52,47 +52,64 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
  const [extraSkill,setExtraSkill]=useState<ExtraSkill|null>(null);
  const [exam,setExam]=useState<string|null>(null);
  const path=useMemo(()=>curriculumPath(bank,evidence,completions.records,day,profile),[evidence,completions.records,day,profile]);
- const choiceKey="today-connected-plan:v1:"+day;
- const [generating,setGenerating]=useState(false);
- const [override,setOverride]=useState<DailyChoice|null>(null);
- const savedChoices=useMemo(()=>records.records.filter(r=>r.id===choiceKey||r.id.startsWith(choiceKey+":")).map(r=>r.data as DailyChoice).filter(c=>c&&grade12Skills.includes(c.skill)&&Number.isInteger(c.unit)&&c.unit>=1&&c.unit<=12&&Array.isArray(c.sections)).sort((a,b)=>(b.sequence??0)-(a.sequence??0)||b.id.localeCompare(a.id)),[records.records,choiceKey]);
- const storedChoice=savedChoices[0];
- const currentOverride=override&&(override.id.startsWith(day+":")||override.id===studyTask)?override:null;
- const choice=currentOverride??storedChoice;
+ type UnitPlan={unit:number;createdDay:string;choices:DailyChoice[];planner:string;reason:string};
+ const [localPlan,setLocalPlan]=useState<UnitPlan|null>(null);
  const [initializing,setInitializing]=useState(false);
  const [initialFailed,setInitialFailed]=useState(false);
+ const [override,setOverride]=useState<DailyChoice|null>(null);
+ const [checkpoint,setCheckpoint]=useState(false);
  const planLock=useRef(false);
- async function selectNext(previous:DailyChoice[],sequence:number){
-  const excluded=new Set(previous.flatMap(c=>c.objectiveId?[c.objectiveId]:path.filter(o=>o.unit===c.unit&&o.skill===c.skill).map(o=>o.objectiveId)));
-  let candidates=nextObjectives(path,excluded);
-  if(!candidates.length)candidates=nextObjectives(path,new Set());
-  if(!candidates.length)throw Error("No curriculum objectives available.");
-  let selected=candidates[0],sections=selected.sections.slice(0,2),reason="Follow the next curriculum objective using your learning evidence.",planner="Curriculum fallback";
-  if(token&&navigator.onLine)try{
-   const response=await fetch("/api/mock-exam",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},signal:AbortSignal.timeout(80000),body:JSON.stringify({studyPlanner:true,coverage:profile.coverage,candidates:candidates.map(({objectiveId,task,...c},index)=>({...c,index}))})});
-   const result=await response.json() as {index?:number;sections?:string[];reason?:string;planner?:string};
-   if(response.ok&&Number.isInteger(result.index)&&candidates[result.index!]&&Array.isArray(result.sections)&&result.sections.every(x=>candidates[result.index!].sections.includes(x))){
-    selected=candidates[result.index!];sections=result.sections;reason=typeof result.reason==="string"?result.reason.slice(0,300):reason;planner=typeof result.planner==="string"?result.planner:planner;
-   }
-  }catch{/* Offline or unavailable AI: preserve curriculum sequence. */}
-  return materializeChoice(selected,day,sequence,sections,reason,planner);
- }
+ const allPlans=records.records.filter(r=>r.id.startsWith("continuous-unit:v1:")).map(r=>r.data as UnitPlan).filter(p=>p&&Number.isInteger(p.unit)&&p.unit>=1&&p.unit<=12&&Array.isArray(p.choices)&&p.choices.length>0);
+ const plans=[...allPlans.filter(p=>p.unit!==localPlan?.unit),...(localPlan?[localPlan]:[])].sort((a,b)=>a.unit-b.unit);
+ const objectiveDone=(c:DailyChoice)=>{
+  const o=path.find(o=>o.objectiveId===c.objectiveId);
+  const curriculumComplete=!!(o&&(o.state==="proficient"||o.state==="reviewed"))||!!(c.task&&done(c.task));
+  const examsComplete=c.sections.every(section=>{const saved=records.records.find(r=>r.id===todayExamKey(c.id,section))?.data as TodayExamSaved|undefined;return !!saved?.items?.length&&saved.items.every(q=>saved.checked?.[q.id]);});
+  return curriculumComplete&&examsComplete;
+ };
+ const initialUnit=path.find(o=>o.state!=="proficient"&&o.state!=="reviewed")?.unit??12;
+ const unfinishedPlan=plans.find(p=>p.choices.some(c=>!objectiveDone(c)));
+ const checkpointPending=plans.find(p=>p.choices.every(objectiveDone)&&!records.records.some(r=>r.id.startsWith("study-checkpoint:v2:unit:"+p.unit+":")&&typeof (r.data as {matched?:number})?.matched==="number")&&!records.records.some(r=>r.id==="continuous-unit-reviewed:v1:"+p.unit));
+ const targetUnit=unfinishedPlan?.unit??checkpointPending?.unit??(plans.length?Math.max(initialUnit,plans[plans.length-1].unit+1):initialUnit);
+ const plan=plans.find(p=>p.unit===targetUnit);
+ const nextChoice=plan?.choices.find(c=>!objectiveDone(c));
+ const choice=override??nextChoice;
  useEffect(()=>{
-  if(view!=="today"||!records.ready||!attempts.ready||!completions.ready||records.error||attempts.error||completions.error||choice||initialFailed||planLock.current||!path.length)return;
+  if(view!=="today"||!records.ready||!attempts.ready||!completions.ready||records.error||attempts.error||completions.error||plan||targetUnit>12||initialFailed||planLock.current)return;
+  const objectives=path.filter(o=>o.unit===targetUnit);
+  if(!objectives.length)return;
   planLock.current=true;setInitializing(true);
-  void (async()=>{try{const next=await selectNext([],0);await putLearning(uid,"draft",choiceKey,next,true);setOverride(next);}catch{setInitialFailed(true);setError("Could not prepare your study plan. Please retry.");}finally{planLock.current=false;setInitializing(false);}})();
- },[view,records.ready,attempts.ready,completions.ready,records.error,attempts.error,completions.error,choice,day,path,token,uid,initialFailed]);
- async function generateAnother(){
-  if(planLock.current||!choice)return;planLock.current=true;setGenerating(true);setError("");
-  try{
-   const previous=[choice,...savedChoices];
-   const sequence=Math.max(...previous.map(c=>c.sequence??0))+1;
-   const next=await selectNext(previous,sequence);
-   await putLearning(uid,"draft",choiceKey+":"+String(sequence).padStart(4,"0")+":"+crypto.randomUUID(),next,true);
-   setOverride(next);setActive(null);setExtraSkill(null);setExam(null);
-  }catch{setError("Could not create another learning plan. Your previous plan is unchanged.");}finally{planLock.current=false;setGenerating(false);}
- }
- useEffect(()=>{if(restoredTask||!studyTask||!records.ready||view!=="today")return;const saved=[choice,...savedChoices,...records.records.filter(r=>r.id.startsWith("today-connected-plan:v1:")).map(r=>r.data as DailyChoice)].find(c=>c?.id===studyTask);if(!saved)return;setOverride(saved);if(saved.task){setActive(saved.task);setRestoredTask(true);}else if(grade12Skills.includes(saved.skill)){setExtraSkill(saved.skill as ExtraSkill);setRestoredTask(true);}},[studyTask,choice,savedChoices,restoredTask,records.ready,records.records,view]);
+  void(async()=>{
+   try{
+    let order=objectives.map((_,i)=>i),planner="Curriculum fallback",reason="Follow the unit curriculum in a connected sequence.";
+    if(token&&navigator.onLine)try{
+     const response=await fetch("/api/mock-exam",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},signal:AbortSignal.timeout(80000),body:JSON.stringify({studyPlanner:true,unitPlan:true,coverage:profile.coverage,candidates:objectives.map(({objectiveId,task,...o},index)=>({...o,index}))})});
+     const result=await response.json() as {order?:number[];reason?:string;planner?:string};
+     if(response.ok&&Array.isArray(result.order)&&result.order.length===objectives.length&&new Set(result.order).size===objectives.length&&result.order.every(i=>Number.isInteger(i)&&i>=0&&i<objectives.length)){order=result.order;planner=result.planner??planner;reason=result.reason??reason;}
+    }catch{/* Saved curriculum remains usable offline. */}
+    const legacy=records.records.filter(r=>r.id.startsWith("today-connected-plan:v1:")).map(r=>r.data as DailyChoice).filter(c=>c?.unit===targetUnit).reverse();
+    const choices=order.map((index,sequence)=>{
+     const o=objectives[index],prior=legacy.find(c=>c.objectiveId===o.objectiveId||(!c.objectiveId&&c.skill===o.skill));
+     if(prior)return {...prior,objectiveId:o.objectiveId,sequence};
+     return materializeChoice(o,day,sequence,o.sections,reason,planner);
+    });
+    const next:UnitPlan={unit:targetUnit,createdDay:day,choices,planner,reason};
+    await putLearning(uid,"draft","continuous-unit:v1:"+targetUnit,next,true);
+    if(!await getLearning(uid,"draft","continuous-unit:v1:"+targetUnit))throw Error("Plan not saved");
+    setLocalPlan(next);
+   }catch{setInitialFailed(true);setError("Could not prepare the unit plan. Please retry.");}
+   finally{planLock.current=false;setInitializing(false);}
+  })();
+ },[view,records.ready,attempts.ready,completions.ready,records.error,attempts.error,completions.error,targetUnit,plan,initialFailed,token,uid,path,day]);
+ useEffect(()=>{
+  if(restoredTask||!studyTask||!records.ready||view!=="today")return;
+  const saved=[...plans.flatMap(p=>p.choices),...records.records.filter(r=>r.id.startsWith("today-connected-plan:v1:")).map(r=>r.data as DailyChoice)].find(c=>c?.id===studyTask);
+  if(!saved)return;
+  setOverride(saved);if(saved.task)setActive(saved.task);else setExtraSkill(saved.skill as ExtraSkill);setRestoredTask(true);
+ },[studyTask,records.ready,records.records,restoredTask,view,plan]);
+ const lastStudy=[...evidence.map(e=>e.day),...attempts.records.filter(r=>(r.data as {grade?:number})?.grade===12).map(r=>studyDay(new Date(r.updatedAt))),...completions.records.filter(r=>(r.data as {grade?:number})?.grade===12).map(r=>studyDay(new Date(r.updatedAt)))].sort().at(-1)??plan?.createdDay??day;
+ const inactiveDays=Math.max(0,Math.floor((Date.parse(day)-Date.parse(lastStudy))/86400000));
+ const exitObjective=()=>{setActive(null);setExtraSkill(null);setExam(null);setOverride(null);setQuickCheck(false);};
  const coach=useCallback((context:string|null,blocked:boolean)=>{window.dispatchEvent(new CustomEvent("saya-today-coach",{detail:{context,blocked}}));},[]);
  const [quickCheck,setQuickCheck]=useState(false);
  const [preparation,setPreparation]=useState<Record<string,string>>({});
@@ -114,8 +131,8 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
   return preparation[k]??"Preparing questions…";
  };
  const chosenTask=choice?.task??tasks.find(t=>t.id===choice?.id);
- const unitObjectives=path.filter(o=>o.unit===choice?.unit);
- const unitProgress=unitObjectives.filter(o=>o.state==="proficient"||o.state==="reviewed").length;
+ const unitObjectives=plan?.choices??[];
+ const unitProgress=unitObjectives.filter(objectiveDone).length;
  const lessonDone=!!choice&&(chosenTask?done(chosenTask):completions.records.some(r=>{const d=r.data as {grade?:number;unit?:number;skill?:string};return d?.grade===12&&d.unit===choice.unit&&d.skill===choice.skill;}));
 
  if(!records.ready||!attempts.ready||!completions.ready)return <p role="status">Loading your learning history…</p>;
@@ -124,11 +141,13 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
  if(view==="roadmap")return <section className="space-y-3"><h3 className="text-lg font-semibold">Curriculum roadmap</h3><p className="text-sm text-muted-foreground">Follow the textbook sequence. Proficiency requires independent answer evidence; unsupported objectives are not marked complete.</p>{grade12Units.map(u=><article key={u.number} className="rounded-xl border bg-card p-3"><button type="button" aria-expanded={expanded===u.number} className="w-full text-left font-semibold" onClick={()=>setExpanded(expanded===u.number?null:u.number)}>Unit {u.number} · {u.title}</button>{expanded===u.number&&<div className="mt-3 space-y-3"><Button variant="outline" onClick={()=>setAssessmentUnit(u.number)}>Unit knowledge checkpoint</Button>{grade12Skills.map(skill=>{const objectives=groups.filter(g=>g.unit===u.number&&g.skill===skill);return <div key={skill} className="border-t pt-2"><Link to="/grade-12" search={{area:"lessons",skill,unit:textbookUnitNumbers.find(n=>n===u.number),studyFrom:"roadmap"}} className="font-medium text-primary">{grade12SkillTopics[u.number][skill]}</Link><p className="text-xs capitalize text-muted-foreground">{skill}</p>{objectives.length?objectives.map(g=>{const result=objectiveStatus(g.items,evidence,day);return <p key={g.key} className="text-sm">{g.title} · {result.status} · {result.matched}/{result.assessed} matched</p>}):<p className="text-sm text-muted-foreground">Use existing lesson · automated assessment not available</p>}</div>})}</div>}</article>)}</section>;
  if(view==="analysis")return <section className="space-y-3"><h3 className="font-semibold">Learning evidence</h3><ExamCoverage coverage={coverage}/><div className="rounded-xl border bg-card p-4 space-y-2"><h4 className="font-semibold">Learning across the academy</h4><p className="text-sm">Lesson completions and saved practice answers from Learn, Practice and past papers. Completion does not certify mastery.</p>{summary.filter(x=>x.grade===12).map(x=><div key={x.unit+":"+x.skill} className="flex flex-wrap justify-between gap-2 text-sm"><span>{x.unit?"Unit "+x.unit+" · ":""}{x.skill}</span><span>{x.completed?"Lesson complete · ":""}{x.matched}/{x.attempted} saved matches</span></div>)}</div>{(["grammar","vocabulary","reading"] as const).map(skill=>{const rows=evidence.filter(e=>e.skill===skill&&!e.assisted);const unique=new Map(rows.map(e=>[e.question,e]));const matched=[...unique.values()].filter(e=>e.matched).length;return <article key={skill} className="rounded-xl border bg-card p-4"><h4 className="font-semibold capitalize">{skill}</h4><p className="text-sm">{unique.size?matched+" / "+unique.size+" independent answers matched":"Not assessed yet"}</p><p className="text-xs text-muted-foreground">Suggested-answer matching is evidence, not an official exam score or mastery certification.</p></article>;})}</section>;
  if(view==="weekly"||view==="monthly")return <StudyAssessment key={view+day} uid={uid} period={view} day={day} evidence={evidence} />;
- if(exam&&choice)return <RelatedExamLearning uid={uid} unit={choice.unit} taskId={choice.id} skill={choice.skill} initialSection={exam} onExit={()=>setExam(null)} onCoach={coach}/>;
- if(extraSkill&&choice)return <section data-saya-home-section className="rounded-xl border bg-card p-4 space-y-3"><Button variant="outline" onClick={()=>setExtraSkill(null)}><ArrowLeft className="size-4"/> Back to My Study</Button><h3 className="text-xl font-semibold">{grade12SkillTopics[choice.unit][extraSkill]}</h3><p className="text-sm capitalize">Grade 12 · Unit {choice.unit} · {extraSkill}</p><Link to="/class" search={{start:true,grade:12,unit:choice.unit,skill:extraSkill,studyTask:choice.id,studyFrom:"today"}} className="block rounded-lg border p-3 text-primary">Study with Saya Owl</Link><Link to="/grade-12" search={{area:"lessons",skill:extraSkill,unit:textbookUnitNumbers.find(n=>n===choice.unit),studyTask:choice.id,studyFrom:"today"}} className="block rounded-lg border p-3 text-primary">Open textbook</Link><p className="text-sm">Complete the actual textbook activity. Mark the lesson complete on the textbook page when finished.</p><Button onClick={()=>setExtraSkill(null)}>Return to today's plan</Button></section>;
+ if(exam&&choice)return <RelatedExamLearning uid={uid} unit={choice.unit} taskId={choice.id} skill={choice.skill} initialSection={exam} onExit={exitObjective} onCoach={coach}/>;
+ if(extraSkill&&choice)return <section data-saya-home-section className="rounded-xl border bg-card p-4 space-y-3"><Button variant="outline" onClick={exitObjective}><ArrowLeft className="size-4"/> Back to My Study</Button><h3 className="text-xl font-semibold">{grade12SkillTopics[choice.unit][extraSkill]}</h3><p className="text-sm capitalize">Grade 12 · Unit {choice.unit} · {extraSkill}</p><Link to="/class" search={{start:true,grade:12,unit:choice.unit,skill:extraSkill,studyTask:choice.id,studyFrom:"today"}} className="block rounded-lg border p-3 text-primary">Study with Saya Owl</Link><Link to="/grade-12" search={{area:"lessons",skill:extraSkill,unit:textbookUnitNumbers.find(n=>n===choice.unit),studyTask:choice.id,studyFrom:"today"}} className="block rounded-lg border p-3 text-primary">Open textbook</Link><p className="text-sm">Complete the actual textbook activity. Mark the lesson complete on the textbook page when finished.</p><Button onClick={exitObjective}>Return to today's plan</Button></section>;
+ if(active)return <Session key={active.id} task={active} uid={uid} day={day} evidence={evidence} assessment={quickCheck} onExit={exitObjective}/>;
+ if(view==="today"&&checkpointPending&&!unfinishedPlan){if(checkpoint)return <section className="space-y-3"><Button variant="outline" onClick={()=>setCheckpoint(false)}>Back to unit plan</Button><StudyAssessment uid={uid} period="unit" unit={checkpointPending.unit} day={day} evidence={evidence}/></section>;return <section className="space-y-3"><h3 className="font-semibold">Unit {checkpointPending.unit} learning completed</h3><p>Review your understanding before continuing. Completed activities are not a guarantee of mastery.</p><Button onClick={()=>setCheckpoint(true)}>Unit knowledge check</Button><Button variant="outline" onClick={()=>void putLearning(uid,"draft","continuous-unit-reviewed:v1:"+checkpointPending.unit,{day,reviewLater:true},true)}>Continue and review later</Button></section>;}
+ if(view==="today"&&targetUnit>12&&!choice)return <p>All unit plans completed. Continue spaced revision.</p>;
  if(view==="today"&&!choice)return <section className="space-y-3">{initialFailed?<><p role="alert">{error}</p><Button onClick={()=>{setError("");setInitialFailed(false);}}>Retry plan</Button></>:<p role="status">{initializing?"Preparing your personalized curriculum plan…":"Loading curriculum objectives…"}</p>}</section>;
- if(active)return <Session key={active.id} task={active} uid={uid} day={day} evidence={evidence} assessment={quickCheck} onExit={()=>{setActive(null);setQuickCheck(false);}}/>;
- return <section className="space-y-3"><header className="rounded-xl border bg-card p-4"><h3 className="text-lg font-semibold">Today's study plan</h3><p className="text-sm text-muted-foreground">{day} · One focused learning objective with related exam application</p>{choice&&<><p className="mt-2 text-sm">Unit {choice.unit} · {unitProgress}/{unitObjectives.length} objectives reviewed or provisionally proficient</p><p className="text-xs text-muted-foreground">{choice.reason??"Resume your saved plan."} · {choice.planner??"Saved plan"}</p></>}<Button className="mt-3" variant="outline" disabled={generating||!choice} onClick={()=>void generateAnother()}>{generating?"Preparing next objective…":"Next learning objective"}</Button><p className="mt-2 text-xs text-muted-foreground">Continue with the next recommended objective. Unfinished objectives remain available for future study.</p></header>{error&&<p role="alert" className="text-destructive">{error}</p>}<h3 className="font-semibold">Curriculum Learning</h3>{choice&&<button type="button" onClick={()=>{setQuickCheck(false);if(chosenTask)setActive(chosenTask);else setExtraSkill(choice.skill as ExtraSkill);}} className="flex w-full items-center justify-between gap-3 rounded-xl border bg-card p-4 text-left hover:border-primary"><span><span className="block text-xs text-muted-foreground capitalize">{choice.skill} · Unit {choice.unit}</span><span className="block font-semibold">{chosenTask?.title??grade12SkillTopics[choice.unit][choice.skill]}</span><span className="block text-sm text-muted-foreground">Learn · apply · review</span></span><span className="shrink-0 text-sm">{lessonDone?"Reviewed":"Start"}</span></button>}{chosenTask&&<Button variant="outline" onClick={()=>{setQuickCheck(true);setActive({...chosenTask,id:day+":knowledge-check:"+crypto.randomUUID()});}}>Already know this? Check understanding</Button>}<h3 className="font-semibold pt-2">Exam Preparation</h3><p className="text-sm text-muted-foreground">Practice today's lesson with Saya Owl. You may start here even before completing the lesson.</p>{choice?.sections.map(id=><button key={id} className="flex w-full items-center justify-between rounded-xl border bg-card p-4 text-left" onClick={()=>setExam(id)}><span><span className="block font-semibold">Section {id} · {coverage.find(c=>c.id===id)?.label}</span><span className="block text-xs text-muted-foreground">Unit {choice.unit} · {grade12SkillTopics[choice.unit][choice.skill]}</span></span><span className="text-sm text-primary">{examProgress(id)}</span></button>)}{choice?.skill==="listening"&&<p className="text-sm">Today's application is the listening comprehension activity in the textbook, not an unrelated written exam section.</p>}<h3 className="font-semibold pt-2">Smart Revision</h3>{path.filter(o=>o.due).slice(0,3).map(o=><div key={o.objectiveId} className="rounded-lg border p-3 text-sm"><span className="font-medium">Unit {o.unit} · {o.title}</span><p className="text-muted-foreground">Due for spaced review</p><Button variant="outline" onClick={()=>{if(o.task)setActive({...o.task,id:day+":review:"+crypto.randomUUID()});}}>Review</Button></div>)}<p className="text-sm text-muted-foreground">Use Revision for previous mistakes and spaced review.</p></section>;
+ return <section className="space-y-3"><header className="rounded-xl border bg-card p-4 space-y-2"><h3 className="text-lg font-semibold">Today's learning journey</h3><p className="text-sm text-muted-foreground">Unit {plan?.unit} · {grade12Units.find(u=>u.number===plan?.unit)?.title}</p><p className="text-sm">{unitProgress}/{unitObjectives.length} objectives completed</p><progress className="w-full" value={unitProgress} max={Math.max(1,unitObjectives.length)}/><p className="text-xs text-muted-foreground">{plan?.reason} · {plan?.planner}</p>{inactiveDays>=1&&<p role="status" className="rounded-lg border p-2 text-sm">{inactiveDays>=3?"It has been "+inactiveDays+" days since your last recorded study. Try to study regularly.":"Continue your unfinished lesson today. A little regular practice helps."}</p>}<div className="space-y-1">{unitObjectives.map(c=><button key={c.id} type="button" onClick={()=>setOverride(c)} className={"block w-full rounded-lg border p-2 text-left text-sm "+(c.id===choice?.id?"border-primary":"")}><span className="capitalize">{c.skill} · {c.task?.title??grade12SkillTopics[c.unit][c.skill]}</span><span className="block text-xs text-muted-foreground">{objectiveDone(c)?"Completed":c.id===choice?.id?"Current objective":"Upcoming"}</span></button>)}</div></header>{error&&<p role="alert" className="text-destructive">{error}</p>}<h3 className="font-semibold">Curriculum Learning</h3>{choice&&<button type="button" onClick={()=>{setQuickCheck(false);if(chosenTask)setActive(chosenTask);else setExtraSkill(choice.skill as ExtraSkill);}} className="flex w-full items-center justify-between gap-3 rounded-xl border bg-card p-4 text-left hover:border-primary"><span><span className="block text-xs text-muted-foreground capitalize">{choice.skill} · Unit {choice.unit}</span><span className="block font-semibold">{chosenTask?.title??grade12SkillTopics[choice.unit][choice.skill]}</span><span className="block text-sm text-muted-foreground">Learn · apply · review</span></span><span className="shrink-0 text-sm">{lessonDone?"Reviewed":"Start"}</span></button>}{chosenTask&&<Button variant="outline" onClick={()=>{setQuickCheck(true);setActive({...chosenTask,id:day+":knowledge-check:"+crypto.randomUUID()});}}>Already know this? Check understanding</Button>}<h3 className="font-semibold pt-2">Exam Preparation</h3><p className="text-sm text-muted-foreground">Practice today's lesson with Saya Owl. You may start here even before completing the lesson.</p>{choice?.sections.map(id=><button key={id} className="flex w-full items-center justify-between rounded-xl border bg-card p-4 text-left" onClick={()=>setExam(id)}><span><span className="block font-semibold">Section {id} · {coverage.find(c=>c.id===id)?.label}</span><span className="block text-xs text-muted-foreground">Unit {choice.unit} · {grade12SkillTopics[choice.unit][choice.skill]}</span></span><span className="text-sm text-primary">{examProgress(id)}</span></button>)}{choice?.skill==="listening"&&<p className="text-sm">Today's application is the listening comprehension activity in the textbook, not an unrelated written exam section.</p>}<h3 className="font-semibold pt-2">Smart Revision</h3>{path.filter(o=>o.due).slice(0,3).map(o=><div key={o.objectiveId} className="rounded-lg border p-3 text-sm"><span className="font-medium">Unit {o.unit} · {o.title}</span><p className="text-muted-foreground">Due for spaced review</p><Button variant="outline" onClick={()=>{if(o.task)setActive({...o.task,id:day+":review:"+crypto.randomUUID()});}}>Review</Button></div>)}<p className="text-sm text-muted-foreground">Use Revision for previous mistakes and spaced review.</p></section>;
 
 }
 async function record(uid:string,e:StudyEvidence){
