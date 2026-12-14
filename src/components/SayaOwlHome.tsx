@@ -1251,24 +1251,28 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     >
       {open && !liveMode && <TutorQuotaBar lowOnly />}
       {open && liveMode && (
-        <div className="w-[min(24rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-3 text-sm shadow-md">
-          <p role="status" className="font-medium">{isAdmin ? "Gemini 4 Live · Admin diagnostics" : "ဆရာဇီးကွက်နှင့် စကားပြောရန်"}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{(live.error ? (isAdmin ? live.error : "အသံ ခဏ မရနိုင်ပါ။ ထပ်မေးနိုင်ပါတယ်။") : "") || (live.state === "idle" ? "နောက်ထပ် မေးရန် ဆရာဇီးကွက်ကို နှိပ်ပါ။" : statusLabel[livePhase])}</p>
-          {!isAdmin && live.error && <p className="mt-1 text-xs text-muted-foreground">Error: {live.error.match(/\[(SIGN_IN|CONFIG|ACCESS_CHECK|ACCOUNT_INACTIVE|SESSION_BUSY|CAPACITY|ORIGIN)\]/)?.[1] ?? (live.error.match(/HTTP (\d{3})/)?.[1] || "LIVE_CONNECTION")}</p>}
-          {isAdmin && live.tokens !== null && <p className="text-xs text-muted-foreground">Reported context tokens: {live.tokens}</p>}
-          {isAdmin && <details className="mt-1 text-xs text-muted-foreground"><summary>Live usage details</summary>
-            <p>Microphone: {live.micTracks > 0 ? "ON" : "OFF"} · Active tracks: {live.micTracks}</p><p>Audio upload: {live.uploading && live.micTracks > 0 && !live.muted ? "Enabled" : "Stopped"}</p><p>Provider input tokens: {live.usage.input ?? "—"}</p><p>Provider output tokens: {live.usage.output ?? "—"}</p><p>Provider audio input tokens: {live.usage.audio ?? "—"}</p><p>Setup characters: {live.usage.setupChars ?? "—"}</p><p>Uploaded audio ms: {live.usage.sentAudioMs ?? "—"}</p><p>First audio latency ms (from mic cutoff): {live.usage.firstAudioMs ?? "—"}</p>
-            <p>Textbook lookups this turn: {live.usage.retrieval?.turnCalls ?? "—"}</p>
-            <p>Retrieved characters this turn: {live.usage.retrieval?.turnChars ?? "—"}</p>
-            <p>Session lookups: {live.usage.retrieval?.totalCalls ?? "—"} · Repeated evidence: {live.usage.retrieval?.repeatedCalls ?? "—"}</p>
-            <p>Session retrieved characters: {live.usage.retrieval?.totalChars ?? "—"}</p>
-            {live.usage.retrieval?.last && <p>Last lookup: {live.usage.retrieval.last.requested ?? "—"} → {live.usage.retrieval.last.actual ?? "—"} · {live.usage.retrieval.last.reason}</p>}
-            <p>Provider cached tokens: {live.usage.cached ?? "—"}</p><p>Provider tool prompt tokens: {live.usage.toolPrompt ?? "—"}</p>
-            {(live.usage.inputTranscript || live.usage.outputTranscript) && <div className="mt-2 max-h-40 overflow-y-auto break-words whitespace-pre-wrap"><p><strong>Gemini heard:</strong> {live.usage.inputTranscript || "—"}</p><p><strong>Gemini replied:</strong> {live.usage.outputTranscript || "—"}</p></div>}
-          </details>}
-          <p className="mt-1 text-xs text-muted-foreground">အသံနှင့် သင်ခန်းစာအကြောင်းအရာကို Google AI ဝန်ဆောင်မှုသို့ ပို့ပါသည်။ ကိုယ်ရေးကိုယ်တာ အချက်အလက်များ မပြောပါနှင့်။</p>
-          <button type="button" className="mt-2 rounded-lg border px-3 py-1.5 text-primary" onClick={() => { live.stop(); setLiveMode(false); setStandardOnly(true); if (startCall()) void listenOnce(); }}>Use standard Saya Owl</button>
-          {live.state === "idle" && <button type="button" className="ml-2 mt-2 rounded-lg border px-3 py-1.5" onClick={() => void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readLiveSectionText() })}>Ask again</button>}
+        <div className="flex max-h-[min(28rem,calc(100dvh-12rem))] w-[min(24rem,calc(100vw-2rem))] flex-col rounded-2xl border border-border bg-card text-sm shadow-md">
+          <div className="min-h-0 overflow-y-auto overscroll-contain p-3 [overflow-wrap:anywhere]">
+            <p role="status" className="font-medium">{isAdmin ? "Gemini 4 Live · Admin diagnostics" : "ဆရာဇီးကွက်နှင့် စကားပြောရန်"}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{(live.error ? (isAdmin ? live.error : "အသံ ခဏ မရနိုင်ပါ။ ထပ်မေးနိုင်ပါတယ်။") : "") || (live.state === "idle" ? "နောက်ထပ် မေးရန် ဆရာဇီးကွက်ကို နှိပ်ပါ။" : statusLabel[livePhase])}</p>
+            {!isAdmin && live.error && <p className="mt-1 text-xs text-muted-foreground">Error: {live.error.match(/\[(SIGN_IN|CONFIG|ACCESS_CHECK|ACCOUNT_INACTIVE|SESSION_BUSY|CAPACITY|ORIGIN)\]/)?.[1] ?? (live.error.match(/HTTP (\d{3})/)?.[1] || "LIVE_CONNECTION")}</p>}
+            {isAdmin && live.tokens !== null && <p className="text-xs text-muted-foreground">Reported context tokens: {live.tokens}</p>}
+            {isAdmin && <details className="mt-2 rounded-lg bg-muted/50 px-2 text-xs text-muted-foreground"><summary className="cursor-pointer py-2 font-medium">Live usage details</summary><div className="space-y-1 pb-2">
+              <p>Microphone: {live.micTracks > 0 ? "ON" : "OFF"} · Active tracks: {live.micTracks}</p><p>Audio upload: {live.uploading && live.micTracks > 0 && !live.muted ? "Enabled" : "Stopped"}</p><p>Provider input tokens: {live.usage.input ?? "—"}</p><p>Provider output tokens: {live.usage.output ?? "—"}</p><p>Provider audio input tokens: {live.usage.audio ?? "—"}</p><p>Setup characters: {live.usage.setupChars ?? "—"}</p><p>Uploaded audio ms: {live.usage.sentAudioMs ?? "—"}</p><p>First audio latency ms (from mic cutoff): {live.usage.firstAudioMs ?? "—"}</p>
+              <p>Textbook lookups this turn: {live.usage.retrieval?.turnCalls ?? "—"}</p>
+              <p>Retrieved characters this turn: {live.usage.retrieval?.turnChars ?? "—"}</p>
+              <p>Session lookups: {live.usage.retrieval?.totalCalls ?? "—"} · Repeated evidence: {live.usage.retrieval?.repeatedCalls ?? "—"}</p>
+              <p>Session retrieved characters: {live.usage.retrieval?.totalChars ?? "—"}</p>
+              {live.usage.retrieval?.last && <p>Last lookup: {live.usage.retrieval.last.requested ?? "—"} → {live.usage.retrieval.last.actual ?? "—"} · {live.usage.retrieval.last.reason}</p>}
+              <p>Provider cached tokens: {live.usage.cached ?? "—"}</p><p>Provider tool prompt tokens: {live.usage.toolPrompt ?? "—"}</p>
+              {(live.usage.inputTranscript || live.usage.outputTranscript) && <div className="mt-2 space-y-1.5 whitespace-pre-wrap border-t pt-2 [overflow-wrap:anywhere]"><p><strong>Gemini heard:</strong> {live.usage.inputTranscript || "—"}</p><p><strong>Gemini replied:</strong> {live.usage.outputTranscript || "—"}</p></div>}
+            </div></details>}
+            <p className="mt-1 text-xs text-muted-foreground">အသံနှင့် သင်ခန်းစာအကြောင်းအရာကို Google AI ဝန်ဆောင်မှုသို့ ပို့ပါသည်။ ကိုယ်ရေးကိုယ်တာ အချက်အလက်များ မပြောပါနှင့်။</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2 border-t px-3 py-2">
+            <button type="button" className="min-h-9 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-primary" onClick={() => { live.stop(); setLiveMode(false); setStandardOnly(true); if (startCall()) void listenOnce(); }}>Use standard Saya Owl</button>
+            {live.state === "idle" && <button type="button" className="min-h-9 rounded-lg border px-2.5 py-1.5 text-xs font-medium" onClick={() => void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readLiveSectionText() })}>Ask again</button>}
+          </div>
         </div>
       )}
       {open && !liveMode && voiceIssue && (

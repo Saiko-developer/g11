@@ -3,7 +3,7 @@ import { practiceCategories } from "@/lib/past-papers/student-ui";
 import { RelatedExamLearning } from "@/components/grade12/RelatedExamLearning";
 import { useAuth } from "@/components/AuthGate";
 import { prepareTodayExam, todayExamKey, type TodayExamSaved } from "@/lib/today-exam-preparation";
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronDown, Clock3, Circle, GraduationCap } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronDown, ChevronRight, Clock3, Circle, GraduationCap } from "lucide-react";
 
 import { examCoverage } from "@/lib/exam-study-planner";
 import { mergeLearningEvidence, learningSummary } from "@/lib/shared-learning-memory";
@@ -148,19 +148,145 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
  if(active)return <Session key={active.id} task={active} uid={uid} day={day} evidence={evidence} assessment={quickCheck} onExit={exitObjective}/>;
  if(view==="today"&&checkpointPending&&!unfinishedPlan){if(checkpoint)return <section className="space-y-3"><Button variant="outline" onClick={()=>setCheckpoint(false)}>Back to unit plan</Button><StudyAssessment uid={uid} period="unit" unit={checkpointPending.unit} day={day} evidence={evidence}/></section>;return <section className="space-y-3"><h3 className="font-semibold">Unit {checkpointPending.unit} learning completed</h3><p>Review your understanding before continuing. Completed activities are not a guarantee of mastery.</p><Button onClick={()=>setCheckpoint(true)}>Unit knowledge check</Button><Button variant="outline" onClick={()=>void putLearning(uid,"draft","continuous-unit-reviewed:v1:"+checkpointPending.unit,{day,reviewLater:true},true)}>Continue and review later</Button></section>;}
  if(view==="today"&&targetUnit>12&&!choice)return <p>All unit plans completed. Continue spaced revision.</p>;
- if(view==="today"&&!choice)return <section className="space-y-3">{initialFailed?<><p role="alert">{error}</p><Button onClick={()=>{setError("");setInitialFailed(false);}}>Retry plan</Button></>:<p role="status">{initializing?"Preparing your personalized curriculum plan…":"Loading curriculum objectives…"}</p>}</section>;
- return <section className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-24">
- <header className="rounded-2xl border bg-card p-4 sm:p-5">
-  <div className="flex items-center justify-between gap-2"><div className="min-w-0"><p className="text-xs font-medium text-muted-foreground">YOUR LEARNING JOURNEY</p><h3 className="mt-1 text-lg font-semibold leading-snug">Unit {plan?.unit} · {grade12Units.find(u=>u.number===plan?.unit)?.title}</h3></div><div className="shrink-0 rounded-full bg-primary/10 p-2.5 text-primary"><GraduationCap className="size-5"/></div></div>
-  <div className="mt-4 flex items-center justify-between gap-2 text-xs"><span className="font-medium">{unitProgress} of {unitObjectives.length} objectives completed</span><span className="tabular-nums text-muted-foreground">{Math.round(unitProgress/Math.max(1,unitObjectives.length)*100)}%</span></div>
-  <div role="progressbar" aria-label="Unit learning progress" aria-valuemin={0} aria-valuemax={Math.max(1,unitObjectives.length)} aria-valuenow={unitProgress} className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-all" style={{width:(unitProgress/Math.max(1,unitObjectives.length)*100)+"%"}}/></div>
-  <details className="group mt-3"><summary className="flex cursor-pointer list-none items-center justify-between rounded-lg border px-3 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden"><span>View unit study plan</span><ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180"/></summary><div className="mt-2 space-y-1">{unitObjectives.map((c,i)=>{const completed=objectiveDone(c),current=c.id===choice?.id;return <button key={c.id} type="button" aria-current={current?"step":undefined} onClick={()=>setOverride(c)} className={"flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left "+(current?"bg-primary/10 text-primary":"hover:bg-muted/60")}><span className="shrink-0">{completed?<CheckCircle2 className="size-4 text-primary"/>:current?<BookOpen className="size-4"/>:<Circle className="size-4 text-muted-foreground/60"/>}</span><span className="min-w-0 flex-1"><span className="block text-sm font-medium capitalize">{c.skill}</span><span className="block break-words text-xs text-muted-foreground">{c.task?.title??grade12SkillTopics[c.unit][c.skill]}</span></span><span className="shrink-0 text-[11px] text-muted-foreground">{completed?"Done":current?"Current":String(i+1).padStart(2,"0")}</span></button>})}<p className="px-2 pt-2 text-xs text-muted-foreground">{plan?.reason}</p></div></details>
- </header>
- {inactiveDays>=1&&<div role="status" className="flex items-start gap-2 rounded-xl border bg-card p-3 text-sm"><Clock3 className="mt-0.5 size-4 shrink-0 text-muted-foreground"/><p>{inactiveDays>=3?"It has been "+inactiveDays+" days since your last recorded study. Try to study regularly.":"Continue your unfinished lesson today. A little regular practice helps."}</p></div>}
- {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
- <section className="space-y-2"><h3 className="text-sm font-semibold">Curriculum Learning</h3>{choice&&<article className="rounded-2xl border bg-card p-4 sm:p-5"><div className="flex items-start gap-3"><span className="rounded-xl bg-primary/10 p-2.5 text-primary"><BookOpen className="size-5"/></span><div className="min-w-0 flex-1"><p className="text-xs font-medium capitalize text-muted-foreground">{choice.skill} · {lessonDone?"Reviewed":"Current lesson"}</p><h4 className="mt-1 break-words text-base font-semibold leading-snug">{chosenTask?.title??grade12SkillTopics[choice.unit][choice.skill]}</h4></div></div><Button className="mt-4 w-full justify-between" onClick={()=>{setQuickCheck(false);if(chosenTask)setActive(chosenTask);else setExtraSkill(choice.skill as ExtraSkill);}}>{lessonDone?"Review lesson":"Continue learning"}<ArrowRight className="size-4"/></Button>{chosenTask&&<Button variant="ghost" size="sm" className="mt-1 h-auto w-full whitespace-normal py-2 text-xs text-muted-foreground" onClick={()=>{setQuickCheck(true);setActive({...chosenTask,id:day+":knowledge-check:"+crypto.randomUUID()});}}>Already know this? Check understanding</Button>}</article>}</section>
- <section className="space-y-2"><div><h3 className="font-semibold">Exam Preparation</h3><p className="text-xs text-muted-foreground">Unit {choice?.unit} · Practise at your own pace</p></div>{choice&&(()=>{const recommended=[...new Set([...choice.sections,...(choice.skill==="reading"?["IV-B","V","VI"]:[])])];const target=(id:string)=>choice.sections.includes(id)?choice:plan?.choices.find(c=>c.sections.includes(id))??{id:"unit-exam:v1:"+choice.unit,unit:choice.unit,skill:choice.skill};const tile=(id:string)=>{const t=target(id);return <button key={id} type="button" onClick={()=>{setExamTarget({unit:t.unit,id:t.id,skill:t.skill});setExam(id);}} className="flex w-full items-center gap-3 rounded-lg border bg-card px-3 py-2.5 text-left hover:border-primary"><span className="flex h-9 w-11 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold">{id}</span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{practiceCategories.find(c=>c.id===id)?.label}</span><span className="block text-xs text-muted-foreground">{examProgress(id,t.id)}</span></span><span aria-hidden="true" className="text-muted-foreground">›</span></button>};return <>{recommended.length>0&&<><p className="text-xs font-medium text-muted-foreground">Related to this lesson</p><div className="space-y-1.5">{recommended.map(tile)}</div></>}<details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">All other exam sections ({practiceCategories.filter(c=>!recommended.includes(c.id)).length})</summary><div className="mt-2 space-y-1.5">{practiceCategories.filter(c=>!recommended.includes(c.id)).map(c=>tile(c.id))}</div></details>{choice.skill==="listening"&&<p className="text-xs text-muted-foreground">Listening practice is available in the textbook lesson. Other exam sections are optional.</p>}</>})()}</section><details className="rounded-xl border bg-card p-3"><summary className="cursor-pointer text-sm font-semibold">Smart Revision {path.filter(o=>o.due).length>0?"("+path.filter(o=>o.due).length+" due)":""}</summary><div className="mt-2 space-y-2">{path.filter(o=>o.due).slice(0,3).map(o=><div key={o.objectiveId} className="rounded-lg border p-3 text-sm"><span className="font-medium">Unit {o.unit} · {o.title}</span><p className="text-muted-foreground">Due for spaced review</p><Button variant="outline" onClick={()=>{if(o.task)setActive({...o.task,id:day+":review:"+crypto.randomUUID()});}}>Review</Button></div>)}<p className="text-xs text-muted-foreground">Use Revision for previous mistakes and spaced review.</p></div></details></section>;
+ if(!choice)return <section className="space-y-3">{initialFailed?<><p role="alert">{error}</p><Button onClick={()=>{setError("");setInitialFailed(false);}}>Retry plan</Button></>:<p role="status">{initializing?"Preparing your personalized curriculum plan…":"Loading curriculum objectives…"}</p>}</section>;
+ const recommended = new Set([...choice.sections, ...(choice.skill === "reading" ? ["IV-B", "V", "VI"] : [])]);
+ const relatedSections = practiceCategories.filter(({ id }) => recommended.has(id));
+ const otherSections = practiceCategories.filter(({ id }) => !recommended.has(id));
+ const dueObjectives = path.filter((objective) => objective.due);
+ const progress = Math.round((unitProgress / Math.max(1, unitObjectives.length)) * 100);
+ const title = chosenTask?.title ?? grade12SkillTopics[choice.unit][choice.skill];
 
+ const examTile = ({ id, label }: (typeof practiceCategories)[number]) => {
+   const target = choice.sections.includes(id)
+     ? choice
+     : plan?.choices.find((objective) => objective.sections.includes(id))
+       ?? { id: "unit-exam:v1:" + choice.unit, unit: choice.unit, skill: choice.skill };
+
+   return (
+     <button key={id} type="button" onClick={() => {
+       setExamTarget({ unit: target.unit, id: target.id, skill: target.skill });
+       setExam(id);
+     }} className="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-card px-3 py-2 text-left transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-primary">
+       <span className="grid min-h-8 w-10 shrink-0 place-items-center rounded-lg bg-muted text-xs font-semibold">{id}</span>
+       <span className="min-w-0 flex-1">
+         <span className="block text-sm font-semibold">{label}</span>
+         <span className="block text-xs text-muted-foreground">{examProgress(id, target.id)}</span>
+       </span>
+       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+     </button>
+   );
+ };
+
+ return (
+   <section className="min-w-0 space-y-4">
+     <header className="rounded-2xl bg-primary p-4 text-primary-foreground sm:p-6">
+       <div className="flex items-center gap-2 text-sm font-medium">
+         <GraduationCap aria-hidden="true" className="size-5 shrink-0" />
+         <span>Unit {choice.unit} · {grade12Units.find((unit) => unit.number === choice.unit)?.title}</span>
+       </div>
+       <div className="mt-2 grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
+         <div className="min-w-0">
+           <h2 className="break-words text-xl font-bold leading-tight tracking-tight sm:text-2xl">{title}</h2>
+           <p className="mt-1 text-sm capitalize">{choice.skill} · {lessonDone ? "Reviewed" : "Current lesson"}</p>
+           <div className="mt-4 max-w-md">
+             <div className="mb-1.5 flex justify-between gap-2 text-xs font-medium">
+               <span>{unitProgress} of {unitObjectives.length} objectives completed</span>
+               <span className="tabular-nums">{progress}%</span>
+             </div>
+             <div role="progressbar" aria-label="Unit learning progress" aria-valuemin={0} aria-valuemax={Math.max(1, unitObjectives.length)} aria-valuenow={unitProgress} className="h-1.5 overflow-hidden rounded-full bg-primary-foreground/25">
+               <div className="h-full rounded-full bg-primary-foreground motion-safe:transition-[width]" style={{ width: progress + "%" }} />
+             </div>
+           </div>
+         </div>
+         <div className="grid gap-1">
+           <Button variant="secondary" className="h-auto min-h-11 justify-between gap-4 px-4 py-2.5" onClick={() => {
+             setQuickCheck(false);
+             if (chosenTask) setActive(chosenTask);
+             else setExtraSkill(choice.skill as ExtraSkill);
+           }}>
+             {lessonDone ? "Review lesson" : "Continue learning"}<ArrowRight aria-hidden="true" className="size-4" />
+           </Button>
+           {chosenTask && (
+             <button type="button" className="min-h-9 rounded-md px-2 text-xs font-medium underline underline-offset-4 hover:bg-primary-foreground/10 focus-visible:outline-2 focus-visible:outline-primary-foreground" onClick={() => {
+               setQuickCheck(true);
+               setActive({ ...chosenTask, id: day + ":knowledge-check:" + crypto.randomUUID() });
+             }}>Check your understanding</button>
+           )}
+         </div>
+       </div>
+     </header>
+
+     {inactiveDays >= 1 && (
+       <div role="status" className="flex items-start gap-2 rounded-xl border bg-card p-3 text-sm">
+         <Clock3 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+         <p>{inactiveDays >= 3 ? "It has been " + inactiveDays + " days since your last recorded study. Try to study regularly." : "Continue your unfinished lesson today. A little regular practice helps."}</p>
+       </div>
+     )}
+     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+
+     <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(16rem,2fr)]">
+       <section className="min-w-0 space-y-2">
+         <h3 className="font-semibold">Exam preparation</h3>
+         {relatedSections.length > 0 && <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">{relatedSections.map(examTile)}</div>}
+         {otherSections.length > 0 && (
+           <details className="group rounded-xl border bg-card">
+             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+               <span>{relatedSections.length ? "Other exam sections" : "Exam sections"} ({otherSections.length})</span>
+               <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
+             </summary>
+             <div className="grid gap-2 border-t p-2 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">{otherSections.map(examTile)}</div>
+           </details>
+         )}
+         {choice.skill === "listening" && <p className="text-xs text-muted-foreground">Listening practice is available in the textbook lesson. Other exam sections are optional.</p>}
+       </section>
+       <section className="min-w-0 space-y-2">
+         <h3 className="font-semibold">Study plan</h3>
+         <details className="group rounded-xl border bg-card">
+           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+             <span>View unit study plan</span>
+             <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
+           </summary>
+           <div className="space-y-0.5 border-t p-2">
+             {unitObjectives.map((objective) => {
+               const completed = objectiveDone(objective);
+               const current = objective.id === choice.id;
+               const Icon = completed ? CheckCircle2 : current ? BookOpen : Circle;
+               return (
+                 <button key={objective.id} type="button" aria-current={current ? "step" : undefined} onClick={() => setOverride(objective)}
+                   className={"flex min-h-10 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left " + (current ? "bg-primary/10 text-primary" : "hover:bg-muted/60")}>
+                   <Icon aria-hidden="true" className={"size-4 shrink-0 " + (completed || current ? "text-primary" : "text-muted-foreground/60")} />
+                   <span className="min-w-0 flex-1">
+                     <span className="block text-sm font-medium capitalize">{objective.skill}</span>
+                     <span className="block break-words text-xs text-muted-foreground">{objective.task?.title ?? grade12SkillTopics[objective.unit][objective.skill]}</span>
+                   </span>
+                   {(current || completed) && <span className="text-xs text-muted-foreground">{completed ? "Done" : "Current"}</span>}
+                 </button>
+               );
+             })}
+             <p className="px-2 pt-2 text-xs text-muted-foreground">{plan?.reason}</p>
+           </div>
+         </details>
+         <details className="group rounded-xl border bg-card">
+           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+             <span>Smart revision {dueObjectives.length > 0 && "(" + dueObjectives.length + " due)"}</span>
+             <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
+           </summary>
+           <div className="space-y-2 border-t p-2">
+             {dueObjectives.slice(0, 3).map((objective) => (
+               <div key={objective.objectiveId} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 p-2 text-sm">
+                 <span className="min-w-0 break-words font-medium">Unit {objective.unit} · {objective.title}</span>
+                 {objective.task && <Button variant="outline" size="sm" onClick={() => {
+                   if (objective.task) setActive({ ...objective.task, id: day + ":review:" + crypto.randomUUID() });
+                 }}>Review</Button>}
+               </div>
+             ))}
+             <p className="px-1 text-xs text-muted-foreground">Use Revision for previous mistakes and spaced review.</p>
+           </div>
+         </details>
+       </section>
+     </div>
+   </section>
+ );
 }
 async function record(uid:string,e:StudyEvidence){
  const id="study-evidence:v1:"+crypto.randomUUID();

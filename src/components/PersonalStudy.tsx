@@ -1,7 +1,9 @@
 import { Grade12Learning } from "@/components/Grade12Learning";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, CalendarDays, ClipboardCheck, PenLine, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { BookOpen, Calendar, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, Map, Menu, PanelLeftClose, PanelLeftOpen, PenLine, RotateCcw, UserRound } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/AuthGate";
 import { subscribeLearning } from "@/lib/offline-learning";
 import { profileSections as sections, initialProfile as initial, type Profile, loadStudyProfile, saveStudyProfile } from "@/lib/personal-study-profile";
@@ -19,35 +21,106 @@ export function StudyNavigation({ tab, onChange }: { tab: StudyTab; onChange: (t
 }
 type StudyView = "today"|"roadmap"|"weekly"|"monthly"|"revision"|"analysis";
 const StudyLayoutContext = createContext<{view:StudyView; setView:(view:StudyView)=>void; editRequest:number}|null>(null);
-const viewNames = ["today","roadmap","weekly","monthly","revision","analysis"] as const;
-export function StudentLearningLayout({grade,tab,onChange,studyFrom,children}:{grade:10|11|12;tab:StudyTab;onChange:(tab:StudyTab)=>void;studyFrom?:"today"|"roadmap";children:ReactNode}) {
- const [view,setView]=useState<StudyView>(studyFrom==="roadmap"&&grade===12?"roadmap":"today");
- const [collapsed,setCollapsed]=useState(false),[mobileOpen,setMobileOpen]=useState(false),[editRequest,setEditRequest]=useState(0);
- useEffect(()=>{if(studyFrom)setView(studyFrom==="roadmap"&&grade===12?"roadmap":"today");},[studyFrom,grade]);
- const choose=(next:StudyTab)=>{onChange(next);setMobileOpen(false);};
- const gradeClass=(n:number)=>"rounded-md px-2 py-2 text-xs font-semibold "+(grade===n?"bg-primary text-primary-foreground":"hover:bg-muted");
- return <StudyLayoutContext.Provider value={{view,setView,editRequest}}>
- <div className={"grid min-w-0 items-start gap-4 lg:gap-6 "+(collapsed?"lg:grid-cols-[4.5rem_minmax(0,1fr)]":"lg:grid-cols-[14rem_minmax(0,1fr)]")}>
- <aside className="min-w-0 rounded-xl border bg-card p-2 lg:sticky lg:top-16">
- <div className="flex items-center justify-between gap-2 p-2">
- <span className={collapsed?"lg:sr-only font-semibold":"font-semibold"}>Grade {grade} English</span>
- <button type="button" className="rounded-md p-2 hover:bg-muted lg:hidden" aria-label="Toggle learning menu" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(v=>!v)}><Menu className="size-5"/></button>
- <button type="button" className="hidden rounded-md p-2 hover:bg-muted lg:block" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}>{collapsed?<PanelLeftOpen className="size-5"/>:<PanelLeftClose className="size-5"/>}</button>
- </div>
- <div className={(mobileOpen?"block":"hidden")+" space-y-3 lg:block"}>
- <nav aria-label="Choose grade" className={"grid gap-1 "+(collapsed?"lg:grid-cols-1":"grid-cols-3")}>
- <Link to="/" aria-current={grade===10?"page":undefined} className={gradeClass(10)}>10</Link>
- <Link to="/grade-11" aria-current={grade===11?"page":undefined} className={gradeClass(11)}>11</Link>
- <Link to="/grade-12" search={{}} aria-current={grade===12?"page":undefined} className={gradeClass(12)}>12</Link>
- </nav>
- <nav aria-label="Learning areas" className="space-y-1">{studyTabs.map(({id,label,Icon})=><div key={id}>
- <button type="button" title={label} aria-label={label} aria-current={tab===id?"page":undefined} onClick={()=>choose(id)} className={"flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold "+(collapsed?"lg:justify-center ":"")+(tab===id?"bg-primary text-primary-foreground":"hover:bg-muted")}><Icon className="size-4 shrink-0"/><span className={collapsed?"lg:sr-only":""}>{label}</span></button>
- {id==="study"&&tab==="study"&&<div className={"mt-1 grid gap-1 "+(collapsed?"":"pl-4")}>{viewNames.filter(v=>grade===12||v!=="roadmap").map(v=><button key={v} type="button" title={v} aria-label={v} aria-current={view===v?"page":undefined} onClick={()=>{setView(v);setMobileOpen(false);}} className={"min-h-9 rounded-md px-2 text-left text-xs font-medium capitalize "+(view===v?"bg-primary/10 text-primary":"hover:bg-muted")}>{collapsed?<><span className="lg:hidden">{v}</span><span aria-hidden="true" className="hidden lg:block">{({today:"T",roadmap:"Rd",weekly:"W",monthly:"M",revision:"Rv",analysis:"A"})[v]}</span></>:v}</button>)}</div>}
- </div>)}</nav>
- {tab==="study"&&<button type="button" onClick={()=>{setEditRequest(n=>n+1);setMobileOpen(false);}} className="w-full rounded-md border p-2 text-xs font-medium hover:bg-muted" aria-label="Edit learning profile">{collapsed?"Profile":"Edit profile"}</button>}
- </div></aside>
- <div className="min-w-0 space-y-3"><h1 className="text-xl font-bold capitalize sm:text-2xl">{tab==="study"?view==="today"?"Today's learning":view:studyTabs.find(t=>t.id===tab)?.label}</h1>{children}</div>
- </div></StudyLayoutContext.Provider>;
+const studyViews = [
+  { id: "today", label: "Today", Icon: CalendarDays },
+  { id: "roadmap", label: "Roadmap", Icon: Map },
+  { id: "weekly", label: "Weekly", Icon: CalendarRange },
+  { id: "monthly", label: "Monthly", Icon: Calendar },
+  { id: "revision", label: "Revision", Icon: RotateCcw },
+  { id: "analysis", label: "Analysis", Icon: ChartNoAxesColumn },
+] as const;
+
+export function StudentLearningLayout({ grade, tab, onChange, studyFrom, children }: {
+  grade: 10 | 11 | 12;
+  tab: StudyTab;
+  onChange: (tab: StudyTab) => void;
+  studyFrom?: "today" | "roadmap";
+  children: ReactNode;
+}) {
+  const [view, setView] = useState<StudyView>(studyFrom === "roadmap" && grade === 12 ? "roadmap" : "today");
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [editRequest, setEditRequest] = useState(0);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (studyFrom) setView(studyFrom === "roadmap" && grade === 12 ? "roadmap" : "today");
+  }, [studyFrom, grade]);
+
+  const choose = (next: StudyTab) => {
+    onChange(next);
+    setMobileOpen(false);
+  };
+  const gradeClass = (n: number) =>
+    "grid min-h-10 place-items-center rounded-lg text-xs font-semibold " +
+    (grade === n ? "bg-primary text-primary-foreground" : "hover:bg-muted");
+  const navItem = "flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm";
+  const iconAlignment = collapsed ? " lg:justify-center lg:px-0" : "";
+  const labelClass = collapsed ? "lg:sr-only" : undefined;
+  const heading = tab === "study"
+    ? view === "today" ? "Today's learning" : studyViews.find((item) => item.id === view)?.label
+    : studyTabs.find((item) => item.id === tab)?.label;
+
+  return (
+    <StudyLayoutContext.Provider value={{ view, setView, editRequest }}>
+      <div className={cn("grid min-w-0 items-start gap-3 lg:gap-6", collapsed
+        ? "lg:grid-cols-[3.75rem_minmax(0,1fr)]"
+        : "lg:grid-cols-[13rem_minmax(0,1fr)]")}>
+        <aside className="min-w-0 rounded-xl border bg-card p-2 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
+          <div className={cn("flex items-center justify-between gap-2 px-1.5", collapsed && "lg:justify-center lg:px-0")}>
+            <span className={cn("text-sm font-semibold", labelClass)}>Grade {grade} English</span>
+            <Button type="button" variant="ghost" size="icon" className="size-10 lg:hidden" aria-label="Toggle learning menu" aria-expanded={mobileOpen} aria-controls={menuId} onClick={() => setMobileOpen(!mobileOpen)}>
+              <Menu aria-hidden="true" className="size-5" />
+            </Button>
+            <Button type="button" variant="ghost" size="icon" className="hidden size-10 lg:inline-flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
+              {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+            </Button>
+          </div>
+          <div id={menuId} className={cn("mt-1 space-y-2 lg:block", mobileOpen ? "block" : "hidden")}>
+            <nav aria-label="Choose grade" className={cn("grid grid-cols-3 gap-1 rounded-lg bg-muted/50 p-0.5", collapsed && "lg:grid-cols-1")}>
+              <Link to="/" aria-label="Grade 10" aria-current={grade === 10 ? "page" : undefined} className={gradeClass(10)}>10</Link>
+              <Link to="/grade-11" aria-label="Grade 11" aria-current={grade === 11 ? "page" : undefined} className={gradeClass(11)}>11</Link>
+              <Link to="/grade-12" search={{}} aria-label="Grade 12" aria-current={grade === 12 ? "page" : undefined} className={gradeClass(12)}>12</Link>
+            </nav>
+            <nav aria-label="Learning areas" className="hidden space-y-0.5 lg:block">
+              {studyTabs.map(({ id, label, Icon }) => (
+                <button key={id} type="button" title={label} aria-current={tab === id ? "page" : undefined} onClick={() => choose(id)}
+                  className={cn(navItem, iconAlignment, "font-semibold", tab === id ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
+                  <Icon aria-hidden="true" className="size-4 shrink-0" />
+                  <span className={labelClass}>{label}</span>
+                </button>
+              ))}
+            </nav>
+            {tab === "study" && (
+              <>
+                <nav aria-label="Study views" className="grid grid-cols-2 gap-0.5 border-t pt-2 sm:grid-cols-3 lg:grid-cols-1">
+                  <p className={cn("col-span-full px-2 pb-0.5 text-xs font-medium text-muted-foreground", labelClass)}>Study plan</p>
+                  {studyViews.filter(({ id }) => grade === 12 || id !== "roadmap").map(({ id, label, Icon }) => (
+                    <button key={id} type="button" title={label} aria-current={view === id ? "page" : undefined}
+                      onClick={() => { setView(id); setMobileOpen(false); }}
+                      className={cn(navItem, iconAlignment, "font-medium", view === id ? "bg-primary/10 text-primary" : "hover:bg-muted")}>
+                      <Icon aria-hidden="true" className="size-4 shrink-0" />
+                      <span className={labelClass}>{label}</span>
+                    </button>
+                  ))}
+                </nav>
+                <button type="button" title="Edit learning profile" onClick={() => { setEditRequest((count) => count + 1); setMobileOpen(false); }}
+                  className={cn(navItem, iconAlignment, "border font-medium hover:bg-muted")}>
+                  <UserRound aria-hidden="true" className="size-4 shrink-0" />
+                  <span className={labelClass}>Edit learning profile</span>
+                </button>
+              </>
+            )}
+          </div>
+        </aside>
+        <div className="min-w-0 space-y-3">
+          <div className="lg:hidden"><StudyNavigation tab={tab} onChange={choose} /></div>
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{heading}</h1>
+          {children}
+        </div>
+      </div>
+    </StudyLayoutContext.Provider>
+  );
 }
 export function StudyPanel({ grade, revision, onLearn, onPractice, onExam, studyTask, studyFrom }: { grade: 10|11|12; studyTask?:string; studyFrom?:"today"|"roadmap"; revision?: ReactNode; onLearn:()=>void; onPractice:()=>void; onExam:()=>void }) {
   const {account,ready}=useAuth();
