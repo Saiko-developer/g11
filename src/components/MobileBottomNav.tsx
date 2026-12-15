@@ -27,7 +27,7 @@ export function MobileBottomNav() {
     return () => window.removeEventListener("scroll", onScroll);
   }, [path]);
 
-  if (HIDE_ON.some((p) => path.startsWith(p))) return null;
+  if (HIDE_ON.some((p) => path.startsWith(p)) || path === "/" || ["/grade-11","/grade-12","/section","/practice","/class","/classroom","/classrooms","/progress","/guide","/exam-builder"].some(p=>path===p||path.startsWith(p+"/"))) return null;
   const item = "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium";
   const tone = (on: boolean) => (on ? "text-primary" : "text-muted-foreground");
   return (

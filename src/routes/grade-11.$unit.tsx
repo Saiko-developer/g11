@@ -5,7 +5,7 @@ import { TRAVEL_PAGES } from "@/lib/grade11Travel";
 import { Grade11ReviewView, Grade11PoemView } from "@/components/grade11/Grade11Revision";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useState } from "react";
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { G11QuizBlock } from "@/components/grade11/G11Quiz";
 import { getG11Unit } from "@/data/grade11/part1";
 import { Grade11PopupTutor } from "@/components/grade11/Grade11PopupTutor";
@@ -71,8 +71,7 @@ function UnitPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-4xl px-4 py-6">
+      <StudentDetailWorkspace grade={11} tab="learn" popup={false}><main className="min-w-0 space-y-3">
         <Link to="/grade-11" className="text-sm text-primary">
           ← Grade 11 Units
         </Link>
@@ -141,7 +140,7 @@ function UnitPage() {
         >
           🦉 ဆရာဇီးကွက်ကို မေးမည်
         </Link>
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }
@@ -152,8 +151,7 @@ function SourceExtraPage({ id }: { id: string }) {
   const poetry = id.startsWith("poem-");
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <StudentDetailWorkspace grade={11} tab="learn" popup={false}><main className="min-w-0 space-y-3">
         <Link to="/grade-11" className="text-sm text-primary">
           ← Grade 11 Units
         </Link>
@@ -164,7 +162,7 @@ function SourceExtraPage({ id }: { id: string }) {
           {poetry ? <Grade11PoemView number={number} /> : <Grade11ReviewView number={number} />}
         </div>
         <Grade11PopupTutor key={id} lessonContext={grade11RevisionContext(id)} />
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }

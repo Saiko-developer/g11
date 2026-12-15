@@ -1,6 +1,6 @@
 import { Grade12Learning } from "@/components/Grade12Learning";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import tutorLogo from "@/assets/tutor-logo.png";
 import { AccountButton, AdminLink } from "@/components/SiteHeader";
 import { SayaOwlHome, SayaOwlPaper } from "@/components/SayaOwlHome";
@@ -76,16 +76,21 @@ function RadialGradePicker({grade,onSelect}:{grade:10|11|12;onSelect:(grade:10|1
   </div>;
 }
 
-export function StudentLearningLayout({ grade, tab, onChange, studyFrom, children, tutor = false }: {
+export function StudentLearningLayout({ grade, tab, onChange, studyFrom, children, tutor = false, detail = false, pageTitle, popup = true }: {
   grade: 10 | 11 | 12;
   tab: StudyTab;
   onChange: (tab: StudyTab) => void;
   studyFrom?: "today" | "roadmap";
   children: ReactNode;
   tutor?: boolean;
+  detail?: boolean;
+  pageTitle?: string;
+  popup?: boolean;
 }) {
   const [view, setView] = useState<StudyView>(studyFrom === "roadmap" && grade === 12 ? "roadmap" : "today");
   const navigate = useNavigate();
+  const pathname=useRouterState({select:s=>s.location.pathname});
+  useEffect(()=>{try{sessionStorage.setItem("academy-workspace-grade",String(grade));}catch{}},[grade]);
   const { session } = useAuth();
   const uploadRef = useRef<HTMLInputElement>(null);
   const upload = () => { if (session) uploadRef.current?.click(); else toast("Sign in to upload an exam paper", { action: { label: "Sign in", onClick: () => void signInWithGoogle() } }); };
@@ -112,11 +117,11 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   const choose = (next: StudyTab) => {
     if (next !== "study") setEditRequest(0);
     else setView("today");
-    if (tutor || next !== tab) onChange(next);
+    if (detail || tutor || next !== tab) onChange(next);
     setMobileOpen(false);
   };
   const chooseView = (next: StudyView) => {
-    setView(next); if (tutor || tab !== "study") onChange("study"); setMobileOpen(false);
+    setView(next); if (detail || tutor || tab !== "study") onChange("study"); setMobileOpen(false);
   };
   const changeGrade = (next: string) => {
     if(tutor){void navigate({to:"/tutor",search:prev=>({...prev,grade:Number(next) as 10|11|12})});return;}
@@ -124,7 +129,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
     else if (next === "11") void navigate({to:"/grade-11"});
     else if (next === "12") void navigate({to:"/grade-12",search:{}});
   };
-  const heading = tab === "study" ? view === "today" ? "Today's learning" : studyViews.find(item => item.id === view)?.label : studyTabs.find(item => item.id === tab)?.label;
+  const heading = pageTitle ?? (tab === "study" ? view === "today" ? "Today's learning" : studyViews.find(item => item.id === view)?.label : studyTabs.find(item => item.id === tab)?.label);
   const labelClass = "md:sr-only xl:not-sr-only";
   const navItem = cn("flex min-h-10 w-full shrink-0 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary md:justify-center md:px-0", "xl:justify-start xl:px-3");
   const active = "bg-primary text-primary-foreground";
@@ -132,12 +137,12 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   const gradePicker = () => <RadialGradePicker grade={grade} onSelect={n=>changeGrade(String(n))}/>;
   const primary = studyTabs.map(({id,label,Icon})=>({id,label:id==="study"?"Today":label,Icon:id==="study"?Home:Icon}));
   const secondary = studyViews.filter(item=>item.id!=="today"&&item.id!=="monthly"&&(grade===12||item.id!=="roadmap")).map(item=>item.id==="weekly"?{...item,label:"Study plan"}:item);
-  const showProfile = () => { if(tutor){onChange("study");return;} if(tab==="study") setEditRequest(count=>count+1); else {setPendingProfileEdit(true);onChange("study");} setMobileOpen(false); };
+  const showProfile = () => { if(tutor||detail){onChange("study");return;} if(tab==="study") setEditRequest(count=>count+1); else {setPendingProfileEdit(true);onChange("study");} setMobileOpen(false); };
   return <StudyLayoutContext.Provider value={{view,setView,editRequest}}>
     <div data-student-workspace className={cn("grid min-w-0 bg-background [overflow-anchor:none] md:h-dvh md:grid-cols-[5.5rem_minmax(0,1fr)] md:overflow-hidden xl:grid-cols-[15rem_minmax(0,1fr)]",tutor&&"h-dvh grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1")}>
       <input ref={uploadRef} type="file" accept={EXAM_UPLOAD_ACCEPT} className="sr-only" tabIndex={-1} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)emitExamUpload(file);}}/>
       <SayaOwlPaper key={grade} grade={grade}/>
-      {!tutor&&grade!==12&&<SayaOwlHome grade={grade} lessonContext={`Grade ${grade} English — student learning workspace`}/>}
+      {!tutor&&popup&&<SayaOwlHome grade={grade} lessonContext={`Grade ${grade} English — student learning workspace`}/>}
       <header className="flex items-center gap-2 border-b border-border/50 px-3 py-2 md:hidden">
         <Button variant="ghost" size="icon" aria-label="Toggle learning menu" aria-expanded={mobileOpen} aria-controls={menuId} onClick={()=>setMobileOpen(v=>!v)}><Menu/></Button>
         <img src={tutorLogo} alt="" className="size-8"/><span className="min-w-0 flex-1 truncate text-sm font-bold">Sayar Owl Academy</span>{gradePicker()}<AdminLink/><AccountButton/>
@@ -149,7 +154,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
         </div>
         <div className="mb-2 hidden shrink-0 justify-center border-b border-border/50 pb-2 md:flex">{gradePicker()}</div>
         <nav aria-label="Learning" className="space-y-1">
-          {primary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={!tutor&&tab===id&&(id!=="study"||view==="today")?"page":undefined} onClick={()=>choose(id)} className={cn(navItem,!tutor&&tab===id&&(id!=="study"||view==="today")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">{label}</TooltipContent></Tooltip>)}
+          {primary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={!tutor&&!pageTitle&&tab===id&&(id!=="study"||view==="today")?"page":undefined} onClick={()=>choose(id)} className={cn(navItem,!tutor&&tab===id&&(id!=="study"||view==="today")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">{label}</TooltipContent></Tooltip>)}
         </nav>
         <nav aria-label="AI tools" className="mt-4 space-y-1 border-t border-border/50 pt-3">
           <p className={cn("px-3 pb-1 text-xs font-semibold text-muted-foreground",labelClass)}>AI tools</p>
@@ -158,12 +163,12 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
         </nav>
         <nav aria-label="Study plan" className="mt-4 space-y-1 border-t border-border/50 pt-3">
           <p className={cn("px-3 pb-1 text-xs font-semibold text-muted-foreground",labelClass)}>My study</p>
-          {secondary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={!tutor&&tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?"page":undefined} onClick={()=>chooseView(id)} className={cn(navItem,!tutor&&tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">{label}</TooltipContent></Tooltip>)}
+          {secondary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={!tutor&&!detail&&tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?"page":undefined} onClick={()=>chooseView(id)} className={cn(navItem,!tutor&&tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">{label}</TooltipContent></Tooltip>)}
         </nav>
         <nav aria-label="Academy" className="mt-4 space-y-1 border-t border-border/50 pt-3">
-          <Tooltip><TooltipTrigger asChild><Link to="/classrooms" aria-label="Classrooms" className={cn(navItem,inactive)}><Users className="size-5 shrink-0"/><span className={labelClass}>Classrooms</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Classrooms</TooltipContent></Tooltip>
-          <Tooltip><TooltipTrigger asChild><Link to="/progress" aria-label="My Progress" className={cn(navItem,inactive)}><ChartNoAxesColumn className="size-5 shrink-0"/><span className={labelClass}>My Progress</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">My Progress</TooltipContent></Tooltip>
-          <Tooltip><TooltipTrigger asChild><Link to="/guide" aria-label="Guide" className={cn(navItem,inactive)}><HelpCircle className="size-5 shrink-0"/><span className={labelClass}>Guide</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Guide</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><Link to="/classrooms" aria-label="Classrooms" aria-current={pathname==="/classrooms"?"page":undefined} className={cn(navItem,pathname==="/classrooms"?active:inactive)}><Users className="size-5 shrink-0"/><span className={labelClass}>Classrooms</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Classrooms</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><Link to="/progress" aria-label="My Progress" aria-current={pathname==="/progress"?"page":undefined} className={cn(navItem,pathname==="/progress"?active:inactive)}><ChartNoAxesColumn className="size-5 shrink-0"/><span className={labelClass}>My Progress</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">My Progress</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><Link to="/guide" aria-label="Guide" aria-current={pathname==="/guide"?"page":undefined} className={cn(navItem,pathname==="/guide"?active:inactive)}><HelpCircle className="size-5 shrink-0"/><span className={labelClass}>Guide</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Guide</TooltipContent></Tooltip>
         </nav>
         <div className="mt-auto pt-4"><Tooltip><TooltipTrigger asChild><button type="button" aria-label="Edit learning profile" onClick={showProfile} className={cn(navItem,inactive)}><UserRound className="size-5 shrink-0"/><span className={labelClass}>Learning profile</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Learning profile</TooltipContent></Tooltip></div>
       </aside></TooltipProvider>
@@ -174,8 +179,8 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
             <span className="hidden text-xs text-muted-foreground xl:block">Workspace / {heading}</span>
             <div className="ml-auto hidden items-center gap-2 md:flex"><AdminLink/><AccountButton/></div>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{heading}</h1>
-          {tab==="study"&&(view==="weekly"||view==="monthly")&&<nav aria-label="Study period" className="flex gap-1 rounded-lg bg-muted/50 p-1 w-fit">{(["weekly","monthly"] as const).map(v=><button key={v} type="button" aria-pressed={view===v} onClick={()=>setView(v)} className={cn("rounded-md px-4 py-2 text-sm font-medium capitalize",view===v?"bg-card text-primary shadow-sm":"text-muted-foreground")}>{v}</button>)}</nav>}
+          {!detail&&<h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{heading}</h1>}
+          {!detail&&tab==="study"&&(view==="weekly"||view==="monthly")&&<nav aria-label="Study period" className="flex gap-1 rounded-lg bg-muted/50 p-1 w-fit">{(["weekly","monthly"] as const).map(v=><button key={v} type="button" aria-pressed={view===v} onClick={()=>setView(v)} className={cn("rounded-md px-4 py-2 text-sm font-medium capitalize",view===v?"bg-card text-primary shadow-sm":"text-muted-foreground")}>{v}</button>)}</nav>}
           {children}
         </div>}
       </div>

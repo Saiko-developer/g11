@@ -29,7 +29,6 @@ import { grade12TutorContext } from "@/lib/grade12TutorContext";
 import { Fragment, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, ChevronDown, Sparkles, ChevronRight, FileText, Languages, PenLine } from "lucide-react";
-import { SiteHeader } from "@/components/SiteHeader";
 import { Unit1Lesson } from "@/components/grade12/Unit1Lesson";
 import { Unit1ListeningSpeaking } from "@/components/grade12/Unit1ListeningSpeaking";
 import {
@@ -195,10 +194,8 @@ function Grade12Home() {
   const section = unit1Sections.find((item) => item.id === skill);
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {(skill||supplement)&&<SiteHeader compact grade={12} />}
-      <main
-        className={skill||supplement?"mx-auto max-w-5xl space-y-3 px-3 py-2 sm:space-y-4 sm:px-4 sm:py-4":"min-w-0"}
-      >
+      <main className="min-w-0">
+        <StudentLearningLayout grade={12} tab={skill||supplement?"learn":activeTab} onChange={selectTab} studyFrom={studyFrom} detail={!!(skill||supplement)} popup={false}><div className="min-w-0 space-y-3 [overflow-anchor:none]">
         {supplement && metadata ? (
           <>
             <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -278,7 +275,7 @@ function Grade12Home() {
           </>
         ) : (
           <>
-            <StudentLearningLayout grade={12} tab={activeTab} onChange={selectTab} studyFrom={studyFrom}><div className="min-w-0 [overflow-anchor:none]">
+            
             {activeTab==="learn"&&<nav aria-label="Browse lessons" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1">{([{id:"units",label:"By Unit"},{id:"lessons",label:"By Section"}] as const).map(t=><Link key={t.id} to="/grade-12" search={{area:t.id}} resetScroll={false} aria-current={dashboardTab===t.id?"page":undefined} className={"rounded-lg p-2 text-center text-sm font-semibold "+(dashboardTab===t.id?"bg-primary/10 text-primary":"hover:bg-muted")}>{t.label}</Link>)}</nav>}
 
             {dashboardTab==="units"&&<div data-saya-home-section><Curriculum key={unit} unit={unit}/></div>}
@@ -292,9 +289,10 @@ function Grade12Home() {
             {dashboardTab==="practice"&&<Grade12PracticeHub key={JSON.stringify([practiceView,agentCount,agentUnit])} initialPage={practiceView} agentCount={agentCount} agentUnit={agentUnit}/>}
             {dashboardTab==="study"&&<StudyPanel key={JSON.stringify([studyFrom,studyTask])} grade={12} studyTask={studyTask} studyFrom={studyFrom} onLearn={()=>selectTab("learn")} onPractice={()=>selectTab("practice")} onExam={()=>selectTab("exam")} revision={<Grade12RevisionPlan key={revisionMinutes??0} requestedMinutes={revisionMinutes}/>}/>}
             {dashboardTab==="exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12,origin:"grade12"}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><PastPaperCenter/><AccountExamPapers grade={12} origin="grade12"/></div>}
-            </div></StudentLearningLayout>
+
           </>
         )}
+        </div></StudentLearningLayout>
         <Grade11RequireSignIn>
           <SayaOwlHome
             key={title || `${unit}:${skill ?? "curriculum"}`}

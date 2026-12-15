@@ -5,7 +5,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Clock, FileText, Rocket, Sparkles } from "lucide-react";
 
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -97,8 +97,7 @@ function ExamBuilderPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader grade={grade} />
-      <main className="mx-auto max-w-3xl px-4 py-8 md:py-12">
+      <StudentDetailWorkspace grade={grade} tab="exam" popup={true}><main className="min-w-0 space-y-3">
         {locked&&<Button variant="ghost" size="icon" aria-label="Return to Grade 12 AI Exam" onClick={()=>void navigate({to:"/grade-12",search:{area:"exam"}})}><ArrowLeft className="size-4"/></Button>}
         <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           <Sparkles className="h-3.5 w-3.5 text-primary" /> Sayar Owl
@@ -222,7 +221,7 @@ function ExamBuilderPage() {
             </RequireSignIn>
           </div>
         </section>
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }

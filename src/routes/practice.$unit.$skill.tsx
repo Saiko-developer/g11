@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { PracticeWorkspace } from "@/components/PracticeWorkspace";
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { normalizeSkill } from "@/lib/practice";
 
 export const Route = createFileRoute("/practice/$unit/$skill")({
@@ -30,8 +30,7 @@ function PracticePage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-6xl px-4 py-10">
+      <StudentDetailWorkspace grade={10} tab="practice" popup={true}><main className="min-w-0 space-y-3">
         {skill ? (
           <PracticeWorkspace
             unit={unit}
@@ -42,7 +41,7 @@ function PracticePage() {
         ) : (
           <p className="text-sm text-muted-foreground">Unknown skill.</p>
         )}
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }

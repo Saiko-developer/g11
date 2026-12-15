@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { TopupPanel } from "@/components/Topup";
 import { useAuth } from "@/components/AuthGate";
 
@@ -142,8 +142,7 @@ function GuidePage() {
   const card = "rounded-xl border border-border bg-card p-4 shadow-sm";
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-3xl space-y-4 px-4 py-6">
+      <StudentDetailWorkspace tab="study" title="Guide" popup={true}><main className="min-w-0 space-y-3">
         <h1 className="text-2xl font-bold">📖 လမ်းညွှန် & Credits</h1>
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
           {TABS.map(([k, l]) => (
@@ -181,7 +180,7 @@ function GuidePage() {
             <HelpCard card={card} />
           </>
         )}
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }

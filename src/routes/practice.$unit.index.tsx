@@ -6,7 +6,7 @@ import { ArrowLeft, FileUp, GraduationCap, Loader2, Type } from "lucide-react";
 import { QuizRunner, type QuizQuestion } from "@/components/QuizRunner";
 import { SayaOwl } from "@/components/SayaOwl";
 import { emitExamUpload } from "@/lib/examUpload";
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { Button } from "@/components/ui/button";
 import {
   completedUnitIds,
@@ -91,8 +91,7 @@ function UnitPractice() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-5xl px-4 py-10">
+      <StudentDetailWorkspace grade={10} tab="practice" popup={true}><main className="min-w-0 space-y-3">
         <button
           type="button"
           onClick={() => void navigate({ to: "/" })}
@@ -188,7 +187,7 @@ function UnitPractice() {
             )}
           </section>
         </div>
-      </main>
+      </main></StudentDetailWorkspace>
 
       <SayaOwl
         lessonContext={`Unit ${unit} — ${record?.title ?? ""}${active ? ` · ${active.title}` : ""}`}
