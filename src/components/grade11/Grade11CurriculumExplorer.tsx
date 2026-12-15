@@ -36,6 +36,8 @@ type View = {
 
 export function Grade11CurriculumExplorer({ showExams = true }: { showExams?: boolean } = {}) {
   const [openUnit, setOpenUnit] = useState<number | null>(1);
+  const [browse,setBrowse]=useState<"unit"|"section">("unit");
+  const [category,setCategory]=useState<string|null>(null);
   const [view, setView] = useState<View | null>(null);
 
   if (view) {
@@ -140,7 +142,9 @@ export function Grade11CurriculumExplorer({ showExams = true }: { showExams?: bo
         </span>
       </Link>
       <AccountExamPapers grade={11} /></>}
-      {G11_SYLLABUS.map((node) => {
+      <nav aria-label="Browse lessons" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1">{(["unit","section"] as const).map(v=><button key={v} type="button" aria-pressed={browse===v} className={"rounded-lg p-2 text-sm font-semibold "+(browse===v?"bg-primary/10 text-primary":"hover:bg-muted")} onClick={()=>{setBrowse(v);setCategory(null);}}>{v==="unit"?"By Unit":"By Section"}</button>)}</nav>
+      {browse==="section"&&<>{!category?<div className="grid gap-2 sm:grid-cols-2">{["reading","listening","grammar","vocabulary","speaking","writing","poems","reviews"].map(c=><button key={c} type="button" className="rounded-xl border bg-card p-4 text-left font-semibold capitalize" onClick={()=>setCategory(c)}>{c==="reviews"?"Textbook Reviews":c}</button>)}</div>:<><button type="button" className="flex items-center gap-2 text-sm text-primary" onClick={()=>setCategory(null)}><ArrowLeft className="size-4"/>All lessons</button><div className="grid gap-2 sm:grid-cols-2">{G11_SYLLABUS.map(node=>{if(node.type==="banner"){if(category!=="poems"&&category!=="reviews")return null;return <button key={node.id} type="button" className="rounded-xl border bg-card p-4 text-left" onClick={()=>setView({eyebrow:category==="poems"?"Poetry":"Revision",title:category==="poems"?node.poem:node.review,pages:category==="poems"?node.poemPages:node.reviewPages,extra:category==="poems"?"poem":"review",revisionNumber:Number(node.id.slice(1))})}>{category==="poems"?node.poem:node.review}</button>;}const skill=node.skills.find(s=>s.kind===category);if(!skill)return null;return <Link key={node.number} to="/grade-11/$unit/$skill" params={{unit:String(node.number),skill:skill.kind}} className="rounded-xl border bg-card p-4"><span className="block text-xs text-muted-foreground">Unit {node.number}</span><span className="font-semibold">{skill.detail}</span></Link>;})}</div></>}</>}
+      {browse==="unit"&&G11_SYLLABUS.map((node) => {
         if (node.type === "banner") {
           return (
             <div

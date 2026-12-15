@@ -43,6 +43,8 @@ type ExtraView = "review1" | "review2" | "review3" | "review4" | "poem3" | "poem
 
 export function CurriculumExplorer({ showExams = true }: { showExams?: boolean } = {}) {
   const [openUnit, setOpenUnit] = useState<number | null>(1);
+  const [browse,setBrowse]=useState<"unit"|"section">("unit");
+  const [category,setCategory]=useState<string|null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [extra, setExtra] = useState<ExtraView | null>(null);
 
@@ -174,7 +176,9 @@ lessonContext={
         <span className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">Open</span>
       </Link>
       <AccountExamPapers grade={10} /></>}
-      {SYLLABUS.map((node) => {
+      <nav aria-label="Browse lessons" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1">{(["unit","section"] as const).map(v=><button key={v} type="button" aria-pressed={browse===v} className={"rounded-lg p-2 text-sm font-semibold "+(browse===v?"bg-primary/10 text-primary":"hover:bg-muted")} onClick={()=>{setBrowse(v);setCategory(null);}}>{v==="unit"?"By Unit":"By Section"}</button>)}</nav>
+      {browse==="section"&&<>{!category?<div className="grid gap-2 sm:grid-cols-2">{["reading","listening","grammar","vocabulary","speaking","writing","poems","reviews"].map(c=><button key={c} type="button" className="rounded-xl border bg-card p-4 text-left font-semibold capitalize" onClick={()=>setCategory(c)}>{c==="reviews"?"Textbook Reviews":c}</button>)}</div>:<><button type="button" className="flex items-center gap-2 text-sm text-primary" onClick={()=>setCategory(null)}><ArrowLeft className="size-4"/>All lessons</button><div className="grid gap-2 sm:grid-cols-2">{SYLLABUS.map(node=>{if(node.type==="banner"){if(category!=="poems"&&category!=="reviews")return null;return <button key={node.id} type="button" className="rounded-xl border bg-card p-4 text-left" onClick={()=>setExtra(((category==="poems"?"poem":"review")+node.id.slice(1)) as ExtraView)}>{category==="poems"?node.poem:node.review}</button>;}const skill=node.skills.find(s=>s.kind===category);if(!skill)return null;return <button key={node.number} type="button" className="rounded-xl border bg-card p-4 text-left" onClick={()=>setSelection({unit:node.number,skill:skill.kind})}><span className="block text-xs text-muted-foreground">Unit {node.number}</span><span className="font-semibold">{skill.detail}</span></button>;})}</div></>}</>}
+      {browse==="unit"&&SYLLABUS.map((node) => {
 if (node.type === "banner") {
           const reviewTarget: ExtraView | null =
             node.id === "r1"
