@@ -133,8 +133,8 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   const heading = pageTitle ?? (tab === "study" ? view === "today" ? "Today's learning" : studyViews.find(item => item.id === view)?.label : studyTabs.find(item => item.id === tab)?.label);
   const labelClass = "md:sr-only xl:not-sr-only";
   const navItem = cn("flex h-10 min-h-10 w-full shrink-0 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary md:justify-center md:px-0", "xl:justify-start xl:px-3");
-  const navGroup = "space-y-1 border-t border-border/50 pt-2 mt-2 first:mt-0";
-  const navHeading = cn("px-3 pt-1 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground",labelClass);
+  const navGroup = "shrink-0 space-y-1 border-t border-border/50 pt-3 mt-3 md:mt-0 [@media(min-height:850px)]:md:space-y-1.5";
+  const navHeading = cn("px-3 pt-1 pb-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground",labelClass);
   const active = "bg-primary text-primary-foreground";
   const inactive = "hover:bg-primary/5 text-foreground";
   const gradePicker = () => <RadialGradePicker grade={grade} onSelect={n=>changeGrade(String(n))}/>;
@@ -152,11 +152,12 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
         <img src={tutorLogo} alt="" className="size-8"/><span className="min-w-0 flex-1 truncate text-sm font-bold">Sayar Owl Academy</span>{gradePicker()}<AdminLink/><AccountButton/>
       </header>
       <TooltipProvider delayDuration={150} skipDelayDuration={100}><aside id={menuId} className={cn("min-w-0 bg-muted/35 px-3 py-3 md:flex md:h-full md:min-h-0 md:flex-col md:overflow-y-auto md:border-r md:border-border/50 md:px-2 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden","xl:px-4",mobileOpen?"block max-md:absolute max-md:inset-x-0 max-md:top-14 max-md:z-50 max-md:max-h-[75dvh] max-md:overflow-y-auto max-md:bg-background":"hidden")}>
-        <div className={cn("hidden items-center gap-2 py-1 md:flex md:justify-center","xl:justify-start")}>
+        <div className={cn("hidden shrink-0 items-center gap-2 py-2 md:flex md:justify-center","xl:justify-start")}>
           <img src={tutorLogo} alt="" className="size-9 shrink-0"/>
           <span className={cn("text-sm font-bold leading-tight",labelClass)}>Sayar Owl<br/>Academy</span>
         </div>
-        <div className="mb-1 hidden shrink-0 justify-center py-1 md:flex">{gradePicker()}</div>
+        <div className="mb-2 hidden shrink-0 justify-center py-2 md:flex">{gradePicker()}</div>
+        <div className="min-w-0 md:flex md:grow md:shrink-0 md:flex-col md:justify-evenly md:gap-3 md:py-1">
         <nav aria-label="Learning" className={navGroup}>
           <p className={navHeading}>Learning</p>
           {primary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={!tutor&&!pageTitle&&tab===id&&(id!=="study"||view==="today")?"page":undefined} onClick={()=>choose(id)} className={cn(navItem,!tutor&&!pageTitle&&tab===id&&(id!=="study"||view==="today")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">{label}</TooltipContent></Tooltip>)}
@@ -176,7 +177,8 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
           <Tooltip><TooltipTrigger asChild><Link to="/classrooms" aria-label="Classrooms" aria-current={pathname==="/classrooms"?"page":undefined} className={cn(navItem,pathname==="/classrooms"?active:inactive)}><Users className="size-5 shrink-0"/><span className={labelClass}>Classrooms</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Classrooms</TooltipContent></Tooltip>
           <Tooltip><TooltipTrigger asChild><Link to="/guide" aria-label="Guide" aria-current={pathname==="/guide"?"page":undefined} className={cn(navItem,pathname==="/guide"?active:inactive)}><HelpCircle className="size-5 shrink-0"/><span className={labelClass}>Guide</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Guide</TooltipContent></Tooltip>
         </nav>
-        <div className="mt-2 border-t border-border/50 pt-2"><Tooltip><TooltipTrigger asChild><button type="button" aria-label="Edit learning profile" onClick={showProfile} className={cn(navItem,inactive)}><UserRound className="size-5 shrink-0"/><span className={labelClass}>Learning profile</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Learning profile</TooltipContent></Tooltip></div>
+        </div>
+        <div className="mt-3 shrink-0 border-t border-border/50 pt-3 md:mt-2 md:pb-1"><Tooltip><TooltipTrigger asChild><button type="button" aria-label="Edit learning profile" onClick={showProfile} className={cn(navItem,inactive)}><UserRound className="size-5 shrink-0"/><span className={labelClass}>Learning profile</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Learning profile</TooltipContent></Tooltip></div>
       </aside></TooltipProvider>
       <div ref={contentPane} className={cn("min-w-0 px-4 pb-24 pt-3 [overflow-anchor:none] md:h-full md:min-h-0 md:overflow-y-auto md:overflow-x-hidden md:overscroll-contain md:px-6 md:pb-8 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden xl:px-10",tutor&&"flex min-h-0 flex-col overflow-hidden !p-0")}>
         {tutor ? children : <div className="mx-auto max-w-6xl space-y-5">
