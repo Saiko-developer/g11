@@ -1,7 +1,7 @@
 import { Grade12Learning } from "@/components/Grade12Learning";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Calendar, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, Map, Menu, PanelLeftClose, PanelLeftOpen, PenLine, RotateCcw, UserRound } from "lucide-react";
+import { BookOpen, Calendar, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, Map, Menu, ChevronLeft, ChevronRight, PenLine, RotateCcw, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/AuthGate";
@@ -41,6 +41,13 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [editRequest, setEditRequest] = useState(0);
+  const [pendingProfileEdit, setPendingProfileEdit] = useState(false);
+  useEffect(() => {
+    if (tab === "study" && pendingProfileEdit) {
+      setEditRequest((count) => count + 1);
+      setPendingProfileEdit(false);
+    }
+  }, [tab, pendingProfileEdit]);
   const menuId = useId();
 
   useEffect(() => {
@@ -72,8 +79,8 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
             <Button type="button" variant="ghost" size="icon" className="size-10 lg:hidden" aria-label="Toggle learning menu" aria-expanded={mobileOpen} aria-controls={menuId} onClick={() => setMobileOpen(!mobileOpen)}>
               <Menu aria-hidden="true" className="size-5" />
             </Button>
-            <Button type="button" variant="ghost" size="icon" className="hidden size-10 lg:inline-flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-              {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+            <Button type="button" variant="ghost" size="icon" className="hidden size-8 shrink-0 lg:inline-flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
+              {collapsed ? <ChevronRight aria-hidden="true" className="size-4" /> : <ChevronLeft aria-hidden="true" className="size-4" />}
             </Button>
           </div>
           <div id={menuId} className={cn("mt-1 space-y-2 lg:block", mobileOpen ? "block" : "hidden")}>
@@ -91,26 +98,25 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
                 </button>
               ))}
             </nav>
-            {tab === "study" && (
-              <>
-                <nav aria-label="Study views" className="grid grid-cols-2 gap-0.5 border-t pt-2 sm:grid-cols-3 lg:grid-cols-1">
+            <>
+                {/* Keep the desktop study navigation in the same position on every learning page. */}
+                <nav aria-label="Study views" className={cn("grid grid-cols-2 gap-0.5 border-t pt-2 sm:grid-cols-3 lg:grid-cols-1", tab !== "study" && "hidden lg:grid")}>
                   <p className={cn("col-span-full px-2 pb-0.5 text-xs font-medium text-muted-foreground", labelClass)}>Study plan</p>
                   {studyViews.filter(({ id }) => grade === 12 || id !== "roadmap").map(({ id, label, Icon }) => (
-                    <button key={id} type="button" title={label} aria-current={view === id ? "page" : undefined}
-                      onClick={() => { setView(id); setMobileOpen(false); }}
-                      className={cn(navItem, iconAlignment, "font-medium", view === id ? "bg-primary/10 text-primary" : "hover:bg-muted")}>
+                    <button key={id} type="button" title={label} aria-current={tab === "study" && view === id ? "page" : undefined}
+                      onClick={() => { setView(id); if (tab !== "study") onChange("study"); setMobileOpen(false); }}
+                      className={cn(navItem, iconAlignment, "font-medium", tab === "study" && view === id ? "bg-primary/10 text-primary" : "hover:bg-muted")}>
                       <Icon aria-hidden="true" className="size-4 shrink-0" />
                       <span className={labelClass}>{label}</span>
                     </button>
                   ))}
                 </nav>
-                <button type="button" title="Edit learning profile" onClick={() => { setEditRequest((count) => count + 1); setMobileOpen(false); }}
-                  className={cn(navItem, iconAlignment, "border font-medium hover:bg-muted")}>
+                <button type="button" title="Edit learning profile" onClick={() => { if (tab === "study") setEditRequest((count) => count + 1); else { setPendingProfileEdit(true); onChange("study"); } setMobileOpen(false); }}
+                  className={cn(navItem, iconAlignment, "border font-medium hover:bg-muted", tab !== "study" && "hidden lg:flex")}>
                   <UserRound aria-hidden="true" className="size-4 shrink-0" />
                   <span className={labelClass}>Edit learning profile</span>
                 </button>
               </>
-            )}
           </div>
         </aside>
         <div className="min-w-0 space-y-3">
