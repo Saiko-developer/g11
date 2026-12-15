@@ -1,3 +1,4 @@
+import {writingSetComplete} from "@/lib/writing-choice";
 import {getLearning,learningList,putLearning} from "@/lib/offline-learning";
 import {examPracticeItems} from "@/lib/past-papers/exam-practice";
 import type {MockExamPaper} from "@/lib/mockExam";
@@ -12,7 +13,7 @@ export function prepareTodayExam(uid:string,token:string,unit:number,taskId:stri
  const run=async()=>{
   const old=await getLearning<TodayExamSaved>(uid,"draft",key);
   if(old?.items.length&&!more)return old;
-  if(more&&!options?.appendWithoutCompletion&&(!old||!old.items.every(q=>old.checked[q.id])))throw Error("Finish this practice set first.");
+  if(more&&!options?.appendWithoutCompletion&&(!old||!writingSetComplete(old.items,old.checked??{},section)))throw Error("Finish this practice set first.");
   if(!navigator.onLine||!token)throw Error("Connect to the internet to prepare new questions.");
   const rows=await learningList<TodayExamSaved>(uid,"draft");
   const excludeSets=[...new Set(rows.filter(r=>r.id.startsWith("today-exam:v1:")&&r.data?.unit===unit&&r.data.section===section).flatMap(r=>[...(r.data.usedSets??[]),...(r.data.setId?[r.data.setId]:[])]))];
