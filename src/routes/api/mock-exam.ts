@@ -1,3 +1,4 @@
+import {normalizeSectionOnePaper} from "@/lib/section-one-format";
 import { EXAM_GRAMMAR_TOPICS, UNKNOWN_GRAMMAR_TOPIC, examSectionInstructions, sectionThreeItem } from "@/lib/examGrammarTopics";
 import { isExamPaperId } from "@/lib/saved-exams";
 import { untrusted, cleanLine, requireUser } from "@/lib/api-guard.server";
@@ -128,7 +129,7 @@ export const Route = createFileRoute("/api/mock-exam")({
           if(error)throw Error("Shared question bank unavailable. Check database migration.");
           return data?.find(row=>!excluded.has(row.id));
         }
-        try{const hit=await lookup();if(hit)return Response.json({paper:hit.paper,setId:hit.id,createdAt:hit.created_at,quota,cached:true});}
+        try{const hit=await lookup();if(hit)return Response.json({paper:normalizeSectionOnePaper(hit.paper as MockExamPaper),setId:hit.id,createdAt:hit.created_at,quota,cached:true});}
         catch(error){return Response.json({error:error instanceof Error?error.message:"Shared bank unavailable."},{status:503});}
         // Re-opening the page shows today's paper again without using the limit.
         if (!body.fresh&&!shared) {
@@ -146,7 +147,7 @@ export const Route = createFileRoute("/api/mock-exam")({
           if (lookupError)
             return Response.json({ error: "Could not check for an existing paper. Try again." }, { status: 503 });
           if (hit) return Response.json({
-            paper: hit.paper, paperId: hit.id, createdAt: hit.created_at, quota, cached: true,
+            paper: normalizeSectionOnePaper(hit.paper as MockExamPaper), paperId: hit.id, createdAt: hit.created_at, quota, cached: true,
           });
         }
         if (quota.limit >= 0 && quota.used >= quota.limit && (quota.extra ?? 0) <= 0) {
@@ -365,7 +366,7 @@ No conversational text.`;
           }
 
             if(paper.sections.length!==config.sections.length||paper.sections.some((s,i)=>s.id!==config.sections[i]))throw Error("Generated sections do not match request");
-            return paper;
+            return normalizeSectionOnePaper(paper,n);
           };
           const {studioExam}=await import("@/lib/academy-studio-ai.server");
           const remote=await studioExam("exam.generate",generationOptions);
