@@ -90,6 +90,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   const [view, setView] = useState<StudyView>(studyFrom === "roadmap" && grade === 12 ? "roadmap" : "today");
   const navigate = useNavigate();
   const pathname=useRouterState({select:s=>s.location.pathname});
+  useEffect(()=>{try{sessionStorage.setItem("academy-workspace-grade",String(grade));}catch{}},[grade]);
   const { session } = useAuth();
   const uploadRef = useRef<HTMLInputElement>(null);
   const upload = () => { if (session) uploadRef.current?.click(); else toast("Sign in to upload an exam paper", { action: { label: "Sign in", onClick: () => void signInWithGoogle() } }); };
