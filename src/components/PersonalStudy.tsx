@@ -1,7 +1,13 @@
 import { Grade12Learning } from "@/components/Grade12Learning";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { BookOpen, Calendar, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, Map, Menu, ChevronLeft, ChevronRight, PenLine, RotateCcw, UserRound } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import tutorLogo from "@/assets/tutor-logo.png";
+import { AccountButton, AdminLink } from "@/components/SiteHeader";
+import { SayaOwlPaper } from "@/components/SayaOwlHome";
+import { EXAM_UPLOAD_ACCEPT, emitExamUpload } from "@/lib/examUpload";
+import { signInWithGoogle } from "@/components/RequireSignIn";
+import { toast } from "sonner";
+import { BookOpen, Calendar, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, Map, Menu, ChevronLeft, ChevronRight, PenLine, RotateCcw, UserRound, Home, Sparkles, FileUp, GraduationCap, ChevronDown, Users, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/AuthGate";
@@ -39,6 +45,10 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
 }) {
   const [view, setView] = useState<StudyView>(studyFrom === "roadmap" && grade === 12 ? "roadmap" : "today");
   const [collapsed, setCollapsed] = useState(false);
+  const navigate = useNavigate();
+  const { session } = useAuth();
+  const uploadRef = useRef<HTMLInputElement>(null);
+  const upload = () => { if (session) uploadRef.current?.click(); else toast("Sign in to upload an exam paper", { action: { label: "Sign in", onClick: () => void signInWithGoogle() } }); };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [editRequest, setEditRequest] = useState(0);
   const [pendingProfileEdit, setPendingProfileEdit] = useState(false);
@@ -52,7 +62,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   const contentPane = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const pane = contentPane.current;
-    if (pane && window.matchMedia("(min-width: 1024px)").matches) pane.scrollTop = 0;
+    if (pane && window.matchMedia("(min-width: 768px)").matches) pane.scrollTop = 0;
   }, [tab, view]);
 
   useEffect(() => {
@@ -61,79 +71,78 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
 
   const choose = (next: StudyTab) => {
     if (next !== "study") setEditRequest(0);
+    else setView("today");
     if (next !== tab) onChange(next);
     setMobileOpen(false);
   };
-  const gradeClass = (n: number) =>
-    "grid min-h-10 place-items-center rounded-lg text-xs font-semibold " +
-    (grade === n ? "bg-primary text-primary-foreground" : "hover:bg-muted");
-  const navItem = "flex h-10 min-h-10 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary";
-  const iconAlignment = collapsed ? " lg:justify-center lg:px-0" : "";
-  const labelClass = collapsed ? "lg:sr-only" : undefined;
-  const heading = tab === "study"
-    ? view === "today" ? "Today's learning" : studyViews.find((item) => item.id === view)?.label
-    : studyTabs.find((item) => item.id === tab)?.label;
-
-  return (
-    <StudyLayoutContext.Provider value={{ view, setView, editRequest }}>
-      <div data-student-workspace className={cn("grid min-w-0 items-start gap-3 [overflow-anchor:none] lg:h-[calc(100dvh-6rem)] lg:min-h-0 lg:gap-6 lg:overflow-hidden", collapsed
-        ? "lg:grid-cols-[3.75rem_minmax(0,1fr)]"
-        : "lg:grid-cols-[13rem_minmax(0,1fr)]")}>
-        <aside className="min-w-0 rounded-xl border bg-card p-2 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden [overflow-anchor:none]">
-          <div className={cn("flex items-center justify-between gap-2 px-1.5", collapsed && "lg:justify-center lg:px-0")}>
-            <span className={cn("text-sm font-semibold", labelClass)}>Grade {grade} English</span>
-            <Button type="button" variant="ghost" size="icon" className="size-10 lg:hidden" aria-label="Toggle learning menu" aria-expanded={mobileOpen} aria-controls={menuId} onClick={() => setMobileOpen(!mobileOpen)}>
-              <Menu aria-hidden="true" className="size-5" />
-            </Button>
-            <Button type="button" variant="ghost" size="icon" className="hidden size-8 shrink-0 lg:inline-flex" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-              {collapsed ? <ChevronRight aria-hidden="true" className="size-4" /> : <ChevronLeft aria-hidden="true" className="size-4" />}
-            </Button>
+  const chooseView = (next: StudyView) => {
+    setView(next); if (tab !== "study") onChange("study"); setMobileOpen(false);
+  };
+  const changeGrade = (next: string) => {
+    if (next === "10") void navigate({to:"/"});
+    else if (next === "11") void navigate({to:"/grade-11"});
+    else if (next === "12") void navigate({to:"/grade-12",search:{}});
+  };
+  const heading = tab === "study" ? view === "today" ? "Today's learning" : studyViews.find(item => item.id === view)?.label : studyTabs.find(item => item.id === tab)?.label;
+  const labelClass = cn("md:sr-only", !collapsed && "xl:not-sr-only");
+  const navItem = cn("flex min-h-10 w-full shrink-0 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary md:justify-center md:px-0", !collapsed && "xl:justify-start xl:px-3");
+  const active = "bg-primary text-primary-foreground";
+  const inactive = "hover:bg-primary/5 text-foreground";
+  const gradePicker = (className:string) => <div className={cn("relative",className)}><select aria-label="Choose grade" value={grade} onChange={e=>changeGrade(e.target.value)} className="h-10 w-full appearance-none rounded-lg border border-border/60 bg-card pl-3 pr-8 text-sm font-semibold">{[10,11,12].map(n=><option key={n} value={n}>Grade {n} English</option>)}</select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-2 top-3 size-4"/></div>;
+  const primary = studyTabs.map(({id,label,Icon})=>({id,label:id==="study"?"Today":label,Icon:id==="study"?Home:Icon}));
+  const secondary = studyViews.filter(item=>item.id!=="today"&&item.id!=="monthly"&&(grade===12||item.id!=="roadmap")).map(item=>item.id==="weekly"?{...item,label:"Study plan"}:item);
+  const showProfile = () => { if(tab==="study") setEditRequest(count=>count+1); else {setPendingProfileEdit(true);onChange("study");} setMobileOpen(false); };
+  return <StudyLayoutContext.Provider value={{view,setView,editRequest}}>
+    <div data-student-workspace className={cn("grid min-w-0 bg-background [overflow-anchor:none] md:h-dvh md:grid-cols-[4.5rem_minmax(0,1fr)] md:overflow-hidden",!collapsed&&"xl:grid-cols-[15rem_minmax(0,1fr)]")}>
+      <input ref={uploadRef} type="file" accept={EXAM_UPLOAD_ACCEPT} className="sr-only" tabIndex={-1} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)emitExamUpload(file);}}/>
+      <SayaOwlPaper grade={grade}/>
+      <header className="flex items-center gap-2 border-b border-border/50 px-3 py-2 md:hidden">
+        <Button variant="ghost" size="icon" aria-label="Toggle learning menu" aria-expanded={mobileOpen} aria-controls={menuId} onClick={()=>setMobileOpen(v=>!v)}><Menu/></Button>
+        <img src={tutorLogo} alt="" className="size-8"/><span className="min-w-0 flex-1 truncate text-sm font-bold">Sayar Owl Academy</span><AdminLink/><AccountButton/>
+      </header>
+      <aside id={menuId} className={cn("min-w-0 bg-muted/35 px-3 py-3 md:flex md:h-full md:min-h-0 md:flex-col md:overflow-y-auto md:border-r md:border-border/50 md:px-2 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden",!collapsed&&"xl:px-4",mobileOpen?"block":"hidden")}>
+        <div className="hidden items-center gap-2 py-3 md:flex md:justify-center xl:justify-start">
+          <img src={tutorLogo} alt="" className="size-9 shrink-0"/>
+          <span className={cn("text-sm font-bold leading-tight",labelClass)}>Sayar Owl<br/>Academy</span>
+          <Button variant="ghost" size="icon-sm" className="ml-auto hidden shrink-0 xl:inline-flex" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} onClick={()=>setCollapsed(v=>!v)}>{collapsed?<ChevronRight/>:<ChevronLeft/>}</Button>
+        </div>
+        {gradePicker(cn("mb-4 md:hidden",!collapsed&&"xl:block"))}
+        <nav aria-label="Learning" className="space-y-1">
+          {primary.map(({id,label,Icon})=><button key={id} type="button" aria-label={label} title={label} aria-current={tab===id&&(id!=="study"||view==="today")?"page":undefined} onClick={()=>choose(id)} className={cn(navItem,tab===id&&(id!=="study"||view==="today")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button>)}
+        </nav>
+        <nav aria-label="AI tools" className="mt-4 space-y-1 border-t border-border/50 pt-3">
+          <p className={cn("px-3 pb-1 text-xs font-semibold text-muted-foreground",labelClass)}>AI tools</p>
+          <Link to="/tutor" title="AI Tutor" aria-label="AI Tutor" className={cn(navItem,inactive)}><Sparkles className="size-5 shrink-0"/><span className={labelClass}>AI Tutor</span></Link>
+          <button type="button" title="Upload exam paper" aria-label="Upload exam paper" onClick={upload} className={cn(navItem,inactive)}><FileUp className="size-5 shrink-0"/><span className={labelClass}>Upload exam paper</span></button>
+        </nav>
+        <nav aria-label="Study plan" className="mt-4 space-y-1 border-t border-border/50 pt-3">
+          <p className={cn("px-3 pb-1 text-xs font-semibold text-muted-foreground",labelClass)}>My study</p>
+          {secondary.map(({id,label,Icon})=><button key={id} type="button" aria-label={label} title={label} aria-current={tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?"page":undefined} onClick={()=>chooseView(id)} className={cn(navItem,tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button>)}
+        </nav>
+        <nav aria-label="Academy" className="mt-4 space-y-1 border-t border-border/50 pt-3">
+          <Link to="/classrooms" title="Classrooms" aria-label="Classrooms" className={cn(navItem,inactive)}><Users className="size-5 shrink-0"/><span className={labelClass}>Classrooms</span></Link>
+          <Link to="/progress" title="My Progress" aria-label="My Progress" className={cn(navItem,inactive)}><ChartNoAxesColumn className="size-5 shrink-0"/><span className={labelClass}>My Progress</span></Link>
+          <Link to="/guide" title="Guide" aria-label="Guide" className={cn(navItem,inactive)}><HelpCircle className="size-5 shrink-0"/><span className={labelClass}>Guide</span></Link>
+        </nav>
+        <div className="mt-auto pt-4"><button type="button" title="Learning profile" aria-label="Edit learning profile" onClick={showProfile} className={cn(navItem,inactive)}><UserRound className="size-5 shrink-0"/><span className={labelClass}>Learning profile</span></button></div>
+      </aside>
+      <div ref={contentPane} className="min-w-0 px-4 pb-24 pt-3 [overflow-anchor:none] md:h-full md:min-h-0 md:overflow-y-auto md:overflow-x-hidden md:overscroll-contain md:px-6 md:pb-8 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden xl:px-10">
+        <div className="mx-auto max-w-6xl space-y-5">
+          <div className="flex items-center justify-between gap-3">
+            {gradePicker(cn("w-full max-w-56",!collapsed&&"xl:hidden"))}
+            <span className={cn("hidden text-xs text-muted-foreground",!collapsed&&"xl:block")}>Workspace / {heading}</span>
+            <div className="ml-auto hidden items-center gap-2 md:flex"><AdminLink/><AccountButton/></div>
           </div>
-          <div id={menuId} className={cn("mt-1 space-y-2 lg:block", mobileOpen ? "block" : "hidden")}>
-            <nav aria-label="Choose grade" className={cn("grid grid-cols-3 gap-1 rounded-lg bg-muted/50 p-0.5", collapsed && "lg:grid-cols-1")}>
-              <Link to="/" aria-label="Grade 10" aria-current={grade === 10 ? "page" : undefined} className={gradeClass(10)}>10</Link>
-              <Link to="/grade-11" aria-label="Grade 11" aria-current={grade === 11 ? "page" : undefined} className={gradeClass(11)}>11</Link>
-              <Link to="/grade-12" search={{}} aria-label="Grade 12" aria-current={grade === 12 ? "page" : undefined} className={gradeClass(12)}>12</Link>
-            </nav>
-            <nav aria-label="Learning areas" className="hidden space-y-0.5 lg:block">
-              {studyTabs.map(({ id, label, Icon }) => (
-                <button key={id} type="button" aria-label={label} title={collapsed ? label : undefined} aria-current={tab === id ? "page" : undefined} onClick={() => choose(id)}
-                  className={cn(navItem, iconAlignment, "font-semibold", tab === id ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  <span className={labelClass}>{label}</span>
-                </button>
-              ))}
-            </nav>
-            <>
-                {/* Keep the desktop study navigation in the same position on every learning page. */}
-                <nav aria-label="Study views" className={cn("grid grid-cols-2 gap-0.5 border-t pt-2 sm:grid-cols-3 lg:grid-cols-1", tab !== "study" && "hidden lg:grid")}>
-                  <p className={cn("col-span-full px-2 pb-0.5 text-xs font-medium text-muted-foreground", labelClass)}>Study plan</p>
-                  {studyViews.filter(({ id }) => grade === 12 || id !== "roadmap").map(({ id, label, Icon }) => (
-                    <button key={id} type="button" aria-label={label} title={collapsed ? label : undefined} aria-current={tab === "study" && view === id ? "page" : undefined}
-                      onClick={() => { setView(id); if (tab !== "study") onChange("study"); setMobileOpen(false); }}
-                      className={cn(navItem, iconAlignment, "font-medium", tab === "study" && view === id ? "bg-primary/10 text-primary" : "hover:bg-muted")}>
-                      <Icon aria-hidden="true" className="size-4 shrink-0" />
-                      <span className={labelClass}>{label}</span>
-                    </button>
-                  ))}
-                </nav>
-                <button type="button" aria-label="Edit learning profile" title={collapsed ? "Edit learning profile" : undefined} onClick={() => { if (tab === "study") setEditRequest((count) => count + 1); else { setPendingProfileEdit(true); onChange("study"); } setMobileOpen(false); }}
-                  className={cn(navItem, iconAlignment, "border font-medium hover:bg-muted", tab !== "study" && "hidden lg:flex")}>
-                  <UserRound aria-hidden="true" className="size-4 shrink-0" />
-                  <span className={labelClass}>Edit learning profile</span>
-                </button>
-              </>
-          </div>
-        </aside>
-        <div ref={contentPane} className="min-w-0 space-y-3 [overflow-anchor:none] lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overflow-x-hidden lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
-          <div className="lg:hidden"><StudyNavigation tab={tab} onChange={choose} /></div>
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{heading}</h1>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{heading}</h1>
+          {tab==="study"&&(view==="weekly"||view==="monthly")&&<nav aria-label="Study period" className="flex gap-1 rounded-lg bg-muted/50 p-1 w-fit">{(["weekly","monthly"] as const).map(v=><button key={v} type="button" aria-pressed={view===v} onClick={()=>setView(v)} className={cn("rounded-md px-4 py-2 text-sm font-medium capitalize",view===v?"bg-card text-primary shadow-sm":"text-muted-foreground")}>{v}</button>)}</nav>}
           {children}
         </div>
       </div>
-    </StudyLayoutContext.Provider>
-  );
+      <nav aria-label="Learning navigation" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-4 border-t border-border/60 bg-background pb-[env(safe-area-inset-bottom)] md:hidden">{primary.map(({id,label,Icon})=><button key={id} type="button" aria-current={tab===id?"page":undefined} onClick={()=>choose(id)} className={cn("flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium",tab===id?"text-primary":"text-muted-foreground")}><Icon className="size-5"/>{label}</button>)}</nav>
+    </div>
+  </StudyLayoutContext.Provider>;
 }
+
 export function StudyPanel({ grade, revision, onLearn, onPractice, onExam, studyTask, studyFrom }: { grade: 10|11|12; studyTask?:string; studyFrom?:"today"|"roadmap"; revision?: ReactNode; onLearn:()=>void; onPractice:()=>void; onExam:()=>void }) {
   const {account,ready}=useAuth();
   if(!ready)return <section role="status" className="min-h-40 rounded-xl border bg-card p-4 text-sm text-muted-foreground">Restoring your account…</section>;
