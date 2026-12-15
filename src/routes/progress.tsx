@@ -4,7 +4,7 @@ import { CompletionRing, LessonSkillLink } from "@/components/lesson/LessonCompl
 import { lessonSkills, useLessonCompletions } from "@/lib/lessonCompletion";
 import { UnitProgressSummary } from "@/components/classroom/UnitProgressSummary";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { StudentProgress } from "@/components/StudentProgress";
 import { useAuth } from "@/components/AuthGate";
 import { TeacherRequestCard } from "@/components/TeacherRequest";
@@ -27,8 +27,7 @@ function ProgressPage() {
   const { account, session } = useAuth();
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-4xl px-4 py-6">
+      <StudentDetailWorkspace grade={undefined} tab="study" title="My Progress" popup={true}><main className="min-w-0 space-y-3">
         <h1 className="mb-1 text-2xl font-bold">My Progress</h1>
         <p className="mb-4 text-sm text-muted-foreground">{account?.email}</p>
         <Link to="/classrooms" className="mb-6 inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted">
@@ -40,7 +39,7 @@ function ProgressPage() {
         {account && <UnitProgressSummary key={account.id} userId={account.id} />}
         {account && session && <TeacherRequestCard userId={account.id} />}
         {account ? <StudentProgress key={account.id} userId={account.id} showSavedPaperLinks /> : <p>Sign in first.</p>}
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }
