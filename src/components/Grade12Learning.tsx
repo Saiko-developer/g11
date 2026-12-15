@@ -1,3 +1,4 @@
+import {writingSetComplete} from "@/lib/writing-choice";
 import { curriculumPath,materializeChoice,type CurriculumChoice } from "@/lib/adaptive-curriculum";
 import { practiceCategories } from "@/lib/past-papers/student-ui";
 import { RelatedExamLearning } from "@/components/grade12/RelatedExamLearning";
@@ -66,7 +67,7 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
  const objectiveDone=(c:DailyChoice)=>{
   const o=path.find(o=>o.objectiveId===c.objectiveId);
   const curriculumComplete=!!(o&&(o.state==="proficient"||o.state==="reviewed"))||!!(c.task&&done(c.task));
-  const examsComplete=c.sections.every(section=>{const saved=records.records.find(r=>r.id===todayExamKey(c.id,section))?.data as TodayExamSaved|undefined;return !!saved?.items?.length&&saved.items.every(q=>saved.checked?.[q.id]);});
+  const examsComplete=c.sections.every(section=>{const saved=records.records.find(r=>r.id===todayExamKey(c.id,section))?.data as TodayExamSaved|undefined;return !!saved?.items?.length&&writingSetComplete(saved.items,saved.checked??{},section);});
   return curriculumComplete&&examsComplete;
  };
  const initialUnit=path.find(o=>o.state!=="proficient"&&o.state!=="reviewed")?.unit??12;
@@ -129,7 +130,7 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
  const examProgress=(section:string,taskId=prepId)=>{
   const k=todayExamKey(taskId,section);
   const saved=records.records.find(r=>r.id===k)?.data as TodayExamSaved|undefined;
-  if(saved?.items?.length){const count=saved.items.filter(q=>saved.checked?.[q.id]).length;return count===saved.items.length?"Completed · Learn More":count?count+"/"+saved.items.length+" checked":saved.items.length+" questions ready";}
+  if(saved?.items?.length){const count=saved.items.filter(q=>saved.checked?.[q.id]).length;return writingSetComplete(saved.items,saved.checked??{},section)?"Completed · Learn More":count?count+"/"+saved.items.length+" checked":saved.items.length+" questions ready";}
   return preparation[k]??"Open practice";
  };
  const chosenTask=choice?.task??tasks.find(t=>t.id===choice?.id);
