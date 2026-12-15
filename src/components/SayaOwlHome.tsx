@@ -1342,13 +1342,14 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
 }
 
 /** Home Page exam-paper pop-up: hidden until a paper is uploaded. */
-export function SayaOwlPaper() {
+export function SayaOwlPaper({grade=10}:{grade?:10|11|12}={}) {
   const { session } = useAuth();
   if (!session) return null;
   return (
     <SayaOwlHomeInner
       paperOnly
-      lessonContext="Grade 10 English — student's own uploaded exam paper (revision)"
+      grade={grade}
+      lessonContext={`Grade ${grade} English — student\u0027s own uploaded exam paper (revision)`}
     />
   );
 }
