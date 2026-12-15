@@ -136,6 +136,12 @@
   html {
     scrollbar-gutter: stable;
   }
+  html:has([data-student-workspace]) {
+    scrollbar-width: none;
+  }
+  html:has([data-student-workspace])::-webkit-scrollbar {
+    display: none;
+  }
   * {
     border-color: var(--color-border);
   }
