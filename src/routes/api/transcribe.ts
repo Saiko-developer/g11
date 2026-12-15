@@ -65,7 +65,8 @@ export const Route = createFileRoute("/api/transcribe")({
           const lang = String(form.get("language") ?? "").toLowerCase() === "en" ? "en" : "my";
           const grade = form.get("grade");
           const popup = form.get("context") === "popup" && lang === "my";
-          const isSpeaking = form.get("context") === "speaking" || form.has("grade11SpeakingSession");
+          const isExamAnswer = form.get("context") === "exam-answer";
+          const isSpeaking = isExamAnswer || form.get("context") === "speaking" || form.has("grade11SpeakingSession");
           // Burmese/mixed speech → Google Gemini (much stronger Myanmar training data);
           // English speaking practice stays on the OpenAI transcriber.
           upstreamForm.append(
