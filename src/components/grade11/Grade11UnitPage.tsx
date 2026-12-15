@@ -5,7 +5,7 @@ import {
 } from "@/components/lesson/LessonCompletion";
 import { StartClassCard } from "@/components/classroom/StartClassCard";
 import { Link } from "@tanstack/react-router";
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { Grade11PopupTutor } from "./Grade11PopupTutor";
 import { Grade11TextLesson } from "./Grade11TextLesson";
 import { GRADE11_SKILLS } from "@/lib/grade11Navigation";
@@ -25,8 +25,7 @@ export function Grade11UnitPage({
 }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader compact grade={11} />
-      <main className="mx-auto max-w-6xl px-3 py-2 sm:px-4 sm:py-6">
+      <StudentDetailWorkspace grade={11} tab="learn" popup={false}><main className="min-w-0 space-y-3">
         <Link to="/grade-11" className="text-sm text-primary">
           ← Grade 11 Units
         </Link>
@@ -65,7 +64,7 @@ export function Grade11UnitPage({
           </LessonSection>
         </div>
         <Grade11PopupTutor key={`ai:${unitNumber}:${skill}`} unit={unitNumber} kind={skill} />
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }
