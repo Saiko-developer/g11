@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Plus, Users, LogOut, Trash2, ChevronDown, ChevronUp, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { useAuth } from "@/components/AuthGate";
 import { supabase } from "@/integrations/supabase/client";
 import { ClassAssignments } from "@/components/ClassAssignments";
@@ -95,8 +95,7 @@ function ClassroomsPage() {
 
   return (
     <div className="min-h-screen bg-background pb-20 text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-4xl px-4 py-6">
+      <StudentDetailWorkspace tab="study" title="Classrooms" popup={true}><main className="min-w-0 space-y-3">
         <h1 className="mb-1 text-2xl font-bold">Classrooms</h1>
         {!ready ? null : !session ? (
           <p className="text-sm text-muted-foreground">Sign in first.</p>
@@ -107,7 +106,7 @@ function ClassroomsPage() {
         ) : (
           <StudentView />
         )}
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }
