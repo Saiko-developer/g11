@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock, FileCheck2, FileDown, Loader2, Lock, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -35,12 +35,11 @@ export const Route = createFileRoute("/class-exam/$id")({
   },
   component: () => (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-4xl px-4 py-8">
+      <StudentDetailWorkspace tab="exam" popup={false}><main className="min-w-0 space-y-3">
         <RequireSignIn>
           <ExamHall />
         </RequireSignIn>
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   ),
 });
