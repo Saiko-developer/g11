@@ -133,8 +133,9 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   const heading = pageTitle ?? (tab === "study" ? view === "today" ? "Today's learning" : studyViews.find(item => item.id === view)?.label : studyTabs.find(item => item.id === tab)?.label);
   const labelClass = "md:sr-only xl:not-sr-only";
   const navItem = cn("flex h-10 min-h-10 w-full shrink-0 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary md:justify-center md:px-0", "xl:justify-start xl:px-3");
-  const navGroup = "shrink-0 space-y-1 border-t border-border/50 pt-3 mt-3 md:mt-0 [@media(min-height:850px)]:md:space-y-1.5";
-  const navHeading = cn("px-3 pt-1 pb-2.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground",labelClass);
+  const navGroup = "flex shrink-0 flex-col gap-1 border-t border-border/50 pt-3 mt-3 md:mt-0 [@media(min-height:850px)]:md:gap-1.5";
+  // Explicit heading spacing must not depend on the active row background or sr-only resets.
+  const navHeading = "mb-2 px-3 pt-1 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground md:hidden xl:block";
   const active = "bg-primary text-primary-foreground";
   const inactive = "hover:bg-primary/5 text-foreground";
   const gradePicker = () => <RadialGradePicker grade={grade} onSelect={n=>changeGrade(String(n))}/>;
