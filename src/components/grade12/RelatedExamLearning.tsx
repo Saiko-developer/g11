@@ -1,3 +1,4 @@
+import {sectionOneItem} from "@/lib/section-one-format";
 import {ExamWrittenAnswer} from "./ExamWrittenAnswer";
 import {ExamExpressionTable,ExamChoiceRow} from "./ExamPaperControls";
 import {useState,useEffect} from "react";
@@ -26,7 +27,7 @@ export function ExamSet({uid,unit,taskId,section,onBack,onCoach,savedKey,autoPre
  async function prepare(more=false){if(preparing)return;setPreparing(true);setError("");try{setSaved(await prepareTodayExam(uid,token,unit,taskId,section,more));}catch(e){setError(e instanceof Error?e.message:"Could not prepare questions.");}finally{setPreparing(false);}}
  useEffect(()=>{if(!autoPrepare||!ready||saved||!token)return;let live=true;setPreparing(true);void prepareTodayExam(uid,token,unit,taskId,section).then(next=>{if(live){setSaved(next);setPreparing(false);}},e=>{if(live)setError(e instanceof Error?e.message:"Could not prepare questions.");}).finally(()=>{if(live)setPreparing(false);});return()=>{live=false;};},[autoPrepare,ready,uid,token,unit,taskId,section,!!saved]);
  const complete=!!saved?.items.length&&saved.items.every(item=>saved.checked[item.id]);
- const q=saved?.items[saved.index];
+ const rawQuestion=saved?.items[saved.index];const q=rawQuestion&&section==="I"?sectionOneItem(rawQuestion)??rawQuestion:rawQuestion;
  const checkedCount=saved?.items.filter(item=>saved.checked[item.id]).length??0;
  const checked=!!(q&&saved?.checked[q.id]);
  useEffect(()=>{if(!q||!saved){onCoach(null,false);return;}const blocked=saved.mode==="independent"&&!checked;onCoach(blocked?null:["Grade 12 Unit "+unit+" Exam Section "+section+" Question "+(saved.index+1),"Guide in Burmese and English. Do not reveal the answer before checking. Explain reasoning and give hints only.",q.instruction,q.text,q.context??"",q.options?.join(" / ")??"","Student answer: "+(saved.answers[q.id]??""),checked&&q.category!=="writing"?"Suggested answer: "+q.answer:""].join("\n"),blocked);return()=>onCoach(null,false);},[q,saved,checked,unit,section,onCoach]);
