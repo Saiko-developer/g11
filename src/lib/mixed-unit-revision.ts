@@ -1,3 +1,4 @@
+import {writingSetComplete} from "@/lib/writing-choice";
 import {curriculumPath,type CurriculumChoice} from "@/lib/adaptive-curriculum";
 import {studyBank,studyDay,studyEvidence} from "@/lib/personal-learning-engine";
 import {mergeLearningEvidence,learningSummary,type MemoryRow} from "@/lib/shared-learning-memory";
@@ -23,7 +24,7 @@ export function completedRevisionUnits(grade:10|11|12,drafts:MemoryRow[],attempt
    if(p.choices.every(c=>{
     const o=path.find(o=>o.objectiveId===c.objectiveId);
     const done=!!(o&&(o.state==="proficient"||o.state==="reviewed"))||!!(c.task&&c.task.questions.slice(1).every(q=>evidence.some(e=>e.session===c.task!.id&&e.question===q.id)));
-    return done&&Array.isArray(c.sections)&&c.sections.every(section=>{const d=drafts.find(r=>r.id===todayExamKey(c.id,section))?.data as TodayExamSaved|undefined;return !!d?.items?.length&&d.items.every(q=>d.checked?.[q.id]);});
+    return done&&Array.isArray(c.sections)&&c.sections.every(section=>{const d=drafts.find(r=>r.id===todayExamKey(c.id,section))?.data as TodayExamSaved|undefined;return !!d?.items?.length&&writingSetComplete(d.items,d.checked??{},section);});
    }))completed.add(p.unit);
   }
  }
