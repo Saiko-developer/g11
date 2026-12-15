@@ -9,11 +9,11 @@ import type { Grade } from "@/lib/examBlueprint";
 import { Button } from "@/components/ui/button";
 import { EXAM_PAPERS_PAGE_SIZE, savedExamLink } from "@/lib/saved-exams";
 
-export function AccountExamPapers({ grade, origin }: { grade: Grade; origin?: "grade12" }) {
+export function AccountExamPapers({ grade, origin, initiallyOpen=false }: { grade: Grade; origin?: "grade12"; initiallyOpen?:boolean }) {
   const { account } = useAuth();
   const userId = account?.id;
   return userId ? (
-    <SavedExamPapers key={userId} userId={userId} grade={grade} origin={origin} />
+    <SavedExamPapers key={userId} userId={userId} grade={grade} origin={origin} initiallyOpen={initiallyOpen} />
   ) : null;
 }
 
@@ -21,14 +21,16 @@ export function SavedExamPapers({
   userId,
   grade,
   origin,
+  initiallyOpen=false,
 }: {
+  initiallyOpen?:boolean;
   userId: string;
   grade?: Grade;
   origin?: "grade12";
 }) {
   const panelId = useId();
   const titleId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [gradeFilter, setGradeFilter] = useState<Grade | "">("");
