@@ -49,6 +49,11 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
     }
   }, [tab, pendingProfileEdit]);
   const menuId = useId();
+  const contentPane = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const pane = contentPane.current;
+    if (pane && window.matchMedia("(min-width: 1024px)").matches) pane.scrollTop = 0;
+  }, [tab, view]);
 
   useEffect(() => {
     if (studyFrom) setView(studyFrom === "roadmap" && grade === 12 ? "roadmap" : "today");
@@ -71,10 +76,10 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
 
   return (
     <StudyLayoutContext.Provider value={{ view, setView, editRequest }}>
-      <div className={cn("grid min-w-0 items-start gap-3 [overflow-anchor:none] lg:min-h-[calc(100dvh-6rem)] lg:gap-6", collapsed
+      <div className={cn("grid min-w-0 items-start gap-3 [overflow-anchor:none] lg:h-[calc(100dvh-6rem)] lg:min-h-0 lg:gap-6 lg:overflow-hidden", collapsed
         ? "lg:grid-cols-[3.75rem_minmax(0,1fr)]"
         : "lg:grid-cols-[13rem_minmax(0,1fr)]")}>
-        <aside className="min-w-0 rounded-xl border bg-card p-2 lg:sticky lg:top-20 lg:h-[calc(100dvh-6rem)] lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:[scrollbar-gutter:stable] [overflow-anchor:none]">
+        <aside className="min-w-0 rounded-xl border bg-card p-2 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-gutter:stable] [overflow-anchor:none]">
           <div className={cn("flex items-center justify-between gap-2 px-1.5", collapsed && "lg:justify-center lg:px-0")}>
             <span className={cn("text-sm font-semibold", labelClass)}>Grade {grade} English</span>
             <Button type="button" variant="ghost" size="icon" className="size-10 lg:hidden" aria-label="Toggle learning menu" aria-expanded={mobileOpen} aria-controls={menuId} onClick={() => setMobileOpen(!mobileOpen)}>
@@ -120,7 +125,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
               </>
           </div>
         </aside>
-        <div className="min-w-0 space-y-3 [overflow-anchor:none]">
+        <div ref={contentPane} className="min-w-0 space-y-3 [overflow-anchor:none] lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overflow-x-hidden lg:overscroll-contain lg:[scrollbar-gutter:stable]">
           <div className="lg:hidden"><StudyNavigation tab={tab} onChange={choose} /></div>
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{heading}</h1>
           {children}
