@@ -1349,7 +1349,7 @@ export function SayaOwlPaper({grade=10}:{grade?:10|11|12}={}) {
     <SayaOwlHomeInner
       paperOnly
       grade={grade}
-      lessonContext={`Grade ${grade} English — student\u0027s own uploaded exam paper (revision)`}
+      lessonContext={`Grade ${grade} English — student's own uploaded exam paper (revision)`}
     />
   );
 }
