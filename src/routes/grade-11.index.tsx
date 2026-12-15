@@ -2,7 +2,7 @@ import { StudentPracticeHub } from "@/components/StudentPracticeHub";
 import { useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { StudentLearningLayout, StudyPanel, type StudyTab } from "@/components/PersonalStudy";
-import { AccountExamPapers } from "@/components/SavedExamPapers";
+import { ExamCenter } from "@/components/grade12/ExamCenter";
 import { StartClassCard } from "@/components/classroom/StartClassCard";
 import { createFileRoute } from "@tanstack/react-router";
 import { Grade11CurriculumExplorer } from "@/components/grade11/Grade11CurriculumExplorer";
@@ -33,7 +33,7 @@ function Grade11Home() {
       {studyTab==="study"&&<StudyPanel grade={11} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
       {studyTab==="learn"&&<><StartClassCard grade={11}/><Grade11CurriculumExplorer showExams={false}/></>}
       {studyTab==="practice"&&<StudentPracticeHub grade={11}/>}
-      {studyTab==="exam"&&<section className="space-y-3"><Link to="/exam-builder" search={{grade:11}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Exam Builder with Sayar Owl</Link><AccountExamPapers grade={11}/></section>}
+      {studyTab==="exam"&&<ExamCenter grade={11}/>}
       </div></StudentLearningLayout>
         </div>
       </main>
