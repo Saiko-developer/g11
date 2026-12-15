@@ -137,7 +137,8 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   const inactive = "hover:bg-primary/5 text-foreground";
   const gradePicker = () => <RadialGradePicker grade={grade} onSelect={n=>changeGrade(String(n))}/>;
   const primary = studyTabs.map(({id,label,Icon})=>({id,label:id==="study"?"Today":label,Icon:id==="study"?Home:Icon}));
-  const secondary = studyViews.filter(item=>item.id!=="today"&&item.id!=="monthly").map(item=>item.id==="weekly"?{...item,label:"Study plan"}:item);
+  // Keep the existing study views and stored records for future integration; only simplify navigation.
+  const secondary = studyViews.filter(item=>item.id==="roadmap");
   const showProfile = () => { if(tutor||detail){onChange("study");return;} if(tab==="study") setEditRequest(count=>count+1); else {setPendingProfileEdit(true);onChange("study");} setMobileOpen(false); };
   return <StudyLayoutContext.Provider value={{view,setView,editRequest}}>
     <div data-student-workspace className={cn("grid min-w-0 bg-background [overflow-anchor:none] md:h-dvh md:grid-cols-[5.5rem_minmax(0,1fr)] md:overflow-hidden xl:grid-cols-[15rem_minmax(0,1fr)]",tutor&&"h-dvh grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1")}>
@@ -245,7 +246,7 @@ function ProfilePanel({uid,grade,revision,onLearn,onPractice,onExam,studyTask,st
       <button disabled={saving} className={tile+" w-full bg-primary text-primary-foreground"} type="submit">{saving?"Saving…":"Save learning profile"}</button>
     </form>:<>
       {!layout&&<div className="rounded-xl border bg-card p-3 flex items-center justify-between gap-2"><span className="text-sm font-medium">Grade {grade} · {grade===12?"Learn at your own pace":profile.minutes+" min/day"}</span><button type="button" className="text-sm font-semibold text-primary" onClick={()=>{manualEdit.current=true;setEditing(true);}}>Edit profile</button></div>}
-      {!layout&&<div className="grid grid-cols-3 gap-1 rounded-xl border bg-card p-1 sm:grid-cols-6">{(["today","roadmap","weekly","monthly","revision","analysis"] as const).map(t=><button key={t} type="button" aria-pressed={tab===t} onClick={()=>setTab(t)} className={tile+" capitalize "+(tab===t?"bg-primary text-primary-foreground":"hover:bg-muted")}>{t}</button>)}</div>}
+      {!layout&&<div className="grid grid-cols-3 gap-1 rounded-xl border bg-card p-1 sm:grid-cols-6">{(["today","roadmap"] as const).map(t=><button key={t} type="button" aria-pressed={tab===t} onClick={()=>setTab(t)} className={tile+" capitalize "+(tab===t?"bg-primary text-primary-foreground":"hover:bg-muted")}>{t}</button>)}</div>}
       {tab==="revision"?<section className="space-y-3">{revision??<p>Use Practice to review previously learned exercises.</p>}</section>:grade===12?<Grade12Learning uid={uid} profile={profile} view={tab} studyTask={studyTask}/>:<LowerGradeStudy key={grade} uid={uid} grade={grade} profile={profile} view={tab} onLearn={onLearn} onPractice={onPractice} onExam={onExam}/>}
     </>}
     <p className="text-xs text-muted-foreground">Your learning profile is saved locally and synchronized with your account when connected.</p>
