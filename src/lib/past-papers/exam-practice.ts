@@ -1,3 +1,4 @@
+import {sectionOneItem} from "../section-one-format";
 import type {ExamSection,MockExamPaper} from "@/lib/mockExam";
 import type {TopicItem} from "./topic-bank";
 export function examPracticeItems(paper:MockExamPaper,part:string):TopicItem[]{
@@ -17,5 +18,5 @@ export function examPracticeItems(paper:MockExamPaper,part:string):TopicItem[]{
  case "writing":s.prompts.forEach((q,i)=>add(String(i),q,s.sampleAnswers?.[i]??"",undefined,undefined,"Choose a prompt. Suggested limit: "+s.maxWords+" words.",true));break;
  }
  }
- return out;
+ return part==="I"?out.flatMap(q=>{const item=sectionOneItem(q);return item?[item]:[];}):out;
 }
