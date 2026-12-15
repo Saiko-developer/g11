@@ -28,7 +28,7 @@ export const Route = createFileRoute("/")({
 function Landing() {
  const [studyTab,setStudyTab]=useState<StudyTab>("study");
  const hash=useRouterState({select:s=>s.location.hash});
- useEffect(()=>{if(hash==="lessons"||hash==="#lessons")setStudyTab("learn");},[hash]);
+ useEffect(()=>{const requested=hash.replace(/^#/,"");if(requested==="lessons"||requested==="learn")setStudyTab("learn");else if(requested==="study"||requested==="practice"||requested==="exam")setStudyTab(requested);},[hash]);
  return <main id="lessons" className="min-h-screen bg-background text-foreground"><StudentLearningLayout grade={10} tab={studyTab} onChange={setStudyTab}><div className="min-w-0 space-y-3">
       {studyTab==="study"&&<StudyPanel grade={10} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
       {studyTab==="learn"&&<CurriculumExplorer showExams={false}/>}
