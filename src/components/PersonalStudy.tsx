@@ -3,11 +3,11 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { Link, useNavigate } from "@tanstack/react-router";
 import tutorLogo from "@/assets/tutor-logo.png";
 import { AccountButton, AdminLink } from "@/components/SiteHeader";
-import { SayaOwlPaper } from "@/components/SayaOwlHome";
+import { SayaOwlHome, SayaOwlPaper } from "@/components/SayaOwlHome";
 import { EXAM_UPLOAD_ACCEPT, emitExamUpload } from "@/lib/examUpload";
 import { signInWithGoogle } from "@/components/RequireSignIn";
 import { toast } from "sonner";
-import { BookOpen, Calendar, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, Map, Menu, ChevronLeft, ChevronRight, PenLine, RotateCcw, UserRound, Home, Sparkles, FileUp, GraduationCap, ChevronDown, Users, HelpCircle } from "lucide-react";
+import { BookOpen, Calendar, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, Map, Menu, ChevronLeft, ChevronRight, PenLine, RotateCcw, UserRound, Home, Sparkles, FileUp, ChevronDown, Users, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/AuthGate";
@@ -95,18 +95,19 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   return <StudyLayoutContext.Provider value={{view,setView,editRequest}}>
     <div data-student-workspace className={cn("grid min-w-0 bg-background [overflow-anchor:none] md:h-dvh md:grid-cols-[4.5rem_minmax(0,1fr)] md:overflow-hidden",!collapsed&&"xl:grid-cols-[15rem_minmax(0,1fr)]")}>
       <input ref={uploadRef} type="file" accept={EXAM_UPLOAD_ACCEPT} className="sr-only" tabIndex={-1} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)emitExamUpload(file);}}/>
-      <SayaOwlPaper grade={grade}/>
+      <SayaOwlPaper key={grade} grade={grade}/>
+      {grade!==12&&<SayaOwlHome grade={grade} lessonContext={`Grade ${grade} English — student learning workspace`}/>}
       <header className="flex items-center gap-2 border-b border-border/50 px-3 py-2 md:hidden">
         <Button variant="ghost" size="icon" aria-label="Toggle learning menu" aria-expanded={mobileOpen} aria-controls={menuId} onClick={()=>setMobileOpen(v=>!v)}><Menu/></Button>
         <img src={tutorLogo} alt="" className="size-8"/><span className="min-w-0 flex-1 truncate text-sm font-bold">Sayar Owl Academy</span><AdminLink/><AccountButton/>
       </header>
       <aside id={menuId} className={cn("min-w-0 bg-muted/35 px-3 py-3 md:flex md:h-full md:min-h-0 md:flex-col md:overflow-y-auto md:border-r md:border-border/50 md:px-2 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden",!collapsed&&"xl:px-4",mobileOpen?"block":"hidden")}>
-        <div className="hidden items-center gap-2 py-3 md:flex md:justify-center xl:justify-start">
+        <div className={cn("hidden items-center gap-2 py-3 md:flex md:justify-center",!collapsed&&"xl:justify-start",collapsed&&"xl:flex-col")}>
           <img src={tutorLogo} alt="" className="size-9 shrink-0"/>
           <span className={cn("text-sm font-bold leading-tight",labelClass)}>Sayar Owl<br/>Academy</span>
-          <Button variant="ghost" size="icon-sm" className="ml-auto hidden shrink-0 xl:inline-flex" aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} onClick={()=>setCollapsed(v=>!v)}>{collapsed?<ChevronRight/>:<ChevronLeft/>}</Button>
+          <Button variant="ghost" size="icon-sm" className={cn("hidden shrink-0 xl:inline-flex",!collapsed&&"ml-auto")} aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} onClick={()=>setCollapsed(v=>!v)}>{collapsed?<ChevronRight/>:<ChevronLeft/>}</Button>
         </div>
-        {gradePicker(cn("mb-4 md:hidden",!collapsed&&"xl:block"))}
+        {gradePicker(cn("mb-4 hidden",!collapsed&&"xl:block"))}
         <nav aria-label="Learning" className="space-y-1">
           {primary.map(({id,label,Icon})=><button key={id} type="button" aria-label={label} title={label} aria-current={tab===id&&(id!=="study"||view==="today")?"page":undefined} onClick={()=>choose(id)} className={cn(navItem,tab===id&&(id!=="study"||view==="today")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button>)}
         </nav>
