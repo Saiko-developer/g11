@@ -55,6 +55,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   }, [studyFrom, grade]);
 
   const choose = (next: StudyTab) => {
+    if (next !== "study") setEditRequest(0);
     onChange(next);
     setMobileOpen(false);
   };
@@ -143,8 +144,8 @@ function ProfilePanel({uid,grade,revision,onLearn,onPractice,onExam,studyTask,st
   const [found,setFound]=useState(false),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0);
   const [cloudChecked,setCloudChecked]=useState(false);
   const manualEdit=useRef(false);
-  const seenEdit=useRef(editRequest);
-  useEffect(()=>{if(seenEdit.current!==editRequest){seenEdit.current=editRequest;manualEdit.current=true;setEditing(true);}},[editRequest]);
+  const seenEdit=useRef(0);
+  useEffect(()=>{if(seenEdit.current!==editRequest){seenEdit.current=editRequest;if(editRequest>0){manualEdit.current=true;setEditing(true);}}},[editRequest]);
   useEffect(()=>{
     let alive=true,sequence=0;
     if(!uid){setReady(true);return;}
