@@ -1,9 +1,7 @@
 import { StudentPracticeHub } from "@/components/StudentPracticeHub";
 import { StudentLearningLayout, StudyPanel, type StudyTab } from "@/components/PersonalStudy";
-import { PastPaperCenter } from "@/components/grade12/PastPaperCenter";
+import { ExamCenter } from "@/components/grade12/ExamCenter";
 import { Grade12RevisionPlan } from "@/components/grade12/RevisionPlan";
-import { Grade12PracticeHub } from "@/components/grade12/Grade12PracticeHub";
-import { AccountExamPapers } from "@/components/SavedExamPapers";
 import { StartClassCard } from "@/components/classroom/StartClassCard";
 import {
   SectionIcon,
@@ -188,7 +186,7 @@ function Grade12Home() {
   const title = supplement && (poem ? `Poem ${poem} · ${metadata?.poem}` : `Review ${review}`);
   const returnUnit = textbookUnitNumbers.find((number) => number === (supplement ?? 0) * 3);
   const unit = selectedUnit ?? 1;
-  const dashboardTab=area==="companion"||area==="revision"?"study":area??(selectedUnit?"units":"study");
+  const dashboardTab=area==="practice"&&(practiceView||agentCount)?"exam":area==="companion"||area==="revision"?"study":area??(selectedUnit?"units":"study");
   const activeTab:StudyTab=dashboardTab==="units"||dashboardTab==="lessons"?"learn":dashboardTab;
   const lessonCategory=category;
   const focused=area==="lessons";
@@ -287,9 +285,9 @@ function Grade12Home() {
               {lessonCategory==="poems"||lessonCategory==="reviews"?<div className="grid gap-2 sm:grid-cols-2">{supplementNumbers.map(n=><Link key={n} to="/grade-12" search={lessonCategory==="poems"?{area:"lessons",category:"poems",poem:n}:{area:"lessons",category:"reviews",review:n}} className={supplementCard}>{lessonCategory==="poems"?grade12Reviews[n-1].poem:"Review "+n}<ChevronRight className="ml-auto size-4"/></Link>)}</div>:<div className="grid gap-2 sm:grid-cols-2">{grade12Units.filter(u=>u.number===1||textbookUnitNumbers.some(n=>n===u.number)).map(u=><Link key={u.number} to="/grade-12" search={{area:"lessons",category:lessonCategory,skill:lessonCategory,unit:textbookUnitNumbers.find(n=>n===u.number)}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 font-bold text-primary">{u.number}</span><span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">Unit {u.number}</span><span className="block font-semibold">{grade12SkillTopics[u.number][lessonCategory]}</span><span className="block text-xs text-muted-foreground">{u.title}</span></span><ChevronRight className="size-4"/></Link>)}</div>}
               </>}
             </div>}
-            {dashboardTab==="practice"&&<StudentPracticeHub key={JSON.stringify([practiceView,agentCount,agentUnit])} grade={12} initialTab={practiceView||agentCount?"exam":"unit"} exam={<Grade12PracticeHub initialPage={practiceView} agentCount={agentCount} agentUnit={agentUnit}/>}/>}
+            {dashboardTab==="practice"&&<StudentPracticeHub grade={12}/>}
             {dashboardTab==="study"&&<StudyPanel key={JSON.stringify([studyFrom,studyTask])} grade={12} studyTask={studyTask} studyFrom={studyFrom} onLearn={()=>selectTab("learn")} onPractice={()=>selectTab("practice")} onExam={()=>selectTab("exam")} revision={<Grade12RevisionPlan key={revisionMinutes??0} requestedMinutes={revisionMinutes}/>}/>}
-            {dashboardTab==="exam"&&<div className="space-y-3"><Link to="/exam-builder" search={{grade:12,origin:"grade12"}} className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:border-primary"><Sparkles className="size-5 text-primary"/><span className="flex-1"><span className="block font-semibold">Exam Builder with Sayar Owl</span><span className="block text-xs text-muted-foreground">Create a custom practice examination</span></span><ChevronRight className="size-4"/></Link><PastPaperCenter/><AccountExamPapers grade={12} origin="grade12"/></div>}
+            {dashboardTab==="exam"&&<ExamCenter key={JSON.stringify([practiceView,agentCount,agentUnit])} initialPage={practiceView} agentCount={agentCount} agentUnit={agentUnit}/>}
 
           </>
         )}
