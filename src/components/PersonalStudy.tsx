@@ -76,7 +76,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
 
   return (
     <StudyLayoutContext.Provider value={{ view, setView, editRequest }}>
-      <div className={cn("grid min-w-0 items-start gap-3 [overflow-anchor:none] lg:h-[calc(100dvh-6rem)] lg:min-h-0 lg:gap-6 lg:overflow-hidden", collapsed
+      <div data-student-workspace className={cn("grid min-w-0 items-start gap-3 [overflow-anchor:none] lg:h-[calc(100dvh-6rem)] lg:min-h-0 lg:gap-6 lg:overflow-hidden", collapsed
         ? "lg:grid-cols-[3.75rem_minmax(0,1fr)]"
         : "lg:grid-cols-[13rem_minmax(0,1fr)]")}>
         <aside className="min-w-0 rounded-xl border bg-card p-2 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden [overflow-anchor:none]">
