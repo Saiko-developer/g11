@@ -1,6 +1,6 @@
 import { StudentPracticeHub } from "@/components/StudentPracticeHub";
 import { StudentLearningLayout, StudyPanel, type StudyTab } from "@/components/PersonalStudy";
-import { AccountExamPapers } from "@/components/SavedExamPapers";
+import { ExamCenter } from "@/components/grade12/ExamCenter";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { CurriculumExplorer } from "@/components/CurriculumExplorer";
@@ -34,6 +34,6 @@ function Landing() {
       {studyTab==="study"&&<StudyPanel grade={10} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
       {studyTab==="learn"&&<CurriculumExplorer showExams={false}/>}
       {studyTab==="practice"&&<StudentPracticeHub grade={10}/>}
-      {studyTab==="exam"&&<section className="space-y-3"><Link to="/exam-builder" search={{grade:10}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Exam Builder with Sayar Owl</Link><AccountExamPapers grade={10}/></section>}
+      {studyTab==="exam"&&<ExamCenter grade={10}/>}
 </div></StudentLearningLayout></main>;
 }
