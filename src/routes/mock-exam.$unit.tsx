@@ -23,7 +23,7 @@ import { useLearningRecords } from "@/lib/use-learning";
 import { getLearning, putLearning } from "@/lib/offline-learning";
 import { isSavedExam, rememberExam, type SavedExam } from "@/lib/offline-exams";
 import { isExamPaperId, savedExamLink } from "@/lib/saved-exams";
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { PaperSubmission } from "@/components/PaperSubmission";
 import { Button } from "@/components/ui/button";
 import { signInWithGoogle } from "@/components/RequireSignIn";
@@ -403,8 +403,7 @@ function MockExamPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader grade={paper?.grade??config.grade??10} />
-      <main className="mx-auto max-w-4xl px-4 py-10">
+      <StudentDetailWorkspace grade={paper?.grade??config.grade??10} tab="exam" popup={false}><main className="min-w-0 space-y-3">
         <button
           type="button"
           aria-label="Return to exam page"
@@ -576,7 +575,7 @@ function MockExamPage() {
             )}
           </>
         )}
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }
