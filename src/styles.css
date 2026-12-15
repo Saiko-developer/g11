@@ -284,3 +284,7 @@
 .jarvis-academy-panel :is(h1,h2,h3) {
   letter-spacing: -0.015em;
 }
+
+/* Student workspace owns its phone navigation; keep the global bar for other routes. */
+body:has([data-student-workspace]) nav[aria-label="Main"] { display: none; }
+@media (min-width:768px) { html:has([data-student-workspace]) { scrollbar-gutter:auto; } }

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 /** Header sign-in / sign-out control driven by the current session. */
-function AccountButton() {
+export function AccountButton() {
   const { account, ready, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
   if (!ready) return null;
@@ -37,7 +37,7 @@ function AccountButton() {
 }
 
 /** Shown only when the server says the signed-in account is an admin. */
-function AdminLink() {
+export function AdminLink() {
   const { session, access } = useAuth();
   if (!session || !access?.is_admin) return null;
   return (
