@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { PaperEditor } from "@/components/PaperEditor";
 import { Button } from "@/components/ui/button";
@@ -30,12 +30,11 @@ export const Route = createFileRoute("/class-exam/new")({
   validateSearch: (s: Record<string, unknown>): { cid?: string } => ({ cid: typeof s.cid === "string" ? s.cid : undefined }),
   component: () => (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-4xl px-4 py-8">
+      <StudentDetailWorkspace tab="exam" popup={false}><main className="min-w-0 space-y-3">
         <RequireSignIn>
           <NewClassExam />
         </RequireSignIn>
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   ),
 });
