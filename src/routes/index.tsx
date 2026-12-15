@@ -33,7 +33,7 @@ function Landing() {
  return <main id="lessons" className="min-h-screen bg-background text-foreground"><StudentLearningLayout grade={10} tab={studyTab} onChange={setStudyTab}><div className="min-w-0 space-y-3">
       {studyTab==="study"&&<StudyPanel grade={10} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
       {studyTab==="learn"&&<CurriculumExplorer showExams={false}/>}
-      {studyTab==="practice"&&<StudentPracticeHub grade={10} exam={<section className="space-y-3"><Link to="/exam-builder" search={{grade:10}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Generate exam practice</Link><AccountExamPapers grade={10}/><p className="text-sm text-muted-foreground">Published past-paper practice is currently available for Grade 12 only.</p></section>}/>}
+      {studyTab==="practice"&&<StudentPracticeHub grade={10}/>}
       {studyTab==="exam"&&<section className="space-y-3"><Link to="/exam-builder" search={{grade:10}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Exam Builder with Sayar Owl</Link><AccountExamPapers grade={10}/></section>}
 </div></StudentLearningLayout></main>;
 }
