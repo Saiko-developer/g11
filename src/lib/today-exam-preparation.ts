@@ -6,13 +6,13 @@ export type TodayExamSaved={items:TopicItem[];answers:Record<string,string>;chec
 export const todayExamKey=(taskId:string,section:string)=>"today-exam:v1:"+taskId+":"+section;
 const pending=new Map<string,Promise<TodayExamSaved>>();
 let queue:Promise<unknown>=Promise.resolve();
-export function prepareTodayExam(uid:string,token:string,unit:number,taskId:string,section:string,more=false):Promise<TodayExamSaved>{
+export function prepareTodayExam(uid:string,token:string,unit:number,taskId:string,section:string,more=false,options?:{appendWithoutCompletion?:boolean}):Promise<TodayExamSaved>{
  const key=todayExamKey(taskId,section),requestKey=uid+":"+key;
  const running=pending.get(requestKey);if(running)return running;
  const run=async()=>{
   const old=await getLearning<TodayExamSaved>(uid,"draft",key);
   if(old?.items.length&&!more)return old;
-  if(more&&(!old||!old.items.every(q=>old.checked[q.id])))throw Error("Finish this practice set first.");
+  if(more&&!options?.appendWithoutCompletion&&(!old||!old.items.every(q=>old.checked[q.id])))throw Error("Finish this practice set first.");
   if(!navigator.onLine||!token)throw Error("Connect to the internet to prepare new questions.");
   const rows=await learningList<TodayExamSaved>(uid,"draft");
   const excludeSets=[...new Set(rows.filter(r=>r.id.startsWith("today-exam:v1:")&&r.data?.unit===unit&&r.data.section===section).flatMap(r=>[...(r.data.usedSets??[]),...(r.data.setId?[r.data.setId]:[])]))];

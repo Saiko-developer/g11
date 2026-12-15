@@ -1,13 +1,13 @@
-import {useState,type ReactNode} from "react";
+import {useState,useRef,type ReactNode} from "react";
 import {useAuth} from "@/components/AuthGate";
 import {useLearningRecords} from "@/lib/use-learning";
-import type {TodayExamSaved} from "@/lib/today-exam-preparation";
+import {prepareTodayExam,todayExamKey,type TodayExamSaved} from "@/lib/today-exam-preparation";
 import {unitExamSections,grade12UnitGroups} from "@/lib/unit-exam-practice";
 import {combineUnitQuestions,type Candidate,type CombinedQuestion} from "@/lib/combined-unit-practice";
 import {practiceCategories,questionCategory,parseMultipleChoice} from "@/lib/past-papers/student-ui";
 import {grade12Units} from "@/data/grade12/syllabus";
 import {Button} from "@/components/ui/button";
-import {ArrowLeft,ChevronRight} from "lucide-react";
+import {ArrowLeft,ChevronRight,Sparkles,Loader2} from "lucide-react";
 import {useServerFn} from "@tanstack/react-start";
 import {useQuery} from "@tanstack/react-query";
 import {listPublishedPastPapers,openPublishedPastPaper} from "@/lib/past-papers/student.functions";
@@ -22,7 +22,9 @@ const label=(id:string)=>practiceCategories.find(c=>c.id===id)?.label??id;
 type Draft={answers:Record<string,string>;checked:Record<string,boolean>;index?:number;layout?:string};
 type PastAttempt={answer:string;result?:{status:string;acceptedAnswers:string[];explanation:string|null;markingCriteria:string|null}};
 export function UnitExamPractice({unit,skill,onBack}: {unit:number;skill:PracticeSkill;onBack:()=>void;renderTextbook:(items:StudentPracticeItem[],id:string,onExit:()=>void)=>ReactNode}){
- const {account}=useAuth();const uid=account?.id;
+ const {account,session}=useAuth();const uid=account?.id;const token=session?.access_token??"";
+ const [generating,setGenerating]=useState<string|null>(null),[generationError,setGenerationError]=useState(""),[newRecord,setNewRecord]=useState<{id:string;data:TodayExamSaved}|null>(null);const generationLock=useRef(false);
+ async function generate(section:string){if(generationLock.current)return;if(!uid||!token){setGenerationError("Sign in to generate practice questions.");return;}if(!navigator.onLine){setGenerationError("Connect to the internet to generate new questions.");return;}generationLock.current=true;setGenerating(section);setGenerationError("");try{const taskId="unit-practice:12:"+unit;const key=todayExamKey(taskId,section);const old=await getLearning<TodayExamSaved>(uid,"draft",key);const data=await prepareTodayExam(uid,token,unit,taskId,section,!!old?.items.length,{appendWithoutCompletion:true});setNewRecord({id:key,data});setActive(section);}catch(e){setGenerationError(e instanceof Error?e.message:"Could not generate questions. Try again.");}finally{generationLock.current=false;setGenerating(null);}}
  const {records,ready,error}=useLearningRecords<unknown>(uid,"draft");
  const related=unitExamSections[skill];
  const groups=grade12UnitGroups(unit,skill).filter(g=>g.section&&related.includes(g.section));
@@ -39,7 +41,7 @@ export function UnitExamPractice({unit,skill,onBack}: {unit:number;skill:Practic
    const d=draftMap.get(key) as Draft|undefined;
    for(const item of g.items)candidates.push({item,origin:{kind:"textbook",key,questionId:item.id},answer:d?.answers?.[item.id],checked:d?.checked?.[item.id]});
   }
-  for(const row of records){if(!row.id.startsWith("today-exam:v1:"))continue;const d=row.data as TodayExamSaved|undefined;if(d?.unit!==unit||d.section!==section||!Array.isArray(d.items))continue;
+  for(const row of (newRecord&&!records.some(r=>r.id===newRecord.id&&(r.data as TodayExamSaved|undefined)?.setId===newRecord.data.setId)?[...records.filter(r=>r.id!==newRecord.id),newRecord]:records)){if(!row.id.startsWith("today-exam:v1:"))continue;const d=row.data as TodayExamSaved|undefined;if(d?.unit!==unit||d.section!==section||!Array.isArray(d.items))continue;
    for(const item of d.items)candidates.push({item:{...item,reviewOnly:item.category==="writing"},origin:{kind:"today",key:row.id,questionId:item.id},answer:d.answers?.[item.id],checked:d.checked?.[item.id]});
   }
   for(const {id,paper} of details.data??[]){const key=JSON.stringify(["past-paper",id,paper.revision]);const d=draftMap.get(key) as Record<string,PastAttempt>|undefined;
@@ -57,13 +59,13 @@ export function UnitExamPractice({unit,skill,onBack}: {unit:number;skill:Practic
   return {section,questions:combineUnitQuestions(section,candidates)};
  });
  const [active,setActive]=useState<string|null>(null);const chosen=sections.find(s=>s.section===active);
- if(chosen)return <CombinedSession key={unit+":"+skill+":"+active} uid={uid} unit={unit} skill={skill} section={chosen.section} questions={chosen.questions} onBack={()=>setActive(null)}/>;
+ if(chosen)return <CombinedSession key={unit+":"+skill+":"+active} uid={uid} unit={unit} skill={skill} section={chosen.section} questions={chosen.questions} generating={generating===chosen.section} generationError={generationError} onGenerate={()=>void generate(chosen.section)} canGenerate={!!token&&!generating} onBack={()=>setActive(null)}/>;
  return <section className="space-y-3"><Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft className="size-4"/> Back to units</Button><h2 className="text-xl font-bold">{title}</h2><p className="capitalize text-sm text-muted-foreground">Unit {unit} · {skill}</p>
- {uid&&!ready&&<p className="text-xs text-muted-foreground">Loading saved progress…</p>}{error&&<p role="alert">Saved progress could not be loaded.</p>}{(papers.error||details.error)&&<p role="alert">Published questions could not load. <Button size="sm" variant="outline" onClick={()=>{void papers.refetch();void details.refetch();}}>Retry</Button></p>}
- {related.length===0?<p className="text-sm text-muted-foreground">This skill does not have a written exam section. Audio-based practice needs separate integration.</p>:sections.map(({section,questions})=>{const done=questions.filter(q=>q.checked).length;return <button key={section} type="button" disabled={!questions.length} onClick={()=>setActive(section)} className="flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left disabled:opacity-60"><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary/10 text-sm font-bold text-primary">{section}</span><span className="min-w-0 flex-1"><span className="block font-semibold">{label(section)}</span><span className="block text-xs text-muted-foreground">{questions.length?done+"/"+questions.length+" checked":uid&&(papers.isPending||details.isPending)?"Checking available questions…":"No mapped questions yet"}</span><span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{width:(questions.length?done/questions.length*100:0)+"%"}}/></span></span><ChevronRight className="size-4 text-muted-foreground"/></button>;})}
+ {generationError&&<p role="alert" className="text-sm text-destructive">{generationError}</p>}{uid&&!ready&&<p className="text-xs text-muted-foreground">Loading saved progress…</p>}{error&&<p role="alert">Saved progress could not be loaded.</p>}{(papers.error||details.error)&&<p role="alert">Published questions could not load. <Button size="sm" variant="outline" onClick={()=>{void papers.refetch();void details.refetch();}}>Retry</Button></p>}
+ {related.length===0?<p className="text-sm text-muted-foreground">This skill does not have a written exam section. Audio-based practice needs separate integration.</p>:sections.map(({section,questions})=>{const done=questions.filter(q=>q.checked).length;return <button key={section} type="button" disabled={!!generating} onClick={()=>questions.length?setActive(section):void generate(section)} className="flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left disabled:opacity-60"><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary/10 text-sm font-bold text-primary">{section}</span><span className="min-w-0 flex-1"><span className="block font-semibold">{label(section)}</span><span className="block text-xs text-muted-foreground">{questions.length?done+"/"+questions.length+" checked":uid&&(papers.isPending||details.isPending)?"Checking available questions…":"Generate practice questions"}</span><span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{width:(questions.length?done/questions.length*100:0)+"%"}}/></span></span>{generating===section?<Loader2 className="size-4 animate-spin"/>:questions.length?<ChevronRight className="size-4 text-muted-foreground"/>:<span className="inline-flex items-center gap-1 text-sm font-semibold text-primary"><Sparkles className="size-4"/> Generate</span>}</button>;})}
  </section>;
 }
-function CombinedSession({uid,unit,skill,section,questions,onBack}:{uid?:string;unit:number;skill:PracticeSkill;section:string;questions:CombinedQuestion[];onBack:()=>void}){
+function CombinedSession({uid,unit,skill,section,questions,onBack,onGenerate,generating,generationError,canGenerate}:{uid?:string;unit:number;skill:PracticeSkill;section:string;questions:CombinedQuestion[];onBack:()=>void;onGenerate:()=>void;generating:boolean;generationError:string;canGenerate:boolean}){
  const [index,setIndex]=useState(()=>Math.max(0,questions.findIndex(q=>!q.checked)));
  const [values,setValues]=useState<Record<string,string>>({});const [results,setResults]=useState<Record<string,boolean>>({});const [busy,setBusy]=useState(false);const [error,setError]=useState("");
  const q=questions[Math.min(index,Math.max(0,questions.length-1))];
@@ -91,5 +93,5 @@ function CombinedSession({uid,unit,skill,section,questions,onBack}:{uid?:string;
  return <section className="space-y-3"><Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft className="size-4"/> Back to sections</Button><h3 className="font-semibold">Section {section} · {label(section)}</h3><p className="text-sm text-muted-foreground">{done}/{questions.length} checked · Question {index+1}/{questions.length}</p><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{width:done/questions.length*100+"%"}}/></div>
  <article className="space-y-3 rounded-xl border bg-card p-4"><p className="text-sm">{q.item.instruction}</p>{q.item.context&&<details open className="rounded-lg bg-muted/50 p-3"><summary>Reference passage</summary><p className="mt-2 whitespace-pre-wrap text-sm">{q.item.context}</p></details>}<p className="whitespace-pre-wrap font-medium">{q.item.text}</p>{q.item.options?.length?<ExamChoiceRow options={q.item.options} value={value} disabled={checked||busy} onChange={v=>setValues(a=>({...a,[q.item.id]:v}))}/>:<ExamWrittenAnswer key={q.item.id} value={value} disabled={checked||busy} rows={q.item.reviewOnly?8:3} onChange={v=>setValues(a=>({...a,[q.item.id]:v}))}/>}
  {checked?<div className="rounded-lg border p-3 text-sm"><p className="font-semibold">{q.item.reviewOnly?"Self review":studyMatch(q.item,value)?"Matches suggested answer":"Review suggested answer"}</p>{q.item.answer&&<p>{q.item.answer}</p>}</div>:<Button disabled={busy||!value.trim()} onClick={()=>void check()}>{busy?"Saving…":"Check answer"}</Button>}{error&&<p role="alert">{error}</p>}</article>
- <div className="flex justify-between"><Button variant="outline" disabled={busy||index===0} onClick={()=>setIndex(i=>i-1)}>Previous</Button><Button disabled={busy||index>=questions.length-1} onClick={()=>setIndex(i=>i+1)}>Next</Button></div></section>;
+ <div className="flex flex-wrap items-center justify-between gap-2"><Button variant="outline" disabled={busy||generating||!canGenerate} onClick={onGenerate}>{generating?<Loader2 className="size-4 animate-spin"/>:<Sparkles className="size-4"/>}{generating?"Generating…":"Generate More"}</Button>{generationError&&<p role="alert" className="w-full text-sm text-destructive">{generationError}</p>}</div><div className="flex justify-between"><Button variant="outline" disabled={busy||index===0} onClick={()=>setIndex(i=>i-1)}>Previous</Button><Button disabled={busy||index>=questions.length-1} onClick={()=>setIndex(i=>i+1)}>Next</Button></div></section>;
 }
