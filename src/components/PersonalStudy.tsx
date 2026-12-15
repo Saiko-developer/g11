@@ -9,6 +9,7 @@ import { signInWithGoogle } from "@/components/RequireSignIn";
 import { toast } from "sonner";
 import { BookOpen, Calendar, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, Map, Menu, ChevronLeft, ChevronRight, PenLine, RotateCcw, UserRound, Home, Sparkles, FileUp, ChevronDown, Users, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/AuthGate";
 import { subscribeLearning } from "@/lib/offline-learning";
@@ -101,32 +102,32 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
         <Button variant="ghost" size="icon" aria-label="Toggle learning menu" aria-expanded={mobileOpen} aria-controls={menuId} onClick={()=>setMobileOpen(v=>!v)}><Menu/></Button>
         <img src={tutorLogo} alt="" className="size-8"/><span className="min-w-0 flex-1 truncate text-sm font-bold">Sayar Owl Academy</span><AdminLink/><AccountButton/>
       </header>
-      <aside id={menuId} className={cn("min-w-0 bg-muted/35 px-3 py-3 md:flex md:h-full md:min-h-0 md:flex-col md:overflow-y-auto md:border-r md:border-border/50 md:px-2 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden",!collapsed&&"xl:px-4",mobileOpen?"block":"hidden")}>
+      <TooltipProvider delayDuration={150} skipDelayDuration={100}><aside id={menuId} className={cn("min-w-0 bg-muted/35 px-3 py-3 md:flex md:h-full md:min-h-0 md:flex-col md:overflow-y-auto md:border-r md:border-border/50 md:px-2 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden",!collapsed&&"xl:px-4",mobileOpen?"block":"hidden")}>
         <div className={cn("hidden items-center gap-2 py-3 md:flex md:justify-center",!collapsed&&"xl:justify-start",collapsed&&"xl:flex-col")}>
           <img src={tutorLogo} alt="" className="size-9 shrink-0"/>
           <span className={cn("text-sm font-bold leading-tight",labelClass)}>Sayar Owl<br/>Academy</span>
-          <Button variant="ghost" size="icon-sm" className={cn("hidden shrink-0 xl:inline-flex",!collapsed&&"ml-auto")} aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} onClick={()=>setCollapsed(v=>!v)}>{collapsed?<ChevronRight/>:<ChevronLeft/>}</Button>
+          <Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon-sm" className={cn("hidden shrink-0 xl:inline-flex",!collapsed&&"ml-auto")} aria-label={collapsed?"Expand sidebar":"Collapse sidebar"} onClick={()=>setCollapsed(v=>!v)}>{collapsed?<ChevronRight/>:<ChevronLeft/>}</Button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80]">{collapsed?"Expand sidebar":"Collapse sidebar"}</TooltipContent></Tooltip>
         </div>
         {gradePicker(cn("mb-4 hidden",!collapsed&&"xl:block"))}
         <nav aria-label="Learning" className="space-y-1">
-          {primary.map(({id,label,Icon})=><button key={id} type="button" aria-label={label} title={label} aria-current={tab===id&&(id!=="study"||view==="today")?"page":undefined} onClick={()=>choose(id)} className={cn(navItem,tab===id&&(id!=="study"||view==="today")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button>)}
+          {primary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={tab===id&&(id!=="study"||view==="today")?"page":undefined} onClick={()=>choose(id)} className={cn(navItem,tab===id&&(id!=="study"||view==="today")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80]">{label}</TooltipContent></Tooltip>)}
         </nav>
         <nav aria-label="AI tools" className="mt-4 space-y-1 border-t border-border/50 pt-3">
           <p className={cn("px-3 pb-1 text-xs font-semibold text-muted-foreground",labelClass)}>AI tools</p>
-          <Link to="/tutor" title="AI Tutor" aria-label="AI Tutor" className={cn(navItem,inactive)}><Sparkles className="size-5 shrink-0"/><span className={labelClass}>AI Tutor</span></Link>
-          <button type="button" title="Upload exam paper" aria-label="Upload exam paper" onClick={upload} className={cn(navItem,inactive)}><FileUp className="size-5 shrink-0"/><span className={labelClass}>Upload exam paper</span></button>
+          <Tooltip><TooltipTrigger asChild><Link to="/tutor" aria-label="AI Tutor" className={cn(navItem,inactive)}><Sparkles className="size-5 shrink-0"/><span className={labelClass}>AI Tutor</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80]">AI Tutor</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><button type="button" aria-label="Upload exam paper" onClick={upload} className={cn(navItem,inactive)}><FileUp className="size-5 shrink-0"/><span className={labelClass}>Upload exam paper</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80]">Upload exam paper</TooltipContent></Tooltip>
         </nav>
         <nav aria-label="Study plan" className="mt-4 space-y-1 border-t border-border/50 pt-3">
           <p className={cn("px-3 pb-1 text-xs font-semibold text-muted-foreground",labelClass)}>My study</p>
-          {secondary.map(({id,label,Icon})=><button key={id} type="button" aria-label={label} title={label} aria-current={tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?"page":undefined} onClick={()=>chooseView(id)} className={cn(navItem,tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button>)}
+          {secondary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?"page":undefined} onClick={()=>chooseView(id)} className={cn(navItem,tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80]">{label}</TooltipContent></Tooltip>)}
         </nav>
         <nav aria-label="Academy" className="mt-4 space-y-1 border-t border-border/50 pt-3">
-          <Link to="/classrooms" title="Classrooms" aria-label="Classrooms" className={cn(navItem,inactive)}><Users className="size-5 shrink-0"/><span className={labelClass}>Classrooms</span></Link>
-          <Link to="/progress" title="My Progress" aria-label="My Progress" className={cn(navItem,inactive)}><ChartNoAxesColumn className="size-5 shrink-0"/><span className={labelClass}>My Progress</span></Link>
-          <Link to="/guide" title="Guide" aria-label="Guide" className={cn(navItem,inactive)}><HelpCircle className="size-5 shrink-0"/><span className={labelClass}>Guide</span></Link>
+          <Tooltip><TooltipTrigger asChild><Link to="/classrooms" aria-label="Classrooms" className={cn(navItem,inactive)}><Users className="size-5 shrink-0"/><span className={labelClass}>Classrooms</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80]">Classrooms</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><Link to="/progress" aria-label="My Progress" className={cn(navItem,inactive)}><ChartNoAxesColumn className="size-5 shrink-0"/><span className={labelClass}>My Progress</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80]">My Progress</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><Link to="/guide" aria-label="Guide" className={cn(navItem,inactive)}><HelpCircle className="size-5 shrink-0"/><span className={labelClass}>Guide</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80]">Guide</TooltipContent></Tooltip>
         </nav>
-        <div className="mt-auto pt-4"><button type="button" title="Learning profile" aria-label="Edit learning profile" onClick={showProfile} className={cn(navItem,inactive)}><UserRound className="size-5 shrink-0"/><span className={labelClass}>Learning profile</span></button></div>
-      </aside>
+        <div className="mt-auto pt-4"><Tooltip><TooltipTrigger asChild><button type="button" aria-label="Edit learning profile" onClick={showProfile} className={cn(navItem,inactive)}><UserRound className="size-5 shrink-0"/><span className={labelClass}>Learning profile</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80]">Learning profile</TooltipContent></Tooltip></div>
+      </aside></TooltipProvider>
       <div ref={contentPane} className="min-w-0 px-4 pb-24 pt-3 [overflow-anchor:none] md:h-full md:min-h-0 md:overflow-y-auto md:overflow-x-hidden md:overscroll-contain md:px-6 md:pb-8 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden xl:px-10">
         <div className="mx-auto max-w-6xl space-y-5">
           <div className="flex items-center justify-between gap-3">
