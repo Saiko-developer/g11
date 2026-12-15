@@ -1,3 +1,4 @@
+import {readExamAnswerImages} from "@/lib/exam-answer-recognition.server";
 import { validPopupTranscript } from "@/lib/popup-transcript";
 import { providerUnavailable } from "@/lib/ai-provider.server";
 import { withAiCredit } from "@/lib/ai-credit.server";
@@ -31,6 +32,15 @@ export const Route = createFileRoute("/api/transcribe")({
             return new Response("Expected multipart/form-data", { status: 400 });
           }
 
+          if(form.get("context")==="exam-handwriting"){
+            const images=form.getAll("images");
+            if(images.length<1||images.length>4||images.some(image=>!(image instanceof File)||image.type!=="image/jpeg"||image.size===0||image.size>3*1024*1024))return Response.json({error:"Choose up to four clear JPEG images."},{status:400});
+            try{
+              const bytes=await Promise.all((images as File[]).map(async image=>new Uint8Array(await image.arrayBuffer())));
+              const text=await readExamAnswerImages(bytes,AbortSignal.any([request.signal,AbortSignal.timeout(45000)]));
+              return Response.json({text},{headers:{"Cache-Control":"no-store"}});
+            }catch{return Response.json({error:"Handwriting recognition unavailable. Retry or type your answer."},{status:503});}
+          }
           const file = form.get("file");
           if (!(file instanceof File) || file.size === 0) {
             return new Response("audio file is required", { status: 400 });
