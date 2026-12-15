@@ -23,7 +23,7 @@ export const Route = createFileRoute("/grade-11/")({
 function Grade11Home() {
   const [studyTab,setStudyTab]=useState<StudyTab>("study");
   const hash=useRouterState({select:s=>s.location.hash});
-  useEffect(()=>{if(hash==="lessons"||hash==="#lessons")setStudyTab("learn");},[hash]);
+  useEffect(()=>{const requested=hash.replace(/^#/,"");if(requested==="lessons"||requested==="learn")setStudyTab("learn");else if(requested==="study"||requested==="practice"||requested==="exam")setStudyTab(requested);},[hash]);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <main>

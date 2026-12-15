@@ -1,10 +1,11 @@
+import { StudentLearningLayout, type StudyTab } from "@/components/PersonalStudy";
 import { OfflineGuard } from "@/components/Offline";
 import { RequireSignIn } from "@/components/RequireSignIn";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, BookOpen, Camera, Home, Languages, Lightbulb, Loader2, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
+import { Activity, BookOpen, Camera, Languages, Lightbulb, Loader2, Mic, MicOff, Volume2, VolumeX, X } from "lucide-react";
 import { compressImageToDataUrl } from "@/lib/compress-image";
 
 import { TutorQuotaBar, tutorFetch } from "@/components/TutorQuotaBar";
@@ -62,13 +63,14 @@ const unavailableVoice = (message: UIMessage) =>
   (message as TutorMessage).parts.find((part) => part.type === "data-tutor-voice-status")?.data;
 const tutorBody = (mode: "voice" | "text") => ({ body: { mode, adaptiveTutor: true } });
 
-type TutorSearch = { lesson?: string; category?: string; chat?: string };
+type TutorSearch = { lesson?: string; category?: string; chat?: string; grade?: 10|11|12 };
 
 export const Route = createFileRoute("/tutor")({
   validateSearch: (search: Record<string, unknown>): TutorSearch => ({
     lesson: typeof search.lesson === "string" ? search.lesson : undefined,
     category: typeof search.category === "string" ? search.category : undefined,
     chat: typeof search.chat === "string" ? search.chat : undefined,
+    grade: search.grade===10||search.grade===11||search.grade===12?search.grade:undefined,
   }),
   head: () => ({
     meta: [
@@ -88,7 +90,7 @@ export const Route = createFileRoute("/tutor")({
       },
     ],
   }),
-  component: () => <OfflineGuard feature="ဆရာဇီးကွက် (AI Tutor)"><RequireSignIn><TutorPage /></RequireSignIn></OfflineGuard>,
+  component: () => <OfflineGuard feature="ဆရာဇီးကွက် (AI Tutor)"><TutorWorkspace /></OfflineGuard>,
 });
 
 const STARTERS = [
@@ -116,6 +118,7 @@ function makeTitle(messages: UIMessage[]) {
   return clean ? (clean.length > 60 ? clean.slice(0, 60) + "…" : clean) : "ဓာတ်ပုံမေးခွန်း";
 }
 
+function TutorWorkspace(){const {grade=10}=Route.useSearch();const navigate=Route.useNavigate();const choose=(tab:StudyTab)=>{const area=tab==="learn"?"lessons":tab;if(grade===12)void navigate({to:"/grade-12",search:{area}});else if(grade===11)void navigate({to:"/grade-11",hash:tab});else void navigate({to:"/",hash:tab});};return <StudentLearningLayout grade={grade} tab="study" onChange={choose} tutor><RequireSignIn><TutorPage/></RequireSignIn></StudentLearningLayout>;}
 function TutorPage() {
   const { chat } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -147,7 +150,7 @@ function TutorPage() {
         if (error) console.error("[history] load", error);
         if (!data) {
           ownedIdRef.current = undefined;
-          void navigate({ search: {}, replace: true });
+          void navigate({ search: prev=>({grade:prev.grade}), replace: true });
           return;
         }
         setLoaded({ id: data.id, messages: (data.messages as unknown as UIMessage[]) ?? [] });
@@ -172,14 +175,14 @@ function TutorPage() {
     <TutorHistory
       activeId={chat}
       refreshKey={historyTick}
-      onSelect={(id) => void navigate({ search: { chat: id } })}
-      onNew={() => void navigate({ search: {} })}
+      onSelect={(id) => void navigate({ search: prev=>({grade:prev.grade,chat:id}) })}
+      onNew={() => void navigate({ search: prev=>({grade:prev.grade}) })}
     />
   );
 
   if (!loaded) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[oklch(0.985_0.01_95)]">
+      <div className="flex min-h-0 flex-1 items-center justify-center bg-[oklch(0.985_0.01_95)]">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     );
@@ -539,12 +542,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
             <Activity className="h-4 w-4" />
             <span className="ml-1 hidden sm:inline">Voice Diagnostics</span>
           </Button>}
-          <Button asChild type="button" variant="outline" size="sm" title="Back to Home">
-            <Link to="/">
-              <Home className="h-4 w-4" />
-              <span className="ml-1.5 hidden sm:inline">Home</span>
-            </Link>
-          </Button>
+
         </div>
         {isAdmin && voiceDiagnosticsOpen && (
           <section id="tutor-voice-diagnostics" aria-label="Tutor voice diagnostics" className="mx-auto max-w-5xl px-4 pb-3 sm:px-6">
