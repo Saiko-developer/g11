@@ -195,9 +195,9 @@ function Grade12Home() {
   const section = unit1Sections.find((item) => item.id === skill);
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader compact={Boolean(skill||supplement)} grade={12} />
+      {(skill||supplement)&&<SiteHeader compact grade={12} />}
       <main
-        className={"mx-auto space-y-3 px-3 py-2 sm:space-y-4 sm:px-4 sm:py-4 "+(skill||supplement?"max-w-5xl":"max-w-screen-2xl")}
+        className={skill||supplement?"mx-auto max-w-5xl space-y-3 px-3 py-2 sm:space-y-4 sm:px-4 sm:py-4":"min-w-0"}
       >
         {supplement && metadata ? (
           <>
