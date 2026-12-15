@@ -1,5 +1,5 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { ClassroomPlayer } from "@/components/classroom/ClassroomPlayer";
 import { getReadingLesson } from "@/lib/classroom/lessons";
 export const Route = createFileRoute("/classroom/$grade")({
@@ -23,8 +23,7 @@ function ClassroomPage() {
   const { lesson } = Route.useLoaderData();
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <SiteHeader />
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <StudentDetailWorkspace grade={lesson.grade===11?11:10} tab="learn" popup={false}><main className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-4">
           <Link to="/" className="text-sm text-primary">
             ← သင်ခန်းစာများ
@@ -47,7 +46,7 @@ function ClassroomPage() {
           </Link>
         </div>
         <ClassroomPlayer lesson={lesson} />
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }
