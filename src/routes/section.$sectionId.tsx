@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowLeft, BookOpen, ChevronRight, Languages, ListChecks, Play } from "lucide-react";
 
-import { SiteHeader } from "@/components/SiteHeader";
+import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
 import { Button } from "@/components/ui/button";
 import { DataSourceNotice } from "@/components/DataSourceNotice";
 import { useCurriculum } from "@/hooks/use-curriculum";
@@ -35,13 +35,12 @@ function SectionPage() {
   if (id !== "1a" && id !== "1b" && id !== "1c") {
     return (
       <div className="min-h-screen bg-background">
-        <SiteHeader />
-        <main className="mx-auto max-w-3xl px-4 py-16 text-center">
+        <StudentDetailWorkspace grade={10} tab="learn" popup={true}><main className="min-w-0 space-y-3 text-center">
           <h1 className="text-2xl font-bold">Section not found</h1>
           <Link to="/" className="mt-4 inline-block text-primary underline">
             Back to home
           </Link>
-        </main>
+        </main></StudentDetailWorkspace>
       </div>
     );
   }
@@ -54,8 +53,7 @@ function SectionShell({ id }: { id: SectionId }) {
 
   return (
     <div className="min-h-screen bg-[oklch(0.985_0.01_95)]">
-      <SiteHeader />
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <StudentDetailWorkspace grade={10} tab="learn" popup={true}><main className="min-w-0 space-y-3">
         <Link
           to="/"
           className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -66,7 +64,7 @@ function SectionShell({ id }: { id: SectionId }) {
         {id === "1a" && <Section1A />}
         {id === "1b" && <Section1B />}
         {id === "1c" && <Section1C />}
-      </main>
+      </main></StudentDetailWorkspace>
     </div>
   );
 }
