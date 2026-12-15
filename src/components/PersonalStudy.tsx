@@ -56,13 +56,13 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
 
   const choose = (next: StudyTab) => {
     if (next !== "study") setEditRequest(0);
-    onChange(next);
+    if (next !== tab) onChange(next);
     setMobileOpen(false);
   };
   const gradeClass = (n: number) =>
     "grid min-h-10 place-items-center rounded-lg text-xs font-semibold " +
     (grade === n ? "bg-primary text-primary-foreground" : "hover:bg-muted");
-  const navItem = "flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm";
+  const navItem = "flex h-10 min-h-10 w-full shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary";
   const iconAlignment = collapsed ? " lg:justify-center lg:px-0" : "";
   const labelClass = collapsed ? "lg:sr-only" : undefined;
   const heading = tab === "study"
@@ -71,10 +71,10 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
 
   return (
     <StudyLayoutContext.Provider value={{ view, setView, editRequest }}>
-      <div className={cn("grid min-w-0 items-start gap-3 lg:gap-6", collapsed
+      <div className={cn("grid min-w-0 items-start gap-3 [overflow-anchor:none] lg:min-h-[calc(100dvh-6rem)] lg:gap-6", collapsed
         ? "lg:grid-cols-[3.75rem_minmax(0,1fr)]"
         : "lg:grid-cols-[13rem_minmax(0,1fr)]")}>
-        <aside className="min-w-0 rounded-xl border bg-card p-2 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
+        <aside className="min-w-0 rounded-xl border bg-card p-2 lg:sticky lg:top-20 lg:h-[calc(100dvh-6rem)] lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:[scrollbar-gutter:stable] [overflow-anchor:none]">
           <div className={cn("flex items-center justify-between gap-2 px-1.5", collapsed && "lg:justify-center lg:px-0")}>
             <span className={cn("text-sm font-semibold", labelClass)}>Grade {grade} English</span>
             <Button type="button" variant="ghost" size="icon" className="size-10 lg:hidden" aria-label="Toggle learning menu" aria-expanded={mobileOpen} aria-controls={menuId} onClick={() => setMobileOpen(!mobileOpen)}>
@@ -92,7 +92,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
             </nav>
             <nav aria-label="Learning areas" className="hidden space-y-0.5 lg:block">
               {studyTabs.map(({ id, label, Icon }) => (
-                <button key={id} type="button" title={label} aria-current={tab === id ? "page" : undefined} onClick={() => choose(id)}
+                <button key={id} type="button" aria-label={label} title={collapsed ? label : undefined} aria-current={tab === id ? "page" : undefined} onClick={() => choose(id)}
                   className={cn(navItem, iconAlignment, "font-semibold", tab === id ? "bg-primary text-primary-foreground" : "hover:bg-muted")}>
                   <Icon aria-hidden="true" className="size-4 shrink-0" />
                   <span className={labelClass}>{label}</span>
@@ -104,7 +104,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
                 <nav aria-label="Study views" className={cn("grid grid-cols-2 gap-0.5 border-t pt-2 sm:grid-cols-3 lg:grid-cols-1", tab !== "study" && "hidden lg:grid")}>
                   <p className={cn("col-span-full px-2 pb-0.5 text-xs font-medium text-muted-foreground", labelClass)}>Study plan</p>
                   {studyViews.filter(({ id }) => grade === 12 || id !== "roadmap").map(({ id, label, Icon }) => (
-                    <button key={id} type="button" title={label} aria-current={tab === "study" && view === id ? "page" : undefined}
+                    <button key={id} type="button" aria-label={label} title={collapsed ? label : undefined} aria-current={tab === "study" && view === id ? "page" : undefined}
                       onClick={() => { setView(id); if (tab !== "study") onChange("study"); setMobileOpen(false); }}
                       className={cn(navItem, iconAlignment, "font-medium", tab === "study" && view === id ? "bg-primary/10 text-primary" : "hover:bg-muted")}>
                       <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -112,7 +112,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
                     </button>
                   ))}
                 </nav>
-                <button type="button" title="Edit learning profile" onClick={() => { if (tab === "study") setEditRequest((count) => count + 1); else { setPendingProfileEdit(true); onChange("study"); } setMobileOpen(false); }}
+                <button type="button" aria-label="Edit learning profile" title={collapsed ? "Edit learning profile" : undefined} onClick={() => { if (tab === "study") setEditRequest((count) => count + 1); else { setPendingProfileEdit(true); onChange("study"); } setMobileOpen(false); }}
                   className={cn(navItem, iconAlignment, "border font-medium hover:bg-muted", tab !== "study" && "hidden lg:flex")}>
                   <UserRound aria-hidden="true" className="size-4 shrink-0" />
                   <span className={labelClass}>Edit learning profile</span>
@@ -120,7 +120,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
               </>
           </div>
         </aside>
-        <div className="min-w-0 space-y-3">
+        <div className="min-w-0 space-y-3 [overflow-anchor:none]">
           <div className="lg:hidden"><StudyNavigation tab={tab} onChange={choose} /></div>
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{heading}</h1>
           {children}
