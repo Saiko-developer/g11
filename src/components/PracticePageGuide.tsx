@@ -57,7 +57,7 @@ export function PracticePageGuide({page,grade}:{page:GuidePage;grade:10|11|12}){
    <CircleHelp className="size-5" aria-hidden="true"/>
   </button>
   {open&&<aside id={id} aria-label={guide.title+" guidelines"} className="absolute right-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] max-h-[min(65dvh,32rem)] overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--muted-foreground)_transparent] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-muted-foreground/40 [&::-webkit-scrollbar-track]:bg-transparent rounded-xl border border-primary/30 bg-card/95 p-4 text-card-foreground shadow-lg" lang="my">
-   <div className="flex items-center justify-end"<button type="button" aria-label="Close guidelines" onClick={()=>{setOpen(false);trigger.current?.focus();}} className="grid size-7 shrink-0 place-items-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"><X className="size-4" aria-hidden="true"/></button></div>
+   <div className="flex items-center justify-end"><button type="button" aria-label="Close guidelines" onClick={()=>{setOpen(false);trigger.current?.focus();}} className="grid size-7 shrink-0 place-items-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"><X className="size-4" aria-hidden="true"/></button></div>
    <ul className="divide-y divide-border/60">{steps.map((step,i)=>{const Icon=icons[i];return <li key={i} className="flex items-start gap-3 py-3 text-sm leading-relaxed"><Icon className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true"/><p>{step}</p></li>;})}</ul>
   </aside>}
  </div>;
