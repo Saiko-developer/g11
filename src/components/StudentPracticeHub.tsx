@@ -1,4 +1,4 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,type ReactNode} from "react";
 import {ArrowLeft,ChevronRight} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {ExamWrittenAnswer} from "@/components/grade12/ExamWrittenAnswer";
@@ -10,12 +10,13 @@ import {putLearning,getLearning} from "@/lib/offline-learning";
 import type {PracticeSkill} from "@/lib/practice";
 const skills:PracticeSkill[]=["reading","grammar","vocabulary","writing","listening","speaking"];
 const units=Array.from({length:12},(_,i)=>i+1);
-export function StudentPracticeHub({grade}:{grade:10|11|12}){
- const [browse,setBrowse]=useState<"unit"|"section">("unit");
+export function StudentPracticeHub({grade,exam,initialTab="unit"}:{grade:10|11|12;exam:ReactNode;initialTab?:"unit"|"section"|"exam"}){
+ const [browse,setBrowse]=useState<"unit"|"section"|"exam">(initialTab);
  const [section,setSection]=useState<PracticeSkill|null>(null);
  const [active,setActive]=useState<{unit:number;skill:PracticeSkill}|null>(null);
- return <section className="space-y-3">{active?<PracticeSession key={grade+":"+active.unit+":"+active.skill} grade={grade} {...active} onBack={()=>setActive(null)}/>:<>
- <div className="grid grid-cols-2 gap-1 rounded-lg border bg-card p-1">{(["unit","section"] as const).map(v=><Button key={v} size="sm" variant={browse===v?"default":"ghost"} onClick={()=>{setBrowse(v);setSection(null);}}>{v==="unit"?"By Unit":"By Section"}</Button>)}</div>
+ return <section className="space-y-3">
+ <div role="group" aria-label="Practice category" className="grid grid-cols-3 gap-1 rounded-lg border bg-card p-1">{(["unit","section","exam"] as const).map(v=><Button key={v} size="sm" aria-pressed={browse===v} variant={browse===v?"default":"ghost"} className="min-w-0 px-1" onClick={()=>{if(browse!==v){setBrowse(v);setSection(null);setActive(null);}}}>{v==="unit"?"By Unit":v==="section"?"By Section":"Exam Practice"}</Button>)}</div>
+ {browse==="exam"?exam:active?<PracticeSession key={grade+":"+active.unit+":"+active.skill} grade={grade} {...active} onBack={()=>setActive(null)}/>:<>
  {browse==="unit"?<div className="grid gap-2 sm:grid-cols-2">{units.map(unit=><div key={unit} className="space-y-2 rounded-xl border bg-card p-3"><h3 className="font-semibold">Unit {unit}</h3><div className="grid grid-cols-2 gap-1">{skills.map(skill=><button key={skill} type="button" onClick={()=>setActive({unit,skill})} className="rounded-md border p-2 text-left text-sm capitalize hover:border-primary">{skill}</button>)}</div></div>)}</div>:section?<><Button variant="ghost" size="sm" onClick={()=>setSection(null)}><ArrowLeft className="size-4"/> All sections</Button><h3 className="font-semibold capitalize">{section}</h3><div className="grid gap-2 sm:grid-cols-2">{units.map(unit=><button type="button" key={unit} className="flex items-center justify-between rounded-xl border bg-card p-4 text-sm" onClick={()=>setActive({unit,skill:section})}>Unit {unit}<ChevronRight className="size-4"/></button>)}</div></>:<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{skills.map(skill=><button type="button" key={skill} className="flex items-center justify-between rounded-xl border bg-card p-4 text-left font-semibold capitalize" onClick={()=>setSection(skill)}>{skill}<ChevronRight className="size-4"/></button>)}</div>}
  </>}</section>;
 }

@@ -32,7 +32,7 @@ function Grade11Home() {
           <StudentLearningLayout grade={11} tab={studyTab} onChange={setStudyTab}><div className="min-w-0 [overflow-anchor:none]">
       {studyTab==="study"&&<StudyPanel grade={11} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
       {studyTab==="learn"&&<><StartClassCard grade={11}/><Grade11CurriculumExplorer showExams={false}/></>}
-      {studyTab==="practice"&&<StudentPracticeHub grade={11}/>}
+      {studyTab==="practice"&&<StudentPracticeHub grade={11} exam={<section className="space-y-3"><Link to="/exam-builder" search={{grade:11}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Generate exam practice</Link><AccountExamPapers grade={11}/><p className="text-sm text-muted-foreground">Published past-paper practice is currently available for Grade 12 only.</p></section>}/>}
       {studyTab==="exam"&&<section className="space-y-3"><Link to="/exam-builder" search={{grade:11}} className="block rounded-xl border bg-card p-4 font-semibold text-primary">Exam Builder with Sayar Owl</Link><AccountExamPapers grade={11}/></section>}
       </div></StudentLearningLayout>
         </div>
