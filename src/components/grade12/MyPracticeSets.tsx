@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { useAuth } from "@/components/AuthGate";
 import { Button } from "@/components/ui/button";
 import { examPracticeItems } from "@/lib/past-papers/exam-practice";
@@ -26,22 +27,26 @@ function title(row: SavedExam) {
   );
 }
 
-export function MyPracticeSets({ onOpen }: { onOpen: (items: TopicItem[], id: string) => void }) {
+export function MyPracticeSets({ onOpen, embedded=false }: { onOpen: (items: TopicItem[], id: string) => void; embedded?:boolean }) {
   const { account, sync } = useAuth();
   const { records, ready, error } = useLearningRecords<SavedExam>(account?.id, "practiceSet");
-  const [limit, setLimit] = useState(10);
+  const [limits, setLimits] = useState<Record<string,number>>({});
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const matching = records
     .map(({ data }) => data)
     .filter(isSavedExam)
-    .filter((row) => title(row).toLowerCase().includes(search.trim().toLowerCase()))
+    .filter((row) => (title(row)+" "+row.paper.title+" Section "+part(row)).toLowerCase().includes(search.trim().toLowerCase()))
     .sort(
       (a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || b.id.localeCompare(a.id),
     );
+  const groups=new Map<string,SavedExam[]>();
+  for(const row of matching){const key=part(row)||"other";groups.set(key,[...(groups.get(key)??[]),row]);}
+  const order=[...practiceCategories.map(c=>c.id),"other"] as string[];
+  const grouped=[...groups].sort(([a],[b])=>(order.indexOf(a)<0?999:order.indexOf(a))-(order.indexOf(b)<0?999:order.indexOf(b)));
   return (
     <div className="space-y-3">
-      <h2 className="text-xl font-bold">My Practice Sets</h2>
+      {!embedded&&<h2 className="text-xl font-bold">My Practice Sets</h2>}
       {!account ? (
         <p>Sign in to view your saved practice.</p>
       ) : (
@@ -53,7 +58,7 @@ export function MyPracticeSets({ onOpen }: { onOpen: (items: TopicItem[], id: st
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
-              setLimit(10);
+              setLimits({});
             }}
           />
           {(message || error) && (
@@ -70,38 +75,28 @@ export function MyPracticeSets({ onOpen }: { onOpen: (items: TopicItem[], id: st
               </p>
             )
           )}
-          {matching.slice(0, limit).map((row) => (
-            <div
-              key={row.id}
-              className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4"
-            >
-              <div className="flex-1">
-                <p className="text-xs text-primary">Section {part(row)}</p>
-                <p className="font-semibold">{title(row)}</p>
-                {row.created_at && (
-                  <p className="text-xs text-muted-foreground">
-                    {new Date(row.created_at).toLocaleDateString()}
-                  </p>
-                )}
+          {grouped.map(([key,rows])=>{
+            const label=practiceCategories.find(c=>c.id===key)?.label??"Other practice sets";
+            const limit=limits[key]??10;
+            return <details key={key} className="group rounded-xl border bg-card">
+              <summary className="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
+                <span className="grid min-w-10 shrink-0 place-items-center rounded-lg bg-primary/10 px-2 py-2 text-sm font-semibold text-primary">{key==="other"?"—":key}</span>
+                <span className="min-w-0 flex-1 font-semibold">{label}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{rows.length} {rows.length===1?"set":"sets"}</span>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true"/>
+              </summary>
+              <div className="space-y-2 border-t p-3">
+                {rows.slice(0,limit).map((row,i)=><div key={row.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">{title(row)===label?"Set "+(i+1):title(row)}</p>
+                    <p className="text-xs text-muted-foreground">{row.created_at?new Date(row.created_at).toLocaleDateString():"Saved practice"}{row.paper.units?.length?" · Unit "+row.paper.units.join(", "):row.unit?" · Unit "+row.unit:""}</p>
+                  </div>
+                  <Button size="sm" onClick={()=>{const items=examPracticeItems(row.paper,part(row));if(items.length){setMessage("");onOpen(items,row.id);}else setMessage("This set does not contain usable questions.");}}>Open practice</Button>
+                </div>)}
+                {rows.length>limit&&<Button size="sm" variant="outline" onClick={()=>setLimits(old=>({...old,[key]:limit+10}))}>Load more</Button>}
               </div>
-              <Button
-                onClick={() => {
-                  const items = examPracticeItems(row.paper, part(row));
-                  if (items.length) {
-                    setMessage("");
-                    onOpen(items, row.id);
-                  } else setMessage("This set does not contain usable questions.");
-                }}
-              >
-                Open practice
-              </Button>
-            </div>
-          ))}
-          {matching.length > limit && (
-            <Button variant="outline" onClick={() => setLimit(limit + 10)}>
-              Load more
-            </Button>
-          )}
+            </details>;
+          })}
         </>
       )}
     </div>
