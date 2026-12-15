@@ -1,3 +1,4 @@
+import {PracticePageGuide} from "@/components/PracticePageGuide";
 import {PracticeReference} from "@/components/PracticeReference";
 import {practiceCategories} from "@/lib/past-papers/student-ui";
 import {prepareTodayExam,todayExamKey,type TodayExamSaved} from "@/lib/today-exam-preparation";
@@ -22,7 +23,8 @@ export function StudentPracticeHub({grade,exam,initialTab="unit"}:{grade:10|11|1
  
  const [active,setActive]=useState<{unit:number;skill:PracticeSkill}|null>(null);
  return <section className="space-y-3">
- <div role="group" aria-label="Practice category" className="grid grid-cols-3 gap-1 rounded-lg border bg-card p-1">{(["unit","section","exam"] as const).map(v=><Button key={v} size="sm" aria-pressed={browse===v} variant={browse===v?"default":"ghost"} className="min-w-0 px-1" onClick={()=>{if(browse!==v){setBrowse(v);setActive(null);}}}>{v==="unit"?"By Unit":v==="section"?"Mixed Units":"Exam Practice"}</Button>)}</div>
+ <div className="flex items-center gap-2"><div className="min-w-0 flex-1">
+ <div role="group" aria-label="Practice category" className="grid grid-cols-3 gap-1 rounded-lg border bg-card p-1">{(["unit","section","exam"] as const).map(v=><Button key={v} size="sm" aria-pressed={browse===v} variant={browse===v?"default":"ghost"} className="min-w-0 px-1" onClick={()=>{if(browse!==v){setBrowse(v);setActive(null);}}}>{v==="unit"?"By Unit":v==="section"?"Mixed Units":"Exam Practice"}</Button>)}</div></div><PracticePageGuide key={grade+":"+browse} page={browse} grade={grade}/></div>
  {browse==="exam"?exam:browse==="section"?<MixedUnits key={grade} grade={grade}/>:active&&grade===12?<UnitExamPractice key={active.unit+":"+active.skill} {...active} onBack={()=>setActive(null)} renderTextbook={(items,id,onExit)=><PracticeSession key={id} grade={12} {...active} providedItems={items} groupId={id} onBack={onExit}/>}/>:active?<PracticeSession key={grade+":"+active.unit+":"+active.skill} grade={grade} {...active} onBack={()=>setActive(null)}/>:<>
  <div className="grid gap-2 sm:grid-cols-2">{units.map(unit=><div key={unit} className="space-y-2 rounded-xl border bg-card p-3"><h3 className="font-semibold">Unit {unit}</h3><div className="grid grid-cols-2 gap-1">{skills.map(skill=><button key={skill} type="button" onClick={()=>setActive({unit,skill})} className="rounded-md border p-2 text-left text-sm capitalize hover:border-primary">{skill}</button>)}</div></div>)}</div>
  </>}</section>;
