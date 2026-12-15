@@ -7,9 +7,8 @@ import { SayaOwlHome, SayaOwlPaper } from "@/components/SayaOwlHome";
 import { EXAM_UPLOAD_ACCEPT, emitExamUpload } from "@/lib/examUpload";
 import { signInWithGoogle } from "@/components/RequireSignIn";
 import { toast } from "sonner";
-import { BookOpen, Calendar, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, Map, Menu, GraduationCap, PenLine, RotateCcw, UserRound, Home, Sparkles, FileUp, Users, HelpCircle } from "lucide-react";
+import { BookOpen, Calendar, CalendarDays, CalendarRange, ChartNoAxesColumn, ClipboardCheck, Map, Menu, PenLine, RotateCcw, UserRound, Home, Sparkles, FileUp, Users, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/AuthGate";
@@ -38,6 +37,45 @@ const studyViews = [
   { id: "analysis", label: "Analysis", Icon: ChartNoAxesColumn },
 ] as const;
 
+/** Fixed-size slot prevents navigation movement when the wheel opens. */
+function RadialGradePicker({grade,onSelect}:{grade:10|11|12;onSelect:(grade:10|11|12)=>void}) {
+  const [open,setOpen]=useState(false);
+  const [hoverBlocked,setHoverBlocked]=useState(false);
+  const root=useRef<HTMLDivElement>(null);
+  const trigger=useRef<HTMLButtonElement>(null);
+  const menu=useRef<HTMLDivElement>(null);
+  const menuId=useId();
+  useEffect(()=>{
+    if(!open)return;
+    const dismiss=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))setOpen(false);};
+    document.addEventListener("pointerdown",dismiss);
+    return ()=>document.removeEventListener("pointerdown",dismiss);
+  },[open]);
+  const select=(n:10|11|12)=>{setOpen(false);setHoverBlocked(true);trigger.current?.focus({preventScroll:true});if(n!==grade)onSelect(n);};
+  return <div ref={root} className="relative grid size-[64px] shrink-0 place-items-center md:size-[72px]"
+    onPointerEnter={e=>{if(e.pointerType==="mouse"&&!hoverBlocked)setOpen(true);}}
+    onPointerLeave={e=>{if(e.pointerType==="mouse"){setOpen(false);setHoverBlocked(false);}}}
+    onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setOpen(false);}}
+    onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();setOpen(false);setHoverBlocked(true);trigger.current?.focus();}}}>
+    <button ref={trigger} type="button" aria-label={`Grade ${grade} English, choose grade`} aria-expanded={open} aria-controls={menuId}
+      className={cn("grid size-11 place-items-center rounded-full bg-primary text-base font-bold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",open&&"pointer-events-none opacity-0")}
+      onClick={()=>{setHoverBlocked(false);setOpen(v=>!v);}}
+      onKeyDown={e=>{if(e.key==="Enter"||e.key===" "||e.key==="ArrowDown"){e.preventDefault();setOpen(true);requestAnimationFrame(()=>menu.current?.querySelector("button")?.focus());}}}>{grade}</button>
+    <div ref={menu} id={menuId} role="group" aria-label="Choose grade" inert={!open} className={cn("absolute inset-0 grid place-items-center transition-[opacity,transform] duration-150 motion-reduce:transition-none",open?"scale-100 opacity-100":"pointer-events-none scale-[0.61] opacity-0")}>
+      <svg viewBox="0 0 78 78" aria-hidden="true" className="pointer-events-none absolute size-full">
+        {([10,11,12] as const).map((n,i)=>{
+          const a=(-90+i*120)*Math.PI/180,b=a+2*Math.PI/3;
+          return <path key={n} d={`M39 39 L${39+38*Math.cos(a)} ${39+38*Math.sin(a)} A38 38 0 0 1 ${39+38*Math.cos(b)} ${39+38*Math.sin(b)} Z`} className={n===grade?"fill-primary":"fill-primary/15"} stroke="var(--color-background)" strokeWidth="1.5"/>;
+        })}
+      </svg>
+      {([10,11,12] as const).map((n,i)=><button key={n} type="button" aria-label={`Grade ${n} English`} aria-pressed={grade===n} tabIndex={open?0:-1}
+        className={cn("absolute inset-0 grid place-items-center rounded-full text-xs font-bold hover:bg-primary/20 focus-visible:bg-primary/25 focus-visible:outline-none",grade===n?"text-primary-foreground":"text-primary")}
+        style={{clipPath:["polygon(50% 50%,50% 0,100% 0,100% 79%)","polygon(50% 50%,100% 79%,100% 100%,0 100%,0 79%)","polygon(50% 50%,0 79%,0 0,50% 0)"][i]}}
+        onClick={()=>select(n)}><span className="absolute" style={{left:`${50+27*Math.cos((-30+i*120)*Math.PI/180)}%`,top:`${50+27*Math.sin((-30+i*120)*Math.PI/180)}%`,transform:"translate(-50%,-50%)"}}>{n}</span></button>)}
+    </div>
+  </div>;
+}
+
 export function StudentLearningLayout({ grade, tab, onChange, studyFrom, children, tutor = false }: {
   grade: 10 | 11 | 12;
   tab: StudyTab;
@@ -47,7 +85,6 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   tutor?: boolean;
 }) {
   const [view, setView] = useState<StudyView>(studyFrom === "roadmap" && grade === 12 ? "roadmap" : "today");
-  const [gradeOpen,setGradeOpen] = useState(false);
   const navigate = useNavigate();
   const { session } = useAuth();
   const uploadRef = useRef<HTMLInputElement>(null);
@@ -92,12 +129,12 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   const navItem = cn("flex min-h-10 w-full shrink-0 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-primary md:justify-center md:px-0", "xl:justify-start xl:px-3");
   const active = "bg-primary text-primary-foreground";
   const inactive = "hover:bg-primary/5 text-foreground";
-  const gradePicker = () => <Popover open={gradeOpen} onOpenChange={setGradeOpen}><PopoverTrigger asChild><Button variant="ghost" size="icon" aria-label={`Choose grade, current grade ${grade}`} title="Choose grade" className="relative shrink-0"><GraduationCap className="size-5"/><span className="absolute -bottom-1 -right-1 rounded bg-primary px-1 text-[10px] font-bold text-primary-foreground">{grade}</span></Button></PopoverTrigger><PopoverContent align="start" className="w-44 p-1.5"><p className="px-2 py-1 text-xs text-muted-foreground">Choose grade</p>{([10,11,12] as const).map(n=><button key={n} type="button" aria-current={grade===n?"true":undefined} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm",grade===n?"bg-primary text-primary-foreground":"hover:bg-muted")} onClick={()=>{setGradeOpen(false);changeGrade(String(n));}}><GraduationCap className="size-4"/>Grade {n} English</button>)}</PopoverContent></Popover>;
+  const gradePicker = () => <RadialGradePicker grade={grade} onSelect={n=>changeGrade(String(n))}/>;
   const primary = studyTabs.map(({id,label,Icon})=>({id,label:id==="study"?"Today":label,Icon:id==="study"?Home:Icon}));
   const secondary = studyViews.filter(item=>item.id!=="today"&&item.id!=="monthly"&&(grade===12||item.id!=="roadmap")).map(item=>item.id==="weekly"?{...item,label:"Study plan"}:item);
   const showProfile = () => { if(tutor){onChange("study");return;} if(tab==="study") setEditRequest(count=>count+1); else {setPendingProfileEdit(true);onChange("study");} setMobileOpen(false); };
   return <StudyLayoutContext.Provider value={{view,setView,editRequest}}>
-    <div data-student-workspace className={cn("grid min-w-0 bg-background [overflow-anchor:none] md:h-dvh md:grid-cols-[4.5rem_minmax(0,1fr)] md:overflow-hidden xl:grid-cols-[15rem_minmax(0,1fr)]",tutor&&"h-dvh grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1")}>
+    <div data-student-workspace className={cn("grid min-w-0 bg-background [overflow-anchor:none] md:h-dvh md:grid-cols-[5.5rem_minmax(0,1fr)] md:overflow-hidden xl:grid-cols-[15rem_minmax(0,1fr)]",tutor&&"h-dvh grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1")}>
       <input ref={uploadRef} type="file" accept={EXAM_UPLOAD_ACCEPT} className="sr-only" tabIndex={-1} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)emitExamUpload(file);}}/>
       <SayaOwlPaper key={grade} grade={grade}/>
       {!tutor&&grade!==12&&<SayaOwlHome grade={grade} lessonContext={`Grade ${grade} English — student learning workspace`}/>}
@@ -108,9 +145,9 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
       <TooltipProvider delayDuration={150} skipDelayDuration={100}><aside id={menuId} className={cn("min-w-0 bg-muted/35 px-3 py-3 md:flex md:h-full md:min-h-0 md:flex-col md:overflow-y-auto md:border-r md:border-border/50 md:px-2 md:[scrollbar-width:none] md:[&::-webkit-scrollbar]:hidden","xl:px-4",mobileOpen?"block max-md:absolute max-md:inset-x-0 max-md:top-14 max-md:z-50 max-md:max-h-[75dvh] max-md:overflow-y-auto max-md:bg-background":"hidden")}>
         <div className={cn("hidden items-center gap-2 py-3 md:flex md:justify-center","xl:justify-start")}>
           <img src={tutorLogo} alt="" className="size-9 shrink-0"/>
-          <span className={cn("text-sm font-bold leading-tight",labelClass)}>Sayar Owl<br/>Academy</span><div className="ml-auto hidden xl:block">{gradePicker()}</div>
+          <span className={cn("text-sm font-bold leading-tight",labelClass)}>Sayar Owl<br/>Academy</span>
         </div>
-        <div className="hidden justify-center md:flex xl:hidden">{gradePicker()}</div>
+        <div className="mb-2 hidden shrink-0 justify-center border-b border-border/50 pb-2 md:flex">{gradePicker()}</div>
         <nav aria-label="Learning" className="space-y-1">
           {primary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={!tutor&&tab===id&&(id!=="study"||view==="today")?"page":undefined} onClick={()=>choose(id)} className={cn(navItem,!tutor&&tab===id&&(id!=="study"||view==="today")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">{label}</TooltipContent></Tooltip>)}
         </nav>
