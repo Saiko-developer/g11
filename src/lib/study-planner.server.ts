@@ -4,7 +4,7 @@ import {parseJson} from "@/lib/ai-json.server";
 import {getDirectGeminiChatModel} from "@/lib/ai-gateway.server";
 import {generateText} from "ai";
 import {untrusted} from "@/lib/api-guard.server";
-const candidate=z.object({index:z.number().int().min(0).max(199),unit:z.number().int().min(1).max(12),skill:z.enum(["vocabulary","reading","grammar","listening","speaking","writing"]),title:z.string().max(300),state:z.enum(["proficient","needs-practice","reviewed","not-assessed"]),due:z.boolean(),focus:z.boolean(),assessed:z.number().int().nonnegative(),matched:z.number().int().nonnegative(),sections:z.array(z.enum(["I","II","III","IV-B","V","VI","VII","VIII","IX"])).max(3)});
+const candidate=z.object({index:z.number().int().min(0).max(199),unit:z.number().int().min(1).max(12),skill:z.enum(["vocabulary","reading","grammar","listening","speaking","writing"]),title:z.string().max(300),state:z.enum(["proficient","needs-practice","reviewed","not-assessed"]),due:z.boolean(),focus:z.boolean(),assessed:z.number().int().nonnegative(),matched:z.number().int().nonnegative(),sections:z.array(z.enum(["I","II","III","IV-A","IV-B","V","VI","VII","VIII","IX"])).max(3)});
 const input=z.object({candidates:z.array(candidate).min(1).max(200),coverage:z.enum(["","new","some","all"]).optional(),unitPlan:z.boolean().optional()});
 const output=z.object({index:z.number().int(),sections:z.array(z.string()).max(2),reason:z.string().min(1).max(300)});
 const last=new Map<string,number>();
@@ -30,7 +30,7 @@ export async function chooseStudyObjective(body:unknown,uid:string){
   }
   const result=output.parse(parseJson<unknown>(raw));
   const chosen=candidates.find(c=>c.index===result.index);
-  if(!chosen||result.sections.some(s=>!chosen.sections.includes(s)))throw Error("Invalid selection");
+  if(!chosen||result.sections.some(s=>!chosen.sections.some(section=>section===s)))throw Error("Invalid selection");
   return Response.json({...result,sections:[...new Set(result.sections.length?result.sections:chosen.sections.slice(0,2))],planner});
  }
  // One free provider attempt, then direct Gemini fallback; never use Lovable credits.
