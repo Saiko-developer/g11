@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
+import { StudentDetailWorkspace, validateWorkspaceGrade } from "@/components/StudentDetailWorkspace";
 import { TopupPanel } from "@/components/Topup";
 import { useAuth } from "@/components/AuthGate";
 
 export const Route = createFileRoute("/guide")({
+  validateSearch: validateWorkspaceGrade,
   head: () => ({
     meta: [
       { title: "လမ်းညွှန် & Credits — Sayar Owl Academy" },

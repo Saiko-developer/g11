@@ -118,7 +118,7 @@ function makeTitle(messages: UIMessage[]) {
   return clean ? (clean.length > 60 ? clean.slice(0, 60) + "…" : clean) : "ဓာတ်ပုံမေးခွန်း";
 }
 
-function TutorWorkspace(){const {grade=10}=Route.useSearch();const navigate=Route.useNavigate();const choose=(tab:StudyTab)=>{const area=tab==="learn"?"lessons":tab;if(grade===12)void navigate({to:"/grade-12",search:{area}});else if(grade===11)void navigate({to:"/grade-11",hash:tab});else void navigate({to:"/",hash:tab});};return <StudentLearningLayout grade={grade} tab="study" onChange={choose} tutor><RequireSignIn><TutorPage/></RequireSignIn></StudentLearningLayout>;}
+function TutorWorkspace(){const {grade=10}=Route.useSearch();const navigate=Route.useNavigate();const choose=(tab:StudyTab,studyFrom?:"today"|"roadmap")=>{const area=tab==="learn"?"lessons":tab;if(grade===12)void navigate({to:"/grade-12",search:{area,studyFrom:tab==="study"?studyFrom:undefined}});else if(grade===11)void navigate({to:"/grade-11",hash:tab==="study"&&studyFrom==="roadmap"?"roadmap":tab});else void navigate({to:"/",hash:tab==="study"&&studyFrom==="roadmap"?"roadmap":tab});};return <StudentLearningLayout grade={grade} tab="study" onChange={choose} tutor><RequireSignIn><TutorPage/></RequireSignIn></StudentLearningLayout>;}
 function TutorPage() {
   const { chat } = Route.useSearch();
   const navigate = Route.useNavigate();
