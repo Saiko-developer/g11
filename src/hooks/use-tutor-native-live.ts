@@ -3,7 +3,7 @@ import { PopupCloudTransport } from "@/lib/popup-cloud-transport";
 export type TutorLiveResult = { transcript: string; boards: string[]; partial: boolean };
 type LiveState = { phase: "idle" | "connecting" | "waiting" | "playing" | "complete" | "failed"; boards: string[]; transcript: string; firstAudioMs?: number; error?: string; model?: string; frames?: number; tools?: number; turnEnds?: number; setupMs?: number; retry?: string };
 const initial: LiveState = { phase: "idle", boards: [], transcript: "" };
-export function useTutorNativeLive() {
+export function useTutorNativeLive(grade:10|11|12=10) {
   const [state, setState] = useState<LiveState>(initial);
   const cancel = useRef<(() => void) | null>(null);
   const stop = useCallback(() => { cancel.current?.(); cancel.current = null; setState(initial); }, []);
@@ -50,7 +50,7 @@ export function useTutorNativeLive() {
       ctx = new AudioContext();
       await ctx.resume();
       if (closed) return;
-      socket = new PopupCloudTransport({ grade: 10, lesson: "", section: "", tutor: { question, history } });
+      socket = new PopupCloudTransport({ grade, lesson: "", section: "", tutor: { question, history } });
       timer = setTimeout(() => fail("Live setup / first audio timeout"), 20000);
       socket.onclose = e => fail(e.reason.slice(0, 240));
       socket.onmessage = event => {
