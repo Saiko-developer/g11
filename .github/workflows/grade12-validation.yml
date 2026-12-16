@@ -1,0 +1,28 @@
+name: Grade 12 validation
+on:
+  push:
+    branches: [fix/grade12-completion-audit]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: TypeScript
+        run: bun x tsc --noEmit
+      - name: Unit tests
+        if: success() || failure()
+        run: bun run test
+      - name: Production build
+        if: success() || failure()
+        run: bun run build
