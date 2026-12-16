@@ -84,15 +84,16 @@ const ghost = "inline-flex items-center gap-1.5 rounded-md border border-border 
 function ClassroomsPage() {
   const { session, ready } = useAuth();
   const [isTeacher, setIsTeacher] = useState<boolean | null>(null);
+  const [roleError,setRoleError]=useState("");const [roleRetry,setRoleRetry]=useState(0);
 
   useEffect(() => {
-    if (!session) return;
+    setIsTeacher(null);setRoleError("");if (!session) return;let alive=true;
     void supabase
       .from("user_roles")
       .select("role")
       .eq("user_id", session.user.id)
-      .then(({ data }) => setIsTeacher(!!data?.some((r) => r.role === "teacher" || r.role === "admin")));
-  }, [session]);
+      .then(({ data,error }) => {if(!alive)return;if(error){setRoleError("Could not verify your classroom role.");return;}setIsTeacher(!!data?.some((r) => r.role === "teacher" || r.role === "admin"));});return()=>{alive=false;};
+  }, [session,roleRetry]);
 
   return (
     <div className="min-h-screen bg-background pb-20 text-foreground">
@@ -100,7 +101,7 @@ function ClassroomsPage() {
         <h1 className="mb-1 text-2xl font-bold">Classrooms</h1>
         {!ready ? null : !session ? (
           <p className="text-sm text-muted-foreground">Sign in first.</p>
-        ) : isTeacher === null ? (
+        ) : roleError ? (<div role="alert">{roleError} <button className={ghost} onClick={()=>setRoleRetry(n=>n+1)}>Retry</button></div>) : isTeacher === null ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : isTeacher ? (
           <TeacherView />
@@ -114,6 +115,7 @@ function ClassroomsPage() {
 
 function TeacherView() {
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [loadError,setLoadError]=useState("");const [loaded,setLoaded]=useState(false);
   const [name, setName] = useState("");
   const [subject, setSubject] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,11 +124,12 @@ function TeacherView() {
 
   const load = useCallback(async () => {
     const { data: u } = await supabase.auth.getUser();
-    const { data } = await supabase
+    const { data,error } = await supabase
       .from("classrooms")
       .select("id,name,subject,code,created_at,classroom_members(count)")
       .eq("teacher_id", u.user?.id ?? "")
       .order("created_at", { ascending: false });
+    if(error){setLoadError("Could not load classrooms.");return;}setLoaded(true);setLoadError("");
     setRooms(
       (data ?? []).map((r: any) => ({ ...r, count: r.classroom_members?.[0]?.count ?? 0 })),
     );
@@ -154,6 +157,7 @@ function TeacherView() {
 
   return (
     <>
+      {loadError?<div role="alert">{loadError} <button className={ghost} onClick={()=>void load()}>Retry</button></div>:!loaded?<p role="status">Loading classrooms…</p>:null}
       <p className="mb-5 text-sm text-muted-foreground">👩‍🏫 ဆရာ — အတန်းဖွင့်ပြီး Class Code ကို ကျောင်းသားများထံ ပေးပါ။</p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <button className={btn} onClick={() => setCreateOpen(!createOpen)}>
@@ -295,13 +299,15 @@ function MyNameCard() {
 
 function StudentView() {
   const [classes, setClasses] = useState<Joined[]>([]);
+  const [loadError,setLoadError]=useState("");const [loaded,setLoaded]=useState(false);
   const [code, setCode] = useState("");
   const [sname, setSname] = useState("");
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const load = useCallback(async () => {
-    const { data } = await supabase.rpc("my_classes");
+    const { data,error } = await supabase.rpc("my_classes");
+    if(error){setLoadError("Could not load joined classrooms.");return;}setLoaded(true);setLoadError("");
     setClasses((data as Joined[]) ?? []);
   }, []);
   useEffect(() => {
@@ -330,8 +336,10 @@ function StudentView() {
   };
 
   const showJoin = joinOpen || classes.length === 0;
+  if(!loaded)return <div role="status">{loadError||"Loading classrooms…"} {loadError&&<button className={ghost} onClick={()=>void load()}>Retry</button>}</div>;
   return (
     <>
+      {loadError&&<div role="alert">{loadError} <button className={ghost} onClick={()=>void load()}>Retry</button></div>}
       <p className="mb-5 text-sm text-muted-foreground">ဆရာပေးသော Class Code ဖြင့် အတန်းထဲ ဝင်ပါ။</p>
       {!showJoin ? (
         <button className={`${btn} mb-6`} onClick={() => setJoinOpen(true)}>
