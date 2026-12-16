@@ -3,7 +3,7 @@ import { SavedExamPapers } from "@/components/SavedExamPapers";
 import { CompletionRing, LessonSkillLink } from "@/components/lesson/LessonCompletion";
 import { lessonSkills, useLessonCompletions } from "@/lib/lessonCompletion";
 import { UnitProgressSummary } from "@/components/classroom/UnitProgressSummary";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { StudentDetailWorkspace, validateWorkspaceGrade, useWorkspaceGrade } from "@/components/StudentDetailWorkspace";
 import { StudentProgress } from "@/components/StudentProgress";
 import { useState } from "react";
@@ -38,12 +38,12 @@ const tabs=[{id:"overview",label:"Overview",Icon:ChartNoAxesColumn},{id:"history
 function ProgressPage(){
  const {account,session,ready}=useAuth();
  const remembered=useWorkspaceGrade();
- const [selected,setSelected]=useState<Grade|null>(null);
- const grade=selected??remembered;
+ const navigate=useNavigate();
+ const grade=remembered;
  const [tab,setTab]=useState<Tab>("overview");
  if(!grade)return <p role="status" className="p-4 text-sm text-muted-foreground">Loading workspace…</p>;
  return <div className="min-h-screen bg-background text-foreground"><StudentDetailWorkspace grade={grade} tab="study" title="My Progress" popup><main className="mx-auto w-full min-w-0 max-w-5xl space-y-4">
- <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold tracking-tight">My Progress</h1><p className="text-sm text-muted-foreground">Track your learning and keep improving.</p></div><div role="group" aria-label="Select grade" className="flex gap-1 rounded-xl border bg-card p-1">{([10,11,12] as const).map(g=><button key={g} type="button" aria-pressed={grade===g} onClick={()=>setSelected(g)} className={"rounded-lg px-3 py-2 text-sm font-semibold "+(grade===g?"bg-primary text-primary-foreground":"hover:bg-muted")}>{g}</button>)}</div></header>
+ <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold tracking-tight">My Progress</h1><p className="text-sm text-muted-foreground">Track your learning and keep improving.</p></div><div role="group" aria-label="Select grade" className="flex gap-1 rounded-xl border bg-card p-1">{([10,11,12] as const).map(g=><button key={g} type="button" aria-pressed={grade===g} onClick={()=>void navigate({to:"/progress",search:{grade:g}})} className={"rounded-lg px-3 py-2 text-sm font-semibold "+(grade===g?"bg-primary text-primary-foreground":"hover:bg-muted")}>{g}</button>)}</div></header>
  {!ready?<p role="status" className="text-sm text-muted-foreground">Restoring your account…</p>:!account?<p className="rounded-xl border bg-card p-4">Sign in to view your learning progress.</p>:<>
  <nav aria-label="Progress views" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-1 sm:grid-cols-4">{tabs.map(({id,label,Icon})=><button key={id} type="button" aria-current={tab===id?"page":undefined} onClick={()=>setTab(id)} className={"flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-xs font-semibold sm:text-sm "+(tab===id?"bg-primary/10 text-primary":"hover:bg-muted")}><Icon className="size-4 shrink-0"/>{label}</button>)}</nav>
  {tab==="overview"?<ProgressOverview key={account.id+":"+grade} uid={account.id} grade={grade}/>:tab==="history"?<section className="space-y-3"><p className="text-sm text-muted-foreground">Original account-wide exam, classroom and practice history. Includes all grades and older records.</p><StudentProgress key={account.id} userId={account.id} showSavedPaperLinks/></section>:tab==="saved"?<section className="space-y-3"><p className="text-sm text-muted-foreground">All your saved exam papers and grammar lessons.</p><SavedExamPapers key={account.id+":papers"} userId={account.id}/><SavedGrammarLessons key={account.id+":grammar"} userId={account.id}/></section>:<section className="space-y-3"><Link to="/classrooms" search={{grade}} className="flex items-center justify-between rounded-xl border bg-card p-4 font-semibold">Open classrooms <ChevronRight className="size-4"/></Link>{grade===10&&<UnitProgressSummary key={account.id} userId={account.id}/>} {session&&<TeacherRequestCard userId={account.id}/>}<p className="text-sm text-muted-foreground">Classroom assignments and exam results are also available in History.</p></section>}
