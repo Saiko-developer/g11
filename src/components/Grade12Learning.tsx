@@ -48,6 +48,7 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
  const [restoredTask,setRestoredTask]=useState(false);
  useEffect(()=>{if(restoredTask||!records.ready||!studyTask||view!=="today")return;const saved=tasks.find(t=>t.id===studyTask)??records.records.flatMap(r=>validPlan(r.data)?r.data.tasks:[]).find(t=>t.id===studyTask);if(saved){setActive(saved);setRestoredTask(true);}},[restoredTask,records.ready,records.records,studyTask,view,tasks]);
  const [assessmentUnit,setAssessmentUnit]=useState<number|null>(null);
+ const [period,setPeriod]=useState<"weekly"|"monthly"|null>(null);
  const coverage=useMemo(()=>examCoverage(attempts.records,evidence,day),[attempts.records,evidence,day]);
  type ExtraSkill=typeof grade12Skills[number];
  type DailyChoice=CurriculumChoice;
@@ -148,7 +149,8 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
  if(extraSkill&&choice)return <section data-saya-home-section className="rounded-xl border bg-card p-4 space-y-3"><Button variant="outline" onClick={exitObjective}><ArrowLeft className="size-4"/> Back to My Study</Button><h3 className="text-xl font-semibold">{grade12SkillTopics[choice.unit][extraSkill]}</h3><p className="text-sm capitalize">Grade 12 · Unit {choice.unit} · {extraSkill}</p><Link to="/class" search={{start:true,grade:12,unit:choice.unit,skill:extraSkill,studyTask:choice.id,studyFrom:"today"}} className="block rounded-lg border p-3 text-primary">Study with Saya Owl</Link><Link to="/grade-12" search={{area:"lessons",skill:extraSkill,unit:textbookUnitNumbers.find(n=>n===choice.unit),studyTask:choice.id,studyFrom:"today"}} className="block rounded-lg border p-3 text-primary">Open textbook</Link><p className="text-sm">Complete the actual textbook activity. Mark the lesson complete on the textbook page when finished.</p><Button onClick={exitObjective}>Return to today's plan</Button></section>;
  if(active)return <Session key={active.id} task={active} uid={uid} day={day} evidence={evidence} assessment={quickCheck} onExit={exitObjective}/>;
  if(view==="today"&&checkpointPending&&!unfinishedPlan){if(checkpoint)return <section className="space-y-3"><Button variant="outline" onClick={()=>setCheckpoint(false)}>Back to unit plan</Button><StudyAssessment uid={uid} period="unit" unit={checkpointPending.unit} day={day} evidence={evidence}/></section>;return <section className="space-y-3"><h3 className="font-semibold">Unit {checkpointPending.unit} learning completed</h3><p>Review your understanding before continuing. Completed activities are not a guarantee of mastery.</p><Button onClick={()=>setCheckpoint(true)}>Unit knowledge check</Button><Button variant="outline" onClick={()=>void putLearning(uid,"draft","continuous-unit-reviewed:v1:"+checkpointPending.unit,{day,reviewLater:true},true)}>Continue and review later</Button></section>;}
- if(view==="today"&&targetUnit>12&&!choice)return <p>All unit plans completed. Continue spaced revision.</p>;
+ if(view==="today"&&period)return <section className="space-y-3"><Button variant="outline" onClick={()=>setPeriod(null)}>Back to Today</Button><StudyAssessment key={period+day} uid={uid} period={period} day={day} evidence={evidence}/></section>;
+ if(view==="today"&&targetUnit>12&&!choice)return <section className="space-y-3"><p>All unit plans completed. Continue spaced revision.</p><Link to="/grade-12" search={{area:"practice"}} className="block text-primary underline">Open Practice · Revision</Link><Button onClick={()=>setPeriod("weekly")}>Weekly assessment</Button><Button onClick={()=>setPeriod("monthly")}>Monthly assessment</Button></section>;
  if(!choice)return <section className="space-y-3">{initialFailed?<><p role="alert">{error}</p><Button onClick={()=>{setError("");setInitialFailed(false);}}>Retry plan</Button></>:<p role="status">{initializing?"Preparing your personalized curriculum plan…":"Loading curriculum objectives…"}</p>}</section>;
  const recommended = new Set([...choice.sections, ...(choice.skill === "reading" ? ["IV-B", "V", "VI"] : [])]);
  const relatedSections = practiceCategories.filter(({ id }) => recommended.has(id));
@@ -217,6 +219,7 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
        </div>
      </header>
 
+     <details className="rounded-xl border bg-card p-3"><summary className="cursor-pointer font-medium">Review learning progress</summary><div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" onClick={()=>setPeriod("weekly")}>Weekly assessment</Button><Button variant="outline" onClick={()=>setPeriod("monthly")}>Monthly assessment</Button><Link to="/progress" search={{grade:12}} className="inline-flex items-center px-3 text-sm text-primary underline">My Progress</Link></div></details>
      {inactiveDays >= 1 && (
        <div role="status" className="flex items-start gap-2 rounded-xl border bg-card p-3 text-sm">
          <Clock3 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
