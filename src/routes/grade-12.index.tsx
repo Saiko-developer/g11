@@ -179,7 +179,7 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
 
 function Grade12Home() {
   const navigate=Route.useNavigate();
-  const selectTab=(tab:StudyTab)=>void navigate({search:{area:tab==="learn"?"lessons":tab},resetScroll:false});
+  const selectTab=(tab:StudyTab,studyFrom?:"today"|"roadmap")=>void navigate({search:{area:tab==="learn"?"lessons":tab,studyFrom:tab==="study"?studyFrom:undefined},resetScroll:false});
   const { skill, unit: selectedUnit, review, poem, area, category, practiceView, agentCount, agentUnit, revisionMinutes, studyTask, studyFrom } = Route.useSearch();
   const supplement = poem ?? review;
   const metadata = supplement ? grade12Reviews[supplement - 1] : undefined;
