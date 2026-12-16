@@ -142,7 +142,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   const primary = studyTabs.map(({id,label,Icon})=>({id,label:id==="study"?"Today":label,Icon:id==="study"?Home:Icon}));
   // Keep the existing study views and stored records for future integration; only simplify navigation.
   const secondary = studyViews.filter(item=>item.id==="roadmap");
-  const showProfile = () => { if(tutor||detail){onChange("study");return;} if(tab==="study") setEditRequest(count=>count+1); else {setPendingProfileEdit(true);onChange("study");} setMobileOpen(false); };
+  const showProfile = () => { if(tutor||detail){try{sessionStorage.setItem("academy-edit-profile",String(grade));}catch{}onChange("study","today");setMobileOpen(false);return;} if(tab==="study") setEditRequest(count=>count+1); else {setPendingProfileEdit(true);onChange("study");} setMobileOpen(false); };
   return <StudyLayoutContext.Provider value={{view,setView,editRequest}}>
     <div data-student-workspace className={cn("grid min-w-0 bg-background [overflow-anchor:none] md:h-dvh md:grid-cols-[5.5rem_minmax(0,1fr)] md:overflow-hidden xl:grid-cols-[15rem_minmax(0,1fr)]",tutor&&"h-dvh grid-rows-[auto_minmax(0,1fr)] md:grid-rows-1")}>
       <input ref={uploadRef} type="file" accept={EXAM_UPLOAD_ACCEPT} className="sr-only" tabIndex={-1} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)emitExamUpload(file);}}/>
@@ -213,6 +213,7 @@ function ProfilePanel({uid,grade,revision,onLearn,onPractice,onExam,studyTask,st
   const [found,setFound]=useState(false),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0);
   const [cloudChecked,setCloudChecked]=useState(false);
   const manualEdit=useRef(false);
+  useEffect(()=>{try{if(sessionStorage.getItem("academy-edit-profile")===String(grade)){sessionStorage.removeItem("academy-edit-profile");manualEdit.current=true;setEditing(true);}}catch{}},[grade]);
   const seenEdit=useRef(0);
   useEffect(()=>{if(seenEdit.current!==editRequest){seenEdit.current=editRequest;if(editRequest>0){manualEdit.current=true;setEditing(true);}}},[editRequest]);
   useEffect(()=>{
