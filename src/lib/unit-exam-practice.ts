@@ -4,7 +4,7 @@ import {textbookUnits,type TextbookUnitNumber} from "@/data/grade12/textbookUnit
 import type {TextbookExercise} from "@/data/grade12/unit2";
 import type {PracticeSkill} from "@/lib/practice";
 import type {StudentPracticeItem} from "@/lib/student-practice-bank";
-export const unitExamSections:Record<PracticeSkill,readonly string[]>={reading:["I","II","IV-B","V"],vocabulary:["I","II"],grammar:["II","III"],writing:["VIII","IX"],listening:[],speaking:["VII"]};
+export const unitExamSections:Record<PracticeSkill,readonly string[]>={reading:["I","II","IV-A","IV-B","V","VI"],vocabulary:["I","II"],grammar:["II","III"],writing:["VIII","IX"],listening:[],speaking:["VII"]};
 export type UnitExerciseGroup={id:string;instruction:string;section?:string;items:StudentPracticeItem[]};
 export function grade12UnitGroups(unit:number,skill:PracticeSkill):UnitExerciseGroup[]{
  const groups:TextbookExercise[]=unit===1?(skill==="reading"||skill==="vocabulary"||skill==="grammar"?core[skill].map(g=>({instruction:g.instruction,items:g.questions.map((text,i)=>({text,answer:unit1Keys[skill+":"+(/^([A-Z])\./.exec(g.instruction)?.[1]??"")]?.[i]}))})):[]):textbookUnits[unit as TextbookUnitNumber]?.exercises[skill]??[];
