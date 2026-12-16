@@ -27,6 +27,7 @@ const tile = "flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 py
 export function StudyNavigation({ tab, onChange }: { tab: StudyTab; onChange: (tab: StudyTab) => void }) {
   return <nav aria-label="Learning areas" className="grid w-full min-w-0 grid-cols-4 gap-1 rounded-xl border bg-card p-1">{studyTabs.map(({id,label,Icon}) => <button key={id} type="button" aria-current={tab===id?"page":undefined} onClick={()=>{if(tab!==id)onChange(id);}} className={tile+" min-w-0 whitespace-nowrap flex-col sm:flex-row focus-visible:outline-2 focus-visible:outline-primary "+(tab===id?"bg-primary text-primary-foreground":"hover:bg-muted")}><Icon aria-hidden="true" className="size-4 shrink-0"/>{label}</button>)}</nav>;
 }
+export type Grade12StudyView = "weekly" | "monthly" | "revision";
 type StudyView = "today"|"roadmap"|"weekly"|"monthly"|"revision"|"analysis";
 const StudyLayoutContext = createContext<{view:StudyView; setView:(view:StudyView)=>void; editRequest:number}|null>(null);
 const studyViews = [
@@ -77,18 +78,19 @@ function RadialGradePicker({grade,onSelect}:{grade:10|11|12;onSelect:(grade:10|1
   </div>;
 }
 
-export function StudentLearningLayout({ grade, tab, onChange, studyFrom, children, tutor = false, detail = false, pageTitle, popup = true }: {
+export function StudentLearningLayout({ grade, tab, onChange, studyFrom, children, tutor = false, detail = false, pageTitle, popup = true, studyView }: {
   grade: 10 | 11 | 12;
   tab: StudyTab;
   onChange: (tab: StudyTab, studyFrom?: "today" | "roadmap") => void;
   studyFrom?: "today" | "roadmap";
+  studyView?: Grade12StudyView;
   children: ReactNode;
   tutor?: boolean;
   detail?: boolean;
   pageTitle?: string;
   popup?: boolean;
 }) {
-  const [view, setView] = useState<StudyView>(studyFrom === "roadmap" ? "roadmap" : "today");
+  const [view, setView] = useState<StudyView>(studyView ?? (studyFrom === "roadmap" ? "roadmap" : "today"));
   const navigate = useNavigate();
   const pathname=useRouterState({select:s=>s.location.pathname});
   useEffect(()=>{try{sessionStorage.setItem("academy-workspace-grade",String(grade));}catch{}},[grade]);
@@ -112,13 +114,13 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   }, [tab, view]);
 
   useEffect(() => {
-    if (studyFrom) setView(studyFrom === "roadmap" ? "roadmap" : "today");
-  }, [studyFrom, grade]);
+    if (grade === 12 || studyFrom) setView(studyView ?? (studyFrom === "roadmap" ? "roadmap" : "today"));
+  }, [studyFrom, grade, studyView]);
 
   const choose = (next: StudyTab) => {
     if (next !== "study") setEditRequest(0);
     else setView("today");
-    if (detail || tutor || next !== tab || (next === "study" && studyFrom === "roadmap")) onChange(next,next==="study"?"today":undefined);
+    if (detail || tutor || next !== tab || (next === "study" && (studyFrom === "roadmap" || studyView))) onChange(next,next==="study"?"today":undefined);
     setMobileOpen(false);
   };
   const chooseView = (next: StudyView) => {
@@ -171,6 +173,16 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
         <nav aria-label="My study" className={navGroup}>
           <p className={navHeading}>My study</p>
           {secondary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={!tutor&&!detail&&tab==="study"&&view===id?"page":undefined} onClick={()=>chooseView(id)} className={cn(navItem,!tutor&&!detail&&!pageTitle&&tab==="study"&&view===id?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">{label}</TooltipContent></Tooltip>)}
+          {grade === 12 && studyViews.filter(({id}) => id === "weekly" || id === "monthly" || id === "revision").map(({id,label,Icon}) => (
+            <Tooltip key={id}><TooltipTrigger asChild>
+              <Link to="/grade-12" search={{area:"study",studyView:id}} aria-label={label}
+                aria-current={studyView===id?"page":undefined} className={cn(navItem,studyView===id?active:inactive)}
+                onClick={()=>setMobileOpen(false)}>
+                <Icon className="size-5 shrink-0" aria-hidden="true"/>
+                <span className={labelClass}>{label}</span>
+              </Link>
+            </TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">{label}</TooltipContent></Tooltip>
+          ))}
           <Tooltip><TooltipTrigger asChild><Link to="/progress" search={{grade}} aria-label="My Progress" aria-current={pathname==="/progress"?"page":undefined} className={cn(navItem,pathname==="/progress"?active:inactive)}><ChartNoAxesColumn className="size-5 shrink-0"/><span className={labelClass}>My Progress</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">My Progress</TooltipContent></Tooltip>
         </nav>
         <nav aria-label="Academy" className={navGroup}>
@@ -189,7 +201,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
             <div className="ml-auto hidden items-center gap-2 md:flex"><AdminLink/><AccountButton/></div>
           </div>
           {!detail&&<h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{heading}</h1>}
-          {!detail&&tab==="study"&&(view==="weekly"||view==="monthly")&&<nav aria-label="Study period" className="flex gap-1 rounded-lg bg-muted/50 p-1 w-fit">{(["weekly","monthly"] as const).map(v=><button key={v} type="button" aria-pressed={view===v} onClick={()=>setView(v)} className={cn("rounded-md px-4 py-2 text-sm font-medium capitalize",view===v?"bg-card text-primary shadow-sm":"text-muted-foreground")}>{v}</button>)}</nav>}
+          {!detail&&tab==="study"&&(view==="weekly"||view==="monthly")&&<nav aria-label="Study period" className="flex gap-1 rounded-lg bg-muted/50 p-1 w-fit">{(["weekly","monthly"] as const).map(v=>grade===12?<Link key={v} to="/grade-12" search={{area:"study",studyView:v}} aria-current={view===v?"page":undefined} className={cn("rounded-md px-4 py-2 text-sm font-medium capitalize",view===v?"bg-card text-primary shadow-sm":"text-muted-foreground")}>{v}</Link>:<button key={v} type="button" aria-pressed={view===v} onClick={()=>setView(v)} className={cn("rounded-md px-4 py-2 text-sm font-medium capitalize",view===v?"bg-card text-primary shadow-sm":"text-muted-foreground")}>{v}</button>)}</nav>}
           {children}
         </div>}
       </div>

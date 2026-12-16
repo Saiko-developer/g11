@@ -336,7 +336,9 @@ function StudentView() {
   };
 
   const showJoin = joinOpen || classes.length === 0;
-  if(!loaded)return <div role="status">{loadError||"Loading classrooms…"} {loadError&&<button className={ghost} onClick={()=>void load()}>Retry</button>}</div>;
+  if (!loaded) return loadError
+    ? <div role="alert">{loadError} <button className={ghost} onClick={() => void load()}>Retry</button></div>
+    : <p role="status">Loading classrooms…</p>;
   return (
     <>
       {loadError&&<div role="alert">{loadError} <button className={ghost} onClick={()=>void load()}>Retry</button></div>}

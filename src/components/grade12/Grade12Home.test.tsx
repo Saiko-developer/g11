@@ -19,7 +19,7 @@ vi.mock("@/components/SayaOwlHome", () => ({
     <button type="button" aria-label={`Grade ${grade} Saya Owl`} title={lessonContext} />
   ),
 }));
-vi.mock("@/components/SiteHeader", () => ({ SiteHeader: () => null }));
+vi.mock("@/components/SiteHeader", () => ({ SiteHeader: () => null, AccountButton: () => null, AdminLink: () => null }));
 vi.mock("@/components/grade11/GradeSwitcher", () => ({ GradeSwitcher: () => null }));
 
 afterEach(cleanup);
@@ -34,7 +34,7 @@ it("opens a Unit 1 skill and returns to the expanded curriculum card", async () 
   });
   const router = createRouter({
     routeTree: root.addChildren([grade12]),
-    history: createMemoryHistory({ initialEntries: ["/grade-12"] }),
+    history: createMemoryHistory({ initialEntries: ["/grade-12?area=units"] }),
   });
   render(<RouterProvider router={router} />);
   const unit1 = await screen.findByRole("button", { name: /Unit 1 Good Manners/i });
@@ -42,15 +42,9 @@ it("opens a Unit 1 skill and returns to the expanded curriculum card", async () 
     "title",
     expect.stringContaining("Unit 12 · Intercultural Communication"),
   );
-  expect(screen.getByRole("link", { name: /Exam Builder with Sayar Owl/ })).toHaveAttribute(
-    "href",
-    "/exam-builder?grade=12",
-  );
   expect(unit1).toHaveAttribute("aria-expanded", "true");
-  for (const label of ["Receptive Skills", "Productive Skills", "Knowledge about Language"]) {
-    expect(screen.getByRole("heading", { name: label })).toBeVisible();
-  }
-  fireEvent.click(screen.getByRole("link", { name: "Listening Good manners in four countries" }));
+  expect(within(screen.getByRole("navigation", { name: "Unit 1 sections" })).getAllByRole("link")).toHaveLength(6);
+  fireEvent.click(screen.getByRole("link", { name: /Listening Good manners in four countries/i }));
   const back = await screen.findByRole("link", { name: "Grade 12 Units" });
   expect(screen.getByRole("region", { name: "Grade 12 Unit 1 original audio" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Grade 12 Saya Owl" })).toHaveAttribute(
@@ -63,9 +57,9 @@ it("opens a Unit 1 skill and returns to the expanded curriculum card", async () 
     "aria-expanded",
     "true",
   );
-  expect(screen.getByRole("link", { name: "Speaking Good and bad manners" })).toBeVisible();
+  expect(screen.getByRole("link", { name: /Speaking Good and bad manners/i })).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "2 Unit 2 Key to Happiness" }));
-  fireEvent.click(screen.getByRole("link", { name: "Grammar Relative clauses" }));
+  fireEvent.click(screen.getByRole("link", { name: /Grammar Relative clauses/i }));
   expect(await screen.findByRole("heading", { name: "Relative clauses" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Grade 12 Saya Owl" })).toHaveAttribute(
     "title",
@@ -84,7 +78,7 @@ it("opens a Unit 1 skill and returns to the expanded curriculum card", async () 
     "true",
   );
   fireEvent.click(screen.getByRole("button", { name: "3 Unit 3 Diet and Nutrition" }));
-  fireEvent.click(screen.getByRole("link", { name: "Vocabulary Affixes in English" }));
+  fireEvent.click(screen.getByRole("link", { name: /Vocabulary Affixes in English/i }));
   expect(await screen.findByRole("heading", { name: "Affixes in English" })).toBeVisible();
   expect(screen.getByRole("columnheader", { name: "Prefix" })).toBeVisible();
   expect(screen.getByRole("columnheader", { name: "Suffix" })).toBeVisible();
@@ -97,7 +91,7 @@ it("opens a Unit 1 skill and returns to the expanded curriculum card", async () 
     await screen.findByRole("button", { name: "3 Unit 3 Diet and Nutrition" }),
   ).toHaveAttribute("aria-expanded", "true");
   fireEvent.click(screen.getByRole("button", { name: "4 Unit 4 Emotional Well-Being" }));
-  fireEvent.click(screen.getByRole("link", { name: "Grammar Adjectives with prepositions" }));
+  fireEvent.click(screen.getByRole("link", { name: /Grammar Adjectives with prepositions/i }));
   expect(await screen.findByRole("button", { name: "Oral Explanation" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Grade 12 Saya Owl" })).toHaveAttribute(
     "title",
@@ -109,15 +103,12 @@ it("opens a Unit 1 skill and returns to the expanded curriculum card", async () 
   ).toHaveAttribute("aria-expanded", "true");
   for (const { number, title } of grade12Units.slice(7)) {
     fireEvent.click(screen.getByRole("button", { name: `${number} Unit ${number} ${title}` }));
-    expect(screen.getByRole("heading", { name: "Receptive Skills" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Productive Skills" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Knowledge about Language" })).toBeVisible();
-    expect(screen.getByText(title, { selector: "span.text-muted-foreground" })).toBeVisible();
-    expect(screen.getByRole("link", { name: /^Listening/ })).toHaveAttribute(
+    expect(within(screen.getByRole("navigation", { name: `Unit ${number} sections` })).getAllByRole("link")).toHaveLength(6);
+    expect(screen.getByRole("link", { name: /^listening/i })).toHaveAttribute(
       "href",
       expect.stringContaining(`unit=${number}`),
     );
-    fireEvent.click(screen.getByRole("link", { name: /^Reading/ }));
+    fireEvent.click(screen.getByRole("link", { name: /^reading/i }));
     expect(await screen.findByRole("heading", { name: title, level: 1 })).toBeVisible();
     expect(screen.getAllByRole("button", { name: /Myanmar translation for/ })).toHaveLength(2);
     fireEvent.click(screen.getByRole("link", { name: "Grade 12 Units" }));
@@ -126,6 +117,11 @@ it("opens a Unit 1 skill and returns to the expanded curriculum card", async () 
     ).toHaveAttribute("aria-expanded", "true");
   }
   expect(screen.getByText("Writing a blog post")).toBeVisible();
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Learning", exact: true })).getByRole("button", { name: "Exams" }));
+  expect(await screen.findByRole("link", { name: /AI Mock Exam/ })).toHaveAttribute(
+    "href",
+    "/exam-builder?grade=12&origin=grade12",
+  );
 }, 30000);
 
 
@@ -140,7 +136,7 @@ it("opens Start Teaching with Saya Owl for every later Grade 12 unit", async () 
   const classroom = createRoute({ getParentRoute: () => root, path: "/class", component: () => null });
   const router = createRouter({
     routeTree: root.addChildren([grade12, classroom]),
-    history: createMemoryHistory({ initialEntries: ["/grade-12"] }),
+    history: createMemoryHistory({ initialEntries: ["/grade-12?area=units"] }),
   });
   render(<RouterProvider router={router} />);
   await screen.findByRole("button", { name: /Unit 1 Good Manners/i });
@@ -154,4 +150,4 @@ it("opens Start Teaching with Saya Owl for every later Grade 12 unit", async () 
     expect(target.searchParams.get("grade")).toBe("12");
     expect(target.searchParams.get("start")).toBe("true");
   }
-});
+}, 30000);

@@ -1,5 +1,5 @@
 import { StudentPracticeHub } from "@/components/StudentPracticeHub";
-import { StudentLearningLayout, StudyPanel, type StudyTab } from "@/components/PersonalStudy";
+import { StudentLearningLayout, StudyPanel, type Grade12StudyView, type StudyTab } from "@/components/PersonalStudy";
 import { ExamCenter } from "@/components/grade12/ExamCenter";
 import { Grade12RevisionPlan } from "@/components/grade12/RevisionPlan";
 import { StartClassCard } from "@/components/classroom/StartClassCard";
@@ -51,11 +51,13 @@ export const Route = createFileRoute("/grade-12/")({
     practiceView?: "mistakes" | "old" | "topics";
     studyTask?: string;
     studyFrom?: "today" | "roadmap";
+    studyView?: Grade12StudyView;
     agentCount?: number;
     agentUnit?: number;
     revisionMinutes?: 15|30|60;
     category?: Grade12Skill | "poems" | "reviews";
   } => ({
+    studyView: (["weekly","monthly","revision"] as const).find(view=>view===search.studyView),
     studyTask: typeof search.studyTask==="string"&&search.studyTask.length<=200?search.studyTask:undefined,
     studyFrom: search.studyFrom==="today"||search.studyFrom==="roadmap"?search.studyFrom:undefined,
     agentCount: Number.isInteger(Number(search.agentCount))&&Number(search.agentCount)>=1&&Number(search.agentCount)<=20?Number(search.agentCount):undefined,
@@ -180,7 +182,7 @@ function Curriculum({ unit }: { unit: AvailableGrade12Unit }) {
 function Grade12Home() {
   const navigate=Route.useNavigate();
   const selectTab=(tab:StudyTab,studyFrom?:"today"|"roadmap")=>void navigate({search:{area:tab==="learn"?"lessons":tab,studyFrom:tab==="study"?studyFrom:undefined},resetScroll:false});
-  const { skill, unit: selectedUnit, review, poem, area, category, practiceView, agentCount, agentUnit, revisionMinutes, studyTask, studyFrom } = Route.useSearch();
+  const { skill, unit: selectedUnit, review, poem, area, category, practiceView, agentCount, agentUnit, revisionMinutes, studyTask, studyFrom, studyView } = Route.useSearch();
   const supplement = poem ?? review;
   const metadata = supplement ? grade12Reviews[supplement - 1] : undefined;
   const title = supplement && (poem ? `Poem ${poem} · ${metadata?.poem}` : `Review ${review}`);
@@ -194,7 +196,7 @@ function Grade12Home() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <main className="min-w-0">
-        <StudentLearningLayout grade={12} tab={skill||supplement?"learn":activeTab} onChange={selectTab} studyFrom={studyFrom} detail={!!(skill||supplement)} popup={false}><div className="min-w-0 space-y-3 [overflow-anchor:none]">
+        <StudentLearningLayout grade={12} tab={skill||supplement?"learn":activeTab} onChange={selectTab} studyFrom={studyFrom} studyView={dashboardTab==="study"?studyView??(area==="revision"?"revision":undefined):undefined} detail={!!(skill||supplement)} popup={false}><div className="min-w-0 space-y-3 [overflow-anchor:none]">
         {supplement && metadata ? (
           <>
             <header className="flex flex-wrap items-center gap-x-3 gap-y-1">

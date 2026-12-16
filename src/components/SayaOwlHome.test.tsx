@@ -77,10 +77,15 @@ beforeEach(() => {
   vi.stubGlobal(
     "AudioContext",
     class {
+      sampleRate = 48000;
       createAnalyser() {
         return {
           fftSize: 1024,
-          getByteTimeDomainData: (data: Uint8Array) => data.fill(Date.now() < 400 ? 128 : 160),
+          getFloatTimeDomainData: (data: Float32Array) => {
+            for (let index = 0; index < data.length; index++) {
+              data[index] = Date.now() < 400 ? 0 : Math.sin(index * Math.PI / 96) * 0.18;
+            }
+          },
         };
       }
       createBiquadFilter() {
@@ -240,6 +245,8 @@ it("does not interrupt audio that is still playing beyond 90 seconds after strea
   await act(async () => {
     TestAudio.last.onended?.();
   });
+  const ready = screen.getByRole("button", { name: "ဆရာနဲ့ စကားပြောရန် နှိပ်ပါ" });
+  await act(async () => { fireEvent.click(ready); });
   expect(screen.getByRole("button", { name: "နားထောင်နေပါတယ်… မေးလိုက်ပါ" })).toBeInTheDocument();
 });
 

@@ -7,15 +7,30 @@ export const EXAM_UPLOAD_EVENT = "saya-owl:exam-upload";
 
 export const EXAM_UPLOAD_ACCEPT = ".jpg,.jpeg,.png,.pdf,.docx,image/jpeg,image/png,application/pdf";
 
-export const EXAM_UPLOAD_MAX_BYTES=10*1024*1024;
-const formats:Record<string,string>={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"};
-export function examUploadError(file:File):string|null{
- const ext=file.name.split(".").pop()?.toLowerCase()??"";const expected=formats[ext];
- if(!expected||(file.type&&file.type!=="application/octet-stream"&&file.type!==expected))return "Choose a JPEG, PNG, PDF or DOCX exam paper.";
- if(file.size===0||file.size>EXAM_UPLOAD_MAX_BYTES)return "Choose a nonempty exam paper up to 10 MB.";
- return null;
+export const EXAM_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+const formats = new Map([
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["png", "image/png"],
+  ["pdf", "application/pdf"],
+  ["docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+]);
+
+export function examUploadMediaType(file: File) {
+  return formats.get(file.name.split(".").pop()?.toLowerCase() ?? "") ?? "";
 }
-export function examUploadMediaType(file:File){return formats[file.name.split(".").pop()?.toLowerCase()??""]??"";}
+
+export function examUploadError(file: File): string | null {
+  const expected = examUploadMediaType(file);
+  if (!expected || (file.type && file.type !== "application/octet-stream" && file.type !== expected)) {
+    return "Choose a JPEG, PNG, PDF or DOCX exam paper.";
+  }
+  if (file.size === 0 || file.size > EXAM_UPLOAD_MAX_BYTES) {
+    return "Choose a nonempty exam paper up to 10 MB.";
+  }
+  return null;
+}
+
 export const EXAM_UPLOAD_MESSAGE =
   "I've uploaded my exam paper! Let's revise and practice it together.";
 
@@ -30,11 +45,12 @@ export function onExamUpload(handler: (file: File) => void) {
 }
 
 export function fileToDataUrl(file: File): Promise<string> {
-  const error=examUploadError(file);if(error)return Promise.reject(new Error(error));
+  const error = examUploadError(file);
+  if (error) return Promise.reject(new Error(error));
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
     reader.onerror = () => reject(new Error("Could not read the selected file"));
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(file.slice(0, file.size, examUploadMediaType(file)));
   });
 }

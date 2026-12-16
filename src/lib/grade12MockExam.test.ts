@@ -31,6 +31,14 @@ vi.mock("@supabase/supabase-js", () => ({
 }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (config: unknown) => config }));
 vi.mock("@/lib/ai-json.server", () => ({ generateJson }));
+vi.mock("@/lib/academy-studio-ai.server", () => ({ studioExam: async () => undefined }));
+vi.mock("@/lib/exam-generation.server", () => ({
+  generateExamWithFallback: async (options: unknown, validate: (paper: MockExamPaper) => MockExamPaper) => ({
+    paper: validate(await generateJson(options)),
+    provider: "test",
+    model: "test",
+  }),
+}));
 vi.mock("@/lib/api-guard.server", async (original) => ({
   ...(await original<typeof import("@/lib/api-guard.server")>()),
   requireUser,

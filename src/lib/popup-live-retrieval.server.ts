@@ -69,11 +69,14 @@ export function createTextbookLookup(grade: 10 | 11 | 12, lesson: string, sectio
       const group = m[2];
       const prefix = source.slice(0, start);
       const headingPattern = group ? new RegExp("^" + group + String.raw`\.\s`) : null;
-      const headings = headingPattern ? prefix.split("\n").filter(line => headingPattern.test(line.trim())) : [];
+      const headings = headingPattern
+        ? [...prefix.matchAll(grade12Indexed ? /(?:^|\n\s*\n)([^\n]+)/g : /(?:^|\n)([^\n]+)/g)]
+          .filter(candidate => headingPattern.test(candidate[1].trim()))
+        : [];
       if (headings.length !== 1) return fallback();
-      const heading = headings[0];
-      // Preserve the shared example, word bank or reference preceding the first question.
-      const headingStart = prefix.lastIndexOf(heading);
+      const [match, heading] = headings[0];
+      // Grade 12 repeats the instruction below each question. Only the opening block is the heading.
+      const headingStart = headings[0].index! + match.length - heading.length;
       const firstQuestion = markers.find(x => x.index! > headingStart && x[3]);
       const shared = firstQuestion ? source.slice(headingStart, firstQuestion.index!).trim() : heading;
       const questionText = chunk.split("\n")[0].replace(/^\[[^\]]+\]\s*/, "");

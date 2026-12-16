@@ -6,7 +6,8 @@ import { Route } from "./chat";
 
 const mocks = vi.hoisted(() => ({ model: vi.fn(), ticket: vi.fn(), prewarm: vi.fn() }));
 vi.mock("@/lib/ai-gateway.server", () => ({
-  getLovableChatModel: mocks.model,
+  getCostOptimizedChatModel: mocks.model,
+  DEFAULT_LOVABLE_CHAT_MODEL: "test-model",
   DEFAULT_GEMINI_FALLBACK_MODEL: "gemini-2.5-flash",
 }));
 vi.mock("@/lib/ai-provider.server", () => ({ hasAiProvider: () => true }));
@@ -190,4 +191,15 @@ it("streams the first closed spoken block with the same reply identity as the fi
   expect(mocks.ticket).toHaveBeenCalledWith("student", answer, undefined, expect.any(Object));
   expect(mocks.ticket.mock.calls[0][3]).toEqual(mocks.ticket.mock.calls[1][3]);
   expect(mocks.prewarm).not.toHaveBeenCalled();
+});
+
+
+it("uses Grade 12 instructions and the supplied lesson for a text Tutor request", async () => {
+  const model = createModel("This is a text answer.");
+  mocks.model.mockReturnValue(model);
+  await (await invoke({ mode: "text", adaptiveTutor: true, grade: 12, lessonContext: "Good Manners, Unit 1" })).text();
+  const prompt = JSON.stringify(model.doStreamCalls[0].prompt);
+  expect(prompt).toContain("Grade 12");
+  expect(prompt).not.toContain("Grade 10");
+  expect(prompt).toContain("Good Manners, Unit 1");
 });

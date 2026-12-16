@@ -9,7 +9,7 @@ import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronDown, ChevronRigh
 import { examCoverage } from "@/lib/exam-study-planner";
 import { mergeLearningEvidence, learningSummary } from "@/lib/shared-learning-memory";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useLearningRecords } from "@/lib/use-learning";
 import { getLearning, putLearning } from "@/lib/offline-learning";
@@ -27,6 +27,7 @@ function validPlan(value:unknown):value is Plan{
 }
 export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile:Profile;studyTask?:string;view:"today"|"weekly"|"monthly"|"analysis"|"roadmap"}){
  const {session}=useAuth();
+ const navigate=useNavigate();
  const token=session?.access_token??"";
  const records=useLearningRecords<unknown>(uid,"draft");
  const attempts=useLearningRecords<unknown>(uid,"attempt");
@@ -113,7 +114,17 @@ export function Grade12Learning({uid,profile,view,studyTask}:{uid:string;profile
  },[studyTask,records.ready,records.records,restoredTask,view,plan]);
  const lastStudy=[...evidence.map(e=>e.day),...attempts.records.filter(r=>(r.data as {grade?:number})?.grade===12).map(r=>studyDay(new Date(r.updatedAt))),...completions.records.filter(r=>(r.data as {grade?:number})?.grade===12).map(r=>studyDay(new Date(r.updatedAt)))].sort().at(-1)??plan?.createdDay??day;
  const inactiveDays=Math.max(0,Math.floor((Date.parse(day)-Date.parse(lastStudy))/86400000));
- const exitObjective=()=>{setActive(null);setExtraSkill(null);setExam(null);setExamTarget(null);setOverride(null);setQuickCheck(false);};
+ const exitObjective = () => {
+  setActive(null);
+  setExtraSkill(null);
+  setExam(null);
+  setExamTarget(null);
+  setOverride(null);
+  setQuickCheck(false);
+  if (studyTask) {
+   void navigate({ to: "/grade-12", search: { area: "study" }, replace: true, resetScroll: false });
+  }
+ };
  const coach=useCallback((context:string|null,blocked:boolean)=>{window.dispatchEvent(new CustomEvent("saya-today-coach",{detail:{context,blocked}}));},[]);
  const [quickCheck,setQuickCheck]=useState(false);
  const [preparation,setPreparation]=useState<Record<string,string>>({});

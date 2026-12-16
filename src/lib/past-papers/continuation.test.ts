@@ -8,6 +8,6 @@ describe("page continuation instructions",()=>{
  it("marks absent instructions without inventing source text",()=>{const r=page(null,"2");expect(r.paper.sections[0].instructions).toBe(MISSING_SECTION_INSTRUCTIONS);expect(r.warnings).toHaveLength(1);});
  it("merges a continuation with matching section identifier",()=>{const r=mergePagePapers([page("Answer these questions.","1").paper,page(undefined,"2").paper]);expect(r.paper.sections).toHaveLength(1);expect(r.paper.sections[0].instructions).toBe("Answer these questions.");expect(r.paper.sections[0].questions.map(q=>q.number)).toEqual(["1","2"]);});
  it("retains conflicting instructions instead of silently merging",()=>{const r=mergePagePapers([page("Answer.","1").paper,page("Complete.","2").paper]);expect(r.paper.sections).toHaveLength(2);});
- it("blocks publication with unresolved instructions",()=>expect(()=>assertPublishable(page(null,"2").paper)).toThrow("Resolve missing instructions"));
+ it("blocks publication with unresolved instructions",()=>expect(()=>assertPublishable(page(null,"2").paper)).toThrow("Missing original section instructions"));
  it("preserves instruction lines supplied as an array",()=>expect(page(["Answer.","Use English."],"1").paper.sections[0].instructions).toBe("Answer.\nUse English."));
 });

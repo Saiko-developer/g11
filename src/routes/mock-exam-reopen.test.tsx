@@ -23,6 +23,9 @@ vi.mock("@/components/AuthGate", () => ({
     account: { id: "student" }, sync: { prepared: true },
   }),
 }));
+vi.mock("@/components/StudentDetailWorkspace", () => ({
+  StudentDetailWorkspace: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/components/AnswerKeyDialog", () => ({ AnswerKeyDialog: () => null }));
 vi.mock("@/components/PaperSubmission", () => ({
   PaperSubmission: ({ paperId }: { paperId: string }) => <p>Answer upload for {paperId}</p>,

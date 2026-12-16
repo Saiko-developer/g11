@@ -64,7 +64,7 @@ export function mixedExamPool(units:number[],section:string,drafts:MemoryRow[]):
  for(const unit of units){
   const candidates:Candidate[]=[];
   if(["I","II","III","IV-B"].includes(section))for(const skill of revisionSkills)for(const g of grade12UnitGroups(unit,skill).filter(g=>g.section===section))for(const item of g.items)if(!item.reviewOnly)candidates.push({item,origin:{kind:"textbook",key:skill+":"+g.id,questionId:item.id}});
-  for(const row of drafts){if(!row.id.startsWith("today-exam:v1:"))continue;const d=row.data as TodayExamSaved|undefined;if(d?.unit!==unit||d.section!==section||!Array.isArray(d.items))continue;for(const item of d.items)candidates.push({item:{...item,reviewOnly:item.category==="writing"},origin:{kind:"today",key:row.id,questionId:item.id}});}
+  for(const row of drafts){if(!row.id.startsWith("today-exam:v1:"))continue;const d=row.data as TodayExamSaved|undefined;if(d?.unit!==unit||(d.units?.length??0)>1||d.section!==section||!Array.isArray(d.items))continue;for(const item of d.items)candidates.push({item:{...item,reviewOnly:item.category==="writing"},origin:{kind:"today",key:row.id,questionId:item.id}});}
   for(const q of combineUnitQuestions(section,candidates))result.push({unit,skill:examSkill[section],section,item:q.item});
  }
  return result;
