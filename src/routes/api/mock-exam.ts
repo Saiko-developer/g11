@@ -116,7 +116,7 @@ export const Route = createFileRoute("/api/mock-exam")({
         const matriculation = gradeNo !== 10;
         const limits = WRITING_LIMITS[gradeNo];
         const unitNo = config.units[0];
-        const shared=body.sharedPractice===true&&gradeNo===12&&!!practiceSection&&config.units.length===1;
+        const shared=body.sharedPractice===true&&gradeNo===12&&!!practiceSection&&config.units.length>=1;
         if(body.sharedPractice&&!shared)return Response.json({error:"Invalid shared practice request."},{status:400});
         const secret=process.env.SUPABASE_SERVICE_ROLE_KEY;
         if(shared&&!secret)return Response.json({error:"Shared question bank is not configured."},{status:503});
