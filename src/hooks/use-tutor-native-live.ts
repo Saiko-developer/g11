@@ -119,6 +119,6 @@ export function useTutorNativeLive(grade:10|11|12=10) {
         } catch { fail("Unable to process Live response"); }
       };
     } catch { fail("Live audio unavailable"); }
-  }, []);
+  }, [grade]);
   return { state, start, stop };
 }
