@@ -173,7 +173,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
         <nav aria-label="My study" className={navGroup}>
           <p className={navHeading}>My study</p>
           {secondary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={!tutor&&!detail&&tab==="study"&&view===id?"page":undefined} onClick={()=>chooseView(id)} className={cn(navItem,!tutor&&!detail&&!pageTitle&&tab==="study"&&view===id?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">{label}</TooltipContent></Tooltip>)}
-          {grade === 12 && studyViews.filter(({id}) => id === "weekly" || id === "monthly" || id === "revision").map(({id,label,Icon}) => (
+          {grade === 12 && studyViews.filter((item): item is Extract<(typeof studyViews)[number], {id: Grade12StudyView}> => item.id === "weekly" || item.id === "monthly" || item.id === "revision").map(({id,label,Icon}) => (
             <Tooltip key={id}><TooltipTrigger asChild>
               <Link to="/grade-12" search={{area:"study",studyView:id}} aria-label={label}
                 aria-current={studyView===id?"page":undefined} className={cn(navItem,studyView===id?active:inactive)}

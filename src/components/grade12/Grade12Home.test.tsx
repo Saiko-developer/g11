@@ -117,7 +117,7 @@ it("opens a Unit 1 skill and returns to the expanded curriculum card", async () 
     ).toHaveAttribute("aria-expanded", "true");
   }
   expect(screen.getByText("Writing a blog post")).toBeVisible();
-  fireEvent.click(within(screen.getByRole("navigation", { name: "Learning", exact: true })).getByRole("button", { name: "Exams" }));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Learning" })).getByRole("button", { name: "Exams" }));
   expect(await screen.findByRole("link", { name: /AI Mock Exam/ })).toHaveAttribute(
     "href",
     "/exam-builder?grade=12&origin=grade12",

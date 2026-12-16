@@ -18,9 +18,10 @@ export function useOnline() {
 /** Global strip shown while offline. */
 export function OfflineBanner() {
   const online = useOnline();
+  if (online) return null;
   return (
-    <div role="status" hidden={online} className="sticky top-0 z-50 flex items-center justify-center gap-2 bg-muted px-3 py-2 text-center text-sm text-foreground [&[hidden]]:hidden">
-      <WifiOff aria-hidden="true" className="h-4 w-4 shrink-0" /> အင်တာနက်လိုင်း ပြတ်တောက်နေပါသည် — သင်ခန်းစာများကို ဆက်လက်ဖတ်ရှုနိုင်ပါသည်
+    <div role="status" className="sticky top-0 z-50 flex items-center justify-center gap-2 bg-muted px-3 py-2 text-center text-sm text-foreground">
+      <WifiOff className="h-4 w-4 shrink-0" /> အင်တာနက်လိုင်း ပြတ်တောက်နေပါသည် — သင်ခန်းစာများကို ဆက်လက်ဖတ်ရှုနိုင်ပါသည်
     </div>
   );
 }
