@@ -1,3 +1,4 @@
+import {practiceCategories,questionCategory} from "./student-ui";
 import type {PastPaperImport} from "./import-schema";
 import {sharedPassages} from "./context";
 import {MISSING_SECTION_INSTRUCTIONS} from "./extraction";
@@ -8,8 +9,15 @@ export function publicationIssues(paper:PastPaperImport):PublicationIssue[]{
  if(paper.paperType!=="matriculation"&&paper.paperType!=="official_sample")issues.push({kind:"paper",message:"Only verified official papers can be published in Past Paper Mastery."});
  if(/^test(?:[-_ ]|$)/i.test(paper.paperCode)||/synthetic|test fixture/i.test(paper.sourceReference))issues.push({kind:"paper",message:"Test content cannot be published."});
  if(/^https?:\/\/(?:www\.)?google\.com\/?$/i.test(paper.sourceReference.trim()))issues.push({kind:"paper",message:"Replace placeholder Google URL with the actual source reference."});
+ const known=paper.sections.filter(s=>s.marks!==null);
+ const sum=known.reduce((n,s)=>n+(s.marks??0),0);
+ if(paper.totalMarks!==null&&(sum>paper.totalMarks+0.00001||(known.length===paper.sections.length&&Math.abs(sum-paper.totalMarks)>0.00001)))issues.push({kind:"paper",message:"Section marks conflict with the paper total. Reconcile with the original scan before publishing."});
  paper.sections.forEach((s,sectionIndex)=>{
  const add=(issue:Omit<PublicationIssue,"sectionIndex">)=>issues.push({...issue,sectionIndex});
+ if(!practiceCategories.some(c=>c.id===questionCategory(s.key))||/^\s*(TV\s*\(B\)|VIEL)\.?\s*$/i.test(s.key))add({kind:"source",message:"Section identifier requires verification against the original paper."});
+ const marked=s.questions.filter(q=>q.marks!==null);
+ const itemSum=marked.reduce((n,q)=>n+(q.marks??0),0);
+ if(s.marks!==null&&!/choose|either|any one|one of/i.test(s.instructions)&&marked.length===s.questions.length&&Math.abs(itemSum-s.marks)>0.00001)add({kind:"paper",message:"Question marks conflict with section marks. Check the original paper."});
  if(/unlabeled|\[page \d/i.test(s.key))add({kind:"source",message:"Unresolved continuation or duplicate section identifier; reconcile with original paper."});
  if(!s.instructions.trim()||s.instructions.includes(MISSING_SECTION_INSTRUCTIONS))add({kind:"source",field:"instructions",message:"Missing original section instructions"});
  else if(unreadable(s.instructions))add({kind:"source",field:"instructions",message:"Unreadable section instructions"});
