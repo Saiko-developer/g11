@@ -24,12 +24,12 @@ export const Route = createFileRoute("/grade-11/")({
 function Grade11Home() {
   const [studyTab,setStudyTab]=useState<StudyTab>("study");
   const hash=useRouterState({select:s=>s.location.hash});
-  useEffect(()=>{const requested=hash.replace(/^#/,"");if(requested==="lessons"||requested==="learn")setStudyTab("learn");else if(requested==="study"||requested==="practice"||requested==="exam")setStudyTab(requested);},[hash]);
+  useEffect(()=>{const requested=hash.replace(/^#/,"");if(requested==="roadmap")setStudyTab("study");else if(requested==="lessons"||requested==="learn")setStudyTab("learn");else if(requested==="study"||requested==="practice"||requested==="exam")setStudyTab(requested);},[hash]);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <main>
         <div id="lessons" className="scroll-mt-20">
-          <StudentLearningLayout grade={11} tab={studyTab} onChange={setStudyTab}><div className="min-w-0 [overflow-anchor:none]">
+          <StudentLearningLayout grade={11} tab={studyTab} studyFrom={hash.replace(/^#/,"")==="roadmap"?"roadmap":undefined} onChange={(next,from)=>{setStudyTab(next);if(from||hash.replace(/^#/,"")==="roadmap")window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search+"#"+(from==="roadmap"?"roadmap":next));}}><div className="min-w-0 [overflow-anchor:none]">
       {studyTab==="study"&&<StudyPanel grade={11} onLearn={()=>setStudyTab("learn")} onPractice={()=>setStudyTab("practice")} onExam={()=>setStudyTab("exam")}/>}
       {studyTab==="learn"&&<><StartClassCard grade={11}/><Grade11CurriculumExplorer showExams={false}/></>}
       {studyTab==="practice"&&<StudentPracticeHub grade={11}/>}
