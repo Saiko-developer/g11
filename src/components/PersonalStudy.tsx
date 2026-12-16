@@ -80,7 +80,7 @@ function RadialGradePicker({grade,onSelect}:{grade:10|11|12;onSelect:(grade:10|1
 export function StudentLearningLayout({ grade, tab, onChange, studyFrom, children, tutor = false, detail = false, pageTitle, popup = true }: {
   grade: 10 | 11 | 12;
   tab: StudyTab;
-  onChange: (tab: StudyTab) => void;
+  onChange: (tab: StudyTab, studyFrom?: "today" | "roadmap") => void;
   studyFrom?: "today" | "roadmap";
   children: ReactNode;
   tutor?: boolean;
@@ -88,7 +88,7 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   pageTitle?: string;
   popup?: boolean;
 }) {
-  const [view, setView] = useState<StudyView>(studyFrom === "roadmap" && grade === 12 ? "roadmap" : "today");
+  const [view, setView] = useState<StudyView>(studyFrom === "roadmap" ? "roadmap" : "today");
   const navigate = useNavigate();
   const pathname=useRouterState({select:s=>s.location.pathname});
   useEffect(()=>{try{sessionStorage.setItem("academy-workspace-grade",String(grade));}catch{}},[grade]);
@@ -112,17 +112,17 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
   }, [tab, view]);
 
   useEffect(() => {
-    if (studyFrom) setView(studyFrom === "roadmap" && grade === 12 ? "roadmap" : "today");
+    if (studyFrom) setView(studyFrom === "roadmap" ? "roadmap" : "today");
   }, [studyFrom, grade]);
 
   const choose = (next: StudyTab) => {
     if (next !== "study") setEditRequest(0);
     else setView("today");
-    if (detail || tutor || next !== tab) onChange(next);
+    if (detail || tutor || next !== tab || (next === "study" && studyFrom === "roadmap")) onChange(next,next==="study"?"today":undefined);
     setMobileOpen(false);
   };
   const chooseView = (next: StudyView) => {
-    setView(next); if (detail || tutor || tab !== "study") onChange("study"); setMobileOpen(false);
+    setView(next); if (detail || tutor || tab !== "study" || next==="roadmap") onChange("study",next==="roadmap"?"roadmap":"today"); setMobileOpen(false);
   };
   const changeGrade = (next: string) => {
     if(tutor){void navigate({to:"/tutor",search:prev=>({...prev,grade:Number(next) as 10|11|12})});return;}
@@ -171,12 +171,12 @@ export function StudentLearningLayout({ grade, tab, onChange, studyFrom, childre
         <nav aria-label="My study" className={navGroup}>
           <p className={navHeading}>My study</p>
           {secondary.map(({id,label,Icon})=><Tooltip key={id}><TooltipTrigger asChild><button key={id} type="button" aria-label={label} aria-current={!tutor&&!detail&&tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?"page":undefined} onClick={()=>chooseView(id)} className={cn(navItem,!tutor&&!detail&&!pageTitle&&tab==="study"&&(view===id||id==="weekly"&&view==="monthly")?active:inactive)}><Icon className="size-5 shrink-0" aria-hidden="true"/><span className={labelClass}>{label}</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">{label}</TooltipContent></Tooltip>)}
-          <Tooltip><TooltipTrigger asChild><Link to="/progress" aria-label="My Progress" aria-current={pathname==="/progress"?"page":undefined} className={cn(navItem,pathname==="/progress"?active:inactive)}><ChartNoAxesColumn className="size-5 shrink-0"/><span className={labelClass}>My Progress</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">My Progress</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><Link to="/progress" search={{grade}} aria-label="My Progress" aria-current={pathname==="/progress"?"page":undefined} className={cn(navItem,pathname==="/progress"?active:inactive)}><ChartNoAxesColumn className="size-5 shrink-0"/><span className={labelClass}>My Progress</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">My Progress</TooltipContent></Tooltip>
         </nav>
         <nav aria-label="Academy" className={navGroup}>
           <p className={navHeading}>Academy</p>
-          <Tooltip><TooltipTrigger asChild><Link to="/classrooms" aria-label="Classrooms" aria-current={pathname==="/classrooms"?"page":undefined} className={cn(navItem,pathname==="/classrooms"?active:inactive)}><Users className="size-5 shrink-0"/><span className={labelClass}>Classrooms</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Classrooms</TooltipContent></Tooltip>
-          <Tooltip><TooltipTrigger asChild><Link to="/guide" aria-label="Guide" aria-current={pathname==="/guide"?"page":undefined} className={cn(navItem,pathname==="/guide"?active:inactive)}><HelpCircle className="size-5 shrink-0"/><span className={labelClass}>Guide</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Guide</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><Link to="/classrooms" search={{grade}} aria-label="Classrooms" aria-current={pathname==="/classrooms"?"page":undefined} className={cn(navItem,pathname==="/classrooms"?active:inactive)}><Users className="size-5 shrink-0"/><span className={labelClass}>Classrooms</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Classrooms</TooltipContent></Tooltip>
+          <Tooltip><TooltipTrigger asChild><Link to="/guide" search={{grade}} aria-label="Guide" aria-current={pathname==="/guide"?"page":undefined} className={cn(navItem,pathname==="/guide"?active:inactive)}><HelpCircle className="size-5 shrink-0"/><span className={labelClass}>Guide</span></Link></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Guide</TooltipContent></Tooltip>
         </nav>
         </div>
         <div className="mt-3 shrink-0 border-t border-border/50 pt-3 md:mt-2 md:pb-1"><Tooltip><TooltipTrigger asChild><button type="button" aria-label="Edit learning profile" onClick={showProfile} className={cn(navItem,inactive)}><UserRound className="size-5 shrink-0"/><span className={labelClass}>Learning profile</span></button></TooltipTrigger><TooltipContent side="right" sideOffset={10} className="z-[80] hidden md:block xl:hidden">Learning profile</TooltipContent></Tooltip></div>
