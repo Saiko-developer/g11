@@ -61,7 +61,7 @@ function voiceTicket(message: UIMessage, parsed?: ReturnType<typeof parseTutorRe
 }
 const unavailableVoice = (message: UIMessage) =>
   (message as TutorMessage).parts.find((part) => part.type === "data-tutor-voice-status")?.data;
-const tutorBody = (mode: "voice" | "text") => ({ body: { mode, adaptiveTutor: true } });
+const tutorBody = (mode: "voice" | "text", grade: 10|11|12) => ({ body: { mode, adaptiveTutor: true, grade } });
 
 type TutorSearch = { lesson?: string; category?: string; chat?: string; grade?: 10|11|12 };
 
@@ -213,7 +213,7 @@ function Index({
   historyButton: React.ReactNode;
 }) {
   const { t } = useI18n();
-  const { lesson: lessonParam, category } = Route.useSearch();
+  const { lesson: lessonParam, category, grade = 10 } = Route.useSearch();
   const lesson = chatId ? undefined : lessonParam;
   const [transport] = useState(() => new DefaultChatTransport({ api: "/api/chat", fetch: tutorFetch }));
   const earlyVoiceRef = useRef<(ticket: TutorVoiceData["tutor-voice-prefix"]) => void>(() => {});
@@ -277,7 +277,7 @@ function Index({
   const [nativeAllowed, setNativeAllowed] = useState(false);
   const [nativeQuestion, setNativeQuestion] = useState("");
   const [nativeFallback, setNativeFallback] = useState("");
-  const nativeLive = useTutorNativeLive();
+  const nativeLive = useTutorNativeLive(grade);
   const nativeBusy = ["connecting", "waiting", "playing"].includes(nativeLive.state.phase);
   useEffect(() => { let mounted = true; void supabase.rpc("my_access").then(({ data, error }) => { if (mounted && !error) { const access = data as { status?: string; is_admin?: boolean } | null; setNativeAllowed(access?.status === "active"); setIsAdmin(access?.status === "active" && access.is_admin === true); } }); return () => { mounted = false; }; }, []);
   const replyModeRef = useRef<"voice" | "text">("voice");
@@ -301,7 +301,7 @@ function Index({
   }, [stopSpeaking, messages]);
 
   const sendTutorText = useCallback((text: string, mode: "voice" | "text") => {
-    if (!nativeEnabled || !nativeAllowed || mode !== "voice") { void sendMessage({ text }, tutorBody(mode)); return; }
+    if (!nativeEnabled || !nativeAllowed || mode !== "voice") { void sendMessage({ text }, tutorBody(mode, grade)); return; }
     if (nativeBusy) return;
     setNativeQuestion(text);
     setNativeFallback("");
@@ -313,9 +313,9 @@ function Index({
     }, reason => {
       setNativeFallback(reason);
       setNativeQuestion("");
-      void sendMessage({ text }, tutorBody("voice"));
+      void sendMessage({ text }, tutorBody("voice", grade));
     });
-  }, [nativeEnabled, nativeAllowed, nativeBusy, nativeLive.start, messages, setMessages, sendMessage]);
+  }, [nativeEnabled, nativeAllowed, nativeBusy, nativeLive.start, messages, setMessages, sendMessage, grade]);
   const finalBufferRef = useRef("");
   const micUsedRef = useRef(false);
   const autoSubmitRef = useRef(false);
@@ -442,8 +442,8 @@ function Index({
 Please teach this as a spoken lesson — natural conversational voice, short sentences, warm Burmese explanation mixed with the key English terms. Do not use tables, diagrams, bullet points, brackets, or grammar tags. End with a short spoken practice question.`;
     replyModeRef.current = "voice";
     interruptVoice();
-    void sendMessage({ text: prompt }, tutorBody("voice"));
-  }, [lesson, category, messages.length, sendMessage, interruptVoice]);
+    void sendMessage({ text: prompt }, tutorBody("voice", grade));
+  }, [lesson, category, messages.length, sendMessage, interruptVoice, grade]);
 
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -485,7 +485,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
     const files = photo ? [{ type: "file" as const, mediaType: "image/jpeg", url: photo }] : undefined;
     setPhoto(null);
     interruptVoice();
-    if (files) void sendMessage({ text, files }, tutorBody(isVoiceInput ? "voice" : "text"));
+    if (files) void sendMessage({ text, files }, tutorBody(isVoiceInput ? "voice" : "text", grade));
     else sendTutorText(text, isVoiceInput ? "voice" : "text");
   };
 
@@ -747,7 +747,7 @@ Please teach this as a spoken lesson — natural conversational voice, short sen
                       onClick={() => {
                         clearError();
                         interruptVoice();
-                        void regenerate(tutorBody(replyModeRef.current));
+                        void regenerate(tutorBody(replyModeRef.current, grade));
                       }}
                     >
                       {t("tutor.error.retry")}
