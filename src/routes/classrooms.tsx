@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Plus, Users, LogOut, Trash2, ChevronDown, ChevronUp, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { StudentDetailWorkspace } from "@/components/StudentDetailWorkspace";
+import { StudentDetailWorkspace, validateWorkspaceGrade } from "@/components/StudentDetailWorkspace";
 import { useAuth } from "@/components/AuthGate";
 import { supabase } from "@/integrations/supabase/client";
 import { ClassAssignments } from "@/components/ClassAssignments";
@@ -58,6 +58,7 @@ function ClassTabs({ cid, teacher, onChange }: { cid: string; teacher: boolean; 
 }
 
 export const Route = createFileRoute("/classrooms")({
+  validateSearch: validateWorkspaceGrade,
   head: () => ({
     meta: [
       { title: "Classrooms | Sayar Owl Academy" },
