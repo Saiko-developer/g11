@@ -6,7 +6,7 @@ export function parseWorkspaceGrade(value:unknown):WorkspaceGrade|undefined{
  const n=typeof value==="string"&&value.trim()?Number(value):value;
  return n===10||n===11||n===12?n:undefined;
 }
-export function validateWorkspaceGrade(search:Record<string,unknown>){return {grade:parseWorkspaceGrade(search.grade)};}
+export function validateWorkspaceGrade(search:Record<string,unknown>):{grade?:WorkspaceGrade}{return {grade:parseWorkspaceGrade(search.grade)};}
 export function useWorkspaceGrade(){
  const search=useRouterState({select:s=>s.location.searchStr});
  const explicit=parseWorkspaceGrade(new URLSearchParams(search).get("grade"));
