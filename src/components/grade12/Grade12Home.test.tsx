@@ -14,6 +14,7 @@ vi.mock("@/components/AuthGate", () => ({
   useAuth: () => ({ session: { access_token: "test" }, ready: true }),
 }));
 vi.mock("@/components/SayaOwlHome", () => ({
+  SayaOwlPaper: () => null,
   SayaOwlHome: ({ grade, lessonContext }: { grade: number; lessonContext: string }) => (
     <button type="button" aria-label={`Grade ${grade} Saya Owl`} title={lessonContext} />
   ),
