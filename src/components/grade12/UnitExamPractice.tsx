@@ -42,7 +42,7 @@ export function UnitExamPractice({unit,skill,onBack}: {unit:number;skill:Practic
    const d=draftMap.get(key) as Draft|undefined;
    for(const item of g.items)candidates.push({item,origin:{kind:"textbook",key,questionId:item.id},answer:d?.answers?.[item.id],checked:d?.checked?.[item.id]});
   }
-  for(const row of (newRecord&&!records.some(r=>r.id===newRecord.id&&(r.data as TodayExamSaved|undefined)?.setId===newRecord.data.setId)?[...records.filter(r=>r.id!==newRecord.id),newRecord]:records)){if(!row.id.startsWith("today-exam:v1:"))continue;const d=row.data as TodayExamSaved|undefined;if(d?.unit!==unit||d.section!==section||!Array.isArray(d.items))continue;
+  for(const row of (newRecord&&!records.some(r=>r.id===newRecord.id&&(r.data as TodayExamSaved|undefined)?.setId===newRecord.data.setId)?[...records.filter(r=>r.id!==newRecord.id),newRecord]:records)){if(!row.id.startsWith("today-exam:v1:"))continue;const d=row.data as TodayExamSaved|undefined;if((d?.units?.length??0)>1||d?.unit!==unit||d.section!==section||!Array.isArray(d.items))continue;
    for(const item of d.items)candidates.push({item:{...item,reviewOnly:item.category==="writing"},origin:{kind:"today",key:row.id,questionId:item.id},answer:d.answers?.[item.id],checked:d.checked?.[item.id]});
   }
   for(const {id,paper} of details.data??[]){const key=JSON.stringify(["past-paper",id,paper.revision]);const d=draftMap.get(key) as Record<string,PastAttempt>|undefined;
