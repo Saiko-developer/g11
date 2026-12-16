@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { TutorQuotaBar, tutorFetch } from "@/components/TutorQuotaBar";
 import { SayaOwlAvatar } from "@/components/SayaOwlAvatar";
 import { useDraggable } from "@/hooks/useDraggable";
-import { fileToDataUrl, onExamUpload } from "@/lib/examUpload";
+import { fileToDataUrl, onExamUpload, examUploadError, examUploadMediaType } from "@/lib/examUpload";
 import { grade11PopupQuestion } from "@/lib/grade11PopupQuestion";
 import {
   Grade11PopupVoiceError,
@@ -750,9 +750,10 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       onExamUpload(async (file) => {
         try {
           if (!paperOnly) return;
+          const invalid=examUploadError(file);if(invalid){toast.error(invalid);return;}
           const url = await fileToDataUrl(file);
           endCallRef.current();
-          const a = { name: file.name, mediaType: file.type || "application/octet-stream", url };
+          const a = { name: file.name, mediaType: examUploadMediaType(file), url };
           setMessages([]);
           unsentPaperRef.current = a;
           paperModeRef.current = true;
