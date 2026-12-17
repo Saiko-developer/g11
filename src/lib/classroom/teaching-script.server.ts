@@ -101,6 +101,7 @@ export async function teachingScriptRequest(request: Request) {
         preferFallback: z.boolean().optional(),
         modelChoice: z.enum(["qwen", "openrouter", "kilo", "hydrogen", "flash38", "flash35"]).optional(),
         smartSplit: z.boolean().default(true),
+        batchSize: z.number().int().min(1).max(2).default(2),
         pasted: z.object({ source: z.string().trim().min(1).max(20000), kind: z.enum(["passage", "exercise", "explanation"]), reference: z.string().trim().max(4000).default("") }).optional(),
       })
       .safeParse(await new Response(raw).json().catch(() => null));
@@ -139,6 +140,7 @@ export async function teachingScriptRequest(request: Request) {
         body.data.preferFallback,
         body.data.modelChoice,
         body.data.smartSplit,
+        body.data.batchSize,
       );
       if (result.reason === "missing_reference")
         return error(
