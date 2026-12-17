@@ -44,6 +44,7 @@ import {
   GEMINI_TEACHING_CLIP_MAX,
   isValidTeachingClip,
   planPastedTeachingText,
+  splitWhiteboardFriendlyClip,
   type PastedTeachingKind,
   type GeneratedTeachingSkill,
 } from "./teaching-script";
@@ -56,6 +57,48 @@ import { WHITEBOARD_BATCH_SIZE, whiteboardBatchPlan, boardSupportSchema, type Gr
 const teachingModel = () => getDirectGeminiChatModel(
   process.env.GEMINI_TEACHING_SCRIPT_MODEL?.trim() || "gemini-4-hydrogen",
 );
+
+type TeachingModelChoice = "qwen" | "openrouter" | "kilo" | "hydrogen" | "flash38" | "flash35";
+function teachingDraftModel(choice?: TeachingModelChoice, preferFallback = false): LanguageModelV3 | null {
+  if (choice === "qwen") {
+    const key = (process.env.QWEN_API_KEY || process.env.DASHSCOPE_API_KEY)?.trim();
+    return key ? createOpenAI({ name: "qwen", baseURL: process.env.QWEN_BASE_URL?.trim() || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", apiKey: key }).chat(process.env.QWEN_TEACHING_SCRIPT_MODEL?.trim() || process.env.QWEN_MODEL?.trim() || "qwen-plus") : null;
+  }
+  if (choice === "openrouter" || choice === "kilo") {
+    const router = choice === "openrouter";
+    const key = (router ? process.env.OPENROUTER_API_KEY : process.env.KILO_API_KEY)?.trim();
+    const id = (router ? process.env.OPENROUTER_TEACHING_SCRIPT_MODEL : process.env.KILO_TEACHING_SCRIPT_MODEL)?.trim() || (router ? "openrouter/free" : "kilo-auto/free");
+    if (!key || !(router ? isFreeRouterModel(id) : id === "kilo-auto/free" || (isFreeRouterModel(id) && id !== "openrouter/free"))) return null;
+    return createOpenAI({ name: choice, baseURL: router ? "https://openrouter.ai/api/v1" : "https://ai-gateway.kilo.ai/api/v1", apiKey: key }).chat(id);
+  }
+  if (choice === "flash35") return getDirectGeminiChatModel();
+  if (choice === "flash38" || (!choice && preferFallback)) return getDirectGeminiChatModel("gemini-3.8-flash");
+  if (choice === "hydrogen") return getDirectGeminiChatModel("gemini-4-hydrogen");
+  return teachingModel();
+}
+
+async function requestTeachingObject<S extends z.ZodType>(options: {
+  model: LanguageModelV3; abortSignal: AbortSignal; maxRetries: 0;
+  maxOutputTokens: number; output: unknown; schema: S; system: string; prompt: string;
+}): Promise<{ output: z.output<S> }> {
+  const { schema, output: _output, ...request } = options;
+  if (!/^(qwen|openrouter|kilo)(\.|$)/.test(request.model.provider)) {
+    const result = await generateText({ ...request, output: Output.object({ schema }) });
+    return { output: result.output };
+  }
+  // OpenAI-compatible free routes may reject strict response_format. Parse and
+  // validate locally instead, and never repair a truncated response.
+  const result = await generateText({
+    ...request,
+    system: request.system + "\nReturn exactly one complete JSON object with a clips array of strings. No markdown or commentary.",
+  });
+  if (result.finishReason !== "stop") throw Error("Invalid structured JSON: output token limit reached");
+  const raw = result.text.trim().replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, "");
+  if (!raw.startsWith("{") || !raw.endsWith("}")) throw Error("Invalid structured JSON: incomplete object");
+  const parsed = schema.safeParse(JSON.parse(raw));
+  if (!parsed.success) throw Error("Invalid structured JSON or schema mismatch");
+  return { output: parsed.data };
+}
 
 const grammarReasoningRules = [
   "For every important grammar structure, explain what it means, how it is formed, WHY the writer uses it in THIS particular sentence, and how it contributes to the intended meaning. Do not merely name a tense or recite a formula.",
@@ -334,13 +377,11 @@ export async function generateSupplementalTeachingClips(
   revise?: string,
   batchOffset?: number,
   preferFallback = false,
-  modelChoice?: "hydrogen" | "flash38" | "flash35",
+  modelChoice?: TeachingModelChoice,
+  smartSplit = true,
 ) {
-  const model = modelChoice === "flash35" ? getDirectGeminiChatModel()
-    : modelChoice === "flash38" || (!modelChoice && preferFallback) ? getDirectGeminiChatModel("gemini-3.8-flash")
-    : modelChoice === "hydrogen" ? getDirectGeminiChatModel("gemini-4-hydrogen")
-    : teachingModel();
-  if (!model) return { reason: "missing_gemini" } as const;
+  const model = teachingDraftModel(modelChoice, preferFallback);
+  if (!model) return { reason: "missing_provider" } as const;
   if (!examples.length) return { reason: "missing_reference" } as const;
   const exercise = selectedExercise(unit, skill, focus);
   if (exercise === null) return { reason: "invalid_focus" } as const;
@@ -362,8 +403,9 @@ export async function generateSupplementalTeachingClips(
   const hardDeadline = new Promise<never>((_, reject) => {
     hardStop = setTimeout(() => reject(timedOut()), batched ? 48000 : 85000);
   });
-  const pending = generateText({
+  const pending = requestTeachingObject({
     model,
+    schema: z.object({ clips: z.array(z.string()).min(1).max(12) }),
     abortSignal: AbortSignal.any([signal, deadline]),
     maxRetries: 0,
     maxOutputTokens: exercise ? Math.min(12000, Math.max(2500, items!.length * 650 + 1200)) : 12000,
@@ -387,6 +429,7 @@ export async function generateSupplementalTeachingClips(
             "Regenerate only the provided draft clip. Keep its teaching point, textbook scope, stage (translation or grammar) and place in the lesson. Return exactly one replacement clip. Do not add an introduction, cover other clips or repeat earlier material.",
           ]
         : []),
+      ...(smartSplit && !revise ? ["Keep each narration stage focused on one teaching idea, usually two or three short spoken sentences. Aim for about 30 seconds; use complete sentences and preserve the translation-before-grammar order. Do not omit content to meet length."] : []),
       speechRules,
     ].join("\n"),
     prompt: [
@@ -414,7 +457,7 @@ export async function generateSupplementalTeachingClips(
   } finally {
     clearTimeout(hardStop);
   }
-  const parts = output.clips.map(splitGeneratedClip);
+  const parts = output.clips.map(text => revise || !smartSplit ? splitGeneratedClip(text) : splitWhiteboardFriendlyClip(text));
   const clips = parts.flat();
   if (
     !parts.length ||
@@ -435,13 +478,12 @@ export async function generatePastedTeachingClips(
   offset: number,
   reference: string,
   signal: AbortSignal,
-  modelChoice?: "hydrogen" | "flash38" | "flash35",
+  modelChoice?: TeachingModelChoice,
   revise?: string,
+  smartSplit = true,
 ) {
-  const model = modelChoice === "flash35" ? getDirectGeminiChatModel()
-    : modelChoice === "flash38" ? getDirectGeminiChatModel("gemini-3.8-flash")
-    : modelChoice === "hydrogen" ? getDirectGeminiChatModel("gemini-4-hydrogen") : teachingModel();
-  if (!model) return { reason: "missing_gemini" } as const;
+  const model = teachingDraftModel(modelChoice);
+  if (!model) return { reason: "missing_provider" } as const;
   const items = planPastedTeachingText(source, kind);
   if (!items.length || items.length > 100 || offset >= items.length || offset < 0 ||
       items.some(item => item.text.length > 6000)) return { reason: "invalid_focus" } as const;
@@ -453,8 +495,8 @@ export async function generatePastedTeachingClips(
   const timeout = () => new DOMException("Teaching script deadline exceeded", "TimeoutError");
   const hardStop = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(timeout()), 48000); });
   try {
-    const pending = generateText({
-      model, abortSignal: AbortSignal.any([signal, deadline]), maxRetries: 0,
+    const pending = requestTeachingObject({
+      model, schema: z.object({ clips: z.array(z.string()).length(expected) }), abortSignal: AbortSignal.any([signal, deadline]), maxRetries: 0,
       maxOutputTokens: 3500,
       output: Output.object({ schema: z.object({ clips: z.array(z.string()).length(expected) }) }),
       system: [
@@ -465,6 +507,7 @@ export async function generatePastedTeachingClips(
             ? "NEVER translate phrase by phrase. Read each original complete English question and all its options, then translate the entire question naturally into Burmese, then explain the method and reasoning in detail without revealing the answer, completing blanks, or identifying a correct option. Speak underscores as ကွက်လပ်. One clip per numbered question. For an introduction item, explain the complete exercise instruction in one separate clip, without answering any question. No repeated introduction."
             : "Explain the supplied content naturally in Burmese with full-sentence translations where useful. Never use phrase-by-phrase translation. Explain relevant vocabulary, grammar or method without solving assigned exercises.",
         revise ? "Regenerate only the supplied existing clip, preserving its original teaching stage and content. Return exactly one clip. Do not introduce other questions." : "Return exactly the required clips in order; no labels or markdown.",
+        ...(smartSplit && !revise ? ["Use natural full sentence boundaries between grammar concepts and keep each teaching point concise. Aim for about 30 seconds per teaching point, without omitting any required content."] : []),
         speechRules,
       ].join("\n"),
       prompt: [
@@ -486,8 +529,11 @@ export async function generatePastedTeachingClips(
     // In translation clips the English is interleaved with Burmese, so compare the Latin word sequence.
     if (!revise && kind === "passage" && !coversExerciseQuestions([{ text: batch[0].text }], [clips[0]]))
       return { reason: "invalid_output" } as const;
+    const split = revise || !smartSplit ? clips : clips.flatMap(splitWhiteboardFriendlyClip);
+    if (split.some(clip => !isValidTeachingClip(clip)) || new Set(split).size !== split.length || !split.length)
+      return { reason: "invalid_output" } as const;
     return revise ? { clips, modelId: model.modelId } : {
-      clips, modelId: model.modelId, completedQuestions: offset + batch.length,
+      clips: split, modelId: model.modelId, completedQuestions: offset + batch.length,
       totalQuestions: items.length, nextOffset: offset + batch.length < items.length ? offset + batch.length : null,
     };
   } catch (err) {
