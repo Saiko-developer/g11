@@ -97,6 +97,7 @@ export function TeachingScriptEditor({
   const [pastedKind, setPastedKind] = useState<"passage" | "exercise" | "explanation">("passage");
   const [pastedReference, setPastedReference] = useState("");
   const [modelChoice, setModelChoice] = useState<"auto" | TeachingModelChoice>("auto");
+  const providerCooldown = useRef(new Map<TeachingModelChoice, number>());
   const batchDraft = useRef<{ focus: string; offset: number; clips: string[]; total: number | null } | null>(null);
   const [batchProgress, setBatchProgress] = useState("");
   const [geminiDraft, setGeminiDraft] = useState<{ remaining: string[] } | null>(null);
@@ -111,8 +112,54 @@ export function TeachingScriptEditor({
   const { grade, unit, section } = target;
   const recoveryKey=`saya-teaching-draft-v1:${grade}:${unit}:${section}`;
   const restoredKey=useRef("");
-  useEffect(()=>{if(grade!==12||restoredKey.current===recoveryKey)return;restoredKey.current=recoveryKey;try{const raw=sessionStorage.getItem(recoveryKey);if(!raw)return;const d=JSON.parse(raw);if(!d||!["textbook","paste"].includes(d.sourceMode)||!["passage","exercise","explanation"].includes(d.pastedKind))return;setFocus(d.focus??"");setSourceMode(d.sourceMode);setPastedSource(d.pastedSource??"");setPastedKind(d.pastedKind);setPastedReference(d.pastedReference??"");setNewTitle(d.newTitle??"");setNewText(d.newText??"");setGeminiDraft(d.geminiDraft??null);batchDraft.current=d.batch??null;setMode("ai");setGeneration("paused");setNotice("Recovered unsaved drafts in this browser tab.");}catch{}},[grade,recoveryKey]);
-  function retainDraft(batch=batchDraft.current,text=newText,draft=geminiDraft){if(grade!==12)return;try{sessionStorage.setItem(recoveryKey,JSON.stringify({focus,sourceMode,pastedSource,pastedKind,pastedReference,newTitle,newText:text,geminiDraft:draft,batch}));}catch{setNotice("Browser draft storage unavailable. Keep this editor open.");}}
+  function restoreDraft() {
+    if (grade !== 12) return false;
+    try {
+      const raw = localStorage.getItem(recoveryKey) || sessionStorage.getItem(recoveryKey);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      if (!d || !["textbook", "paste"].includes(d.sourceMode) || !["passage", "exercise", "explanation"].includes(d.pastedKind)) return false;
+      const batch = d.batch;
+      const validBatch = batch && typeof batch.focus === "string" && Number.isInteger(batch.offset) &&
+        batch.offset >= 0 && Array.isArray(batch.clips) && batch.clips.every((clip: unknown) => typeof clip === "string");
+      const validDraft = d.geminiDraft && typeof d.newText === "string" && Array.isArray(d.geminiDraft.remaining) &&
+        d.geminiDraft.remaining.every((clip: unknown) => typeof clip === "string");
+      if (!validBatch && !validDraft) return false;
+      setFocus(typeof d.focus === "string" ? d.focus : "");
+      setSourceMode(d.sourceMode); setPastedKind(d.pastedKind);
+      setPastedSource(typeof d.pastedSource === "string" ? d.pastedSource : "");
+      setPastedReference(typeof d.pastedReference === "string" ? d.pastedReference : "");
+      setNewTitle(typeof d.newTitle === "string" ? d.newTitle : "");
+      if (validDraft) {
+        setNewText(d.newText); setGeminiDraft(d.geminiDraft); batchDraft.current = null;
+        setGeneration("idle");
+      } else if (batch.total !== null && batch.offset === batch.total && batch.clips.length) {
+        const [first, ...remaining] = batch.clips;
+        setNewText(first); setGeminiDraft({ remaining }); batchDraft.current = null;
+        setGeneration("idle");
+      } else {
+        batchDraft.current = batch; setNewText(""); setGeminiDraft(null);
+        setGeneration("paused");
+      }
+      setMode("ai"); setNotice("Recovered unsaved teaching drafts on this device.");
+      return true;
+    } catch { return false; }
+  }
+  useEffect(() => {
+    if (grade !== 12 || restoredKey.current === recoveryKey) return;
+    restoredKey.current = recoveryKey; restoreDraft();
+  }, [grade, recoveryKey]);
+  function retainDraft(batch = batchDraft.current, text = newText, draft = geminiDraft) {
+    if (grade !== 12) return;
+    const value = JSON.stringify({ focus, sourceMode, pastedSource, pastedKind, pastedReference, newTitle, newText: text, geminiDraft: draft, batch });
+    try { localStorage.setItem(recoveryKey, value); try { sessionStorage.removeItem(recoveryKey); } catch {} }
+    catch { try { sessionStorage.setItem(recoveryKey, value); } catch { setNotice("Browser draft storage unavailable. Keep this editor open."); } }
+  }
+  function clearDraftRecovery() {
+    if (grade !== 12) return;
+    try { localStorage.removeItem(recoveryKey); } catch {}
+    try { sessionStorage.removeItem(recoveryKey); } catch {}
+  }
   const url =
     "/api/audio-manager?" +
     new URLSearchParams({
@@ -256,6 +303,7 @@ export function TeachingScriptEditor({
     setNotice("");
     setMode(next);
     if (next === "ai") {
+      if (restoreDraft()) { if (!loaded) void loadScripts(); return; }
       setNewText("");
       setGeminiDraft(null);
       setGeneration("idle");
@@ -282,10 +330,14 @@ export function TeachingScriptEditor({
       });
       type ModelChoice = TeachingModelChoice;
       const labels: Record<ModelChoice, string> = { qwen:"Qwen", openrouter:"OpenRouter", kilo:"Kilo", hydrogen: "Gemini 4 Hydrogen", flash38: "Gemini 3.8 Flash", flash35: "Configured Flash (default 3.5)" };
-      const requestDraft = async (batchOffset?: number): Promise<{ clips: string[]; completedQuestions: number; totalQuestions: number; nextOffset: number | null; modelId?: string }> => {
+      const requestDraft = async (batchOffset?: number, batchSize = 2): Promise<{ clips: string[]; completedQuestions: number; totalQuestions: number; nextOffset: number | null; modelId?: string }> => {
         const choices: ModelChoice[] = modelChoice === "auto" ? [...TEACHING_MODEL_CHOICES] : [modelChoice];
         const failures: string[] = [];
         for (const choice of choices) {
+          if (modelChoice === "auto" && (providerCooldown.current.get(choice) ?? 0) > Date.now()) {
+            failures.push(labels[choice] + ": cooling down");
+            continue;
+          }
           if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
           setBatchProgress((batchOffset !== undefined ? `Questions ${batchOffset + 1} onward · ` : "") + "Generating with " + labels[choice] + (failures.length ? " · previous attempts: " + failures.join("; ") : ""));
           let response: Response;
@@ -295,13 +347,17 @@ export function TeachingScriptEditor({
               headers: { "Content-Type": "application/json" },
               signal: controller.signal,
               body: JSON.stringify({ focus, ...(geminiDraft && { revise: newText.trim() }),
-                ...(batchOffset !== undefined && { batchOffset }), modelChoice: choice,
+                ...(batchOffset !== undefined && { batchOffset }), modelChoice: choice, batchSize,
                 ...(sourceMode === "paste" && { pasted: { source: pastedSource, kind: pastedKind, reference: pastedReference } }) }),
             });
           } catch (err) {
             if (controller.signal.aborted) throw err;
             failures.push(labels[choice] + ": network failure");
             continue;
+          }
+          if ([429, 503].includes(response.status)) {
+            const seconds = Number(response.headers.get("Retry-After"));
+            providerCooldown.current.set(choice, Date.now() + Math.max(30, Math.min(300, seconds || 60)) * 1000);
           }
           let data;
           try {
@@ -324,7 +380,7 @@ export function TeachingScriptEditor({
           setBatchProgress("Generated with " + (data.modelId ?? labels[choice]));
           return data;
         }
-        throw Error(failures.join(" | ") + " No new clips were saved. Completed batches are retained in this browser tab.");
+        throw Error(failures.join(" | ") + " No new clips were saved. Completed batches are retained on this device.");
       };
       let generated: string[];
       const exerciseBatch = !geminiDraft && (sourceMode === "paste" || /^(?:comprehension\s+)?exercise\s*[a-z]\s*$/i.test(focus.trim()));
@@ -335,7 +391,13 @@ export function TeachingScriptEditor({
         const batch = batchDraft.current;
         while (!controller.signal.aborted) {
           setBatchProgress(`Generating ${sourceMode === "paste" ? "items" : "questions"} ${batch.offset + 1} onward${batch.total ? " of " + batch.total : ""}… ${batch.clips.length} draft clips retained.`);
-          const data = await requestDraft(batch.offset);
+          let data: Awaited<ReturnType<typeof requestDraft>>;
+          try { data = await requestDraft(batch.offset); }
+          catch (err) {
+            if (controller.signal.aborted || sourceMode === "paste" || !String(err).includes("No new clips were saved")) throw err;
+            setBatchProgress("Retrying the unfinished question in a smaller batch…");
+            data = await requestDraft(batch.offset, 1);
+          }
           if (controller.signal.aborted) return;
           if (!Number.isInteger(data.completedQuestions) || !Number.isInteger(data.totalQuestions) ||
               data.completedQuestions <= batch.offset || data.completedQuestions > data.totalQuestions ||
@@ -345,7 +407,7 @@ export function TeachingScriptEditor({
           batch.total = data.totalQuestions;
           batch.offset = data.completedQuestions;
           retainDraft(batch);
-          setBatchProgress(`${batch.offset} of ${batch.total} ${sourceMode === "paste" ? "items" : "questions"} generated · ${data.modelId ?? "Gemini"}`);
+          setBatchProgress(`${batch.offset} of ${batch.total} ${sourceMode === "paste" ? "items" : "questions"} generated · ${data.modelId ?? "AI"}`);
           if (data.nextOffset === null) break;
         }
         if (controller.signal.aborted) return;
@@ -382,7 +444,7 @@ export function TeachingScriptEditor({
     generationRequest.current = null;
     setGeneration("paused");
     retainDraft();
-    setNotice("Generation paused. Completed batches are retained in this browser tab.");
+    setNotice("Generation paused. Completed batches are retained on this device.");
   }
 
   function toggleSelection(ids: string[], checked: boolean) {
@@ -446,7 +508,7 @@ export function TeachingScriptEditor({
         const [next, ...remaining] = geminiDraft?.remaining ?? [];
         setNewText(next ?? "");
         setGeminiDraft(next ? { remaining } : null);
-        if(next)retainDraft(null,next,{remaining});else if(grade===12)try{sessionStorage.removeItem(recoveryKey);}catch{}
+        if (next) retainDraft(null,next,{remaining}); else if (geminiDraft) clearDraftRecovery();
         if (geminiDraft && onGeminiClipSaved && typeof data.id === "string") {
           setNotice(
             next
@@ -857,6 +919,7 @@ export function TeachingScriptEditor({
               setMode(null);
               setGeneration("idle");
               batchDraft.current = null;
+              if (mode === "ai") clearDraftRecovery();
               setBatchProgress("");
               if (geminiDraft) {
                 setGeminiDraft(null);
@@ -866,7 +929,7 @@ export function TeachingScriptEditor({
               setSelected(new Set());
             }}
           >
-            Cancel
+            {mode === "ai" ? "Discard drafts" : "Cancel"}
           </Button>
         )}
       </div>
@@ -974,8 +1037,8 @@ export function TeachingScriptEditor({
                       : geminiDraft
                         ? "Regenerate draft clip"
                         : generation === "failed"
-                          ? "Regenerate with Gemini"
-                          : "Generate with Gemini"}
+                          ? "Retry generation"
+                          : "Generate teaching scripts"}
                 </Button>
                 {generatingDraft && (
                   <Button type="button" size="sm" variant="outline" onClick={pauseGeneration}>
@@ -992,7 +1055,7 @@ export function TeachingScriptEditor({
               value={newText}
               rows={5}
               disabled={locked}
-              onChange={(event) => setNewText(event.target.value)}
+              onChange={(event) => { setNewText(event.target.value); if (geminiDraft) retainDraft(null, event.target.value, geminiDraft); }}
             />
           </label>
           {geminiDraft && (
