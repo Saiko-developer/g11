@@ -72,14 +72,14 @@ function supplementalModel(choice?:TeachingModelChoice, preferFallback=false){
 }
 async function requestTeachingObject<S extends z.ZodType>(args:{model:LanguageModelV3;abortSignal:AbortSignal;maxRetries:0;maxOutputTokens:number;output?:unknown;schema:S;system:string;prompt:string}):Promise<{output:z.output<S>}>{
  const {schema,output:_output,...options}=args;
- if(!/^(qwen|openrouter|kilo)(\\.|$)/.test(options.model.provider)){
+ if(!/^(qwen|openrouter|kilo)(\.|$)/.test(options.model.provider)){
   const result=await generateText({...options,output:Output.object({schema})});return {output:result.output};
  }
  const provider=options.model.provider.split(".")[0];
  const key=(provider==="qwen"?process.env.QWEN_API_KEY:provider==="openrouter"?process.env.OPENROUTER_API_KEY:process.env.KILO_API_KEY)?.trim();
  if(!key)throw Object.assign(Error("Provider key missing"),{statusCode:401});
  const base=provider==="qwen"?(process.env.QWEN_BASE_URL?.trim()||"https://dashscope-intl.aliyuncs.com/compatible-mode/v1"):provider==="openrouter"?"https://openrouter.ai/api/v1":"https://ai-gateway.kilo.ai/api/v1";
- const response=await fetch(base.replace(/\\/$/,"")+"/chat/completions",{method:"POST",signal:options.abortSignal,headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:options.model.modelId,messages:[{role:"system",content:options.system+"\\nReturn exactly one JSON object containing a clips array of strings. No markdown."},{role:"user",content:options.prompt}],max_tokens:Math.min(8192,options.maxOutputTokens),stream:false,...(provider==="openrouter"?{provider:{max_price:{prompt:0,completion:0}}}:{})})});
+ const response=await fetch(base.replace(/\/$/,"")+"/chat/completions",{method:"POST",signal:options.abortSignal,headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:options.model.modelId,messages:[{role:"system",content:options.system+"\nReturn exactly one JSON object containing a clips array of strings. No markdown."},{role:"user",content:options.prompt}],max_tokens:Math.min(8192,options.maxOutputTokens),stream:false,...(provider==="openrouter"?{provider:{max_price:{prompt:0,completion:0}}}:{})})});
  if(!response.ok)throw Object.assign(Error("Teaching provider unavailable"),{statusCode:response.status});
  const data=await response.json();const choice=data.choices?.[0];
  if(choice?.finish_reason!=="stop"||typeof choice.message?.content!=="string")throw Object.assign(Error("Incomplete narration"),{statusCode:422});
