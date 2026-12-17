@@ -311,7 +311,7 @@ export function TeachingScriptEditor({
         skill: section,
       });
       const labels: Record<ModelChoice, string> = { qwen: "Qwen", openrouter: "OpenRouter", kilo: "Kilo", hydrogen: "Gemini 4 Hydrogen", flash38: "Gemini 3.8 Flash", flash35: "Configured Flash (default 3.5)" };
-      const requestDraft = async (batchOffset?: number): Promise<{ clips: string[]; completedQuestions: number; totalQuestions: number; nextOffset: number | null; modelId?: string }> => {
+      const requestDraft = async (batchOffset?: number, batchSize = 2): Promise<{ clips: string[]; completedQuestions: number; totalQuestions: number; nextOffset: number | null; modelId?: string }> => {
         const choices: ModelChoice[] = modelChoice === "auto" ? teachingProviderOrder : [modelChoice];
         const failures: string[] = [];
         for (const choice of choices) {
@@ -325,7 +325,7 @@ export function TeachingScriptEditor({
               headers: { "Content-Type": "application/json" },
               signal: controller.signal,
               body: JSON.stringify({ focus, ...(geminiDraft && { revise: newText.trim() }),
-                ...(batchOffset !== undefined && { batchOffset }), modelChoice: choice, smartSplit,
+                ...(batchOffset !== undefined && { batchOffset }), modelChoice: choice, smartSplit, batchSize,
                 ...(sourceMode === "paste" && { pasted: { source: pastedSource, kind: pastedKind, reference: pastedReference } }) }),
             });
           } catch (err) {
@@ -366,7 +366,13 @@ export function TeachingScriptEditor({
         const batch = batchDraft.current;
         while (!controller.signal.aborted) {
           setBatchProgress(`Generating ${sourceMode === "paste" ? "items" : "questions"} ${batch.offset + 1} onward${batch.total ? " of " + batch.total : ""}… ${batch.clips.length} draft clips retained.`);
-          const data = await requestDraft(batch.offset);
+          let data: Awaited<ReturnType<typeof requestDraft>>;
+          try { data = await requestDraft(batch.offset); }
+          catch (err) {
+            if (controller.signal.aborted || sourceMode === "paste" || !String(err).includes("No new clips were saved")) throw err;
+            setBatchProgress("Retrying the unfinished question with a smaller batch…");
+            data = await requestDraft(batch.offset, 1);
+          }
           if (controller.signal.aborted) return;
           if (!Number.isInteger(data.completedQuestions) || !Number.isInteger(data.totalQuestions) ||
               data.completedQuestions <= batch.offset || data.completedQuestions > data.totalQuestions ||
