@@ -282,11 +282,14 @@ export function TeachingScriptEditor({
       });
       type ModelChoice = TeachingModelChoice;
       const labels: Record<ModelChoice, string> = { qwen:"Qwen", openrouter:"OpenRouter", kilo:"Kilo", hydrogen: "Gemini 4 Hydrogen", flash38: "Gemini 3.8 Flash", flash35: "Configured Flash (default 3.5)" };
+      const cooldowns = new Map<ModelChoice, number>();
       const requestDraft = async (batchOffset?: number): Promise<{ clips: string[]; completedQuestions: number; totalQuestions: number; nextOffset: number | null; modelId?: string }> => {
         const choices: ModelChoice[] = modelChoice === "auto" ? [...TEACHING_MODEL_CHOICES] : [modelChoice];
         const failures: string[] = [];
         for (const choice of choices) {
           if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+          if (modelChoice === "auto" && (cooldowns.get(choice) ?? 0) > Date.now()) { failures.push(labels[choice] + ": temporarily skipped after provider failure"); continue; }
+          const started = Date.now();
           setBatchProgress((batchOffset !== undefined ? `Questions ${batchOffset + 1} onward · ` : "") + "Generating with " + labels[choice] + (failures.length ? " · previous attempts: " + failures.join("; ") : ""));
           let response: Response;
           try {
@@ -316,25 +319,26 @@ export function TeachingScriptEditor({
             const reason = typeof data.error === "string" ? data.error : "HTTP " + response.status;
             // Invalid scope/auth requests are not fixed by changing model.
             if (![408, 422, 424, 429, 500, 502, 503, 504].includes(response.status)) throw Error(reason);
+            if (response.status === 429 || response.status === 503 || response.status === 408) cooldowns.set(choice, Date.now() + (response.status === 408 ? 30000 : 60000));
             failures.push(labels[choice] + ": " + reason);
             continue;
           }
           if (!Array.isArray(data.clips) || !data.clips.length || data.clips.some((clip: unknown) => typeof clip !== "string"))
             throw Error("Invalid draft response.");
-          setBatchProgress("Generated with " + (data.modelId ?? labels[choice]));
+          setBatchProgress("Generated with " + labels[choice] + " · " + (data.modelId ?? labels[choice]) + " · " + ((Date.now()-started)/1000).toFixed(1) + "s");
           return data;
         }
-        throw Error(failures.join(" | ") + " No new clips were saved. Completed batches are retained in this browser tab.");
+        throw Error(failures.join(" | ") + " No new clips were saved by the failed batch. Completed batches are retained in this browser tab.");
       };
       let generated: string[];
-      const exerciseBatch = !geminiDraft && (sourceMode === "paste" || /^(?:comprehension\s+)?exercise\s*[a-z]\s*$/i.test(focus.trim()));
+      const exerciseBatch = !geminiDraft && (sourceMode === "paste" || /^(?:comprehension\s+)?exercise\s*[a-z]\s*$/i.test(focus.trim()) || (section === "reading" && /^(?:reading\s+)?paragraphs?\s+\d+(?:\s*(?:and|to|[-–,])\s*\d+)?$/i.test(focus.trim())));
       const batchKey = sourceMode === "paste" ? JSON.stringify([pastedSource, pastedKind, pastedReference]) : focus;
       if (exerciseBatch) {
         if (!batchDraft.current || batchDraft.current.focus !== batchKey)
           batchDraft.current = { focus: batchKey, offset: 0, clips: [], total: null };
         const batch = batchDraft.current;
         while (!controller.signal.aborted) {
-          setBatchProgress(`Generating ${sourceMode === "paste" ? "items" : "questions"} ${batch.offset + 1} onward${batch.total ? " of " + batch.total : ""}… ${batch.clips.length} draft clips retained.`);
+          setBatchProgress(`Generating ${sourceMode === "paste" || /paragraph/i.test(focus) ? "items" : "questions"} ${batch.offset + 1} onward${batch.total ? " of " + batch.total : ""}… ${batch.clips.length} draft clips retained.`);
           const data = await requestDraft(batch.offset);
           if (controller.signal.aborted) return;
           if (!Number.isInteger(data.completedQuestions) || !Number.isInteger(data.totalQuestions) ||
