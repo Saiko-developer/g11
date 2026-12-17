@@ -74,3 +74,30 @@ export function planPastedTeachingText(raw: string, kind: PastedTeachingKind) {
   }
   return [{ text: clean, clips: 1, intro: false }];
 }
+
+/** Approximate spoken length only; actual MP3 duration remains authoritative.
+ * Use complete sentences, never cut a word or reorder translation/grammar stages.
+ */
+export function splitWhiteboardFriendlyClip(text: string): string[] {
+  const clean = text.trim();
+  if (!clean) return [];
+  // Segmenter-based word counts work for Burmese as well as English.
+  const words = new Intl.Segmenter("my", { granularity: "word" });
+  const weight = (value: string) => Array.from(words.segment(value)).filter(part => part.isWordLike).length;
+  const result: string[] = [];
+  // Use original slices to preserve punctuation, whitespace and exact source order.
+  let start = 0, pendingEnd = 0, count = 0, points = 0;
+  const boundaries = [...clean.matchAll(/။|[!?](?=\s|$)|\.(?=\s|$)/gu)].map(m => m.index + m[0].length);
+  if (boundaries.at(-1) !== clean.length) boundaries.push(clean.length);
+  for (const end of boundaries) {
+    const part = clean.slice(pendingEnd, end);
+    const n = weight(part);
+    if (pendingEnd > start && (count + n > 65 || points >= 3 || end - start > 360)) {
+      result.push(clean.slice(start, pendingEnd).trim());
+      start = pendingEnd; count = 0; points = 0;
+    }
+    count += n; points++; pendingEnd = end;
+  }
+  if (start < clean.length) result.push(clean.slice(start).trim());
+  return result.filter(Boolean);
+}
