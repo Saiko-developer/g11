@@ -379,6 +379,7 @@ export async function generateSupplementalTeachingClips(
   preferFallback = false,
   modelChoice?: TeachingModelChoice,
   smartSplit = true,
+  batchSize = 2,
 ) {
   const model = teachingDraftModel(modelChoice, preferFallback);
   if (!model) return { reason: "missing_provider" } as const;
@@ -388,7 +389,7 @@ export async function generateSupplementalTeachingClips(
   const batched = Boolean(exercise && !revise && batchOffset !== undefined);
   const offset = batched ? batchOffset! : 0;
   if (batched && (offset < 0 || offset >= exercise!.items.length)) return { reason: "invalid_focus" } as const;
-  const items = batched ? exercise!.items.slice(offset, offset + 2) : exercise?.items;
+  const items = batched ? exercise!.items.slice(offset, offset + Math.max(1, Math.min(2, batchSize))) : exercise?.items;
   const source = sectionSource(unit, skill);
   const scopedExercise = exercise ? {
     instruction: exercise.instruction,
@@ -530,7 +531,7 @@ export async function generatePastedTeachingClips(
     if (!revise && kind === "passage" && !coversExerciseQuestions([{ text: batch[0].text }], [clips[0]]))
       return { reason: "invalid_output" } as const;
     const split = revise || !smartSplit ? clips : clips.flatMap(splitWhiteboardFriendlyClip);
-    if (split.some(clip => !isValidTeachingClip(clip)) || new Set(split).size !== split.length || !split.length)
+    if (split.some(clip => clip.length > GEMINI_TEACHING_CLIP_MAX || !isValidTeachingClip(clip)) || new Set(split).size !== split.length || !split.length)
       return { reason: "invalid_output" } as const;
     return revise ? { clips, modelId: model.modelId } : {
       clips: split, modelId: model.modelId, completedQuestions: offset + batch.length,
