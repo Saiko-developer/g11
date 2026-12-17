@@ -74,3 +74,25 @@ export function planPastedTeachingText(raw: string, kind: PastedTeachingKind) {
   }
   return [{ text: clean, clips: 1, intro: false }];
 }
+
+export const TEACHING_MODEL_CHOICES = ["qwen","openrouter","kilo","hydrogen","flash38","flash35"] as const;
+export type TeachingModelChoice = typeof TEACHING_MODEL_CHOICES[number];
+export const SMART_CLIP_GUIDANCE = "Keep each new narration clip focused on one teaching point, approximately 15 to 30 seconds of natural speech. Use short complete sentences and split at natural teaching transitions. Never truncate content or mix translation and grammar stages. Preserve exact English and Burmese phrase pairs.";
+/** Conservative duration proxy: Burmese syllables are not whitespace-separated. */
+export function estimatedTeachingSeconds(text:string) {
+ const my = [...text.matchAll(/\p{Script=Myanmar}/gu)].length;
+ const english = (text.match(/[A-Za-z0-9]+(?:['’][A-Za-z]+)?/g)??[]).length;
+ return my/12 + english/2.3;
+}
+/** Split only at complete sentences. Keep unbreakable passages intact for review. */
+export function smartTeachingParts(text:string,target=30):string[] {
+ const source=text.trim();if(!source)return [];
+ const sentences=Array.from(new Intl.Segmenter("my",{granularity:"sentence"}).segment(source),s=>s.segment.trim()).filter(Boolean);
+ const result:string[]=[];let current="";
+ for(const sentence of sentences){
+  const next=current?current+" "+sentence:sentence;
+  if(current&&estimatedTeachingSeconds(next)>target){result.push(current);current=sentence;}else current=next;
+ }
+ if(current)result.push(current);
+ return result;
+}
