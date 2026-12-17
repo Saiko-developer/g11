@@ -366,7 +366,6 @@ export async function generateSupplementalTeachingClips(
 ) {
   const model = supplementalModel(modelChoice,preferFallback);
   if (!model) return { reason: "missing_gemini" } as const;
-  if (!examples.length) return { reason: "missing_reference" } as const;
   // Resolve numbered reading paragraphs against the authoritative curriculum before calling AI.
   // Reuse the sentence-at-a-time pasted generation contract rather than asking for a partial passage.
   const readingFocus = focus.trim().match(/^(?:reading\s+)?paragraphs?\s+(\d+)(?:\s*(?:and|to|[-–,])\s*(\d+))?$/i);
@@ -376,7 +375,35 @@ export async function generateSupplementalTeachingClips(
     if (first < 1 || last < first || last > rows.length) return { reason: "invalid_focus" } as const;
     return generatePastedTeachingClips(rows.slice(first - 1,last).join("\n\n"), "passage", batchOffset, "", signal, modelChoice);
   }
+  // Blank/full-section selection is planned from the actual curriculum, not inferred by the model.
+  const fullSection = !focus.trim() || /^(?:all|full(?: section)?|whole(?: section)?)$/i.test(focus.trim());
+  if (fullSection && !revise && batchOffset !== undefined) {
+    const curriculum = textbookUnits[unit];
+    const batches: {text:string;kind:PastedTeachingKind;reference:string}[] = [];
+    if (skill === "reading") {
+      for (const item of planPastedTeachingText(curriculum.reading.join("\n\n"),"passage"))
+        batches.push({text:item.text,kind:"passage",reference:""});
+    }
+    for (const group of curriculum.exercises[skill]) {
+      // The printed reference and instruction remain together; assigned answer keys are excluded.
+      if (group.reference) {
+        const refs = group.reference.split(/\n+/).filter(line=>line.trim());
+        for (const line of refs) batches.push({text:line,kind:"explanation",reference:group.instruction});
+      }
+      batches.push({text:group.instruction,kind:"explanation",reference:""});
+      for (const item of group.items) batches.push({
+        text:item.text+(item.choices?.length?"\nChoices: "+item.choices.join(" · "):""),
+        kind:"exercise",reference:[group.instruction,group.reference].filter(Boolean).join("\n").slice(0,4000),
+      });
+    }
+    if (batchOffset < 0 || batchOffset >= batches.length) return {reason:"invalid_focus"} as const;
+    const batch=batches[batchOffset];
+    const result=await generatePastedTeachingClips(batch.text,batch.kind,0,batch.reference,signal,modelChoice);
+    if (!("clips" in result) || !result.clips) return result;
+    return {...result,completedQuestions:batchOffset+1,totalQuestions:batches.length,nextOffset:batchOffset+1<batches.length?batchOffset+1:null};
+  }
   const exercise = selectedExercise(unit, skill, focus);
+  if (!examples.length) return { reason: "missing_reference" } as const;
   if (exercise === null) return { reason: "invalid_focus" } as const;
   const batched = Boolean(exercise && !revise && batchOffset !== undefined);
   const offset = batched ? batchOffset! : 0;
@@ -497,6 +524,7 @@ export async function generatePastedTeachingClips(
             : "Explain the supplied content naturally in Burmese with full-sentence translations where useful. Never use phrase-by-phrase translation. Explain relevant vocabulary, grammar or method without solving assigned exercises.",
         revise ? "Regenerate only the supplied existing clip, preserving its original teaching stage and content. Return exactly one clip. Do not introduce other questions." : "Return exactly the required clips in order; no labels or markdown.",
         SMART_CLIP_GUIDANCE,
+        "For writing tasks, teach reusable planning, structure and revision without supplying the assigned essay, its thesis or completed outline. A printed sample essay may be discussed as a sample.",
         speechRules,
       ].join("\n"),
       prompt: [
