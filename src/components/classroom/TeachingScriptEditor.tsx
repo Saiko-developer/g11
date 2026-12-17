@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { MAX_TEACHING_SCRIPT_CHARS, MAX_TEACHING_SPLIT_PARTS } from "@/lib/permanent-audio/types";
 import {
   canDraftSupplementalTeachingClips,
+  TEACHING_MODEL_CHOICES, type TeachingModelChoice, estimatedTeachingSeconds,
   GEMINI_TEACHING_CLIP_MAX,
   isValidTeachingClip,
   TEACHING_CLIP_MAX,
@@ -95,7 +96,7 @@ export function TeachingScriptEditor({
   const [pastedSource, setPastedSource] = useState("");
   const [pastedKind, setPastedKind] = useState<"passage" | "exercise" | "explanation">("passage");
   const [pastedReference, setPastedReference] = useState("");
-  const [modelChoice, setModelChoice] = useState<"auto" | "hydrogen" | "flash38" | "flash35">("auto");
+  const [modelChoice, setModelChoice] = useState<"auto" | TeachingModelChoice>("auto");
   const batchDraft = useRef<{ focus: string; offset: number; clips: string[]; total: number | null } | null>(null);
   const [batchProgress, setBatchProgress] = useState("");
   const [geminiDraft, setGeminiDraft] = useState<{ remaining: string[] } | null>(null);
@@ -108,6 +109,10 @@ export function TeachingScriptEditor({
     ? { grade: lesson.grade, unit: lesson.unit, section: lesson.section ?? "reading" }
     : scope!;
   const { grade, unit, section } = target;
+  const recoveryKey=`saya-teaching-draft-v1:${grade}:${unit}:${section}`;
+  const restoredKey=useRef("");
+  useEffect(()=>{if(grade!==12||restoredKey.current===recoveryKey)return;restoredKey.current=recoveryKey;try{const raw=sessionStorage.getItem(recoveryKey);if(!raw)return;const d=JSON.parse(raw);if(!d||!["textbook","paste"].includes(d.sourceMode)||!["passage","exercise","explanation"].includes(d.pastedKind))return;setFocus(d.focus??"");setSourceMode(d.sourceMode);setPastedSource(d.pastedSource??"");setPastedKind(d.pastedKind);setPastedReference(d.pastedReference??"");setNewTitle(d.newTitle??"");setNewText(d.newText??"");setGeminiDraft(d.geminiDraft??null);batchDraft.current=d.batch??null;setMode("ai");setGeneration("paused");setNotice("Recovered unsaved drafts in this browser tab.");}catch{}},[grade,recoveryKey]);
+  function retainDraft(batch=batchDraft.current,text=newText,draft=geminiDraft){if(grade!==12)return;try{sessionStorage.setItem(recoveryKey,JSON.stringify({focus,sourceMode,pastedSource,pastedKind,pastedReference,newTitle,newText:text,geminiDraft:draft,batch}));}catch{setNotice("Browser draft storage unavailable. Keep this editor open.");}}
   const url =
     "/api/audio-manager?" +
     new URLSearchParams({
@@ -275,10 +280,10 @@ export function TeachingScriptEditor({
         unit: String(unit),
         skill: section,
       });
-      type ModelChoice = "hydrogen" | "flash38" | "flash35";
-      const labels: Record<ModelChoice, string> = { hydrogen: "Gemini 4 Hydrogen", flash38: "Gemini 3.8 Flash", flash35: "Configured Flash (default 3.5)" };
+      type ModelChoice = TeachingModelChoice;
+      const labels: Record<ModelChoice, string> = { qwen:"Qwen", openrouter:"OpenRouter", kilo:"Kilo", hydrogen: "Gemini 4 Hydrogen", flash38: "Gemini 3.8 Flash", flash35: "Configured Flash (default 3.5)" };
       const requestDraft = async (batchOffset?: number): Promise<{ clips: string[]; completedQuestions: number; totalQuestions: number; nextOffset: number | null; modelId?: string }> => {
-        const choices: ModelChoice[] = modelChoice === "auto" ? ["hydrogen", "flash38", "flash35"] : [modelChoice];
+        const choices: ModelChoice[] = modelChoice === "auto" ? [...TEACHING_MODEL_CHOICES] : [modelChoice];
         const failures: string[] = [];
         for (const choice of choices) {
           if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
@@ -319,7 +324,7 @@ export function TeachingScriptEditor({
           setBatchProgress("Generated with " + (data.modelId ?? labels[choice]));
           return data;
         }
-        throw Error(failures.join(" | ") + " No new clips were saved. Completed batches in this editor are retained.");
+        throw Error(failures.join(" | ") + " No new clips were saved. Completed batches are retained in this browser tab.");
       };
       let generated: string[];
       const exerciseBatch = !geminiDraft && (sourceMode === "paste" || /^(?:comprehension\s+)?exercise\s*[a-z]\s*$/i.test(focus.trim()));
@@ -339,6 +344,7 @@ export function TeachingScriptEditor({
           batch.clips.push(...data.clips);
           batch.total = data.totalQuestions;
           batch.offset = data.completedQuestions;
+          retainDraft(batch);
           setBatchProgress(`${batch.offset} of ${batch.total} ${sourceMode === "paste" ? "items" : "questions"} generated · ${data.modelId ?? "Gemini"}`);
           if (data.nextOffset === null) break;
         }
@@ -352,14 +358,14 @@ export function TeachingScriptEditor({
       if (controller.signal.aborted) return;
       const [first, ...remaining] = generated;
       setNewText(first);
-      setGeminiDraft({
-        remaining: geminiDraft ? [...remaining, ...geminiDraft.remaining] : remaining,
-      });
+      const nextDraft={remaining:geminiDraft?[...remaining,...geminiDraft.remaining]:remaining};
+      setGeminiDraft(nextDraft);
+      retainDraft(null,first,nextDraft);
       setGeneration("idle");
       setNotice(
         geminiDraft
           ? "Draft clip regenerated. Review it before saving."
-          : `${remaining.length + 1} draft clips ready. Review and save them in order.`,
+          : `${remaining.length + 1} draft clips ready. Review and save them in order.${generated.some(clip=>estimatedTeachingSeconds(clip)>45)?" Some long clips need manual split review.":""}`,
       );
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -375,7 +381,8 @@ export function TeachingScriptEditor({
     generationRequest.current?.abort();
     generationRequest.current = null;
     setGeneration("paused");
-    setNotice("Generation paused. Completed batches are retained until you leave this editor.");
+    retainDraft();
+    setNotice("Generation paused. Completed batches are retained in this browser tab.");
   }
 
   function toggleSelection(ids: string[], checked: boolean) {
@@ -439,6 +446,7 @@ export function TeachingScriptEditor({
         const [next, ...remaining] = geminiDraft?.remaining ?? [];
         setNewText(next ?? "");
         setGeminiDraft(next ? { remaining } : null);
+        if(next)retainDraft(null,next,{remaining});else if(grade===12)try{sessionStorage.removeItem(recoveryKey);}catch{}
         if (geminiDraft && onGeminiClipSaved && typeof data.id === "string") {
           setNotice(
             next
@@ -893,13 +901,16 @@ export function TeachingScriptEditor({
                 <span>AI model</span>
                 <select className="block w-full rounded-lg border bg-background p-2" value={modelChoice} disabled={locked}
                   onChange={(event) => setModelChoice(event.target.value as typeof modelChoice)}>
-                  <option value="auto">Automatic (Hydrogen → 3.8 Flash → configured Flash)</option>
+                  <option value="auto">Automatic (Qwen → OpenRouter → Kilo → Gemini)</option>
+                  <option value="qwen">Qwen</option>
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="kilo">Kilo</option>
                   <option value="hydrogen">Gemini 4 Hydrogen</option>
                   <option value="flash38">Gemini 3.8 Flash</option>
                   <option value="flash35">Configured Gemini Flash (default 3.5)</option>
                 </select>
               </label>
-              <p className="text-xs text-muted-foreground">Choose a textbook portion, generate a draft, then review and save each clip. Nothing is published automatically.</p>
+              <p className="text-xs text-muted-foreground">Smart Split targets 30 seconds at natural sentence boundaries. Review and save each clip; nothing is published automatically.</p>
               {!geminiDraft && <>
                 <label className="block space-y-1 text-sm">
                   <span>Source mode</span>
