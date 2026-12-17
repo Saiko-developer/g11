@@ -35,6 +35,8 @@ const stepLabels = {
   reasoning: "Reasoning",
 };
 
+type ModelChoice = "qwen" | "openrouter" | "kilo" | "hydrogen" | "flash38" | "flash35";
+const teachingProviderOrder: ModelChoice[] = ["qwen", "openrouter", "kilo", "hydrogen", "flash38", "flash35"];
 type Scope = { grade: TeachingGrade; unit: number; section: TeachingSkill };
 type ParentTitle = { lessonId: string; segmentId: string };
 type ScriptRow = {
@@ -95,7 +97,9 @@ export function TeachingScriptEditor({
   const [pastedSource, setPastedSource] = useState("");
   const [pastedKind, setPastedKind] = useState<"passage" | "exercise" | "explanation">("passage");
   const [pastedReference, setPastedReference] = useState("");
-  const [modelChoice, setModelChoice] = useState<"auto" | "hydrogen" | "flash38" | "flash35">("auto");
+  const [modelChoice, setModelChoice] = useState<"auto" | ModelChoice>("auto");
+  const [smartSplit, setSmartSplit] = useState(true);
+  const providerCooldown = useRef(new Map<ModelChoice, number>());
   const batchDraft = useRef<{ focus: string; offset: number; clips: string[]; total: number | null } | null>(null);
   const [batchProgress, setBatchProgress] = useState("");
   const [geminiDraft, setGeminiDraft] = useState<{ remaining: string[] } | null>(null);
@@ -117,6 +121,12 @@ export function TeachingScriptEditor({
       section,
       ...(lesson?.authoredNarration && { layout: "split" }),
     });
+  const draftStorageKey = "saya-teaching-draft-v1:" + grade + ":" + unit + ":" + section;
+  function persistDraft(value: { focus: string; offset: number; clips: string[]; total: number | null }, ready = false) {
+    try { localStorage.setItem(draftStorageKey, JSON.stringify({ value, ready, focus, sourceMode, pastedSource, pastedKind, pastedReference, smartSplit, newTitle })); }
+    catch { setNotice("Draft could not be stored on this device. Keep the editor open until reviewed."); }
+  }
+  function clearStoredDraft() { try { localStorage.removeItem(draftStorageKey); } catch { /* storage unavailable */ } }
   const maxLength = review ? TEACHING_CLIP_MAX : MAX_TEACHING_SCRIPT_CHARS;
   const locked = busy || generatingDraft || review?.busy;
   const canDraftWithGemini = canDraftSupplementalTeachingClips(grade, unit, section);
@@ -256,6 +266,31 @@ export function TeachingScriptEditor({
       setGeneration("idle");
       batchDraft.current = null;
       setBatchProgress("");
+      try {
+        const saved = JSON.parse(localStorage.getItem(draftStorageKey) || "null");
+        if (saved?.value && Array.isArray(saved.value.clips) && saved.value.clips.length &&
+            saved.value.clips.every((clip: unknown) => typeof clip === "string") &&
+            typeof saved.value.focus === "string" && Number.isInteger(saved.value.offset)) {
+          setFocus(saved.focus ?? "");
+          setSourceMode(saved.sourceMode === "paste" ? "paste" : "textbook");
+          setPastedSource(saved.pastedSource ?? "");
+          setPastedKind(saved.pastedKind === "exercise" || saved.pastedKind === "explanation" ? saved.pastedKind : "passage");
+          setPastedReference(saved.pastedReference ?? "");
+          setSmartSplit(saved.smartSplit !== false);
+          setNewTitle(saved.newTitle ?? "");
+          if (saved.ready) {
+            const [first, ...remaining] = saved.value.clips;
+            setNewText(first);
+            setGeminiDraft({ remaining });
+          } else {
+            batchDraft.current = saved.value;
+            setGeneration("paused");
+          }
+          setNotice("Recovered saved generation drafts from this device.");
+          if (!loaded) void loadScripts();
+          return;
+        }
+      } catch { /* invalid or unavailable local draft */ }
     }
     setNewTitle(groups.find((group) => group.parent)?.key ?? "");
     if (!loaded) void loadScripts();
@@ -275,12 +310,12 @@ export function TeachingScriptEditor({
         unit: String(unit),
         skill: section,
       });
-      type ModelChoice = "hydrogen" | "flash38" | "flash35";
-      const labels: Record<ModelChoice, string> = { hydrogen: "Gemini 4 Hydrogen", flash38: "Gemini 3.8 Flash", flash35: "Configured Flash (default 3.5)" };
+      const labels: Record<ModelChoice, string> = { qwen: "Qwen", openrouter: "OpenRouter", kilo: "Kilo", hydrogen: "Gemini 4 Hydrogen", flash38: "Gemini 3.8 Flash", flash35: "Configured Flash (default 3.5)" };
       const requestDraft = async (batchOffset?: number): Promise<{ clips: string[]; completedQuestions: number; totalQuestions: number; nextOffset: number | null; modelId?: string }> => {
-        const choices: ModelChoice[] = modelChoice === "auto" ? ["hydrogen", "flash38", "flash35"] : [modelChoice];
+        const choices: ModelChoice[] = modelChoice === "auto" ? teachingProviderOrder : [modelChoice];
         const failures: string[] = [];
         for (const choice of choices) {
+          if (modelChoice === "auto" && (providerCooldown.current.get(choice) ?? 0) > Date.now()) { failures.push(labels[choice] + ": cooling down"); continue; }
           if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
           setBatchProgress((batchOffset !== undefined ? `Questions ${batchOffset + 1} onward · ` : "") + "Generating with " + labels[choice] + (failures.length ? " · previous attempts: " + failures.join("; ") : ""));
           let response: Response;
@@ -290,7 +325,7 @@ export function TeachingScriptEditor({
               headers: { "Content-Type": "application/json" },
               signal: controller.signal,
               body: JSON.stringify({ focus, ...(geminiDraft && { revise: newText.trim() }),
-                ...(batchOffset !== undefined && { batchOffset }), modelChoice: choice,
+                ...(batchOffset !== undefined && { batchOffset }), modelChoice: choice, smartSplit,
                 ...(sourceMode === "paste" && { pasted: { source: pastedSource, kind: pastedKind, reference: pastedReference } }) }),
             });
           } catch (err) {
@@ -311,6 +346,7 @@ export function TeachingScriptEditor({
             const reason = typeof data.error === "string" ? data.error : "HTTP " + response.status;
             // Invalid scope/auth requests are not fixed by changing model.
             if (![408, 422, 424, 429, 500, 502, 503, 504].includes(response.status)) throw Error(reason);
+            if ([429, 503].includes(response.status)) providerCooldown.current.set(choice, Date.now() + 60000);
             failures.push(labels[choice] + ": " + reason);
             continue;
           }
@@ -319,7 +355,7 @@ export function TeachingScriptEditor({
           setBatchProgress("Generated with " + (data.modelId ?? labels[choice]));
           return data;
         }
-        throw Error(failures.join(" | ") + " No new clips were saved. Completed batches in this editor are retained.");
+        throw Error(failures.join(" | ") + " No new clips were saved. Completed batches are retained on this device when browser storage is available.");
       };
       let generated: string[];
       const exerciseBatch = !geminiDraft && (sourceMode === "paste" || /^(?:comprehension\s+)?exercise\s*[a-z]\s*$/i.test(focus.trim()));
@@ -339,7 +375,8 @@ export function TeachingScriptEditor({
           batch.clips.push(...data.clips);
           batch.total = data.totalQuestions;
           batch.offset = data.completedQuestions;
-          setBatchProgress(`${batch.offset} of ${batch.total} ${sourceMode === "paste" ? "items" : "questions"} generated · ${data.modelId ?? "Gemini"}`);
+          persistDraft(batch, data.nextOffset === null);
+          setBatchProgress(`${batch.offset} of ${batch.total} ${sourceMode === "paste" ? "items" : "questions"} generated · ${data.modelId ?? "AI"}`);
           if (data.nextOffset === null) break;
         }
         if (controller.signal.aborted) return;
@@ -351,6 +388,7 @@ export function TeachingScriptEditor({
       }
       if (controller.signal.aborted) return;
       const [first, ...remaining] = generated;
+      persistDraft({ focus: batchKey, offset: 0, clips: geminiDraft ? [...generated, ...geminiDraft.remaining] : generated, total: null }, true);
       setNewText(first);
       setGeminiDraft({
         remaining: geminiDraft ? [...remaining, ...geminiDraft.remaining] : remaining,
@@ -375,7 +413,7 @@ export function TeachingScriptEditor({
     generationRequest.current?.abort();
     generationRequest.current = null;
     setGeneration("paused");
-    setNotice("Generation paused. Completed batches are retained until you leave this editor.");
+    setNotice("Generation paused. Completed batches are saved on this device when browser storage is available.");
   }
 
   function toggleSelection(ids: string[], checked: boolean) {
@@ -439,6 +477,10 @@ export function TeachingScriptEditor({
         const [next, ...remaining] = geminiDraft?.remaining ?? [];
         setNewText(next ?? "");
         setGeminiDraft(next ? { remaining } : null);
+        if (geminiDraft) {
+          if (next) persistDraft({ focus, offset: 0, clips: [next, ...remaining], total: null }, true);
+          else clearStoredDraft();
+        }
         if (geminiDraft && onGeminiClipSaved && typeof data.id === "string") {
           setNotice(
             next
@@ -849,6 +891,7 @@ export function TeachingScriptEditor({
               setMode(null);
               setGeneration("idle");
               batchDraft.current = null;
+              clearStoredDraft();
               setBatchProgress("");
               if (geminiDraft) {
                 setGeminiDraft(null);
@@ -893,11 +936,18 @@ export function TeachingScriptEditor({
                 <span>AI model</span>
                 <select className="block w-full rounded-lg border bg-background p-2" value={modelChoice} disabled={locked}
                   onChange={(event) => setModelChoice(event.target.value as typeof modelChoice)}>
-                  <option value="auto">Automatic (Hydrogen → 3.8 Flash → configured Flash)</option>
+                  <option value="auto">Automatic (Qwen → OpenRouter → Kilo → Gemini)</option>
+                  <option value="qwen">Qwen</option>
+                  <option value="openrouter">OpenRouter (free)</option>
+                  <option value="kilo">Kilo (free)</option>
                   <option value="hydrogen">Gemini 4 Hydrogen</option>
                   <option value="flash38">Gemini 3.8 Flash</option>
                   <option value="flash35">Configured Gemini Flash (default 3.5)</option>
                 </select>
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={smartSplit} disabled={locked || Boolean(geminiDraft) || Boolean(batchDraft.current?.clips.length)} onChange={event => setSmartSplit(event.target.checked)} />
+                Smart split for whiteboards (approximately 30 seconds, natural sentence boundaries)
               </label>
               <p className="text-xs text-muted-foreground">Choose a textbook portion, generate a draft, then review and save each clip. Nothing is published automatically.</p>
               {!geminiDraft && <>
@@ -963,8 +1013,8 @@ export function TeachingScriptEditor({
                       : geminiDraft
                         ? "Regenerate draft clip"
                         : generation === "failed"
-                          ? "Regenerate with Gemini"
-                          : "Generate with Gemini"}
+                          ? "Retry generation"
+                          : "Generate teaching scripts"}
                 </Button>
                 {generatingDraft && (
                   <Button type="button" size="sm" variant="outline" onClick={pauseGeneration}>
