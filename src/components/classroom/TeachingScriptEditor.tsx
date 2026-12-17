@@ -345,7 +345,7 @@ export function TeachingScriptEditor({
           batch.total = data.totalQuestions;
           batch.offset = data.completedQuestions;
           retainDraft(batch);
-          setBatchProgress(`${batch.offset} of ${batch.total} ${sourceMode === "paste" ? "items" : "questions"} generated · ${data.modelId ?? "Gemini"}`);
+          setBatchProgress(`${batch.offset} of ${batch.total} ${sourceMode === "paste" ? "items" : "questions"} generated · ${data.modelId ?? "AI provider"}`);
           if (data.nextOffset === null) break;
         }
         if (controller.signal.aborted) return;
@@ -451,7 +451,7 @@ export function TeachingScriptEditor({
           setNotice(
             next
               ? "Clip saved. Whiteboard draft requested. Review the next narration clip."
-              : "Clip saved. Look in Review whiteboard support for the Gemini draft.",
+              : "Clip saved. Look in Review whiteboard support for the AI draft.",
           );
         } else if (next) setNotice("Clip saved. Review the next draft clip.");
         await loadScripts(true);
@@ -947,7 +947,7 @@ export function TeachingScriptEditor({
               </>}
               {!geminiDraft && sourceMode === "textbook" && (
                 <label className="block space-y-1 text-sm">
-                  <span>Textbook portion for Gemini</span>
+                  <span>Textbook portion</span>
                   <input
                     className="block w-full rounded-lg border bg-background p-2"
                     placeholder="For example, Reading paragraphs 1 and 2 or Exercise B"
@@ -974,8 +974,8 @@ export function TeachingScriptEditor({
                       : geminiDraft
                         ? "Regenerate draft clip"
                         : generation === "failed"
-                          ? "Regenerate with Gemini"
-                          : "Generate with Gemini"}
+                          ? "Regenerate with AI"
+                          : "Generate with AI"}
                 </Button>
                 {generatingDraft && (
                   <Button type="button" size="sm" variant="outline" onClick={pauseGeneration}>
