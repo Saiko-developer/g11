@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { Route } from "@/routes/api/chat-home";
 import { consumeTutorQuota } from "./tutor-quota.server";
-import { getLovableChatModel } from "./ai-gateway.server";
+import { getCostOptimizedChatModel } from "./ai-gateway.server";
 import { streamText } from "ai";
 import { GRADE11_HOME_PROMPT } from "./grade11TutorPrompt.server";
 vi.mock("@tanstack/react-router", () => ({
@@ -10,7 +10,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("./tutor-quota.server", () => ({ consumeTutorQuota: vi.fn() }));
 vi.mock("./ai-gateway.server", async (original) => ({
   ...(await original<object>()),
-  getLovableChatModel: vi.fn().mockReturnValue("existing-model"),
+  getCostOptimizedChatModel: vi.fn().mockReturnValue("existing-model"),
 }));
 vi.mock("ai", () => ({
   convertToModelMessages: vi.fn().mockResolvedValue([]),
@@ -24,6 +24,7 @@ const post = (
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("LOVABLE_CHAT_MODEL", "test-model-id");
   vi.mocked(consumeTutorQuota).mockResolvedValue(null);
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -39,7 +40,7 @@ describe("shared tutor workflow keeps Grade 10 defaults and supports Grade 11", 
     });
     expect(response.status).toBe(200);
     expect(consumeTutorQuota).toHaveBeenCalledOnce();
-    expect(getLovableChatModel).toHaveBeenCalledOnce();
+    expect(getCostOptimizedChatModel).toHaveBeenCalledWith("test-model-id", 8000);
     const args = vi.mocked(streamText).mock.calls[0][0];
     expect(args.model).toBe("existing-model");
     expect(args.system).toContain(`(Grade ${grade})`);
@@ -98,7 +99,7 @@ it("uses a request-specific Grade 11 policy without the Grade 10 exercise templa
   const system = vi.mocked(streamText).mock.calls[0][0].system;
   expect(system).toContain(GRADE11_HOME_PROMPT);
   expect(system).toContain("Paragraph 1 / ပထမစာပိုဒ်");
-  expect(system).toContain("မူရင်းဝါကျတစ်ကြောင်းစီ");
+  expect(system).toContain("မူရင်းဝါကျအစဉ်အတိုင်း");
   expect(system).not.toContain("# အသေးစိတ် ရှင်းပြရသည့်အခါ အဖြေပုံစံ");
   expect(system).toContain("The dolphin is a kind of sea animal.");
 });
@@ -118,15 +119,15 @@ it("grounds the reported Unit 3 Grammar question separately from the full sectio
 });
 
 it.each([10, 11, 12])(
-  "uses the shared experienced-teacher policy and bounded first-token fallback for Grade %s",
+  "uses the shared experienced-teacher policy without SDK retries for Grade %s",
   async (grade) => {
     await post({ request: request({ grade, mode: "voice", messages: [] }) });
-    expect(getLovableChatModel).toHaveBeenCalledWith("LOVABLE_CHAT_MODEL", 8000);
+    expect(getCostOptimizedChatModel).toHaveBeenCalledWith("test-model-id", 8000);
     const options = vi.mocked(streamText).mock.calls[0][0];
-    expect(options.system).toContain("Sentence combining alone is not a grammar lesson");
-    expect(options.system).toContain("Help the student turn the given points into ideas");
-    expect(options.system).toContain("Do not read the whole English paragraph first");
-    expect(options.system).toContain("not a title, greeting");
+    expect(options.system).toContain("teach meaning, rule, when and why it applies");
+    expect(options.system).toContain("coach rather than compose");
+    expect(options.system).toContain("using meaningful English phrase");
+    expect(options.system).toContain("Begin with useful teaching");
     expect(options.maxRetries).toBe(0);
     const response = vi.mocked(streamText).mock.results[0].value;
     expect(response).toBeDefined();

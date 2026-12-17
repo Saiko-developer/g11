@@ -158,21 +158,21 @@ export const Route = createFileRoute("/api/chat")({
               : mode === "text"
                 ? TEXT_PROMPT
                 : BASE_PROMPT;
-          const grade11 = body.grade === 11;
-          if (grade11 || body.grade === 12) {
+          const upperGrade = body.grade === 11 || body.grade === 12;
+          if (upperGrade) {
             system = system.replaceAll("Grade 10", `Grade ${body.grade}`);
           }
           if (body.grade === 12 && mode !== "voice") {
             system += "\nUse supplied Grade 12 textbook material for exact quotations and exercise answers. Ask the learner for the source when it is missing.";
           }
           if (lessonContext) {
-            system += `\n\n--- ယခု ကျောင်းသား ဖတ်နေသော သင်ခန်းစာ ---\n${untrusted("lesson", lessonContext, grade11 ? 40000 : 8000)}`;
+            system += `\n\n--- ယခု ကျောင်းသား ဖတ်နေသော သင်ခန်းစာ ---\n${untrusted("lesson", lessonContext, upperGrade ? 40000 : 8000)}`;
           }
           if (currentQuestion) {
             system += `\n\n--- ကျောင်းသား လက်ရှိ ဖြေနေသော မေးခွန်း ---\n${untrusted("current_question", currentQuestion, 3000)}\n(သူဖြေနိုင်အောင် အကြံပြုပါ — အဖြေ တိုက်ရိုက် မပြောပါနှင့်၊ သူ မေးမှသာ ပြောပါ။)`;
           }
-          if (grade11 && typeof body.sectionContent === "string") {
-            system += `\n\nVisible Grade 11 section:\n${untrusted("screen_section", body.sectionContent, 16000)}`;
+          if (upperGrade && typeof body.sectionContent === "string") {
+            system += `\n\nVisible Grade ${body.grade} section:\n${untrusted("screen_section", body.sectionContent, 16000)}`;
           }
 
           system += `\n\n${adaptive ? POPUP_TEACHING_POLICY.split("Screen notes should")[0] : POPUP_TEACHING_POLICY}`;

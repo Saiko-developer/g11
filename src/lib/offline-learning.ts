@@ -274,40 +274,59 @@ export async function putLearning<T>(
   sync = false,
   operationId?: string,
 ) {
-  if (uid !== owner) return;
+  await writeLearning(uid, kind, [{ id, data, operationId }], sync);
+}
+
+export async function saveCheckpointSubmission(uid: string, rows: { id: string; data: unknown }[]) {
+  if (uid !== owner) throw Error("The active learning account changed.");
+  const epoch = generation;
+  await writeLearning(uid, "draft", rows, true);
+  if (epoch !== generation) throw Error("The active learning account changed.");
+}
+
+async function writeLearning(
+  uid: string,
+  kind: Kind,
+  rows: { id: string; data: unknown; operationId?: string }[],
+  sync: boolean,
+) {
+  if (uid !== owner || !rows.length) return;
   const epoch = generation;
   let changed = false;
   await transact(sync ? [kind, "queue"] : [kind], "readwrite", async (tx) => {
     if (epoch !== generation) return;
     const records = tx.objectStore(kind);
-    const prior = await request(records.get([uid, id]));
-    if (kind === "activity" && prior?.data) {
-      const old = prior.data.value;
-      const next = (data as { value?: unknown }).value;
-      if (next === true || (typeof old === "number" && typeof next === "number" && old >= next))
-        return;
-    }
-    if (kind === "attempt" && prior?.data?.correct) return;
-    records.put(indexed(uid, id, data, prior?.revision));
-    changed = true;
-    if (sync) {
-      const operation: Operation = {
-        uid,
-        id: operationId ?? crypto.randomUUID(),
-        kind,
-        recordId: id,
-        data,
-        queuedAt: Date.now(),
-        status: "pending",
-      };
-      const queue = tx.objectStore("queue");
-      if (kind === "classroom") {
-        const queued = await request<Operation[]>(queue.index("uid").getAll(uid));
-        for (const old of queued)
-          if (old.kind === kind && old.recordId === id) queue.delete([uid, old.id]);
+    for (const { id, data, operationId } of rows) {
+      const prior = await request(records.get([uid, id]));
+      if (kind === "activity" && prior?.data) {
+        const old = prior.data.value;
+        const next = (data as { value?: unknown }).value;
+        if (next === true || (typeof old === "number" && typeof next === "number" && old >= next))
+          continue;
       }
-      queue.put(operation);
+      if (kind === "attempt" && prior?.data?.correct) continue;
+      records.put(indexed(uid, id, data, prior?.revision));
+      changed = true;
+      if (sync) {
+        const operation: Operation = {
+          uid,
+          id: operationId ?? crypto.randomUUID(),
+          kind,
+          recordId: id,
+          data,
+          queuedAt: Date.now(),
+          status: "pending",
+        };
+        const queue = tx.objectStore("queue");
+        if (kind === "classroom") {
+          const queued = await request<Operation[]>(queue.index("uid").getAll(uid));
+          for (const old of queued)
+            if (old.kind === kind && old.recordId === id) queue.delete([uid, old.id]);
+        }
+        queue.put(operation);
+      }
     }
+    if (rows.length > 1 && epoch !== generation) throw Error("The active learning account changed.");
   });
   if (changed) notifyLearning();
 }

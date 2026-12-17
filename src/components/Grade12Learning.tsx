@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useLearningRecords } from "@/lib/use-learning";
-import { getLearning, putLearning } from "@/lib/offline-learning";
+import { getLearning, putLearning, saveCheckpointSubmission } from "@/lib/offline-learning";
 import { buildStudyPlan, studyBank, studyDay, studyEvidence, studyMatch, studyUnit, assessmentPool, balancedCheckpoint, unitCheckpointPool, curriculumGroups, objectiveStatus, type StudyTask, type StudyEvidence } from "@/lib/personal-learning-engine";
 import type { Profile } from "@/lib/personal-study-profile";
 import type { TopicItem } from "@/lib/past-papers/topic-bank";
@@ -359,12 +359,18 @@ function StudyAssessment({uid,period,day,evidence,unit}:{uid:string;period:"week
   if(!current||busy)return;
   setBusy(true);setError("");
   try{
-   const matched=items.filter(q=>studyMatch(q,answers[q.id]??"")).length;
-   for(const q of items){
-    const id="study-checkpoint-evidence:"+current.id+":"+q.id;
-    await putLearning(uid,"draft",id,{type:"study-evidence",grade:12,day:studyDay(),session:current.id,question:q.id,skill:q.category as StudyEvidence["skill"],unit:studyUnit(q),matched:studyMatch(q,answers[q.id]??""),assisted:false,answer:answers[q.id]??""} satisfies StudyEvidence,true);
-   }
-   await putLearning(uid,"draft",current.id,{...current.data,answers,matched,day:studyDay()} satisfies Checkpoint,true);
+   const submittedDay = studyDay();
+   const evidence = items.map(q => ({
+    id: "study-checkpoint-evidence:" + current.id + ":" + q.id,
+    data: { type: "study-evidence", grade: 12, day: submittedDay, session: current.id,
+     question: q.id, skill: q.category as StudyEvidence["skill"], unit: studyUnit(q),
+     matched: studyMatch(q, answers[q.id] ?? ""), assisted: false, answer: answers[q.id] ?? "" } satisfies StudyEvidence,
+   }));
+   const matched = evidence.filter(row => row.data.matched).length;
+   await saveCheckpointSubmission(uid, [
+    ...evidence,
+    { id: current.id, data: { ...current.data, answers, matched, day: submittedDay } satisfies Checkpoint },
+   ]);
    setOpened(null);
   }catch{setError("Could not save checkpoint. Retry.");}finally{setBusy(false);}
  }

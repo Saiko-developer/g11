@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { Route } from "@/routes/api/chat";
 import { consumeTutorQuota } from "./tutor-quota.server";
-import { getLovableChatModel } from "./ai-gateway.server";
+import { getCostOptimizedChatModel } from "./ai-gateway.server";
 import { streamText } from "ai";
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({ options }),
@@ -9,7 +9,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("./tutor-quota.server", () => ({ consumeTutorQuota: vi.fn() }));
 vi.mock("./ai-gateway.server", async (original) => ({
   ...(await original<object>()),
-  getLovableChatModel: vi.fn().mockReturnValue("existing-model"),
+  getCostOptimizedChatModel: vi.fn().mockReturnValue("existing-model"),
 }));
 vi.mock("ai", () => ({
   convertToModelMessages: vi.fn().mockResolvedValue([]),
@@ -25,11 +25,12 @@ const request = (body: unknown) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("LOVABLE_API_KEY", "test-only");
+  vi.stubEnv("LOVABLE_CHAT_MODEL", "test-model-id");
   vi.mocked(consumeTutorQuota).mockResolvedValue(null);
 });
 afterEach(() => vi.unstubAllEnvs());
 describe("shared Grade 10 section popup supports Grade 11", () => {
-  it.each([undefined, 11])(
+  it.each([undefined, 11, 12])(
     "keeps the existing model/quota workflow with grade %s",
     async (grade) => {
       const response = await post({
@@ -42,11 +43,11 @@ describe("shared Grade 10 section popup supports Grade 11", () => {
       });
       expect(response.status).toBe(200);
       expect(consumeTutorQuota).toHaveBeenCalledOnce();
-      expect(getLovableChatModel).toHaveBeenCalledOnce();
+      expect(getCostOptimizedChatModel).toHaveBeenCalledWith("test-model-id", 8000);
       const args = vi.mocked(streamText).mock.calls[0][0];
       expect(args.model).toBe("existing-model");
-      expect(args.system).toContain(grade === 11 ? "Grade 11" : "Grade 10");
-      if (grade === 11) expect(args.system).not.toContain("Grade 10");
+      expect(args.system).toContain(`Grade ${grade ?? 10}`);
+      if (grade) expect(args.system).not.toContain("Grade 10");
     },
   );
   it("keeps full Grade 11 source context inside an untrusted reference block", async () => {

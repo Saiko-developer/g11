@@ -16,9 +16,9 @@ vi.mock("@/lib/ai-credit.server", () => ({
   withAiCredit: (_request: Request, _kind: string, action: () => unknown) => action(),
 }));
 vi.mock("@/lib/account-access.server", () => ({ requireActiveAccount: async () => null }));
-vi.mock("@/lib/api-guard.server", () => ({
+vi.mock("@/lib/api-guard.server", async (original) => ({
+  ...(await original<typeof import("@/lib/api-guard.server")>()),
   requireUser: async () => ({ userId: "student" }),
-  untrusted: (_label: string, text: string) => text,
 }));
 vi.mock("@/lib/tutor/voice.server", () => ({ issueTutorVoiceTicket: mocks.ticket, tutorVoiceRequest: mocks.prewarm }));
 
@@ -197,9 +197,11 @@ it("streams the first closed spoken block with the same reply identity as the fi
 it("uses Grade 12 instructions and the supplied lesson for a text Tutor request", async () => {
   const model = createModel("This is a text answer.");
   mocks.model.mockReturnValue(model);
-  await (await invoke({ mode: "text", adaptiveTutor: true, grade: 12, lessonContext: "Good Manners, Unit 1" })).text();
+  await (await invoke({ mode: "text", adaptiveTutor: true, grade: 12, lessonContext: "Good Manners, Unit 1 " + "x".repeat(9000) + "Later textbook evidence", sectionContent: "Visible Grade 12 exercise" })).text();
   const prompt = JSON.stringify(model.doStreamCalls[0].prompt);
   expect(prompt).toContain("Grade 12");
   expect(prompt).not.toContain("Grade 10");
   expect(prompt).toContain("Good Manners, Unit 1");
+  expect(prompt).toContain("Later textbook evidence");
+  expect(prompt).toContain("Visible Grade 12 exercise");
 });
