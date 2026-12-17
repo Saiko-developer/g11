@@ -331,14 +331,14 @@ export function TeachingScriptEditor({
         throw Error(failures.join(" | ") + " No new clips were saved by the failed batch. Completed batches are retained in this browser tab.");
       };
       let generated: string[];
-      const exerciseBatch = !geminiDraft && (sourceMode === "paste" || /^(?:comprehension\s+)?exercise\s*[a-z]\s*$/i.test(focus.trim()) || (section === "reading" && /^(?:reading\s+)?paragraphs?\s+\d+(?:\s*(?:and|to|[-–,])\s*\d+)?$/i.test(focus.trim())));
+      const exerciseBatch = !geminiDraft && (sourceMode === "paste" || !focus.trim() || /^(?:all|full(?: section)?|whole(?: section)?)$/i.test(focus.trim()) || /^(?:comprehension\s+)?exercise\s*[a-z]\s*$/i.test(focus.trim()) || (section === "reading" && /^(?:reading\s+)?paragraphs?\s+\d+(?:\s*(?:and|to|[-–,])\s*\d+)?$/i.test(focus.trim())));
       const batchKey = sourceMode === "paste" ? JSON.stringify([pastedSource, pastedKind, pastedReference]) : focus;
       if (exerciseBatch) {
         if (!batchDraft.current || batchDraft.current.focus !== batchKey)
           batchDraft.current = { focus: batchKey, offset: 0, clips: [], total: null };
         const batch = batchDraft.current;
         while (!controller.signal.aborted) {
-          setBatchProgress(`Generating ${sourceMode === "paste" || /paragraph/i.test(focus) ? "items" : "questions"} ${batch.offset + 1} onward${batch.total ? " of " + batch.total : ""}… ${batch.clips.length} draft clips retained.`);
+          setBatchProgress(`Generating ${sourceMode === "paste" || /paragraph/i.test(focus) || !focus.trim() || /^(?:all|full(?: section)?|whole(?: section)?)$/i.test(focus.trim()) ? "items" : "questions"} ${batch.offset + 1} onward${batch.total ? " of " + batch.total : ""}… ${batch.clips.length} draft clips retained.`);
           const data = await requestDraft(batch.offset);
           if (controller.signal.aborted) return;
           if (!Number.isInteger(data.completedQuestions) || !Number.isInteger(data.totalQuestions) ||
@@ -954,7 +954,7 @@ export function TeachingScriptEditor({
                   <span>Textbook portion</span>
                   <input
                     className="block w-full rounded-lg border bg-background p-2"
-                    placeholder="For example, Reading paragraphs 1 and 2 or Exercise B"
+                    placeholder="Blank = entire section; or Reading paragraph 1 / Exercise B"
                     value={focus}
                     maxLength={240}
                     disabled={locked || Boolean(newText.trim()) || Boolean(batchDraft.current?.clips.length)}
