@@ -99,7 +99,8 @@ export async function teachingScriptRequest(request: Request) {
         revise: z.string().trim().min(1).max(GEMINI_TEACHING_CLIP_MAX).optional(),
         batchOffset: z.number().int().min(0).max(1000).optional(),
         preferFallback: z.boolean().optional(),
-        modelChoice: z.enum(["hydrogen", "flash38", "flash35"]).optional(),
+        modelChoice: z.enum(["qwen", "openrouter", "kilo", "hydrogen", "flash38", "flash35"]).optional(),
+        smartSplit: z.boolean().default(true),
         pasted: z.object({ source: z.string().trim().min(1).max(20000), kind: z.enum(["passage", "exercise", "explanation"]), reference: z.string().trim().max(4000).default("") }).optional(),
       })
       .safeParse(await new Response(raw).json().catch(() => null));
@@ -127,7 +128,7 @@ export async function teachingScriptRequest(request: Request) {
           }),
         )
       ).filter(({ clips }) => clips.length);
-      const result = body.data.pasted ? await generatePastedTeachingClips(body.data.pasted.source, body.data.pasted.kind, body.data.batchOffset ?? 0, body.data.pasted.reference, request.signal, body.data.modelChoice, body.data.revise) : await generateSupplementalTeachingClips(
+      const result = body.data.pasted ? await generatePastedTeachingClips(body.data.pasted.source, body.data.pasted.kind, body.data.batchOffset ?? 0, body.data.pasted.reference, request.signal, body.data.modelChoice, body.data.revise, body.data.smartSplit) : await generateSupplementalTeachingClips(
         unit as TextbookUnitNumber,
         section,
         body.data.focus,
@@ -137,18 +138,19 @@ export async function teachingScriptRequest(request: Request) {
         body.data.batchOffset,
         body.data.preferFallback,
         body.data.modelChoice,
+        body.data.smartSplit,
       );
       if (result.reason === "missing_reference")
         return error(
           "Save a teaching script for this section in an earlier Grade 12 unit first.",
           409,
         );
-      if (result.reason === "missing_gemini")
-        return error("The existing GEMINI_API_KEY is required.", 503);
+      if (result.reason === "missing_provider")
+        return error("Selected teaching provider is not configured or its model is unavailable.", 503);
       if (result.reason === "invalid_focus") return error("Invalid textbook portion or pasted text. Use a smaller source with clear question numbering.", 400);
       if (result.reason === "invalid_output")
         return error(
-          "Gemini returned incomplete narration, mismatched textbook questions or unsupported punctuation. Try a smaller textbook portion.",
+          "Provider returned incomplete narration, mismatched textbook questions or unsupported punctuation. Try a smaller textbook portion.",
           422,
         );
       return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
@@ -158,18 +160,18 @@ export async function teachingScriptRequest(request: Request) {
       const name = failure?.name ?? "";
       // Log only classification, never the provider body, prompts or credentials.
       console.warn("[teacher-script] draft generation failed", { status: status ?? null, name });
-      if (status === 429) return error("Gemini quota or rate limit reached. Check the Hydrogen model quota in Google AI Studio.", 429);
-      if (status === 401 || status === 403) return error("Gemini denied API credentials or access to the configured teaching model.", 424);
-      if (status === 404) return error("Configured teaching model is unavailable to this Gemini API key. Check GEMINI_TEACHING_SCRIPT_MODEL and Google model access.", 424);
-      if (status === 400 || status === 422) return error("Gemini rejected the teaching generation request. Check model support for structured JSON output.", 424);
-      if (status === 402) return error("Gemini billing or credits are unavailable.", 424);
+      if (status === 429) return error("Teaching provider quota or rate limit reached.", 429);
+      if (status === 401 || status === 403) return error("Provider denied API credentials or model access.", 424);
+      if (status === 404) return error("Configured teaching model is unavailable. Check provider model access.", 424);
+      if (status === 400 || status === 422) return error("Provider rejected the teaching generation request. Check model support for structured JSON output.", 424);
+      if (status === 402) return error("Provider billing or credits are unavailable.", 424);
       if (name === "TimeoutError" || name === "AbortError" || failure?.cause?.name === "TimeoutError")
-        return error("Gemini generation timed out or was cancelled. Try a smaller textbook portion.", 408);
+        return error("Provider generation timed out or was cancelled. Try a smaller textbook portion.", 408);
       if (/NoObjectGenerated|NoOutputGenerated|JSONParse|TypeValidation/i.test(name))
-        return error("Gemini returned incomplete or invalid structured narration. No clips were saved.", 422);
+        return error("Provider returned incomplete or invalid structured narration. No clips were saved.", 422);
       if (status && status >= 500)
         return Response.json(
-          { error: "Gemini provider unavailable (HTTP " + status + "). No clips were saved by this request.", state: "retryable" },
+          { error: "Teaching provider unavailable (HTTP " + status + "). No clips were saved by this request.", state: "retryable" },
           { status: 429, headers: { "Retry-After": "60", "Cache-Control": "private, no-store" } },
         );
       return error("Teaching draft failed (" + (["Error", "TypeError", "FetchError"].includes(name) ? name : "unexpected error") + "). Check server logs for the classified failure.", 424);
