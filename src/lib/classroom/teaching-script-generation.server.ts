@@ -61,10 +61,10 @@ const teachingModel = () => getDirectGeminiChatModel(
 // Independent routes use their own keys, never the Lovable gateway.
 function supplementalModel(choice?:TeachingModelChoice, preferFallback=false){
  if(choice==="qwen"||choice==="openrouter"||choice==="kilo"){
-  const key=(choice==="qwen"?process.env.QWEN_API_KEY:choice==="openrouter"?process.env.OPENROUTER_API_KEY:process.env.KILO_API_KEY)?.trim();
+  const key=(choice==="qwen"?(process.env.QWEN_API_KEY||process.env.DASHSCOPE_API_KEY):choice==="openrouter"?process.env.OPENROUTER_API_KEY:process.env.KILO_API_KEY)?.trim();
   if(!key)return null;
   const id=choice==="qwen"?(process.env.QWEN_TEACHING_SCRIPT_MODEL?.trim()||process.env.QWEN_MODEL?.trim()||"qwen-plus"):choice==="openrouter"?(process.env.OPENROUTER_TEACHING_SCRIPT_MODEL?.trim()||"openrouter/free"):(process.env.KILO_TEACHING_SCRIPT_MODEL?.trim()||"kilo-auto/free");
-  if(choice==="openrouter"&&!isFreeRouterModel(id)||choice==="kilo"&&id!=="kilo-auto/free"&&!isFreeRouterModel(id))return null;
+  if(choice==="openrouter"&&!isFreeRouterModel(id)||choice==="kilo"&&id!=="kilo-auto/free"&&(!isFreeRouterModel(id)||id==="openrouter/free"))return null;
   const baseURL=choice==="qwen"?(process.env.QWEN_BASE_URL?.trim()||"https://dashscope-intl.aliyuncs.com/compatible-mode/v1"):choice==="openrouter"?"https://openrouter.ai/api/v1":"https://ai-gateway.kilo.ai/api/v1";
   return createOpenAI({name:choice,baseURL,apiKey:key}).chat(id);
  }
@@ -76,7 +76,7 @@ async function requestTeachingObject<S extends z.ZodType>(args:{model:LanguageMo
   const result=await generateText({...options,output:Output.object({schema})});return {output:result.output};
  }
  const provider=options.model.provider.split(".")[0];
- const key=(provider==="qwen"?process.env.QWEN_API_KEY:provider==="openrouter"?process.env.OPENROUTER_API_KEY:process.env.KILO_API_KEY)?.trim();
+ const key=(provider==="qwen"?(process.env.QWEN_API_KEY||process.env.DASHSCOPE_API_KEY):provider==="openrouter"?process.env.OPENROUTER_API_KEY:process.env.KILO_API_KEY)?.trim();
  if(!key)throw Object.assign(Error("Provider key missing"),{statusCode:401});
  const base=provider==="qwen"?(process.env.QWEN_BASE_URL?.trim()||"https://dashscope-intl.aliyuncs.com/compatible-mode/v1"):provider==="openrouter"?"https://openrouter.ai/api/v1":"https://ai-gateway.kilo.ai/api/v1";
  const response=await fetch(base.replace(/\/$/,"")+"/chat/completions",{method:"POST",signal:options.abortSignal,headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:options.model.modelId,messages:[{role:"system",content:options.system+"\nReturn exactly one JSON object containing a clips array of strings. No markdown."},{role:"user",content:options.prompt}],max_tokens:Math.min(8192,options.maxOutputTokens),stream:false,...(provider==="openrouter"?{provider:{max_price:{prompt:0,completion:0}}}:{})})});
@@ -363,6 +363,7 @@ export async function generateSupplementalTeachingClips(
   batchOffset?: number,
   preferFallback = false,
   modelChoice?: TeachingModelChoice,
+  batchSize = 2,
 ) {
   const model = supplementalModel(modelChoice,preferFallback);
   if (!model) return { reason: "missing_gemini" } as const;
@@ -372,7 +373,7 @@ export async function generateSupplementalTeachingClips(
   const batched = Boolean(exercise && !revise && batchOffset !== undefined);
   const offset = batched ? batchOffset! : 0;
   if (batched && (offset < 0 || offset >= exercise!.items.length)) return { reason: "invalid_focus" } as const;
-  const items = batched ? exercise!.items.slice(offset, offset + 2) : exercise?.items;
+  const items = batched ? exercise!.items.slice(offset, offset + Math.max(1, Math.min(2, batchSize))) : exercise?.items;
   const source = sectionSource(unit, skill);
   const scopedExercise = exercise ? {
     instruction: exercise.instruction,
@@ -487,6 +488,7 @@ export async function generatePastedTeachingClips(
             ? "NEVER translate phrase by phrase. Read each original complete English question and all its options, then translate the entire question naturally into Burmese, then explain the method and reasoning in detail without revealing the answer, completing blanks, or identifying a correct option. Speak underscores as ကွက်လပ်. One clip per numbered question. For an introduction item, explain the complete exercise instruction in one separate clip, without answering any question. No repeated introduction."
             : "Explain the supplied content naturally in Burmese with full-sentence translations where useful. Never use phrase-by-phrase translation. Explain relevant vocabulary, grammar or method without solving assigned exercises.",
         revise ? "Regenerate only the supplied existing clip, preserving its original teaching stage and content. Return exactly one clip. Do not introduce other questions." : "Return exactly the required clips in order; no labels or markdown.",
+        SMART_CLIP_GUIDANCE,
         speechRules,
       ].join("\n"),
       prompt: [
@@ -509,6 +511,7 @@ export async function generatePastedTeachingClips(
     if (!revise && kind === "passage" && !coversExerciseQuestions([{ text: batch[0].text }], [clips[0]]))
       return { reason: "invalid_output" } as const;
     const prepared=revise?clips:clips.flatMap((clip,i)=>kind==="passage"&&i===0?[clip]:smartTeachingParts(clip));
+    if (new Set(prepared).size !== prepared.length || prepared.some(clip => clip.length > GEMINI_TEACHING_CLIP_MAX || !isValidTeachingClip(clip))) return { reason: "invalid_output" } as const;
     return revise ? { clips:prepared, modelId: model.modelId } : {
       clips:prepared, modelId: model.modelId, completedQuestions: offset + batch.length,
       totalQuestions: items.length, nextOffset: offset + batch.length < items.length ? offset + batch.length : null,
