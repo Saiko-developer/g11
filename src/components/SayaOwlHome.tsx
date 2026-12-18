@@ -36,6 +36,7 @@ import { splitPopupReply, validPopupTranscript } from "@/lib/popup-transcript";
 import { cleanForSpeech, takeSpeakableChunks } from "@/lib/voice-sentences";
 import { useTutorVoice } from "@/hooks/use-tutor-voice";
 import { usePopupLiveVoice } from "@/hooks/use-popup-live-voice";
+import type { PopupCloudContext } from "@/lib/popup-cloud-transport";
 import type { TutorVoiceData, TutorVoiceTicket } from "@/lib/tutor/adaptive";
 import type { UIMessage } from "ai";
 type PopupMessage = UIMessage<unknown, TutorVoiceData>;
@@ -86,7 +87,7 @@ function readLiveSectionText(): string {
   return text.slice(0, 12000);
 }
 
-type SayaOwlHomeProps = { lessonContext: string; paperOnly?: boolean; grade?: 10 | 11 | 12 };
+type SayaOwlHomeProps = { lessonContext: string; paperOnly?: boolean; grade?: 10 | 11 | 12; classroomRequest?: PopupCloudContext; onClassroomClose?: () => void };
 type Attachment = { name: string; mediaType: string; url: string };
 type Phase = "idle" | "listening" | "thinking" | "speaking" | "muted";
 type NativeRec = {
@@ -136,7 +137,7 @@ async function fetchSpeech(
   }
 }
 
-function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: SayaOwlHomeProps) {
+function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10, classroomRequest, onClassroomClose }: SayaOwlHomeProps) {
   const drag = useDraggable("sayaowl-pos");
   const { access } = useAuth();
   const live = usePopupLiveVoice();
@@ -628,12 +629,16 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     return true;
   };
 
+  const liveContext = (): PopupCloudContext => classroomRequest ?? {
+    grade, lesson: lessonContext.slice(0, 40000),
+    section: readLiveSectionText() || lessonContext.slice(0, 12000),
+  };
   const openCall = () => {
     setOpen(true);
-    if (liveEligible && !standardOnly) {
+    if (classroomRequest || (liveEligible && !standardOnly)) {
       endCall();
       setLiveMode(true);
-      void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readLiveSectionText() || lessonContext.slice(0,12000) });
+      void live.start(liveContext());
       return;
     }
     if (startCall()) void listenOnce();
@@ -648,7 +653,14 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
     unsentPaperRef.current = null;
     setPaper(null);
     setDraft("");
+    onClassroomClose?.();
   };
+
+  useEffect(() => {
+    if (classroomRequest) openCall();
+    // The classroom mounts this component with one frozen request per call.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [classroomRequest]);
 
   /* --------------------------- exam paper ---------------------------- */
   const busy = status === "submitted" || status === "streaming" || phase === "thinking";
@@ -1270,8 +1282,8 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
             <p className="mt-1 text-xs text-muted-foreground">အသံနှင့် သင်ခန်းစာအကြောင်းအရာကို Google AI ဝန်ဆောင်မှုသို့ ပို့ပါသည်။ ကိုယ်ရေးကိုယ်တာ အချက်အလက်များ မပြောပါနှင့်။</p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2 border-t px-3 py-2">
-            <button type="button" className="min-h-9 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-primary" onClick={() => { live.stop(); setLiveMode(false); setStandardOnly(true); if (startCall()) void listenOnce(); }}>Use standard Saya Owl</button>
-            {live.state === "idle" && <button type="button" className="min-h-9 rounded-lg border px-2.5 py-1.5 text-xs font-medium" onClick={() => void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readLiveSectionText() })}>Ask again</button>}
+            {!classroomRequest && <button type="button" className="min-h-9 rounded-lg border px-2.5 py-1.5 text-xs font-medium text-primary" onClick={() => { live.stop(); setLiveMode(false); setStandardOnly(true); if (startCall()) void listenOnce(); }}>Use standard Saya Owl</button>}
+            {live.state === "idle" && <button type="button" className="min-h-9 rounded-lg border px-2.5 py-1.5 text-xs font-medium" onClick={() => void live.start(liveContext())}>Ask again</button>}
           </div>
         </div>
       )}
@@ -1320,7 +1332,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10 }: Saya
       <div className="relative cursor-grab active:cursor-grabbing" {...drag.handleProps}>
         <button
           type="button"
-          onClick={open ? (liveMode ? () => { if (live.state === "idle") void live.start({ grade, lesson: lessonContext.slice(0, 40000), section: readLiveSectionText() }); else if (livePhase === "listening" || livePhase === "muted") live.stop(); } : tapOwl) : openCall}
+          onClick={open ? (liveMode ? () => { if (live.state === "idle") void live.start(liveContext()); else if (livePhase === "listening" || livePhase === "muted") live.stop(); } : tapOwl) : openCall}
           aria-label={open ? statusLabel[liveMode ? livePhase : phase] : "Talk to Sayar Owl"}
           className="rounded-full transition active:scale-95"
         >
@@ -1363,4 +1375,9 @@ export function SayaOwlHome(props: SayaOwlHomeProps) {
       <SayaOwlHomeInner key={coach.context?.split("\n").slice(0,4).join("\n")??"default"} {...props} lessonContext={coach.context??props.lessonContext} />
     </RequireSignIn>
   );
+}
+
+/** Reuse the exact voice popup for an explicitly opened classroom conversation. */
+export function ClassroomSayaOwl({ request, onClose }: { request: PopupCloudContext; onClose: () => void }) {
+  return <SayaOwlHomeInner grade={request.grade} lessonContext={request.lesson} classroomRequest={request} onClassroomClose={onClose} />;
 }

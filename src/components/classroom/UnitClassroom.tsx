@@ -22,7 +22,9 @@ import { lessonClipCount, spokenStepAt, type ReadingLesson } from "@/lib/classro
 import { isClassroomCancellation } from "@/lib/classroom/cancellation";
 import { ReadingWhiteboard } from "./ReadingWhiteboard";
 import { ClassroomPlayerFrame } from "./ClassroomPlayerFrame";
-import { classroomRequest, useClassroom } from "./useClassroom";
+import { useClassroom } from "./useClassroom";
+import { useClassroomVoice } from "./useClassroomVoice";
+import { ClassroomSayaOwl } from "@/components/SayaOwlHome";
 
 import { courseRequest, type CourseState } from "@/lib/classroom/unit-course-request";
 const SpeakingPractice = lazy(() =>
@@ -439,18 +441,19 @@ export function UnitTeachingBlock({
   const approvedNarration = engine.approvedNarration[engine.boardCursor];
   const started = useRef(false);
   const done = useRef(false);
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
-  const askAbort = useRef<AbortController | null>(null);
   const textbookAudio = useRef<HTMLAudioElement>(null);
   const completed =
     (!review || engine.passCompleted) &&
     Array.from({ length: end - start }, (_, i) => i + start).every((i) =>
       engine.progress.completed.includes(i),
     );
+  const voice = useClassroomVoice(lesson, engine, approvedNarration ?? narration, {
+    pauseOtherAudio: () => textbookAudio.current?.pause(),
+    canResume: !completed && !saving,
+  });
+  const asking = voice.asking;
+  const busy = asking;
   const resume = useRef(review ? engine.restart : engine.resume);
   resume.current = review ? engine.restart : engine.resume;
   useEffect(() => {
@@ -459,7 +462,6 @@ export function UnitTeachingBlock({
       resume.current();
     }
   }, [autoStart, engine.ready, engine.published, userId, completed]);
-  useEffect(() => () => askAbort.current?.abort(), []);
   const continueAfterSave = async () => {
     if (done.current) return;
     done.current = true;
@@ -495,27 +497,6 @@ export function UnitTeachingBlock({
   useEffect(() => {
     if (completed && userId && engine.ready) void nextRef.current();
   }, [completed, userId, engine.ready]);
-  const ask = async () => {
-    engine.pause();
-    setBusy(true);
-    engine.setError("");
-    setAnswer("");
-    const abort = new AbortController();
-    askAbort.current = abort;
-    try {
-      const response = await classroomRequest(
-        lesson.grade,
-        { action: "ask", lessonId: lesson.id, cursor: engine.boardCursor, question, ...classroomBoardVersion(lesson) },
-        abort.signal,
-      );
-      setAnswer((await response.json()).answer);
-    } catch (err) {
-      if (!abort.signal.aborted && !isClassroomCancellation(err))
-        engine.setError(err instanceof Error ? err.message : "AI unavailable");
-    } finally {
-      if (!abort.signal.aborted) setBusy(false);
-    }
-  };
   const whiteboard = (
     <ReadingWhiteboard
       lesson={lesson}
@@ -528,7 +509,7 @@ export function UnitTeachingBlock({
     />
   );
   return (
-    <div className="space-y-4">
+    <div ref={voice.root} className="space-y-4">
       {!engine.published && (
         <p
           role="status"
@@ -557,10 +538,7 @@ export function UnitTeachingBlock({
             textbookAudio.current?.pause();
             engine.repeat();
           }}
-          onAsk={() => {
-            engine.pause();
-            setAsking(true);
-          }}
+          onAsk={voice.open}
         >
           {whiteboard}
         </ClassroomPlayerFrame>
@@ -604,14 +582,12 @@ export function UnitTeachingBlock({
         </Button>
         <Button
           variant="outline"
-          onClick={() => {
-            engine.pause();
-            setAsking((v) => !v);
-          }}
+          disabled={!userId || !engine.published || asking}
+          onClick={voice.open}
         >
           Ask Teacher
         </Button>
-        <Button variant="outline" aria-pressed={engine.manual} onClick={engine.toggleManual}>
+        <Button variant="outline" disabled={asking} aria-pressed={engine.manual} onClick={engine.toggleManual}>
           Manual Mode {engine.manual ? "On" : "Off"}
         </Button>
       </div>
@@ -620,13 +596,13 @@ export function UnitTeachingBlock({
           <summary className="cursor-pointer font-semibold">Original textbook recording</summary>
           <audio ref={textbookAudio} className="mt-3 w-full" controls preload="none"
             aria-label="Original textbook recording"
-            src={originalRecording} onPlay={() => engine.pause()} />
+            src={originalRecording} onPlay={() => { if (asking) textbookAudio.current?.pause(); else engine.pause(); }} />
         </details>
       )}
       {engine.manual && (
         <Button
           variant="outline"
-          disabled={!userId || !engine.ready || !engine.published}
+          disabled={!userId || !engine.ready || !engine.published || asking}
           onClick={() => engine.move(1, true)}
         >
           ဖတ်ပြီးပြီ — နောက်တစ်ဆင့်
@@ -646,37 +622,7 @@ export function UnitTeachingBlock({
         <Button onClick={() => void continueAfterSave()}>မှတ်တမ်းပြန်စစ်ပြီး ဆက်မယ်</Button>
       )}
       {saving && <p role="status">မှတ်တမ်းသိမ်းပြီး နောက်အပိုင်း ဆက်နေသည်…</p>}
-      {asking && (
-        <section className="rounded-xl border p-4">
-          <label htmlFor="unit-teacher-question">မရှင်းတာ ဆရာ့ကို မေးမယ်</label>
-          <textarea
-            id="unit-teacher-question"
-            className="mt-2 w-full rounded-lg border bg-background p-3"
-            value={question}
-            maxLength={1000}
-            onChange={(e) => setQuestion(e.target.value)}
-          />
-          <p className="text-xs text-muted-foreground">Live AI မေးခွင့် ၁ ကြိမ် အသုံးပြုပါမည်။</p>
-          <Button
-            disabled={busy || !userId || !question.trim() || !engine.published}
-            onClick={() => void ask()}
-          >
-            {busy ? "ဖြေနေသည်…" : "မေးမယ်"}
-          </Button>
-          {answer && <p className="mt-4 whitespace-pre-wrap leading-loose">{answer}</p>}
-          <Button
-            variant="outline"
-            className="mt-3"
-            disabled={busy}
-            onClick={() => {
-              setAsking(false);
-              engine.resume();
-            }}
-          >
-            သင်ခန်းစာ ပြန်ဆက်မယ်
-          </Button>
-        </section>
-      )}
+      {voice.request && <ClassroomSayaOwl request={voice.request} onClose={voice.close} />}
     </div>
   );
 }

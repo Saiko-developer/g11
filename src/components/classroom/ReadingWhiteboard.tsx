@@ -153,7 +153,7 @@ export function ReadingWhiteboard({
       <article aria-label="Classroom whiteboard" className="min-w-0 rounded-3xl border-8 border-stone-700 bg-emerald-950 p-5 text-emerald-50 shadow-xl md:p-8">
         <ClipContentFade cursor={cursor * 10 + Number(readingCue.id.split(":").pop() ?? 0)}>
           <div className="space-y-4" aria-live="polite">
-            <div className="flex justify-between gap-3 border-b border-emerald-700/50 pb-3 text-xs text-emerald-200"><span>Teaching point</span><span>{completed} / {total}</span></div>
+            <div data-board-chrome className="flex justify-between gap-3 border-b border-emerald-700/50 pb-3 text-xs text-emerald-200"><span>Teaching point</span><span>{completed} / {total}</span></div>
             <h2 className="text-xl font-semibold leading-loose md:text-2xl">{readingCue.title}</h2>
             {readingCue.focus.length > 0 && <div className="flex flex-wrap gap-2">{readingCue.focus.map((phrase,i)=><mark key={i} className="rounded bg-amber-200 px-1 text-emerald-950">{phrase}</mark>)}</div>}
             <ul className="list-disc space-y-2 pl-5 text-base leading-loose">{readingCue.notes.map((note,i)=><li key={i}>{note}</li>)}</ul>
@@ -207,7 +207,7 @@ export function ReadingWhiteboard({
   );
   const content = (
     <>
-      <div className="mb-5 flex items-center justify-between gap-3 border-b border-emerald-700/50 pb-3 text-xs text-emerald-200">
+      <div data-board-chrome className="mb-5 flex items-center justify-between gap-3 border-b border-emerald-700/50 pb-3 text-xs text-emerald-200">
         <span>
           ဒီနေ့မှတ်စု ·{" "}
           {readingCue ? (

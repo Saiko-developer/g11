@@ -77,3 +77,8 @@ export function popupLiveRetrievalPrompt(grade: 10 | 11 | 12, lesson: string) {
 export function generalLiveTutorPrompt() {
   return POLICY + "\n\n" + GENERAL_TUTOR_SCOPE;
 }
+
+/** The already-open classroom is the referent of "this" in voice questions. */
+export function classroomLiveContextPrompt(section: string) {
+  return "\nThe student paused a classroom clip to ask you a question. Respond in the language they use: natural Burmese, English, or both when mixed; preserve English examples. The current whiteboard and spoken teaching narration are primary evidence. For references such as this sentence, this word, or what the teacher just said, use the current screen below; retrieve scope screen or all when more evidence is needed. Do not assume an exercise number or ask the learner to repeat content already available. Explain using the actual clip, without inventing textbook content or supplying unrequested completed answers. Do not repeat the narration unless asked.\n" + untrusted("current_classroom_screen", section, 8000);
+}

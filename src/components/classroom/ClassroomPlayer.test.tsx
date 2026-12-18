@@ -2,7 +2,13 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ClassroomPlayer } from "./ClassroomPlayer";
 import { getReadingLesson } from "@/lib/classroom/lessons";
-const state = vi.hoisted(() => ({ user: "alice" }));
+const state = vi.hoisted(() => ({ user: "alice", popup: vi.fn() }));
+vi.mock("@/components/SayaOwlHome", () => ({
+  ClassroomSayaOwl: ({request, onClose}: {request: unknown; onClose: () => void}) => {
+    state.popup(request);
+    return <button onClick={onClose}>End conversation</button>;
+  },
+}));
 vi.mock("@/components/AuthGate", () => ({
   useAuth: () => ({ account: { id: state.user }, ready: true }),
 }));
@@ -37,6 +43,7 @@ class FakeAudio {
 }
 beforeEach(() => {
   state.user = "alice";
+  state.popup.mockClear();
   FakeAudio.all = [];
   vi.stubGlobal("Audio", FakeAudio);
   vi.stubGlobal(
@@ -94,12 +101,14 @@ it("asking pauses audio and resumes the same sentence instead of skipping it", a
   FakeAudio.all[0].currentTime = 4;
   fireEvent.click(screen.getByRole("button", { name: "Ask Teacher" }));
   expect(FakeAudio.all[0].pause).toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText("ဒီဝါကျနဲ့ပတ်သက်ပြီး မေးပါ"), {
-    target: { value: "may be ဆိုတာ ဘာလဲ" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "မေးမယ်" }));
-  await screen.findByText("ဒီဝါကျကို ရှင်းပြပါမယ်။");
-  fireEvent.click(screen.getByRole("button", { name: "သင်ခန်းစာ ပြန်ဆက်မယ်" }));
+  expect(state.popup).toHaveBeenCalledWith(expect.objectContaining({
+    classroom: true, grade: 10,
+    lesson: expect.stringContaining(lesson.segments[0].english),
+    section: expect.stringContaining(lesson.segments[0].english),
+  }));
+  expect(screen.getByRole("button", {name: "Resume / Play"})).toBeDisabled();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "End conversation" }));
   expect(FakeAudio.all).toHaveLength(1);
   expect(FakeAudio.all[0].currentTime).toBe(4);
   expect(screen.getByText("0 / 64 steps")).toBeInTheDocument();

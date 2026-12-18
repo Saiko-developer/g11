@@ -125,7 +125,7 @@ export function GrammarWhiteboard({
             <ScanText aria-hidden="true" className="h-4 w-4" />
             Grammar · သင်ထောက်ကူဘုတ်
           </span>
-          <span className="tabular-nums">
+          <span data-board-chrome className="tabular-nums">
             {completed} / {total}
           </span>
         </div>

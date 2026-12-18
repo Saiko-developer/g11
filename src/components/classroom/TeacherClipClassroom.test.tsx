@@ -9,6 +9,13 @@ vi.mock("@/components/AuthGate", () => ({
   useAuth: () => ({ account: { id: "student" } }),
 }));
 vi.mock("@/components/SayaOwlAvatar", () => ({ SayaOwlAvatar: () => null }));
+const popup = vi.hoisted(() => vi.fn());
+vi.mock("@/components/SayaOwlHome", () => ({
+  ClassroomSayaOwl: ({request, onClose}: {request: unknown; onClose: () => void}) => {
+    popup(request);
+    return <button onClick={onClose}>End conversation</button>;
+  },
+}));
 
 const originalAnimate = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
 
@@ -227,4 +234,32 @@ it("renders the highlighted English sentence and Burmese translation together", 
   expect(container.querySelector('p[lang="en"]')).toHaveTextContent(support.currentSentence.english);
   expect(container.querySelector('p[lang="en"] mark')).toHaveTextContent("difficult to measure");
   expect(container.querySelector('p[lang="my"]')).toHaveTextContent(support.currentSentence.burmese);
+});
+
+
+it("connects Grade 12 Unit 4 Ask Saya Owl to the existing popup with the exact active board and narration", async () => {
+  popup.mockClear();
+  const support = [{title:"Anxiety as Fear", example:"Anxiety is a feeling of fear.", notes:["Actual teaching point"], focus:["fear"], formulas:[]}];
+  const text = "Anxiety is a feeling of fear. Actual approved Burmese narration.";
+  const lesson = buildGrade12BoardLesson(4, "reading", "Emotions", "a".repeat(64), [{id:"clip", text, support:support[0]}]);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json({
+    lesson, support, published: true, progress: emptyProgress(), narration: [text],
+  }));
+  render(<TeacherClipClassroom unit={4} autoStart={false} />);
+  await screen.findByText("Actual teaching point");
+  const ask = screen.getByRole("button", {name:"Ask Saya Owl"});
+  await waitFor(() => expect(ask).toBeEnabled());
+  fireEvent.click(ask);
+  expect(popup).toHaveBeenCalledWith(expect.objectContaining({
+    classroom:true, grade:12,
+    lesson:expect.stringContaining(text),
+    section:expect.stringContaining("Anxiety is a feeling of fear."),
+  }));
+  const request = popup.mock.lastCall![0];
+  expect(request.section).toContain("Actual teaching point");
+  expect(request.section).not.toContain("Sentence 1");
+  expect(screen.queryByLabelText("unit-teacher-question")).not.toBeInTheDocument();
+  expect(ask).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", {name:"End conversation"}));
+  expect(ask).toBeEnabled();
 });

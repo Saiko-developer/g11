@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { grade11LessonContext } from "@/lib/grade11LessonContext";
-import { SayaOwlHome } from "./SayaOwlHome";
+import { ClassroomSayaOwl, SayaOwlHome } from "./SayaOwlHome";
 type ChatState = {
   messages: { role: string; parts: { type: string; text?: string }[] }[];
   status: string;
@@ -16,6 +16,13 @@ const mock = vi.hoisted(() => ({
   options: {} as ChatOptions,
   chat: {} as ChatState,
   recorder: {} as { stop: () => void },
+  liveStart: vi.fn(), liveStop: vi.fn(),
+}));
+vi.mock("@/hooks/use-popup-live-voice", () => ({
+  usePopupLiveVoice: () => ({
+    state: "idle", speaking: false, error: "", usage: {}, muted: false, micTracks: 0,
+    uploading: false, awaitingReply: false, start: mock.liveStart, stop: mock.liveStop,
+  }),
 }));
 vi.mock("@ai-sdk/react", () => ({
   useChat: (options: unknown) => {
@@ -295,4 +302,21 @@ it("sends a Grade 12 voice question through the shared tutor with its textbook r
   const body = mock.chat.sendMessage.mock.calls[0][1].body;
   expect(body.grade).toBe(12);
   expect(body.currentQuestion).toContain("______ you ride a motorcycle?");
+});
+
+it("opens the existing Gemini Live popup with the classroom snapshot and closes it cleanly", () => {
+  mock.liveStart.mockClear();
+  mock.liveStop.mockClear();
+  const request = {classroom: true as const, grade: 12 as const, lesson: "Grade 12 English · Unit 4 · reading\nApproved narration", section: "Current visible whiteboard: Anxiety"};
+  const onClose = vi.fn();
+  render(<ClassroomSayaOwl request={request} onClose={onClose} />);
+  expect(mock.liveStart).toHaveBeenCalledWith(request);
+  expect(mock.liveStart).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("Use standard Saya Owl")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:"Ask again"}));
+  expect(mock.liveStart).toHaveBeenLastCalledWith(request);
+  fireEvent.click(screen.getByRole("button", {name:"End conversation"}));
+  expect(mock.liveStop).toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(mock.chat.sendMessage).not.toHaveBeenCalled();
 });

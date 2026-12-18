@@ -58,7 +58,7 @@ export function WritingWhiteboard({
           <span className="flex items-center gap-2 font-semibold">
             <PenLine aria-hidden="true" className="h-4 w-4" /> Writing · သင်ထောက်ကူဘုတ်
           </span>
-          <span className="tabular-nums">
+          <span data-board-chrome className="tabular-nums">
             {completed} / {total}
           </span>
         </div>

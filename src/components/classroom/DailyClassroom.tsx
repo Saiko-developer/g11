@@ -24,7 +24,9 @@ import { dailyAssignment, myanmarDay, studyPlanVersion } from "@/lib/classroom/s
 import { onDemandReadingPilot } from "@/lib/classroom/pilot";
 import { ReadingWhiteboard } from "./ReadingWhiteboard";
 import { ClassroomPlayerFrame } from "./ClassroomPlayerFrame";
-import { classroomRequest, useClassroom } from "./useClassroom";
+import { useClassroom } from "./useClassroom";
+import { useClassroomVoice } from "./useClassroomVoice";
+import { ClassroomSayaOwl } from "@/components/SayaOwlHome";
 
 type StudyPlan = ReturnType<typeof dailyAssignment> & {
   grade: 10 | 11;
@@ -292,15 +294,10 @@ function TeacherRoom({
   const [started, setStarted] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [needsHelp, setNeedsHelp] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [busy, setBusy] = useState(false);
   const [completed, setCompleted] = useState(plan.todayDone || plan.allDone);
   const [completionError, setCompletionError] = useState("");
   const [completionCancelled, setCompletionCancelled] = useState(false);
   const finishClaimed = useRef(false);
-  const abort = useRef<AbortController | null>(null);
   const completedSteps = Array.from(
     { length: plan.session.end - plan.session.start },
     (_, i) => i + plan.session.start,
@@ -321,7 +318,6 @@ function TeacherRoom({
       resumeRef.current();
     }
   }, [started, engine.ready, engine.published, userId, plan.todayDone, classDone]);
-  useEffect(() => () => abort.current?.abort(), []);
   const finish = useCallback(async () => {
     if (!userId || completed || !classDone || finishClaimed.current) return;
     finishClaimed.current = true;
@@ -347,33 +343,13 @@ function TeacherRoom({
   useEffect(() => {
     if (classDone && !completed && !completionError) void finish();
   }, [classDone, completed, completionError, finish]);
-  const ask = async () => {
-    if (!question.trim() || busy) return;
-    setBusy(true);
-    setAnswer("");
-    engine.setError("");
-    const pending = new AbortController();
-    abort.current = pending;
-    engine.setNotice("");
-    try {
-      const response = await classroomRequest(
-        lesson.grade,
-        { action: "ask", cursor: engine.progress.cursor, question },
-        pending.signal,
-      );
-      setAnswer((await response.json()).answer);
-    } catch (err) {
-      if (!pending.signal.aborted) {
-        if (isClassroomCancellation(err))
-          engine.setNotice("မေးခွန်းချိတ်ဆက်မှု ခဏရပ်သွားပါသည်။ လိုအပ်လျှင် ပြန်မေးနိုင်ပါတယ်။");
-        else engine.setError(err instanceof Error ? err.message : "AI unavailable");
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
+  const voice = useClassroomVoice(lesson, engine,
+    engine.approvedNarration[engine.progress.cursor] ?? narration,
+    { canResume: engine.waitingAt === null && !needsHelp && !classDone });
+  const asking = voice.asking;
+  const busy = asking;
   return (
-    <div className="space-y-5 py-5">
+    <div ref={voice.root} className="space-y-5 py-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-primary">
@@ -452,10 +428,7 @@ function TeacherRoom({
             setNeedsHelp(false);
             engine.repeat();
           }}
-          onAsk={() => {
-            engine.pause();
-            setAsking(true);
-          }}
+          onAsk={voice.open}
         >
         {onDemandReadingPilot(lesson) ? (
           <ReadingWhiteboard
@@ -470,7 +443,7 @@ function TeacherRoom({
             aria-label="Classroom whiteboard"
             className="relative min-h-[28rem] overflow-hidden rounded-3xl border-8 border-stone-700 bg-emerald-950 p-5 text-emerald-50 shadow-xl md:p-8"
           >
-            <div className="mb-5 flex items-center justify-between border-b border-emerald-700/50 pb-3 text-xs text-emerald-200">
+            <div data-board-chrome className="mb-5 flex items-center justify-between border-b border-emerald-700/50 pb-3 text-xs text-emerald-200">
               <span>ဒီနေ့မှတ်စု · Sentence {Math.floor(engine.progress.cursor / 4) + 1}</span>
               <span>
                 {completedSteps} / {plan.session.end - plan.session.start}
@@ -637,10 +610,7 @@ function TeacherRoom({
         <Button
           variant="outline"
           disabled={!engine.published || !userId || busy}
-          onClick={() => {
-            engine.pause();
-            setAsking(true);
-          }}
+          onClick={voice.open}
         >
           <MessageCircle className="h-4 w-4" />
           ဆရာ၊ မေးချင်ပါတယ်
@@ -659,44 +629,7 @@ function TeacherRoom({
           {engine.error}
         </p>
       )}
-      {asking && (
-        <section className="rounded-2xl border border-primary/30 bg-card p-5">
-          <label htmlFor="daily-question" className="font-semibold">
-            ဆရာကို မေးပါ — သင်ခန်းစာ ခဏရပ်ထားပါတယ်
-          </label>
-          <textarea
-            id="daily-question"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            disabled={busy}
-            maxLength={1000}
-            className="mt-3 min-h-24 w-full rounded-lg border border-input bg-background p-3 text-sm"
-          />
-          <p className="mt-2 text-xs text-muted-foreground">
-            တိုက်ရိုက် AI မေးခွင့် ၁ ကြိမ် အသုံးပြုပါမည်။
-          </p>
-          <div className="mt-3 flex gap-2">
-            <Button disabled={busy || !question.trim()} onClick={() => void ask()}>
-              {busy ? "ဆရာဖြေနေသည်…" : "မေးမယ်"}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                setAsking(false);
-                if (engine.waitingAt === null && !needsHelp) engine.resume();
-              }}
-            >
-              သင်ခန်းစာ ပြန်ဆက်မယ်
-            </Button>
-          </div>
-          {answer && (
-            <p lang="my" className="mt-4 whitespace-pre-wrap text-sm leading-loose">
-              {answer}
-            </p>
-          )}
-        </section>
-      )}
+      {voice.request && <ClassroomSayaOwl request={voice.request} onClose={voice.close} />}
       {classDone && (
         <section className="rounded-2xl border border-primary/30 bg-primary/5 p-6">
           <h2 className="text-xl font-bold">ဒီနေ့အတန်းပြီးပါပြီ</h2>

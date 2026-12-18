@@ -36,7 +36,7 @@ function BoardTransition({ cursor, children }: { cursor: number; children: React
   }, [outgoing]);
   return (
     <div className="relative min-w-0">
-      <div ref={current}>{children}</div>
+      <div ref={current} data-saya-classroom-board className="[&_[data-board-chrome]]:hidden [&_article]:!border-0 [&_article]:!rounded-none [&_article]:!shadow-none [&_article]:!min-h-0 [&_article]:!bg-transparent [&_article_.border-t]:!border-t-0 [&_article_.border-b]:!border-b-0 [&_article_.border-l-4]:!border-l-0">{children}</div>
       {outgoing && <div ref={outgoingRef} aria-hidden inert className="pointer-events-none absolute inset-x-0 top-0 bg-emerald-950">{outgoing}</div>}
     </div>
   );
@@ -157,7 +157,7 @@ export function ClassroomPlayerFrame({
         if (event.key === " " && canPlay) { event.preventDefault(); togglePlay(); }
       }}
     >
-      <header className={`flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 py-3 ${immersive && !visible ? "opacity-0 pointer-events-none" : ""}`} inert={immersive && !visible}>
+      <header className={`flex shrink-0 items-center justify-between gap-3 px-4 py-3 ${immersive && !visible ? "opacity-0 pointer-events-none" : ""}`} inert={immersive && !visible}>
         <div className="min-w-0">
           <p className="text-xs text-emerald-300">Study with Saya Owl · {subtitle}</p>
           <p className="truncate text-sm font-semibold">{title}</p>

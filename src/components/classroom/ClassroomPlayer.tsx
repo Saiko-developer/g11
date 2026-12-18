@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthGate";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { AnswerTryBox } from "@/components/lesson/ExerciseKit";
 import { Button } from "@/components/ui/button";
 import { readingFinished, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
-import { isClassroomCancellation } from "@/lib/classroom/cancellation";
-import { classroomRequest, useClassroom } from "./useClassroom";
+import { useClassroom } from "./useClassroom";
+import { useClassroomVoice } from "./useClassroomVoice";
+import { ClassroomSayaOwl } from "@/components/SayaOwlHome";
 import {
   Pause,
   Play,
@@ -35,40 +35,12 @@ export function ClassroomPlayer({ lesson }: { lesson: ReadingLesson }) {
 function Player({ lesson, userId }: { lesson: ReadingLesson; userId?: string }) {
   const engine = useClassroom(lesson, userId);
   const { segment, step, narration: text } = spokenStepAt(lesson, engine.progress.cursor);
-  const [asking, setAsking] = useState(false);
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [busy, setBusy] = useState(false);
-  const askAbort = useRef<AbortController | null>(null);
-  useEffect(() => () => askAbort.current?.abort(), []);
   const finished = readingFinished(lesson, engine.progress.completed);
-  const ask = async () => {
-    if (!question.trim() || busy) return;
-    setBusy(true);
-    setAnswer("");
-    engine.setError("");
-    engine.setNotice("");
-    askAbort.current = new AbortController();
-    try {
-      const response = await classroomRequest(
-        lesson.grade,
-        { action: "ask", cursor: engine.progress.cursor, question },
-        askAbort.current.signal,
-      );
-      const data = await response.json();
-      setAnswer(data.answer);
-    } catch (err) {
-      if (!askAbort.current.signal.aborted) {
-        if (isClassroomCancellation(err))
-          engine.setNotice("မေးခွန်းချိတ်ဆက်မှု ခဏရပ်သွားပါသည်။ ပြန်မေးနိုင်ပါတယ်။");
-        else engine.setError(err instanceof Error ? err.message : "AI unavailable");
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
+  const voice = useClassroomVoice(lesson, engine, engine.approvedNarration[engine.progress.cursor] ?? text, { canResume: !finished });
+  const asking = voice.asking;
+  const busy = asking;
   return (
-    <div className="mt-6 space-y-5">
+    <div ref={voice.root} className="mt-6 space-y-5">
       <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">
           Adaptive classroom · Grade {lesson.grade} · Unit 1
@@ -89,7 +61,7 @@ function Player({ lesson, userId }: { lesson: ReadingLesson; userId?: string }) 
         )}
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <article className="rounded-2xl border border-border bg-card p-5 md:p-7">
+        <article data-saya-classroom-board className="rounded-2xl border border-border bg-card p-5 md:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
               Paragraph {segment.paragraph} · Sentence {Math.floor(engine.progress.cursor / 4) + 1}{" "}
@@ -199,50 +171,12 @@ function Player({ lesson, userId }: { lesson: ReadingLesson; userId?: string }) 
             <Button
               variant="outline"
               disabled={!userId || !engine.published}
-              onClick={() => {
-                engine.pause();
-                setAsking(true);
-              }}
+              onClick={voice.open}
             >
               <MessageCircle className="h-4 w-4" />
               Ask Teacher
             </Button>
-          ) : (
-            <>
-              <label className="block text-sm" htmlFor="classroom-question">
-                ဒီဝါကျနဲ့ပတ်သက်ပြီး မေးပါ
-              </label>
-              <textarea
-                id="classroom-question"
-                className="min-h-28 w-full rounded-lg border border-input bg-background p-3 text-sm"
-                maxLength={1000}
-                value={question}
-                disabled={busy}
-                onChange={(e) => setQuestion(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                မေးခွင့် ၁ ကြိမ် အသုံးပြုမည်။ မအောင်မြင်ရင် ပြန်လွှတ်ပေးပါမည်။
-              </p>
-              <Button disabled={busy || !question.trim()} onClick={() => void ask()}>
-                {busy ? "ဖြေနေသည်…" : "မေးမယ်"}
-              </Button>
-              {answer && (
-                <p className="whitespace-pre-wrap text-sm leading-loose" lang="my">
-                  {answer}
-                </p>
-              )}
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => {
-                  setAsking(false);
-                  engine.resume();
-                }}
-              >
-                သင်ခန်းစာ ပြန်ဆက်မယ်
-              </Button>
-            </>
-          )}
+          ) : <ClassroomSayaOwl request={voice.request!} onClose={voice.close} />}
         </aside>
       </div>
       <section className="rounded-2xl border border-border bg-card p-5">
