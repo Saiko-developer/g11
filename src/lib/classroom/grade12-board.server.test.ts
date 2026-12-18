@@ -630,3 +630,32 @@ it("offers the exact saved supplemental script for Unit 10 audio authorization",
     audioSource:{scriptHash:hash,importable:true}}]);
   expect(mock.write).not.toHaveBeenCalled();
 });
+
+it("keeps the previous published lesson available until an inserted clip has matching approved audio and support", async () => {
+  const newId = "teaching-extra-inserted-test";
+  const newText = "Additional grammar explanation.";
+  const newHash = createHash("sha256").update(newText).digest("hex");
+  const previous = await grade12PublishedBoard(12, "speaking");
+  const inserted = {
+    ...row, id: newId, segment_order: 1, authored_script: newText,
+    approved_version: null, approved: null, latest: [],
+  };
+  const original = { ...row, segment_order: 2 };
+  mock.catalog.mockReturnValue({ data: [inserted, original] });
+  expect((await grade12PublishedBoard(12, "speaking"))?.lesson).toEqual(previous?.lesson);
+  expect((await grade12BoardSection(12, "speaking", true)).map((clip) => clip.id)).toEqual([newId, id]);
+
+  const approved = { ...inserted, approved_version: "new-audio", approved: {
+    ...row.approved, id: "new-audio", clip_id: newId, script_text: newText,
+  }};
+  mock.catalog.mockReturnValue({ data: [approved, original] });
+  expect((await grade12PublishedBoard(12, "speaking"))?.narration).toEqual([script]);
+  mock.support.mockReturnValue({ data: [
+    { clip_id: id, narration_hash: narrationHash, support },
+    { clip_id: newId, narration_hash: newHash, support },
+  ] });
+  const published = await grade12PublishedBoard(12, "speaking");
+  expect(published?.narration).toEqual([newText, script]);
+  expect(published?.entries[1].version?.id).toBe(row.approved.id);
+  expect(published?.lesson).not.toEqual(previous?.lesson);
+});

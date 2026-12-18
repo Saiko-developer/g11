@@ -1,6 +1,6 @@
 import { readAudioResponse } from "@/lib/permanent-audio/response";
 import { Plus, Sparkles } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_TEACHING_SCRIPT_CHARS, MAX_TEACHING_SPLIT_PARTS } from "@/lib/permanent-audio/types";
@@ -85,7 +85,9 @@ export function TeachingScriptEditor({
   const [busy, setBusy] = useState(false);
   const [savedId, setSavedId] = useState("");
   const [error, setError] = useState("");
-  const [mode, setMode] = useState<"add" | "ai" | "remove" | null>(null);
+  const [mode, setMode] = useState<"add" | "ai" | "remove" | "insert" | null>(null);
+  const [insertTarget, setInsertTarget] = useState<{ id: string; side: "before" | "after"; label: string } | null>(null);
+  const [insertText, setInsertText] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirming, setConfirming] = useState<string[]>([]);
   const [showRemoved, setShowRemoved] = useState(false);
@@ -468,6 +470,74 @@ export function TeachingScriptEditor({
     }
   }
 
+  async function insertClip() {
+    const script = insertText.trim();
+    if (locked || !insertTarget || !script || script.length > maxLength ||
+      (grade === 12 && !isValidTeachingClip(script))) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/audio-manager", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "insert-script", lesson: target, ids: [insertTarget.id],
+          side: insertTarget.side, script, confirmed: true,
+        }),
+      });
+      const data = await readAudioResponse(response, "Could not insert this clip.");
+      if (!response.ok || !data.ok) throw Error(data.error ?? "Could not insert this clip.");
+      setMode(null);
+      setInsertTarget(null);
+      setInsertText("");
+      await loadScripts(true);
+      // Refresh the whiteboard list with the same clip IDs and new numbering.
+      onSplit?.();
+      setNotice("Clip inserted. Existing scripts, approved audio and whiteboards are unchanged. Prepare only the new clip.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not insert this clip.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function insertControl(clip: ScriptClip, label: string, side: "before" | "after") {
+    const active = mode === "insert" && insertTarget?.id === clip.id && insertTarget.side === side;
+    if (!editable || clip.source !== "supplemental" || clip.removed || lesson?.authoredNarration) return null;
+    if (active) return (
+      <div className="my-2 space-y-2 rounded-lg border border-primary/40 p-3">
+        <label className="block space-y-1 text-sm">
+          <span>New narration {side} {label}</span>
+          <Textarea rows={5} autoFocus value={insertText} maxLength={maxLength} disabled={locked}
+            onChange={(event) => setInsertText(event.target.value)} />
+        </label>
+        <p className="text-xs text-muted-foreground">Existing clips keep their approved audio and whiteboards. Only this new clip needs preparation.</p>
+        <div className="flex gap-2">
+          <Button type="button" size="sm" disabled={locked || !insertText.trim() ||
+            insertText.trim().length > maxLength || (grade === 12 && !isValidTeachingClip(insertText.trim()))}
+            onClick={() => void insertClip()}>{busy ? "Saving…" : "Insert clip"}</Button>
+          <Button type="button" size="sm" variant="ghost" disabled={locked}
+            onClick={() => { setMode(null); setInsertTarget(null); setInsertText(""); setError(""); }}>Cancel insertion</Button>
+        </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </div>
+    );
+    if (mode || editing || splitting || openedClip) return null;
+    return (
+      <div className="flex justify-center py-1">
+        <Button type="button" variant="ghost" size="sm" disabled={locked || !loaded}
+          className="text-xs text-primary" aria-label={`Insert clip ${side} ${label}`}
+          onClick={() => {
+            setError(""); setNotice(""); setInsertText("");
+            setInsertTarget({ id: clip.id, side, label }); setMode("insert");
+          }}>
+          <Plus className="mr-1 size-3.5" aria-hidden /> Insert clip here
+        </Button>
+      </div>
+    );
+  }
+
   function splitParts(text: string, points: number[]) {
     const ends = [0, ...points, text.length];
     return ends.slice(1).map((end, index) => text.slice(ends[index], end));
@@ -520,7 +590,7 @@ export function TeachingScriptEditor({
   }
 
   async function startEdit(source: ScriptClip["source"], order: number, selectedClip?: ScriptClip) {
-    if (editing || splitting || openedClip || locked) return;
+    if (editing || splitting || openedClip || locked || mode === "insert") return;
     setSavedId("");
     if (review && source === "classroom") {
       setEditing({ id: String(order), text: review.narration[order - 1] });
@@ -617,7 +687,7 @@ export function TeachingScriptEditor({
               type="button"
               variant="outline"
               size="sm"
-              disabled={locked || Boolean(editing)}
+              disabled={locked || Boolean(editing) || mode === "insert"}
               onClick={() => void changeClips("restore-script", [catalogClip.id])}
             >
               Restore clip
@@ -633,6 +703,7 @@ export function TeachingScriptEditor({
                 !!editing ||
                 !!openedClip ||
                 !!splitting ||
+                mode === "insert" ||
                 (Boolean(review) && !loaded) ||
                 (loaded && !clip)
               }
@@ -663,7 +734,7 @@ export function TeachingScriptEditor({
               type="button"
               variant="outline"
               size="sm"
-              disabled={locked || !!editing || !!splitting || !loaded}
+              disabled={locked || !!editing || !!splitting || mode === "insert" || !loaded}
               onClick={() => {
                 setSavedId("");
                 review.regenerate(order - 1);
@@ -852,7 +923,7 @@ export function TeachingScriptEditor({
             Remove selected ({selectedIds.length})
           </Button>
         )}
-        {mode && (
+        {mode && mode !== "insert" && (
           <Button
             type="button"
             variant="ghost"
@@ -1102,15 +1173,22 @@ export function TeachingScriptEditor({
                 )}
               </summary>
               <div className="mt-3">
-                {visibleRows.map(({ source, order, label, text, clip }) =>
-                  scriptRow(source, order, label, text, clip),
-                )}
+                {visibleRows.map(({ source, order, label, text, clip }, index) => (
+                  <Fragment key={clip?.id ?? `${source}:${order}`}>
+                    {/* Before the first active supplemental clip, then after each one. */}
+                    {clip && !visibleRows.slice(0, index).some((row) =>
+                      row.clip?.source === "supplemental" && !row.clip.removed) &&
+                      insertControl(clip, label, "before")}
+                    {scriptRow(source, order, label, text, clip)}
+                    {clip && insertControl(clip, label, "after")}
+                  </Fragment>
+                ))}
               </div>
             </details>
           </div>
         );
       })}
-      {error && !editing && (
+      {error && !editing && mode !== "insert" && (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>

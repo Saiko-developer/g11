@@ -448,6 +448,7 @@ const actionSchema = z.object({
     "dequeue",
     "set-mac-queue-scope",
     "add-script",
+    "insert-script",
     "split-script",
     "remove-script",
     "restore-script",
@@ -466,6 +467,7 @@ const actionSchema = z.object({
     .optional(),
   ids: z.array(z.string().min(1).max(150)).max(1000).default([]),
   script: z.string().trim().min(1).max(MAX_TEACHING_SCRIPT_CHARS).optional(),
+  side: z.enum(["before", "after"]).optional(),
   split: z.array(z.string().min(1).max(MAX_TEACHING_SCRIPT_CHARS))
     .min(2).max(MAX_TEACHING_SPLIT_PARTS).optional(),
   confirmed: z.boolean().default(false),
@@ -711,6 +713,23 @@ export async function audioManagerPost(request: Request) {
             : error.message
           : "Could not split this clip.");
       return Response.json({ ok: true, id: data });
+    }
+    if (action === "insert-script") {
+      const { lesson, script, side } = parsed.data;
+      if (!lesson || !script || !side || ids.length !== 1 || !ids[0].startsWith("teaching-extra-"))
+        return Response.json({ error: "Choose an existing supplemental clip and enter narration." }, { status: 400 });
+      if (lesson.grade === 12 && forbiddenGrade12Speech.test(script))
+        return Response.json({ error: "Use plain spoken text without colons, quotation marks, brackets, slashes or hyphens." }, { status: 400 });
+      const { data, error } = await audioDb().rpc("lesson_mp3_insert_teaching_clip", {
+        p_grade: lesson.grade, p_unit: lesson.unit, p_section: lesson.section,
+        p_anchor: ids[0], p_side: side, p_script: script,
+      });
+      if (error && ["PGRST202", "42883"].includes(error.code))
+        return Response.json({ error: "Inserting clips requires migration 0057." }, { status: 503 });
+      if (error?.code === "PT409")
+        return Response.json({ error: error.message }, { status: 409 });
+      if (error || typeof data !== "string") throw Error("Could not insert this clip.");
+      return Response.json({ ok: true, action, id: data }, { status: 201 });
     }
     if (action === "add-script") {
       const { lesson, script, parent } = parsed.data;

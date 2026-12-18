@@ -365,6 +365,13 @@
       "when": 1796810000001,
       "tag": "0056_offline_learning",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797560000000,
+      "tag": "0057_insert_teaching_clip",
+      "breakpoints": true
     }
   ]
 }

@@ -385,6 +385,13 @@ export async function grade12PublishedBoard(unit: number, skill: Grade12Skill) {
     }
   }
   entries ??= await grade12BoardSection(unit, skill);
+  // A newly inserted clip is independent of all previously approved clips.
+  // Keep the existing published classroom available while the insertion is
+  // being prepared. The new ordered content version appears only once both
+  // its exact whiteboard and its audio are approved.
+  entries = entries.filter((clip) =>
+    !clip.id.startsWith("teaching-extra-inserted-") || (clip.support && clip.version),
+  );
   if (!ready(entries) && process.env.OWL_WHITEBOARD_PILOT === "true") {
     const { withStudioWhiteboard } = await import("./whiteboard-pilot-fallback.server");
     entries = await withStudioWhiteboard(unit, skill, entries);

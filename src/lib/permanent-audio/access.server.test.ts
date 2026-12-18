@@ -28,6 +28,7 @@ vi.mock(import("../classroom/manifest.server"), async (original) => ({
 vi.mock("./store.server", () => ({
   ...mocks,
   audioDb: () => ({
+    rpc: mocks.rpc,
     from: (table: string) => ({
       upsert: mocks.register,
       insert: mocks.insert,
@@ -572,4 +573,44 @@ it("previews and deletes only confirmed, saved audio versions from the exact sec
     failures: [{ id: ids[0], error: "Retry storage deletion." }],
   });
   expect(mocks.deleteAudioVersion.mock.calls).toEqual([[ids[0], "admin"], [ids[1], "admin"]]);
+});
+
+it("inserts a supplemental clip with an explicit anchor and no audio work", async () => {
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  const lesson = { grade: 12, unit: 2, section: "reading" };
+  const body = { action: "insert-script", lesson, ids: ["teaching-extra-original"], side: "after",
+    script: "Explain the grammar pattern.", confirmed: true };
+  mocks.admin.mockResolvedValue(false);
+  expect((await post(body)).status).toBe(403);
+  mocks.admin.mockResolvedValue(true);
+  expect((await post({ ...body, confirmed: false })).status).toBe(400);
+  expect((await post({ ...body, ids: ["compiled-clip"] })).status).toBe(400);
+  expect((await post({ ...body, side: "anywhere" })).status).toBe(400);
+  expect(mocks.rpc).not.toHaveBeenCalled();
+  mocks.rpc.mockResolvedValueOnce({ data: "teaching-extra-inserted", error: null });
+  const response = await post(body);
+  expect(response.status).toBe(201);
+  expect(await response.json()).toMatchObject({ id: "teaching-extra-inserted" });
+  expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("lesson_mp3_insert_teaching_clip", {
+    p_grade: 12, p_unit: 2, p_section: "reading", p_anchor: "teaching-extra-original",
+    p_side: "after", p_script: "Explain the grammar pattern.",
+  });
+  expect(mocks.deleteAudioVersion).not.toHaveBeenCalled();
+  expect(mocks.save).not.toHaveBeenCalled();
+  expect(mocks.register).not.toHaveBeenCalled();
+});
+
+it("reports stale anchors and a missing insertion migration without an append fallback", async () => {
+  mocks.auth.mockResolvedValue({ userId: "admin" });
+  mocks.admin.mockResolvedValue(true);
+  const body = { action: "insert-script", lesson: { grade: 12, unit: 2, section: "reading" },
+    ids: ["teaching-extra-original"], side: "before", script: "New explanation.", confirmed: true };
+  mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409", message: "Reload Teaching Setup." } });
+  expect((await post(body)).status).toBe(409);
+  mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } });
+  const response = await post(body);
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ error: expect.stringContaining("0057") });
+  expect(mocks.rpc).toHaveBeenCalledTimes(2);
+  expect(mocks.insert).not.toHaveBeenCalled();
 });

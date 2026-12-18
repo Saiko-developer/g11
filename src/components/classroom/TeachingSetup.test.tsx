@@ -534,7 +534,7 @@ it("marks several cursor splits and refreshes whiteboard clip numbering in one s
       .closest("details")!;
     review.open = true;
     fireEvent(review, new Event("toggle"));
-    await screen.findByText("Clip 2 · Support needed · Audio pending", { selector: "summary" });
+    await screen.findByText(/Clip 2 · Support needed · Audio pending/, { selector: "summary" });
 
     fireEvent.click(await screen.findByRole("button", { name: "Split Added clip 1" }));
     const source = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Split point for Added clip 1" });
@@ -554,7 +554,7 @@ it("marks several cursor splits and refreshes whiteboard clip numbering in one s
     expect(splits).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Split into 3 clips" }));
 
-    expect(await screen.findByText("Clip 4 · Support needed · Audio pending", { selector: "summary" }))
+    expect(await screen.findByText(/Clip 4 · Support needed · Audio pending/, { selector: "summary" }))
       .toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Split Added clip 4" })).toBeEnabled();
     expect(splits).toEqual([{
@@ -563,4 +563,55 @@ it("marks several cursor splits and refreshes whiteboard clip numbering in one s
   } finally {
     confirm.mockRestore();
   }
+});
+
+it("inserts narration between approved supplemental clips without editing or splitting them", async () => {
+  let rows = [
+    { id: "teaching-extra-first", text: "First approved narration." },
+    { id: "teaching-extra-next", text: "Second approved narration." },
+  ];
+  const writes: unknown[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    if (String(url).includes("scripts=1")) {
+      return Response.json({
+        clips: rows.map((row, index) => ({
+          ...row, source: "supplemental", lessonId: "g12-u2-reading-supplemental",
+          lessonTitle: "Supplemental narration", order: index + 1, displayOrder: index + 1,
+          editable: true, draft: false,
+        })),
+      });
+    }
+    if (String(url).includes("mode=board-support")) {
+      return Response.json({ clips: rows.map((row, index) => ({
+        ...row, order: index + 1, narrationHash: row.text, support: null,
+        audioApproved: row.id !== "teaching-extra-inserted", registered: true,
+      })) });
+    }
+    if (init?.method === "POST") {
+      writes.push(JSON.parse(String(init.body)));
+      rows = [rows[0], { id: "teaching-extra-inserted", text: "New grammar explanation." }, rows[1]];
+      return Response.json({ ok: true, id: rows[1].id });
+    }
+    return Response.json({});
+  });
+  render(<TeachingSetup />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Grade" }), { target: { value: "12" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Unit" }), { target: { value: "2" } });
+  const supplemental = (await screen.findByText("Supplemental narration", { selector: "summary" })).closest("details")!;
+  supplemental.open = true;
+  const review = screen.getByText("Review whiteboard support", { selector: "summary" }).closest("details")!;
+  review.open = true;
+  fireEvent(review, new Event("toggle"));
+  fireEvent.click(await screen.findByRole("button", { name: "Insert clip after Added clip 1" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "New narration after Added clip 1" }), { target: { value: "New grammar explanation." } });
+  expect(writes).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Insert clip" }));
+  expect(await screen.findByText("Clip inserted.", { exact: false })).toBeInTheDocument();
+  expect((supplemental.textContent ?? "").indexOf("First approved narration.")).toBeLessThan((supplemental.textContent ?? "").indexOf("New grammar explanation."));
+  expect((supplemental.textContent ?? "").indexOf("New grammar explanation.")).toBeLessThan((supplemental.textContent ?? "").indexOf("Second approved narration."));
+  expect(await screen.findByText(/Clip 3 · Support needed · Audio approved/, { selector: "summary" })).toBeInTheDocument();
+  expect(writes).toEqual([{
+    action: "insert-script", lesson: { grade: 12, unit: 2, section: "reading" },
+    ids: ["teaching-extra-first"], side: "after", script: "New grammar explanation.", confirmed: true,
+  }]);
 });
