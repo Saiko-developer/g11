@@ -12,6 +12,7 @@ import authored from "@/data/classroom/grade12-board-notes.json";
 import { grade12Publication, orderedClips } from "./grade12-review.server";
 import type { ReadingLesson } from "./types";
 import { buildGrade12BoardLesson } from "./grade12-board-lesson";
+import { validateFaithfulBoard } from "./script-faithful-board";
 import { WHITEBOARD_BATCH_SIZE, whiteboardBatchPlan, boardSupportSchema, grade12BoardSupportKey } from "./grade12-board";
 import { audioCatalog, supplementalClip, usesTeachingScriptReview } from "@/lib/permanent-audio/catalog.server";
 import { clipDisplayPositions } from "@/lib/permanent-audio/clip-order";
@@ -538,6 +539,8 @@ export async function grade12SupportReview(request: Request, userId: string) {
       if (drafts.some(draft => !entries.some(entry => entry.id === draft.clip && entry.registered &&
           entry.narrationHash === draft.narrationHash && !entry.support)))
         return Response.json({ error: "A clip changed or is already approved. Reload before bulk approval." }, { status: 409 });
+      if (drafts.some(draft => !validateFaithfulBoard(draft.support, entries.find(entry => entry.id === draft.clip)!.text)))
+        return Response.json({ error: "Whiteboard must quote the saved narration." }, { status: 422 });
       // Insert only: never overwrite an approval made concurrently by another admin.
       const { error } = await audioDb().from("grade12_classroom_board_support").upsert(
         drafts.map(draft => ({
@@ -732,6 +735,8 @@ export async function grade12SupportReview(request: Request, userId: string) {
       );
     if (!entry.registered)
       return Response.json({ error: "Prepare Audio for this clip first." }, { status: 409 });
+    if (!validateFaithfulBoard(support, entry.text))
+      return Response.json({ error: "Whiteboard must quote the saved narration." }, { status: 422 });
     const { error } = await audioDb().from("grade12_classroom_board_support").upsert(
       {
         clip_id: clip,

@@ -22,6 +22,7 @@ export const boardSupportSchema = z.object({
   incorrect: z.string().trim().max(260).optional(),
   check: z.string().trim().max(220).optional(),
   progressiveStages: z.array(progressiveStageSchema).min(2).max(6).optional(),
+  scriptFaithful: z.boolean().optional(),
   guidanceOnly: z.boolean().optional(),
   writingPhase: z.number().int().min(0).max(3).optional(),
   parts: z

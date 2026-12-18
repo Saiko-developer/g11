@@ -1,4 +1,7 @@
 import { Grade12ReadingTiming } from "./Grade12ReadingTiming";
+import { ReadingWhiteboard } from "./ReadingWhiteboard";
+import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
+import { validateFaithfulBoard } from "@/lib/classroom/script-faithful-board";
 import type { ReadingTiming } from "@/lib/classroom/reading-cues";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -432,6 +435,7 @@ export function Grade12SupportReview({
                 <Grade12ReadingTiming
                   key={`${clip.id}:${clip.readingTiming.versionId}:${clip.readingTiming.cueVersion}:${revision}`}
                   timing={clip.readingTiming}
+                  support={clip.support}
                   id={clip.id}
                   narrationHash={clip.narrationHash}
                   order={clip.order}
@@ -474,7 +478,7 @@ export function Grade12SupportReview({
                   )
                 }
               />
-              {!manualTiming && clip.readingTiming && <Grade12ReadingTiming key={`${clip.id}:${clip.readingTiming.versionId}:${clip.readingTiming.cueVersion}`} timing={clip.readingTiming} id={clip.id} narrationHash={clip.narrationHash} order={clip.order} text={clip.text} url={url} />}
+              {!manualTiming && clip.readingTiming && <Grade12ReadingTiming key={`${clip.id}:${clip.readingTiming.versionId}:${clip.readingTiming.cueVersion}`} timing={clip.readingTiming} support={clip.support} id={clip.id} narrationHash={clip.narrationHash} order={clip.order} text={clip.text} url={url} />}
               </div>
             );
           })}
@@ -550,28 +554,34 @@ function ReviewClip({
     setWritingPhase(prepared.writingPhase?.toString() ?? "");
     setMessage("Prepared whiteboard loaded. Review and approve to replace the saved support.");
   }
-  async function approve() {
+  function readEditor() {
     const keepLegacyExample = bilingualReading && !currentBurmese.trim() && currentEnglish === initial?.example;
     const currentSentence =
       bilingualReading && !keepLegacyExample && (currentEnglish.trim() || currentBurmese.trim())
         ? { english: currentEnglish, burmese: currentBurmese }
         : undefined;
     let progressiveStages: unknown;
-    try { progressiveStages=stageJson.trim()?JSON.parse(stageJson):undefined; } catch { setMessage("Invalid stage JSON. Fix it before approval."); return; }
-    const support = boardSupportSchema.safeParse({
+    try { progressiveStages=stageJson.trim()?JSON.parse(stageJson):undefined; } catch { return null; }
+    return boardSupportSchema.safeParse({
       progressiveStages,
+      ...(initial?.scriptFaithful && { scriptFaithful: true }),
       title,
       notes: lines(notes),
       focus: lines(focus),
       formulas: lines(formulas),
       example: !bilingualReading || keepLegacyExample ? example : undefined,
       currentSentence,
-      incorrect,
-      check,
+      incorrect: incorrect || undefined,
+      check: check || undefined,
       ...(writingPhase && { writingPhase: Number(writingPhase) }),
       ...(initial?.guidanceOnly && { guidanceOnly: true }),
       ...(example === initial?.example && { parts: initial?.parts }),
     });
+  }
+  const edited = initial?.scriptFaithful ? readEditor() : null;
+  async function approve() {
+    const support = readEditor();
+    if (!support) { setMessage("Invalid stage JSON. Fix it before approval."); return; }
     if (!support.success) {
       setMessage(support.error.issues.some((issue) => issue.path[0] === "currentSentence")
         ? "Enter the current sentence in both English and Burmese. Each field allows up to 1,000 characters."
@@ -686,6 +696,9 @@ function ReviewClip({
         ))}
       </div>
       <details className="space-y-2 rounded border p-3"><summary className="cursor-pointer">Progressive teaching stages</summary><p className="text-xs text-muted-foreground">Review the stage notes and exact narration anchors. Approve content first, then mark audio timings using the separate timing review. Empty keeps the static board.</p><textarea aria-label="Progressive stage JSON" className="min-h-48 w-full rounded border bg-background p-2 font-mono text-xs" value={stageJson} onChange={event=>setStageJson(event.target.value)} /></details>
+      {initial?.scriptFaithful && (edited?.success && validateFaithfulBoard(edited.data, clip.text) ?
+        <FaithfulDraftPreview support={edited.data} text={clip.text} /> :
+        <p role="status" className="text-sm text-destructive">The draft must preserve the original sentence and quote the saved narration. Review the fields before approving.</p>)}
       {skill === "writing" && (
         <label className="block text-sm">
           Writing stage
@@ -717,6 +730,27 @@ function ReviewClip({
         Approve support notes
       </Button>
       {message && <p role="status">{message}</p>}
+    </details>
+  );
+}
+
+
+function FaithfulDraftPreview({ support, text }: { support: Grade12BoardSupport; text: string }) {
+  const [index, setIndex] = useState(0);
+  const stages = support.progressiveStages ?? [];
+  const selected = Math.min(index, Math.max(0, stages.length - 1));
+  const stage = stages[selected];
+  return (
+    <details className="space-y-3 rounded border p-3">
+      <summary className="cursor-pointer font-medium">Preview student whiteboard</summary>
+      <ReadingWhiteboard lesson={grade12Unit1Lessons.reading} cursor={0} completed={0} total={1}
+        transcript={text} support={support}
+        readingCue={stage ? { ...stage, id: "preview:" + selected, stage: "progressive",
+          sentenceIds: [], example: "", incorrect: "", reviewFlag: "" } : undefined} />
+      {stages.length > 1 && <div className="flex gap-2">
+        <Button type="button" variant="outline" disabled={selected === 0} onClick={() => setIndex(selected - 1)}>Previous point</Button>
+        <Button type="button" variant="outline" disabled={selected === stages.length - 1} onClick={() => setIndex(selected + 1)}>Next point</Button>
+      </div>}
     </details>
   );
 }

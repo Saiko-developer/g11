@@ -7,12 +7,14 @@ import {
   validReadingTimes,
   type ReadingTiming,
 } from "@/lib/classroom/reading-cues";
+import type { Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { ReadingWhiteboard } from "./ReadingWhiteboard";
 
 const milliseconds = (seconds: number) => Math.round(seconds * 1000) / 1000;
 
 export function Grade12ReadingTiming({
   timing,
+  support,
   id,
   narrationHash,
   order,
@@ -20,6 +22,7 @@ export function Grade12ReadingTiming({
   url,
 }: {
   timing: ReadingTiming;
+  support?: Grade12BoardSupport | null;
   id: string;
   narrationHash: string;
   order: number;
@@ -265,6 +268,7 @@ export function Grade12ReadingTiming({
             completed={marked}
             total={times.length}
             transcript={text}
+            support={support ?? undefined}
             readingCue={previewSelected ? cue : (activeCue ?? timing.cues[0])}
           />
           <div className="flex flex-wrap gap-2">

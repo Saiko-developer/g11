@@ -113,6 +113,41 @@ export function ReadingWhiteboard({
   readingCue?: ReadingCue;
   fadeClipChanges?: boolean;
 }) {
+  if (support?.scriptFaithful) {
+    const cue = readingCue?.stage === "progressive" ? readingCue : undefined;
+    const pair = support.currentSentence;
+    const points = cue ? [...cue.notes, ...cue.formulas] : pair ? [...support.notes, ...support.formulas] : [];
+    const uniquePoints = [...new Set(points)].filter(point =>
+      !pair || (!pair.english.includes(point) && !pair.burmese.includes(point))
+    );
+    return (
+      <article aria-label="Classroom whiteboard" className="min-w-0 rounded-3xl border-8 border-stone-700 bg-emerald-950 p-5 text-emerald-50 shadow-xl md:p-8">
+        {pair ? (
+          <section aria-label="Current sentence" className="space-y-3">
+            <p lang="en" className="text-xl font-semibold leading-loose md:text-2xl">
+              <HighlightedSentence text={pair.english} phrases={cue?.focus ?? []} />
+            </p>
+            <p lang="my" className="text-base leading-loose text-emerald-100">
+              <HighlightedSentence text={pair.burmese} phrases={cue?.focus ?? []} />
+            </p>
+          </section>
+        ) : null}
+        {uniquePoints.length > 0 ? (
+          <section aria-label="Teaching notes" aria-live="polite" className="mt-5 space-y-3 border-t border-emerald-700/50 pt-4 text-base leading-loose">
+            {uniquePoints.map(point => <p key={point}><HighlightedSentence text={point} phrases={cue?.focus ?? []} /></p>)}
+          </section>
+        ) : !cue && !pair ? (
+          <p className="mt-4 whitespace-pre-wrap text-base leading-loose">{transcript}</p>
+        ) : null}
+        {(cue || pair) && (
+          <details className="mt-5 border-t border-emerald-700/50 pt-3 text-sm text-emerald-100">
+            <summary className="cursor-pointer">ဆရာပြောစာသား ကြည့်မယ်</summary>
+            <p className="mt-3 whitespace-pre-wrap leading-loose">{transcript}</p>
+          </details>
+        )}
+      </article>
+    );
+  }
   if (readingCue?.stage === "progressive") {
     return (
       <article aria-label="Classroom whiteboard" className="min-w-0 rounded-3xl border-8 border-stone-700 bg-emerald-950 p-5 text-emerald-50 shadow-xl md:p-8">
