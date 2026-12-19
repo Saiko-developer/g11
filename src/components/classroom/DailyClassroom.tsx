@@ -5,7 +5,6 @@ import { Link } from "@tanstack/react-router";
 import {
   CalendarDays,
   CheckCircle2,
-  Headphones,
   MessageCircle,
   Pause,
   Play,
@@ -22,7 +21,7 @@ import { getReadingLesson } from "@/lib/classroom/lessons";
 import { readingFinished, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
 import { dailyAssignment, myanmarDay, studyPlanVersion } from "@/lib/classroom/study-plan";
 import { onDemandReadingPilot } from "@/lib/classroom/pilot";
-import { ReadingWhiteboard } from "./ReadingWhiteboard";
+import { ChalkDrawingBoard } from "./ChalkDrawingBoard";
 import { ClassroomPlayerFrame } from "./ClassroomPlayerFrame";
 import { useClassroom } from "./useClassroom";
 import { useClassroomVoice } from "./useClassroomVoice";
@@ -289,8 +288,7 @@ function TeacherRoom({
     guidedChecks,
     onDemandReadingPilot(lesson),
   );
-  const { segment, step, narration } = spokenStepAt(lesson, engine.progress.cursor);
-  const stage = engine.progress.cursor % 4;
+  const { segment, narration } = spokenStepAt(lesson, engine.progress.cursor);
   const [started, setStarted] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [needsHelp, setNeedsHelp] = useState(false);
@@ -428,72 +426,17 @@ function TeacherRoom({
             setNeedsHelp(false);
             engine.repeat();
           }}
-          onAsk={voice.open}
+          onAsk={(focus) => focus ? voice.openAbout(focus) : voice.open()}
         >
-        {onDemandReadingPilot(lesson) ? (
-          <ReadingWhiteboard
-            lesson={lesson}
-            cursor={engine.progress.cursor}
-            completed={completedSteps}
-            total={plan.session.end - plan.session.start}
-            transcript={narration}
-          />
-        ) : (
-          <article
-            aria-label="Classroom whiteboard"
-            className="relative min-h-[28rem] overflow-hidden rounded-3xl border-8 border-stone-700 bg-emerald-950 p-5 text-emerald-50 shadow-xl md:p-8"
-          >
-            <div data-board-chrome className="mb-5 flex items-center justify-between border-b border-emerald-700/50 pb-3 text-xs text-emerald-200">
-              <span>ဒီနေ့မှတ်စု · Sentence {Math.floor(engine.progress.cursor / 4) + 1}</span>
-              <span>
-                {completedSteps} / {plan.session.end - plan.session.start}
-              </span>
-            </div>
-            <p
-              className={`text-xl font-semibold leading-loose md:text-2xl ${stage === 0 && engine.playing ? "text-amber-200" : ""}`}
-            >
-              {segment.english}
-            </p>
-            {stage >= 1 && (
-              <p
-                lang="my"
-                className={`mt-5 text-base leading-loose ${stage === 1 ? "text-amber-200" : "text-emerald-100"}`}
-              >
-                {segment.translation}
-              </p>
-            )}
-            {stage >= 2 && (
-              <div className="mt-5 rounded-xl border-l-4 border-amber-300 bg-emerald-900/60 p-4">
-                <p className="mb-2 text-xs font-semibold text-amber-200">ဆရာရှင်းပြမယ်</p>
-                <p lang="my" className="whitespace-pre-wrap text-base leading-loose">
-                  {segment.explanation}
-                </p>
-              </div>
-            )}
-            {stage >= 3 && (
-              <div className="mt-4 rounded-xl bg-black/15 p-4">
-                <p className="mb-2 text-xs font-semibold text-amber-200">
-                  Vocabulary / Grammar · ဘာကြောင့်လဲ?
-                </p>
-                <p lang="my" className="whitespace-pre-wrap text-base leading-loose">
-                  {segment.reasoning}
-                </p>
-              </div>
-            )}
-            <div className="mt-7 flex items-start gap-2 border-t border-emerald-700/50 pt-4 text-sm leading-loose text-emerald-200">
-              <Headphones className="mt-1 h-4 w-4 shrink-0" />
-              <p aria-live="polite">
-                {engine.playing
-                  ? narration
-                  : engine.waitingAt !== null || needsHelp
-                    ? "မရှင်းသေးတဲ့အချက်ကို အတူပြန်ကြည့်ကြမယ်။"
-                    : classDone
-                      ? plan.session.closing
-                      : plan.session.opening}
-              </p>
-            </div>
-          </article>
-        )}
+          {(askAbout) => <ChalkDrawingBoard
+            key={`${lesson.id}:${engine.boardCursor}`}
+            lesson={lesson} cursor={engine.boardCursor}
+            narration={engine.approvedNarration[engine.boardCursor] ?? narration}
+            elapsed={engine.mediaTime.cursor === engine.boardCursor ? engine.mediaTime.elapsed : engine.boardSeconds}
+            duration={engine.mediaTime.cursor === engine.boardCursor ? engine.mediaTime.duration : 0}
+            manual={engine.manual} onPause={engine.pause} onAsk={userId && engine.published && !asking ? askAbout : undefined}
+            followup={voice.followup}
+          />}
         </ClassroomPlayerFrame>
       </div>
       {!engine.published && (
@@ -629,7 +572,7 @@ function TeacherRoom({
           {engine.error}
         </p>
       )}
-      {voice.request && <ClassroomSayaOwl request={voice.request} onClose={voice.close} />}
+      {voice.request && <ClassroomSayaOwl request={voice.request} onClose={voice.close} onDrawing={voice.setFollowup} />}
       {classDone && (
         <section className="rounded-2xl border border-primary/30 bg-primary/5 p-6">
           <h2 className="text-xl font-bold">ဒီနေ့အတန်းပြီးပါပြီ</h2>

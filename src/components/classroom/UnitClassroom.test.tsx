@@ -220,16 +220,12 @@ it("opens Grade 12 Good Manners in the shared player while keeping a draft white
   expect(fetcher.mock.calls.every(([, init]) => !init?.method)).toBe(true);
 });
 
-it("runs the Grade 10 grammar visual pilot on the same audio player and supports classic mode", async () => {
+it("runs the Chalk drawing engine on the same approved audio player", async () => {
   render(<UnitClassroom grade={10} unit={1} skill="grammar" autoStart />);
   await waitFor(() => expect(AudioMock.all).toHaveLength(1));
   const originalAudio = AudioMock.all[0];
-  expect(await screen.findByRole("button", { name:"Classic board" })).toBeVisible();
-  expect(screen.getAllByRole("region", { name:"Rule structure" }).some((region) => region.textContent?.includes("Noun A"))).toBe(true);
-  fireEvent.click(screen.getByRole("button", { name:"Classic board" }));
-  expect(screen.getByRole("button", { name:"Visual board" })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name:"Visual board" }));
-  expect(screen.getByRole("button", { name:"Classic board" })).toBeVisible();
+  expect(await screen.findByRole("button", { name:"Pen" })).toBeVisible();
+  expect(screen.getByRole("button", { name:"Highlighter" })).toBeVisible();
+  expect(screen.queryByRole("button", { name:"Classic board" })).not.toBeInTheDocument();
   expect(AudioMock.all).toEqual([originalAudio]);
-  expect(originalAudio.pause).not.toHaveBeenCalled();
 });

@@ -1,3 +1,4 @@
+import type { FollowupBoard } from "@/lib/classroom/chalk-engine/lesson";
 import { cleanMicConstraints, createSpeechGate } from "@/lib/voice-input";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { useChat } from "@ai-sdk/react";
@@ -87,7 +88,7 @@ function readLiveSectionText(): string {
   return text.slice(0, 12000);
 }
 
-type SayaOwlHomeProps = { lessonContext: string; paperOnly?: boolean; grade?: 10 | 11 | 12; classroomRequest?: PopupCloudContext; onClassroomClose?: () => void };
+type SayaOwlHomeProps = { lessonContext: string; paperOnly?: boolean; grade?: 10 | 11 | 12; classroomRequest?: PopupCloudContext; onClassroomClose?: () => void; onDrawing?: (board:FollowupBoard)=>void };
 type Attachment = { name: string; mediaType: string; url: string };
 type Phase = "idle" | "listening" | "thinking" | "speaking" | "muted";
 type NativeRec = {
@@ -137,10 +138,10 @@ async function fetchSpeech(
   }
 }
 
-function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10, classroomRequest, onClassroomClose }: SayaOwlHomeProps) {
+function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10, classroomRequest, onClassroomClose, onDrawing }: SayaOwlHomeProps) {
   const drag = useDraggable("sayaowl-pos");
   const { access } = useAuth();
-  const live = usePopupLiveVoice();
+  const live = usePopupLiveVoice(undefined,undefined,onDrawing);
   const [liveMode, setLiveMode] = useState(false);
   const [standardOnly, setStandardOnly] = useState(false);
   const liveEligible = !paperOnly && access?.status === "active";
@@ -1378,6 +1379,6 @@ export function SayaOwlHome(props: SayaOwlHomeProps) {
 }
 
 /** Reuse the exact voice popup for an explicitly opened classroom conversation. */
-export function ClassroomSayaOwl({ request, onClose }: { request: PopupCloudContext; onClose: () => void }) {
-  return <SayaOwlHomeInner grade={request.grade} lessonContext={request.lesson} classroomRequest={request} onClassroomClose={onClose} />;
+export function ClassroomSayaOwl({ request, onClose, onDrawing }: { request: PopupCloudContext; onClose: () => void; onDrawing?: (board:FollowupBoard)=>void }) {
+  return <SayaOwlHomeInner grade={request.grade} lessonContext={request.lesson} classroomRequest={request} onClassroomClose={onClose} onDrawing={onDrawing} />;
 }

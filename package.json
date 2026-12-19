@@ -21,6 +21,7 @@
     "@ai-sdk/openai": "^3",
     "@ai-sdk/provider": "3.0.19",
     "@ai-sdk/react": "^3.0.207",
+    "@breezystack/lamejs": "1.2.7",
     "@hookform/resolvers": "^5.2.2",
     "@lovable.dev/cloud-auth-js": "^1.1.2",
     "@radix-ui/react-accordion": "^1.2.12",
@@ -67,6 +68,7 @@
     "embla-carousel-react": "^8.6.0",
     "html2canvas-pro": "^2.5.2",
     "input-otp": "^1.4.2",
+    "js-mp3": "0.1.0",
     "jsonrepair": "^3.15.0",
     "lucide-react": "^1.18.0",
     "mammoth": "^1.13.0",
@@ -79,6 +81,7 @@
     "react-markdown": "^10.1.0",
     "react-resizable-panels": "^4.6.5",
     "recharts": "^2.15.4",
+    "roughjs": "4.6.6",
     "sonner": "^2.0.7",
     "streamdown": "^2.5.0",
     "tailwind-merge": "^3.5.0",
@@ -88,9 +91,7 @@
     "vaul": "^1.1.2",
     "vite-tsconfig-paths": "^6.0.2",
     "word-extractor": "^1.0.4",
-    "zod": "^4.4.3",
-    "@breezystack/lamejs": "1.2.7",
-    "js-mp3": "0.1.0"
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",

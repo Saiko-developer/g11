@@ -1,3 +1,4 @@
+import { followupSchema, type FollowupBoard } from "@/lib/classroom/chalk-engine/lesson";
 import { cleanMicConstraints, createSpeechGate } from "@/lib/voice-input";
 import { useEffect, useRef, useState } from "react";
 import { PopupCloudTransport, type PopupCloudContext } from "@/lib/popup-cloud-transport";
@@ -5,6 +6,7 @@ import { PopupCloudTransport, type PopupCloudContext } from "@/lib/popup-cloud-t
 export type JarvisVoiceProposal={unit:number;skill:"reading"|"vocabulary"|"grammar"|"listening"|"speaking"|"writing";limit?:number};
 export type JarvisAudioProposal={scope:{grade:10|11|12;unit:number;skill:JarvisVoiceProposal["skill"]};clips:{id:string;hash:string;lesson:string;order:number}[]};
 type LiveMessage = {
+  classroomDrawing?: unknown;
   jarvisAudioProposal?:JarvisAudioProposal;
   jarvisProposal?: JarvisVoiceProposal;
   jarvisRetry?: {inputChars:number;outputChars:number;audioFrames:number};
@@ -39,7 +41,8 @@ function encodePcm(samples: Float32Array, rate: number) {
   return btoa(String.fromCharCode(...bytes));
 }
 
-export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposal)=>void,onAudioProposal?:(proposal:JarvisAudioProposal)=>void) {
+export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposal)=>void,onAudioProposal?:(proposal:JarvisAudioProposal)=>void, onDrawing?:(board:FollowupBoard)=>void) {
+  const drawingRef=useRef(onDrawing);drawingRef.current=onDrawing;
   const audioProposalRef=useRef(onAudioProposal);audioProposalRef.current=onAudioProposal;
   const proposalRef=useRef(onJarvisProposal);proposalRef.current=onJarvisProposal;
   const [level,setLevel]=useState(0);
@@ -294,6 +297,7 @@ export function usePopupLiveVoice(onJarvisProposal?:(proposal:JarvisVoiceProposa
         if (!current() || !ctx || !socket) return;
         try {
           const message = JSON.parse(event.data) as LiveMessage;
+          if(popup.classroom && message.classroomDrawing){const board=followupSchema.safeParse(message.classroomDrawing);if(board.success)drawingRef.current?.(board.data);}
           if(popup.jarvis&&message.jarvisTurnStats)jarvisStats=message.jarvisTurnStats;
           if(popup.jarvis&&message.jarvisRetry){clearTimeout(responseTimeout);setAwaitingReply(true);responseTimeout=setTimeout(()=>fail("JARVIS audio recovery timed out. Input transcript characters: "+message.jarvisRetry!.inputChars),25000);}
           if(popup.jarvis&&message.jarvisAudioProposal)audioProposalRef.current?.(message.jarvisAudioProposal);

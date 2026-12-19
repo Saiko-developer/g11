@@ -41,7 +41,7 @@ function ClassPage() {
     <div className="min-h-screen bg-background text-foreground">
       <StudentDetailWorkspace grade={grade} tab="learn" popup={false}><main className="min-w-0 space-y-3">
         {grade===12&&<div className="py-3"><Link to="/grade-12" search={studyFrom?(studyViaTextbook?{area:"lessons",unit:textbookUnitNumbers.find(n=>n===unit),skill,studyTask,studyFrom}:{area:"study",studyTask,studyFrom}):{area:"lessons",unit:textbookUnitNumbers.find(n=>n===unit),skill}} className="inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 text-sm font-semibold text-primary"><ArrowLeft aria-hidden="true" className="size-4"/>{studyViaTextbook?"Back to Textbook":studyTask?"Back to Learning Session":studyFrom?"Back to Roadmap":"Back to Textbook"}</Link></div>}
-        {grade !== 12 && (
+        {grade !== 12 && !skill && !(grade === 10 && unit === 1) && (
           <ClassroomLessonChooser key={`${grade}:${unit}`} grade={grade} unit={unit} />
         )}
         {grade === 12 && (unit > 1 || !course) ? (
