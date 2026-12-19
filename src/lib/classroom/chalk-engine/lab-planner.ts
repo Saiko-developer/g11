@@ -4,7 +4,7 @@
  * The existing Chalk geometry and audio clock render these plans.
  */
 import core from "@/data/grade12/unit1-core.json";
-import { getReadingPhraseTranslation } from "@/data/grade12/reading-phrase-translations";
+import archivedReading from "@/data/classroom/grade12-unit1-reading-split-scripts.json";
 import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
 import type { Grade12BoardSupport } from "../grade12-board";
 import { spokenStepAt, type ReadingLesson } from "../types";
@@ -86,54 +86,98 @@ function safePages(pages:DrawingPage[], narration:string) {
   return accepted;
 }
 
-type Annotation = {en:string;my:string};
-const annotatedParagraphs = Array.from({length:6},(_,i)=>({
-  paragraph:i+1,
-  sentences:getReadingPhraseTranslation(1,i+1)?.flatMap(g=>g) ?? [],
-}));
-function reading(narration:string) {
+/** One persistent English sentence, with marks revealed at the explanation,
+ * rather than a translation table. The approved recording remains the source. */
+function reading(narration:string, support:Grade12BoardSupport) {
+  const sources=grade12Unit1Lessons.reading.segments.filter(s=>/^p[0-9]+s[0-9]+$/.test(s.id));
+  const thus=sources.find(s=>s.english.startsWith("Thus, manners"));
+  const example=sources.find(s=>s.english.startsWith("For example, in our Myanmar"));
+  const explicit=sources.filter(s=>locate(narration,s.english));
+  const archiveIndex=archivedReading.findIndex(clip=>clip.text.trim()===narration.trim());
+  const previousTranslation=archiveIndex>0&&/Explanation and grammar/i.test(archivedReading[archiveIndex].title)?archivedReading[archiveIndex-1].text:"";
+  const context=sources.find(s=>s.english===support.currentSentence?.english);
+  const paired=sources.filter(s=>previousTranslation&&locate(previousTranslation,s.english));
+  const inferred=thus&&/Thus/i.test(narration)&&/polite or impolite/i.test(narration)&&/modal verb/i.test(narration)?thus:
+    example&&/For example/i.test(narration)&&/a junior/i.test(narration)&&/before a senior does/i.test(narration)?example:context;
+  const selected=explicit.length?explicit:inferred?[inferred]:paired;
   const pages:DrawingPage[]=[];
-  let paragraph:number|undefined;
-  for(const group of annotatedParagraphs)for(const sentence of group.sentences){
-    const spoken=locate(narration,sentence.map(p=>p.en).join(" "));
-    if(!spoken)continue;
-    const sentenceCue=exactCue(narration,spoken);
-    if(!sentenceCue)continue;
-    paragraph??=group.paragraph;
-    // Only display phrases from a matched complete textbook sentence.
-    let from=spoken.at;
-    const pairs:{phrase:Annotation;cue:string}[]=[];
-    for(const phrase of sentence){
-      const found=locate(narration,phrase.en,from);
-      if(!found || found.at+found.text.length>spoken.at+spoken.text.length)break;
-      from=found.at+found.text.length;
-      const cue=exactCue(narration,found);
-      if(cue)pairs.push({phrase,cue});
-    }
-    for(let i=0;i<pairs.length;i+=3){
-      const groupPairs=pairs.slice(i,i+3);
-      const elements:BoardElement[]=[text("heading",55,65,"English phrase → မြန်မာအဓိပ္ပာယ်","blue","","md")];
-      for(const [j,{phrase,cue}] of groupPairs.entries()){
-        const y=160+j*145,c=colors[j];
-        elements.push(text("en-"+j,55,y,wrap(phrase.en,27),c,cue),arrow("link-"+j,445,y-8,525,y-8,c,cue),text("my-"+j,550,y,wrap(phrase.my,25),c,cue,"sm"));
-      }
-      pages.push(page("Phrase by phrase · Paragraph "+group.paragraph,groupPairs[0].cue,narration,elements));
-    }
-    // Full bilingual meaning when the matching sentence and Burmese translation
-    // occur in the recording. Use the approved curriculum translation as source.
-    const canonical=grade12Unit1Lessons.reading.segments.find(seg=>words(seg.english).join(" ").toLowerCase()===words(sentence.map(p=>p.en).join(" ")).join(" ").toLowerCase());
-    if(canonical?.translation){
-      const cue=anchor(narration,canonical.translation);
-      if(cue && cueFraction(narration,cue)!>cueFraction(narration,sentenceCue)!){
-        pages.push(page("Sentence meaning",cue,narration,[
-          text("source",55,95,wrap(canonical.english,48),"blue","","md"),
-          arrow("meaning",500,245,500,300,"orange",cue),
-          text("translation",55,355,wrap(canonical.translation,47),"green",cue,"sm"),
-        ]));
-      }
-    }
+  // The introduction and its reasoning compare two related sentences; keep
+  // them together instead of switching boards in the middle of the comparison.
+  if(selected.length===2 && selected.map(s=>s.english).join(" ").length<=210){
+    const elements:BoardElement[]=[];
+    selected.forEach((source,i)=>{
+      const match=locate(narration,source.english);
+      const cue=match?exactCue(narration,match)??"":"";
+      const y=85+i*145;
+      elements.push(text("sentence-"+i,55,y,wrap(source.english,56),"ink",cue,"md"));
+      const term=source.english.split(/\s+/)[0];
+      const later=locate(narration,term,match?match.at+match.text.length:0);
+      const marked=later?exactCue(narration,later):null;
+      if(marked)elements.push({id:"term-"+i,type:"line",color:colors[i],cue:marked,x1:55,y1:y+10,x2:55+term.length*28*.46,y2:y+10});
+    });
+    elements.sort((a,b)=>(a.cue?cueFraction(narration,a.cue)??0:0)-(b.cue?cueFraction(narration,b.cue)??0:0));
+    return {pages:[page("Reading · compare sentences","",narration,elements)],paragraph:selected[0].paragraph};
   }
-  return {pages,paragraph};
+  for(const source of selected){
+    const spoken=locate(narration,source.english);
+    const sentenceCue=spoken?exactCue(narration,spoken):null;
+    const start=selected.length>1 ? sentenceCue??"" : "";
+    const elements:BoardElement[]=[];
+    const lines=source===example?[
+      "For example, in our Myanmar culture and society,",
+      "at mealtimes, it is bad manners for a junior",
+      "to start eating before a senior does.",
+    ]:wrap(source.english,56).split("\n");
+    lines.forEach((line,i)=>elements.push(text("sentence-"+i,55,85+i*54,line,"ink","","md")));
+    const after=spoken?spoken.at+spoken.text.length:0;
+    const explanation=(term:string)=>{const hit=locate(narration,term,after);return hit?exactCue(narration,hit):null;};
+    const add=(term:string,label:string,x:number,y:number,c:BoardColor,target?:string)=>{
+      const cue=explanation(term);if(!cue)return;
+      const index=lines.findIndex(l=>locate(l,target??term));
+      if(index>=0&&term!=="ထမင်းစားချိန်"&&term!=="verb ing"&&term!=="starts eating"){
+        const line=lines[index], offset=locate(line,target??term)!.at;
+        const left=55+offset*28*.46,right=left+(target??term).length*28*.46;
+        if(term==="modal verb"||term==="to infinitive"){
+          elements.push({id:"mark-"+elements.length,type:"brace",cue,color:c,x1:right,y1:100+index*54,x2:left,y2:100+index*54});
+        }else elements.push({id:"mark-"+elements.length,type:"line",cue,color:c,x1:left,y1:94+index*54,x2:right,y2:94+index*54});
+      }
+      if(term==="starts eating"){
+        elements.push(text("reference-from",55,500,"does",c,cue,"md"),
+          arrow("reference-arrow",140,490,260,490,c,cue),
+          text("reference-to",280,500,"starts eating",c,cue,"md"));
+      }else elements.push(text("note-"+elements.length,x,y,label,c,cue,"md"));
+    };
+    if(source===thus){
+      add("Thus","Previous idea → result",55,220,"blue");
+      add("good or bad","good ↔ bad",55,300,"green");
+      add("polite or impolite","polite ↔ impolite",500,300,"purple");
+      add("im ထည့်","im- = not",500,380,"purple","impolite");
+      add("modal verb","can + be  →  modal + base verb",55,490,"orange","can be");
+    }else if(source===example){
+      add("For example","Previous idea → example",55,245,"blue");
+      add("ထမင်းစားချိန်","Context: culture / mealtime",55,305,"green","at mealtimes");
+      add("အစားထိုး Subject","It = dummy subject",55,365,"purple","it");
+      add("to infinitive","for + a junior + to start",55,425,"orange","for a junior");
+      add("verb ing","start + V-ing",550,425,"orange","start eating");
+      add("starts eating","does → starts eating",55,500,"purple","does");
+    }else{
+      const terms=[...(support.parts??[]).map(p=>({term:p.text,label:p.label??p.text})),...support.focus.map(t=>({term:t,label:t}))];
+      const seen=new Set<string>();
+      for(const {term,label} of terms){
+        if(seen.size>=4||seen.has(term)||term.length>55||label.length>60||!source.english.toLowerCase().includes(term.toLowerCase())||!explanation(term))continue;
+        seen.add(term);add(term,label,55,270+(seen.size-1)*67,colors[(seen.size-1)%4]);
+      }
+    }
+    // Translation clips retain the original sentence but reveal one underline
+    // when the actual Burmese explanation begins, not a second translation.
+    if(elements.every(e=>!e.cue)){
+      const translation=narration.slice(after).match(/[\u1000-\u109f][^။\n]{8,60}/u);
+      if(translation){const cue=exactCue(narration,{text:translation[0],at:after+translation.index!});if(cue)elements.push({id:"meaning-mark",type:"highlight",target:"sentence-0",style:"underline",color:"green",cue});}
+    }
+    elements.sort((a,b)=>(a.cue?cueFraction(narration,a.cue)??0:0)-(b.cue?cueFraction(narration,b.cue)??0:0));
+    pages.push(page("Reading · sentence",start,narration,elements));
+  }
+  return {pages,paragraph:selected[0]?.paragraph};
 }
 function grammar(narration:string,support:Grade12BoardSupport):DrawingPage[]{
   const pages:DrawingPage[]=[];
@@ -216,20 +260,16 @@ function writing(narration:string):DrawingPage[]{
     return cue?[{label:topic.label,cue}]:[];
   }).sort((a,b)=>cueFraction(narration,a.cue)!-cueFraction(narration,b.cue)!);
   if(!found.length)return [];
-  const pages:DrawingPage[]=[];
-  for(let i=0;i<found.length;i+=3){
-    const group=found.slice(i,i+3);
-    const elements:BoardElement[]=[{type:"rect",id:"center",cue:"",x:275,y:55,w:450,h:100,color:"blue"},
-      text("topic",500,120,"Plan your interview reply","blue","","md","middle")];
-    for(const [j,part] of group.entries()){
-      const x=170+330*j,c=colors[j];
-      elements.push(arrow("link-"+j,500,155,x,260,c,part.cue),
-        {type:"rect",id:"branch-"+j,cue:part.cue,x:x-140,y:270,w:280,h:200,color:c},
-        text("idea-"+j,x,325,wrap(part.label,18),c,part.cue,"md","middle"),
-        text("blank-"+j,x,430,"Your idea: _____",c,part.cue,"sm","middle"));
-    }
-    pages.push(page("Brainstorm · no model answer",group[0].cue,narration,elements));
+  const elements:BoardElement[]=[
+    text("topic",55,85,"Plan your interview reply","blue","","lg"),
+    text("blank",55,535,"Your idea: _____","ink","","md")
+  ];
+  for(const [i,part] of found.entries()){
+    const y=165+i*73,c=colors[i%colors.length];
+    elements.push(arrow("link-"+i,65,y-8,115,y-8,c,part.cue),
+      text("idea-"+i,135,y,part.label,c,part.cue,"md"));
   }
+  const pages=[page("Brainstorm · no model answer","",narration,elements)];
   return pages;
 }
 // The archive's comprehension narration uses Burmese question numbers rather
@@ -353,24 +393,18 @@ function localScaffold(narration:string,support:Grade12BoardSupport,section:stri
 /** Separate, explicitly selected reference view. Never auto-reveal future narration. */
 export function labParagraphPages(paragraph:number):DrawingPage[]{
   const segments=grade12Unit1Lessons.reading.segments.filter(s=>s.paragraph===paragraph && /^p[0-9]+s[0-9]+$/.test(s.id));
-  return segments.flatMap((s,i)=>[
-    {value:s.english,language:"English",color:"blue" as const},
-    {value:s.translation,language:"Burmese",color:"green" as const},
-  ].flatMap(({value,language,color})=>{
-    const lines=wrap(value,48).split("\n");
-    const out:DrawingPage[]=[];
-    for(let j=0;j<lines.length;j+=8)out.push({
-      title:`Paragraph ${paragraph} · Sentence ${i+1}/${segments.length} · ${language}`,
-      start:0,elements:[text("reference",60,100,lines.slice(j,j+8).join("\n"),color,"","sm")]
-    });
-    return out;
-  }));
+  const lines=wrap(segments.map(s=>s.english).join(" "),79).split("\n").filter(Boolean);
+  const pages:DrawingPage[]=[];
+  for(let i=0;i<lines.length;i+=17)pages.push({
+    title:"Paragraph "+paragraph,start:0,elements:[text("reference",55,72,lines.slice(i,i+17).join("\n"),"ink","","sm")]
+  });
+  return pages;
 }
 
 export function planTeachingLab(lesson:ReadingLesson,cursor:number,narration:string,support?:Grade12BoardSupport){
   if(!isTeachingLabPilot(lesson)||!support||spokenStepAt(lesson,cursor).narration!==narration)return null;
   const section=lesson.section??"reading";
-  const readingResult=section==="reading"?reading(narration):null;
+  const readingResult=section==="reading"?reading(narration,support):null;
   const result=readingResult?{...readingResult,pages:questionPages(narration,support).length?questionPages(narration,support):readingResult.pages.length?readingResult.pages:grammar(narration,support)}:{pages:section==="grammar"?grammar(narration,support):writing(narration),paragraph:undefined};
   // Validate before deciding whether a match exists. If a specialized layout
   // fails geometry/cue checks, continue to the reviewed or scaffold planner.

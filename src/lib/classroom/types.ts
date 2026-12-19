@@ -28,6 +28,7 @@ export type ReadingLesson = {
   segments: ReadingSegment[];
   splitAudio?: { originalVersion: string; parts: Record<number, string[]> };
   authoredNarration?: string[];
+  directorApproved?: number[];
   chalkPages?: Record<number, import("./chalk-engine/validated").GeneratedPages>;
   readingBoards?: Record<number, TimedReadingCue[]>;
   /** Exact approved recording metadata; display/clock only until native audio loads. */

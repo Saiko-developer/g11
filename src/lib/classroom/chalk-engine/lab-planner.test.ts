@@ -12,12 +12,13 @@ function plan(skill:"reading"|"grammar"|"writing",narration:string,support=base,
   return {lesson,result:planTeachingLab(lesson,0,narration,support)};
 }
 describe("Teaching Lab Grade 12 pilot",()=>{
-  it("maps archived reading narration to bilingual phrases with unique cues and full manual source",()=>{
+  it("keeps original English and progressive meaning mark without a translation table",()=>{
     const narration=archivedReading[2].text;
     const {result}=plan("reading",narration);
     expect(result?.paragraph).toBe(1);
-    expect(result?.pages.some(p=>p.elements.some(e=>e.type==="arrow"))).toBe(true);
-    expect(result?.pages.flatMap(p=>p.elements).some(e=>e.type==="text"&&/[\u1000-\u109f]/u.test(e.text))).toBe(true);
+    expect(result?.pages).toHaveLength(1);
+    expect(result?.pages.some(p=>p.elements.some(e=>e.type==="highlight"))).toBe(true);
+    expect(result?.pages.flatMap(p=>p.elements).some(e=>e.type==="text"&&/[\u1000-\u109f]/u.test(e.text))).toBe(false);
     for(const p of result!.pages) for(const e of p.elements) if(e.cue)expect(cueFraction(narration,e.cue)).not.toBeNull();
     const source=labParagraphPages(1).flatMap(p=>p.elements).map(e=>e.type==="text"?e.text:"").join(" ").replace(/\s+/g," ");
     expect(source).toContain("Thus, manners can be good or bad, polite or impolite.");

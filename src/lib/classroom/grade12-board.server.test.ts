@@ -660,3 +660,41 @@ it("keeps the previous published lesson available until an inserted clip has mat
   expect(published?.entries[1].version?.id).toBe(row.approved.id);
   expect(published?.lesson).not.toEqual(previous?.lesson);
 });
+
+it("selects the latest matching director visual revision without changing classroom progress identity", async () => {
+  mock.catalog.mockReturnValue({data:[{...row,unit:1,section:"grammar"}]});
+  const current=await grade12PublishedBoard(1,"grammar");
+  expect(current).not.toBeNull();
+  const older=[{title:"Old director",anchor:"",elements:[{id:"old",type:"text",cue:"",x:80,y:100,text:"Old director"}]}];
+  const newer=[{title:"New director",anchor:"",elements:[{id:"new",type:"text",cue:"",x:80,y:100,text:"New director"}]}];
+  const rec=(pages:unknown,approvedAt:string,audioVersion="current-audio")=>({kind:"intelligent-director-v1",mode:"whiteboard",sourceHash:narrationHash,targetHash:narrationHash,audioVersion,narration:script,pages,approvedAt});
+  mock.support.mockReturnValue({data:[
+    {clip_id:id,narration_hash:narrationHash,support},
+    {clip_id:id,narration_hash:"old-record",support:rec(older,"2026-12-19T01:00:00Z")},
+    {clip_id:id,narration_hash:"new-record",support:rec(newer,"2026-12-19T02:00:00Z")},
+    {clip_id:id,narration_hash:"wrong-audio",support:rec(older,"2026-12-19T03:00:00Z","other-version")},
+  ]});
+  const board=await grade12PublishedBoard(1,"grammar");
+  expect(board?.lesson.chalkPages?.[0]).toEqual(newer);
+  expect(board?.lesson.directorApproved).toEqual([0]);
+  expect(board?.lesson.version).toBe(current?.lesson.version);
+  expect(board?.narration).toEqual(current?.narration);
+  expect(board?.entries[0].version?.id).toBe("current-audio");
+});
+
+it("does not expose staged complete lessons until matching new audio is approved",async()=>{
+  const newText="New approved spoken text.";
+  const targetHash=createHash("sha256").update(newText).digest("hex");
+  const pages=[{title:"New lesson",anchor:"",elements:[{id:"step",type:"text",cue:"",x:80,y:100,text:"New lesson"}]}];
+  const record={kind:"intelligent-director-v1",mode:"complete",sourceHash:narrationHash,targetHash,audioVersion:"current-audio",narration:newText,pages,approvedAt:"2026-12-19T04:00:00Z"};
+  mock.catalog.mockReturnValue({data:[{...row,unit:1,section:"grammar"}]});
+  mock.support.mockReturnValue({data:[{clip_id:id,narration_hash:narrationHash,support},{clip_id:id,narration_hash:"staged-record",support:record}]});
+  const current=await grade12PublishedBoard(1,"grammar");
+  expect(current?.lesson.chalkPages).toBeUndefined();
+  expect(current?.narration).toEqual([script]);
+  mock.catalog.mockReturnValue({data:[{...row,unit:1,section:"grammar",approved_version:"new-audio",approved:{...row.approved,id:"new-audio",script_text:newText}}]});
+  const next=await grade12PublishedBoard(1,"grammar");
+  expect(next?.lesson.chalkPages?.[0]).toEqual(pages);
+  expect(next?.narration).toEqual([newText]);
+  expect(next?.lesson.version).not.toBe(current?.lesson.version);
+});

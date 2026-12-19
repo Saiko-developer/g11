@@ -22,7 +22,11 @@ export const drawingSchema = z.array(elementSchema).min(1).max(14).superRefine((
     seen.add(el.id);
   }
 });
-export const generatedPagesSchema=z.array(z.object({title:z.string().trim().min(1).max(80),anchor:z.string().max(180),elements:drawingSchema}).strict()).min(1).max(6);
+const generatedPageSchema=z.object({title:z.string().trim().min(1).max(80),anchor:z.string().max(180),elements:drawingSchema}).strict();
+export const generatedPagesSchema=z.array(generatedPageSchema).min(1).max(6);
+// An exercise may cover up to ten distinct questions. This is a separate
+// review schema; legacy AI scenes keep their original six-page limit.
+export const directorPagesSchema=z.array(generatedPageSchema).min(1).max(12);
 export type GeneratedPages=z.infer<typeof generatedPagesSchema>;
 export function validateNarrationCues(pages:GeneratedPages,narration:string) {
   if(pages[0]?.anchor!=="")return false;

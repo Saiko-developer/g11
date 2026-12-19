@@ -76,8 +76,14 @@ async function ask(route:Route,system:string,prompt:string,signal:AbortSignal,ac
 export async function generateChalkPages(narration:string,section:string,signal:AbortSignal,context?:ChalkLessonContext,onAttempt?:(attempt:ChalkAttempt)=>void):Promise<GeneratedPages>{
   signal.throwIfAborted();
   const catalog=chalkCueCatalog(narration);
-  const system=chalkDirectorPrompt(section);
+  const system=chalkDirectorPrompt(section,context?.unit===1&&["reading","grammar","writing"].includes(section));
   const prompt=untrusted("approved_narration",narration,30000)+"\n"+untrusted("cue_catalog",catalog.map(({id,phrase})=>({id,phrase})),14000)+"\n"+untrusted("lesson_context",{section,...context},7000);
+  const result=await requestDirector(system,prompt,signal,content=>repairChalkResponse(content,narration,catalog),onAttempt,r=>r.repaired?"Validated after safe local repair":"Validated drawing");
+  return result.pages;
+}
+
+/** Shared independent-provider routing for validated, non-publishing drafts. */
+export async function requestDirector<T>(system:string,prompt:string,signal:AbortSignal,parse:(content:string)=>T,onAttempt?:(attempt:ChalkAttempt)=>void,successReason:(result:T)=>string=()=>"Validated lesson draft"):Promise<T>{
   const attempts:ChalkAttempt[]=[];
   const emit=(attempt:ChalkAttempt)=>{attempts.push(attempt);onAttempt?.(attempt);};
   const deadline=Date.now()+85000;
@@ -94,9 +100,9 @@ export async function generateChalkPages(narration:string,section:string,signal:
     try{
       const content=await ask(route,system,prompt,AbortSignal.any([signal,timeout]),value=>{actualModel=safeModel(value);});
       signal.throwIfAborted();
-      const result=repairChalkResponse(content,narration,catalog);
-      emit({...base,actualModel,outcome:"success",durationMs:Date.now()-started,reason:result.repaired?"Validated after safe local repair":"Validated drawing"});
-      return result.pages;
+      const result=parse(content);
+      emit({...base,actualModel,outcome:"success",durationMs:Date.now()-started,reason:successReason(result)});
+      return result;
     }catch(error){
       signal.throwIfAborted();
       emit({...base,actualModel,outcome:"failed",durationMs:Date.now()-started,...failureReason(error,timeout.aborted)});
