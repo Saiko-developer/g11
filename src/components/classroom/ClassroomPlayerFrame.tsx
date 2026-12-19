@@ -55,8 +55,8 @@ type Props = {
   canAsk: boolean;
   onPlay: () => void;
   onRepeat: () => void;
-  onAsk: () => void;
-  children: ReactNode;
+  onAsk: (focus?: string) => void;
+  children: ReactNode | ((askAbout: (text: string) => void) => ReactNode);
 };
 
 export function ClassroomPlayerFrame({
@@ -128,9 +128,9 @@ export function ClassroomPlayerFrame({
       timer.current = setTimeout(() => setVisible(false), 3000);
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [immersive, engine.playing, engine.progress.cursor, settings]);
-  const ask = async () => {
+  const ask = async (focus?: string) => {
     if (!canAsk) return;
-    onAsk();
+    onAsk(focus);
     await exit();
   };
   return (
@@ -166,7 +166,7 @@ export function ClassroomPlayerFrame({
       </header>
       <div className={immersive ? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-[5vw] py-4 sm:py-8" : ""}>
         <div className={immersive ? "flex min-h-full w-full flex-col justify-center [&_article]:!border-0 [&_article]:!rounded-none [&_article]:!shadow-none [&_article]:!min-h-0 [&_article]:!bg-transparent [&_article]:!p-0 [&_article]:w-full [&_article]:max-w-none [&_article]:text-center [&_article_p[lang=en]]:!text-[clamp(1.3rem,3vw,3rem)] [&_article_p[lang=my]]:!text-[clamp(1rem,1.8vw,1.65rem)] [&_article_section[aria-label='Teaching_notes']]:!border-0 [&_article_ul]:text-left [&_article_h2]:!text-lg [&_article_.font-mono]:!text-[clamp(1rem,2vw,1.8rem)]" : ""}>
-          <BoardTransition cursor={engine.boardCursor}>{children}</BoardTransition>
+          <BoardTransition cursor={engine.boardCursor}>{typeof children === "function" ? children((text) => void ask(text)) : children}</BoardTransition>
         </div>
       </div>
       {captions && (

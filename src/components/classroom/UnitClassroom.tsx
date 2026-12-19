@@ -4,7 +4,7 @@ import { classroomBoardVersion, type Grade12BoardSupport } from "@/lib/classroom
 import { sampleReply } from "@/data/grade12/unit1-support";
 import { lazy, Suspense } from "react";
 import { AudioPreparation } from "./AudioPreparation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthGate";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ import {
 import { lessonClipCount, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
 import { isClassroomCancellation } from "@/lib/classroom/cancellation";
 import { ReadingWhiteboard } from "./ReadingWhiteboard";
+import { ChalkVisualBoard } from "./ChalkVisualBoard";
+import { chalkScene, isChalkPilot } from "@/lib/classroom/chalk-scene";
 import { ClassroomPlayerFrame } from "./ClassroomPlayerFrame";
 import { useClassroom } from "./useClassroom";
 import { useClassroomVoice } from "./useClassroomVoice";
@@ -497,17 +499,47 @@ export function UnitTeachingBlock({
   useEffect(() => {
     if (completed && userId && engine.ready) void nextRef.current();
   }, [completed, userId, engine.ready]);
-  const whiteboard = (
-    <ReadingWhiteboard
-      lesson={lesson}
-      cursor={engine.boardCursor}
-      completed={engine.progress.completed.length}
-      total={lessonClipCount(lesson)}
-      transcript={approvedNarration ?? narration}
-      readingCue={activeReadingCue(lesson.readingBoards?.[engine.boardCursor], engine.boardSeconds)}
-      support={engine.approvedSupport?.[engine.boardCursor] ?? boardSupport?.[engine.boardCursor]}
-    />
+  const [visualEnabled, setVisualEnabled] = useState(() => isChalkPilot(lesson));
+  const transcript = approvedNarration ?? narration;
+  const support = engine.approvedSupport?.[engine.boardCursor] ?? boardSupport?.[engine.boardCursor];
+  const readingCue = activeReadingCue(lesson.readingBoards?.[engine.boardCursor], engine.boardSeconds);
+  const scene = useMemo(
+    () => chalkScene({ lesson, cursor: engine.boardCursor, narration: transcript, support, cue: readingCue }),
+    [lesson, engine.boardCursor, transcript, support, readingCue],
   );
+  const media = engine.mediaTime.cursor === engine.boardCursor ? engine.mediaTime : undefined;
+  const whiteboard = (askAbout: (text: string) => void) =>
+    visualEnabled && scene ? (
+      <ChalkVisualBoard
+        key={`${lesson.id}:${engine.boardCursor}:${readingCue?.id ?? ""}`}
+        scene={scene}
+        transcript={transcript}
+        elapsed={media?.elapsed ?? engine.boardSeconds}
+        duration={media?.duration ?? 0}
+        manual={engine.manual}
+        onAsk={userId && engine.published && !busy ? askAbout : undefined}
+        onClassic={() => setVisualEnabled(false)}
+      />
+    ) : (
+      <>
+        {scene && (
+          <div data-visual-toolbar className="flex justify-end px-4 pt-2">
+            <button type="button" className="rounded-md border border-white/15 px-2 py-1 text-xs text-emerald-200 hover:bg-white/10" onClick={() => setVisualEnabled(true)}>
+              Visual board
+            </button>
+          </div>
+        )}
+        <ReadingWhiteboard
+          lesson={lesson}
+          cursor={engine.boardCursor}
+          completed={engine.progress.completed.length}
+          total={lessonClipCount(lesson)}
+          transcript={transcript}
+          readingCue={readingCue}
+          support={support}
+        />
+      </>
+    );
   return (
     <div ref={voice.root} className="space-y-4">
       {!engine.published && (
@@ -538,7 +570,7 @@ export function UnitTeachingBlock({
             textbookAudio.current?.pause();
             engine.repeat();
           }}
-          onAsk={voice.open}
+          onAsk={(focus) => focus ? voice.openAbout(focus) : voice.open()}
         >
           {whiteboard}
         </ClassroomPlayerFrame>
