@@ -246,7 +246,7 @@ it("connects Grade 12 Unit 4 Ask Saya Owl to the existing popup with the exact a
     lesson, support, published: true, progress: emptyProgress(), narration: [text],
   }));
   render(<TeacherClipClassroom unit={4} autoStart={false} />);
-  await screen.findByText("Actual teaching point");
+  expect(await screen.findByRole("region", {name:"Teaching notes"})).toHaveTextContent(text);
   const ask = screen.getByRole("button", {name:"Ask Saya Owl"});
   await waitFor(() => expect(ask).toBeEnabled());
   fireEvent.click(ask);
@@ -256,7 +256,8 @@ it("connects Grade 12 Unit 4 Ask Saya Owl to the existing popup with the exact a
     section:expect.stringContaining("Anxiety is a feeling of fear."),
   }));
   const request = popup.mock.lastCall![0];
-  expect(request.section).toContain("Actual teaching point");
+  expect(request.section).toContain("Actual approved Burmese narration.");
+  expect(request.section).not.toContain("Actual teaching point");
   expect(request.section).not.toContain("Sentence 1");
   expect(screen.queryByLabelText("unit-teacher-question")).not.toBeInTheDocument();
   expect(ask).toBeDisabled();

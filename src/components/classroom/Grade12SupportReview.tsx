@@ -1,6 +1,6 @@
 import { Grade12ReadingTiming } from "./Grade12ReadingTiming";
-import { ReadingWhiteboard } from "./ReadingWhiteboard";
-import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
+import { IntelligentWhiteboard } from "./IntelligentWhiteboard";
+import { prepareIntelligentStages } from "@/lib/classroom/intelligent-board";
 import { validateFaithfulBoard } from "@/lib/classroom/script-faithful-board";
 import type { ReadingTiming } from "@/lib/classroom/reading-cues";
 import { useEffect, useRef, useState } from "react";
@@ -458,7 +458,7 @@ export function Grade12SupportReview({
                 openDraft={Boolean(draft && lastGeneratedClip === clip.id)}
                 url={url}
                 skill={skill}
-                bilingualReading={(unit === 2 || unit === 3) && skill === "reading"}
+                bilingualReading={skill === "reading" && (unit === 2 || unit === 3 || Boolean(clip.support?.currentSentence))}
                 allowPreparedReplacement={unit === 3 && skill === "reading"}
                 draft={draft?.support}
                 draftError={draftErrors[clip.id]}
@@ -578,7 +578,8 @@ function ReviewClip({
       ...(example === initial?.example && { parts: initial?.parts }),
     });
   }
-  const edited = initial?.scriptFaithful ? readEditor() : null;
+  const edited = readEditor();
+  const freeStages = allowGenerate && clip.support && !clip.readingTiming && !stageJson.trim() ? prepareIntelligentStages(clip.text) : undefined;
   async function approve() {
     const support = readEditor();
     if (!support) { setMessage("Invalid stage JSON. Fix it before approval."); return; }
@@ -623,6 +624,11 @@ function ReviewClip({
       </p>
       {boardStatus === "approved" && <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Whiteboard approved for this narration. Changes require saving again.</p>}
       {draft && !selectedPrepared && <p className="text-sm text-muted-foreground">AI draft ready for review.{clip.support ? " The previous approved whiteboard remains active until you approve changes." : ""}</p>}
+      {clip.support && <details className="space-y-3 rounded border p-3">
+        <summary className="cursor-pointer font-medium">Preview upgraded approved whiteboard</summary>
+        <p className="text-xs text-muted-foreground">Uses the exact saved narration and existing approved audio timings. No regeneration or new approval required for this display upgrade.</p>
+        <FaithfulDraftPreview support={clip.support} text={clip.text} onlyApproved={true} timing={clip.readingTiming} />
+      </details>}
       {clip.preparedDraft && allowPreparedReplacement && (
         <Button
           type="button"
@@ -695,7 +701,12 @@ function ReviewClip({
           </label>
         ))}
       </div>
+      {freeStages && <Button type="button" variant="outline" disabled={busy || preparing} onClick={() => {
+        setStageJson(JSON.stringify(freeStages,null,2));
+        setMessage("Exact-script stages prepared. Preview and approve only if correct, then review timing against the existing MP3.");
+      }}>Prepare exact-script stages (no AI)</Button>}
       <details className="space-y-2 rounded border p-3"><summary className="cursor-pointer">Progressive teaching stages</summary><p className="text-xs text-muted-foreground">Review the stage notes and exact narration anchors. Approve content first, then mark audio timings using the separate timing review. Empty keeps the static board.</p><textarea aria-label="Progressive stage JSON" className="min-h-48 w-full rounded border bg-background p-2 font-mono text-xs" value={stageJson} onChange={event=>setStageJson(event.target.value)} /></details>
+      {initial && !initial.scriptFaithful && edited?.success && (!clip.support || draft || stageJson !== (initial.progressiveStages ? JSON.stringify(initial.progressiveStages,null,2) : "")) && <FaithfulDraftPreview support={edited.data} text={clip.text} />}
       {initial?.scriptFaithful && (edited?.success && validateFaithfulBoard(edited.data, clip.text) ?
         <FaithfulDraftPreview support={edited.data} text={clip.text} /> :
         <p role="status" className="text-sm text-destructive">The draft must preserve the original sentence and quote the saved narration. Review the fields before approving.</p>)}
@@ -735,17 +746,17 @@ function ReviewClip({
 }
 
 
-function FaithfulDraftPreview({ support, text }: { support: Grade12BoardSupport; text: string }) {
+function FaithfulDraftPreview({ support, text, onlyApproved, timing }: { support: Grade12BoardSupport; text: string; onlyApproved?: boolean; timing?: ReadingTiming }) {
   const [index, setIndex] = useState(0);
-  const stages = support.progressiveStages ?? [];
+  const stages = onlyApproved && !timing?.approved ? [] : support.progressiveStages ?? [];
   const selected = Math.min(index, Math.max(0, stages.length - 1));
   const stage = stages[selected];
   return (
     <details className="space-y-3 rounded border p-3">
-      <summary className="cursor-pointer font-medium">Preview student whiteboard</summary>
-      <ReadingWhiteboard lesson={grade12Unit1Lessons.reading} cursor={0} completed={0} total={1}
+      <summary className="cursor-pointer font-medium">{onlyApproved ? "Preview current student view" : "Preview student whiteboard"}</summary>
+      <IntelligentWhiteboard
         transcript={text} support={support}
-        readingCue={stage ? { ...stage, id: "preview:" + selected, stage: "progressive",
+        cue={stage ? { ...stage, id: "preview:" + selected, stage: "progressive",
           sentenceIds: [], example: "", incorrect: "", reviewFlag: "" } : undefined} />
       {stages.length > 1 && <div className="flex gap-2">
         <Button type="button" variant="outline" disabled={selected === 0} onClick={() => setIndex(selected - 1)}>Previous point</Button>

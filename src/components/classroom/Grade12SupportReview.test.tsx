@@ -216,3 +216,29 @@ it("shows separate whiteboard approval status and filters the current section", 
   expect(screen.getByText("Whiteboard draft ready")).toBeInTheDocument();
   expect(screen.queryByText("Whiteboard approved")).not.toBeInTheDocument();
 });
+
+it("previews upgraded approved boards and prepares exact stages without saving or invoking AI", async () => {
+  const posts: unknown[] = [];
+  const support = {title:"Approved title",notes:["Existing approved note"],focus:[],formulas:[]};
+  const text = "First exact teaching point.\nSecond exact teaching point.";
+  vi.stubGlobal("fetch", vi.fn(async (_url:string, options?:RequestInit) => {
+    if(options?.method === "POST") { posts.push(JSON.parse(String(options.body))); return Response.json({ok:true}); }
+    return Response.json({clips:[{id:"approved",order:1,text,narrationHash:"saved-hash",support,audioApproved:true,registered:true}]});
+  }));
+  render(<Grade12SupportReview unit={4} skill="reading"/>);
+  const review = screen.getByText("Review whiteboard support").closest("details")!;
+  review.open = true;
+  fireEvent(review,new Event("toggle"));
+  const clip = (await screen.findByText(/Clip 1.*Approved title/)).closest("details")!;
+  clip.open = true;
+  fireEvent(clip,new Event("toggle"));
+  expect(screen.getByText("Preview upgraded approved whiteboard")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Prepare exact-script stages (no AI)"}));
+  expect(posts).toHaveLength(0);
+  const stages = JSON.parse((screen.getByLabelText("Progressive stage JSON") as HTMLTextAreaElement).value);
+  expect(stages.map((stage:{anchor:string})=>stage.anchor)).toEqual(text.split("\n"));
+  expect(screen.getByText("Whiteboard approved")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button",{name:"Approve support notes"}));
+  await waitFor(()=>expect(posts).toHaveLength(1));
+  expect(posts[0]).toMatchObject({clip:"approved",narrationHash:"saved-hash",support:{...support,progressiveStages:stages}});
+});

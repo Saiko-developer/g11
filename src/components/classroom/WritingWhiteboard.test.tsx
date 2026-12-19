@@ -59,7 +59,7 @@ it("supports another grade's summary task without displaying a completed answer"
   );
 });
 
-it("uses the reviewed Grade 12 writing phase and highlights through the shared board", () => {
+it("uses the reviewed Grade 12 narration without adding unspoken writing guidance", () => {
   render(
     <ReadingWhiteboard
       lesson={{ ...lesson, grade: 12 }}
@@ -76,12 +76,9 @@ it("uses the reviewed Grade 12 writing phase and highlights through the shared b
       }}
     />,
   );
-  expect(screen.getByLabelText("Writing teaching path").querySelector('[aria-current="step"]'))
-    .toHaveTextContent("အစီအစဉ်ချ");
-  const notes = screen.getByLabelText("Writing support notes");
+  const notes = screen.getByLabelText("Teaching notes");
+  expect(notes).toHaveTextContent("Plan the reply before writing.");
   expect(notes.querySelector("mark")).toHaveTextContent("reply");
-  expect(within(notes).getByText("Give a", { exact: false }).closest(".rounded-xl"))
-    .toHaveClass("border-amber-200/35");
-  expect(within(notes).getByText("Read the prompt.").closest(".rounded-xl"))
-    .toHaveClass("border-white/10");
+  expect(screen.queryByText("Give a reply with two examples.")).not.toBeInTheDocument();
+  expect(screen.queryByText("Read the prompt.")).not.toBeInTheDocument();
 });

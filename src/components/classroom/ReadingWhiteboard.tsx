@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Grade12BoardSupport } from "@/lib/classroom/grade12-board";
+import { IntelligentWhiteboard } from "./IntelligentWhiteboard";
 import { WritingWhiteboard } from "./WritingWhiteboard";
 import { GrammarWhiteboard } from "./GrammarWhiteboard";
 import { readingCueSentences, type ReadingCue } from "@/lib/classroom/reading-cues";
@@ -113,6 +114,9 @@ export function ReadingWhiteboard({
   readingCue?: ReadingCue;
   fadeClipChanges?: boolean;
 }) {
+  if (support && transcript.trim() && (lesson.grade === 12 || support.scriptFaithful) && (!readingCue || readingCue.stage === "progressive")) {
+    return <IntelligentWhiteboard transcript={transcript} support={support} cue={readingCue} />;
+  }
   if (support?.scriptFaithful) {
     const cue = readingCue?.stage === "progressive" ? readingCue : undefined;
     const pair = support.currentSentence;
