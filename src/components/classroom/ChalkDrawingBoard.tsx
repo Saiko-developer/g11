@@ -7,7 +7,7 @@ import { useAuth } from "@/components/AuthGate";
 import { generatedPagesSchema, type GeneratedPages } from "@/lib/classroom/chalk-engine/validated";
 import { spokenStepAt } from "@/lib/classroom/types";
 import type { ReadingLesson } from "@/lib/classroom/types";
-const palette = { "--wb-ink":"#e8f4e9", "--wb-blue":"#8ed3ff", "--wb-red":"#ff9b9b", "--wb-green":"#a3e7b8", "--wb-orange":"#ffd091", "--wb-purple":"#d1b5ff", "--wb-pen":"#fff0b5", "--wb-marker":"#ffe263", "--wb-hover":"#fff2" } as CSSProperties;
+const palette = { "--wb-ink":"#253e37", "--wb-blue":"#235fa4", "--wb-red":"#ad3d44", "--wb-green":"#1c7857", "--wb-orange":"#b56b1c", "--wb-purple":"#70449c", "--wb-pen":"#1c7857", "--wb-marker":"#f2c945", "--wb-hover":"#13806b18" } as CSSProperties;
 
 export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration, manual, onAsk, onPause, followup }: {
   lesson: ReadingLesson; cursor: number; narration: string; elapsed: number; duration: number; manual?: boolean;
@@ -21,7 +21,14 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   const requestRef=useRef<AbortController|null>(null);
   useEffect(()=>()=>requestRef.current?.abort(),[]);
   const admin=access?.is_admin===true && access.status==="active" && lesson.grade===12 && lesson.id.endsWith("-board");
-  const pages = useMemo(()=>lessonPages(generated?{...lesson,chalkPages:{...lesson.chalkPages,[cursor]:generated}}:lesson,cursor,narration), [lesson,cursor,narration,generated]);
+  const [portrait,setPortrait]=useState(false);
+  useEffect(()=>{
+    const query=window.matchMedia?.("(max-width: 767px) and (orientation: portrait)");
+    if(!query)return;
+    const sync=()=>setPortrait(query.matches);sync();
+    query.addEventListener?.("change",sync);return()=>query.removeEventListener?.("change",sync);
+  },[]);
+  const pages = useMemo(()=>lessonPages(generated?{...lesson,chalkPages:{...lesson.chalkPages,[cursor]:generated}}:lesson,cursor,narration,portrait), [lesson,cursor,narration,generated,portrait]);
   const current = pages.reduce((n,p,i)=> (p.startSeconds!==undefined ? p.startSeconds<=elapsed : duration>0&&p.start<=elapsed/duration) ? i:n,0);
   const [selected,setSelected] = useState<number|null>(null);
   const page = Math.min(selected ?? current,pages.length-1);
@@ -43,7 +50,7 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   const [tool,setTool] = useState<Tool>("pointer");
   const [inkByPage,setInkByPage] = useState<Record<string,InkStroke[]>>({});
   const [history,setHistory] = useState<Record<string,InkStroke[][]>>({});
-  const key = followup ? "followup" : String(page);
+  const key = followup ? "followup" : `${page}:${pages[page].viewBox??"standard"}`;
   const ink = inkByPage[key] ?? [];
   const changeInk=(value:InkStroke[])=>{setHistory(h=>({...h,[key]:[...(h[key]??[]),ink].slice(-30)}));setInkByPage(h=>({...h,[key]:value}));};
   const eraseAt=(point:[number,number])=>{
@@ -58,19 +65,19 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   const elements=useMemo(()=>followup?followupElements(followup):pages[page].elements,[followup,pages,page]);
   const timeline=useMemo(()=>visualTimeline(elements.map(el=>({el,anchors:[el.cue]})),narration,duration),[elements,narration,duration]);
   const entries=visibleAt(timeline,followup||manual||draft||selected!==null||pages[page].startSeconds!==undefined?Number.MAX_SAFE_INTEGER:elapsed).filter(x=>x.visible).map(x=>({el:x.item.el,progress:x.progress}));
-  return <section aria-label="Classroom whiteboard" style={palette} className="px-2 pb-2 sm:px-4">
-    {admin&&!followup&&<div data-visual-toolbar className="flex flex-wrap gap-2 items-center py-2 text-xs"><button type="button" disabled={working} onClick={()=>void generate("generate")} className="rounded border border-emerald-500/60 px-2 py-1">{working?"Working…":"Generate AI drawing"}</button>{draft&&<><button type="button" disabled={working} onClick={()=>void generate("approve")} className="rounded bg-emerald-700 px-2 py-1">Approve drawing</button><button type="button" disabled={working} onClick={()=>{setGenerated(null);setDraft(false);setSelected(null);}}>Discard preview</button><span>Admin preview · not published</span></>}{error&&<span role="alert">{error}</span>}</div>}
-    <div data-visual-toolbar className="flex flex-wrap items-center gap-1 py-2 text-xs">
-      {([{id:"pointer",label:"Ask about drawing",Icon:MousePointer2},{id:"pen",label:"Pen",Icon:PenLine},{id:"highlighter",label:"Highlighter",Icon:Highlighter},{id:"eraser",label:"Eraser",Icon:Eraser}] as const).map(({id,label,Icon})=><button key={id} type="button" title={label} aria-label={label} aria-pressed={tool===id} className={"rounded-md p-2 "+(tool===id?"bg-emerald-700":"hover:bg-white/10")} onClick={()=>{setTool(id);if(id!=="pointer")onPause?.();}}><Icon size={19}/></button>)}
+  return <section aria-label="Classroom whiteboard" style={palette} className="flex h-full min-h-0 flex-col px-2 sm:px-4">
+    {admin&&!followup&&<div data-visual-toolbar className="flex flex-wrap gap-2 items-center py-2 text-xs"><button type="button" disabled={working} onClick={()=>void generate("generate")} className="rounded border border-[#a9c7b9] px-2 py-1">{working?"Working…":"Generate AI drawing"}</button>{draft&&<><button type="button" disabled={working} onClick={()=>void generate("approve")} className="rounded bg-[#176a58] text-white px-2 py-1">Approve drawing</button><button type="button" disabled={working} onClick={()=>{setGenerated(null);setDraft(false);setSelected(null);}}>Discard preview</button><span>Admin preview · not published</span></>}{error&&<span role="alert">{error}</span>}</div>}
+    <div data-visual-toolbar className="flex shrink-0 flex-wrap items-center justify-end gap-0.5 py-1 text-xs">
+      {([{id:"pointer",label:"Ask about drawing",Icon:MousePointer2},{id:"pen",label:"Pen",Icon:PenLine},{id:"highlighter",label:"Highlighter",Icon:Highlighter},{id:"eraser",label:"Eraser",Icon:Eraser}] as const).map(({id,label,Icon})=><button key={id} type="button" title={label} aria-label={label} aria-pressed={tool===id} className={"rounded-lg p-2 "+(tool===id?"bg-[#dcebe1] text-[#176a58]":"hover:bg-[#e2ebe5]")} onClick={()=>{setTool(id);if(id!=="pointer")onPause?.();}}><Icon size={19}/></button>)}
 
-      <button type="button" title="Undo annotation" aria-label="Undo annotation" disabled={!history[key]?.length} className="rounded-md p-2 disabled:opacity-30" onClick={undo}><Undo2 size={19}/></button>
-      <button type="button" title="Clear annotations" aria-label="Clear annotations" disabled={!ink.length} className="rounded-md p-2 disabled:opacity-30" onClick={()=>changeInk([])}><Trash2 size={17}/></button>
-      {!followup&&pages.length>1&&<div className="ml-auto flex items-center gap-2"><button type="button" aria-label="Previous drawing" disabled={!page} onClick={()=>{onPause?.();setSelected(page-1);}}><ChevronLeft size={18}/></button><span>{page+1}/{pages.length}</span><button type="button" aria-label="Next drawing" disabled={page===pages.length-1} onClick={()=>{onPause?.();setSelected(page+1);}}><ChevronRight size={18}/></button>{selected!==null&&<button type="button" onClick={()=>setSelected(null)}>Sync to audio</button>}</div>}
+      <button type="button" title="Undo annotation" aria-label="Undo annotation" disabled={!history[key]?.length} className="rounded-lg p-2 hover:bg-[#e2ebe5] disabled:opacity-30" onClick={undo}><Undo2 size={19}/></button>
+      <button type="button" title="Clear annotations" aria-label="Clear annotations" disabled={!ink.length} className="rounded-lg p-2 hover:bg-[#e2ebe5] disabled:opacity-30" onClick={()=>changeInk([])}><Trash2 size={17}/></button>
+      {!followup&&pages.length>1&&<div className="flex items-center gap-2 pl-2 text-[#557268]"><button type="button" aria-label="Previous drawing" disabled={!page} onClick={()=>{onPause?.();setSelected(page-1);}}><ChevronLeft size={18}/></button><span>{page+1}/{pages.length}</span><button type="button" aria-label="Next drawing" disabled={page===pages.length-1} onClick={()=>{onPause?.();setSelected(page+1);}}><ChevronRight size={18}/></button>{selected!==null&&<button type="button" onClick={()=>setSelected(null)}>Sync to audio</button>}</div>}
     </div>
-    <div className="rounded-xl border border-white/10 bg-[#132e2a] overflow-hidden" style={{backgroundImage:"radial-gradient(#ffffff12 1px,transparent 1px)",backgroundSize:"22px 22px"}}>
-      <h3 className="px-4 pt-3 text-sm font-medium text-emerald-200">{followup?.title??pages[page].title}</h3>
-      <div className="aspect-[5/3] w-full"><Whiteboard items={entries} tool={tool} ink={ink} onInk={s=>changeInk([...ink,s])} onErase={eraseAt} onElementClick={onAsk?el=>onAsk(describe(el)):undefined} /></div>
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#fffefa]" style={{backgroundImage:"radial-gradient(#c7d9cc 0.75px,transparent 0.75px)",backgroundSize:"24px 24px"}}>
+      <h3 className="absolute left-3 top-2 z-10 max-w-[70%] truncate text-xs font-medium text-[#557268] sm:left-5">{followup?.title??pages[page].title}</h3>
+      <div className="flex min-h-0 flex-1 items-center justify-center pt-6"><Whiteboard viewBox={followup?undefined:pages[page].viewBox} items={entries} tool={tool} ink={ink} onInk={s=>changeInk([...ink,s])} onErase={eraseAt} onElementClick={onAsk?el=>onAsk(describe(el)):undefined} /></div>
     </div>
-    {onAsk&&followup?.question&&<button type="button" className="mt-2 rounded-md border border-emerald-400/40 px-3 py-2 text-xs" onClick={()=>onAsk(followup.question!)}>Answer the question with Saya Owl</button>}
+    {onAsk&&followup?.question&&<button type="button" className="mt-1 shrink-0 rounded-md bg-[#dcebe1] px-3 py-1 text-xs text-[#176a58]" onClick={()=>onAsk(followup.question!)}>Answer the question with Saya Owl</button>}
   </section>;
 }

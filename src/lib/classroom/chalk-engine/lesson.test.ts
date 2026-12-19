@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { generatedPagesSchema, validateNarrationCues } from "./validated";
 import { followupElements, lessonPages, followupSchema } from "./lesson";
 import { getUnitLesson } from "../unit-course";
+import { spokenStepAt } from "../types";
 import { shapeOf } from "./shapes";
 import { visualTimeline, visibleAt } from "../chalk-timeline";
 
@@ -18,6 +19,15 @@ describe("Chalk drawing engine",()=>{
     const lesson=getUnitLesson(10,1,"reading")!;
     const pages=lessonPages(lesson,0,lesson.segments[0].english);
     expect(pages[0].elements.some(el=>el.type==="text")).toBe(true);
+  });
+  it("draws apposition as a shared semantic relationship rather than a note box",()=>{
+    const lesson=getUnitLesson(10,1,"grammar")!;
+    const pages=lessonPages(lesson,0,spokenStepAt(lesson,0).narration);
+    expect(pages.some(page=>page.elements.some(el=>el.type==="arrow"))).toBe(true);
+    expect(pages.some(page=>page.elements.some(el=>el.type==="icon"&&el.name==="person"))).toBe(true);
+    const portrait=lessonPages(lesson,0,spokenStepAt(lesson,0).narration,true);
+    expect(portrait.some(page=>page.viewBox==="0 0 600 900")).toBe(true);
+    expect(portrait.some(page=>page.elements.some(el=>el.type==="arrow"&&el.x1===el.x2))).toBe(true);
   });
   it("validates unique cues and rejects invalid geometry or arbitrary path payloads",()=>{
     const pages=generatedPagesSchema.parse([{title:"Rule",anchor:"",elements:[{id:"x",type:"text",cue:"subject",x:50,y:80,text:"Subject"}]}]);

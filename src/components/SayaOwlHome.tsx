@@ -1150,8 +1150,8 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10, classr
       <div
         className={
           full
-            ? "fixed inset-0 z-[60] flex flex-col bg-card text-card-foreground"
-            : "fixed inset-x-2 bottom-2 z-[60] flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4"
+            ? "fixed inset-0 z-[95] flex flex-col bg-card text-card-foreground"
+            : "fixed inset-x-2 bottom-2 z-[95] flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4"
         }
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
@@ -1259,7 +1259,7 @@ function SayaOwlHomeInner({ lessonContext, paperOnly = false, grade = 10, classr
   return (
     <div
       ref={drag.ref}
-      className="fixed bottom-20 right-4 z-50 flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-4"
+      className={`fixed bottom-20 right-4 ${classroomRequest?"z-[95]":"z-50"} flex max-w-[calc(100vw-2rem)] flex-col items-end gap-2 md:bottom-4`}
       style={{ paddingBottom: "env(safe-area-inset-bottom)", ...drag.style }}
     >
       {open && !liveMode && <TutorQuotaBar lowOnly />}
@@ -1380,5 +1380,5 @@ export function SayaOwlHome(props: SayaOwlHomeProps) {
 
 /** Reuse the exact voice popup for an explicitly opened classroom conversation. */
 export function ClassroomSayaOwl({ request, onClose, onDrawing }: { request: PopupCloudContext; onClose: () => void; onDrawing?: (board:FollowupBoard)=>void }) {
-  return <SayaOwlHomeInner grade={request.grade} lessonContext={request.lesson} classroomRequest={request} onClassroomClose={onClose} onDrawing={onDrawing} />;
+  return <div data-saya-classroom-voice><SayaOwlHomeInner grade={request.grade} lessonContext={request.lesson} classroomRequest={request} onClassroomClose={onClose} onDrawing={onDrawing} /></div>;
 }

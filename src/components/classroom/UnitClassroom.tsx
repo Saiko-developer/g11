@@ -520,6 +520,8 @@ export function UnitTeachingBlock({
       {(lesson.grade !== 12 || engine.published) && (
         <ClassroomPlayerFrame
           title={lesson.title}
+          suspendFocus={completed && !saving}
+          status={engine.error ? <span role="alert" className="text-red-700">{engine.error}</span> : !engine.published ? <span role="status">ဆရာစစ်ဆေးအတည်ပြုပြီးမှ အသံအတန်း စနိုင်ပါမယ်။</span> : saving ? <span role="status">မှတ်တမ်းသိမ်းနေသည်…</span> : engine.preparing ? <span role="status">အတန်း ပြင်ဆင်နေသည်…</span> : engine.notice ? <span role="status">{engine.notice}</span> : undefined}
           subtitle={`Grade ${lesson.grade} · Unit ${lesson.unit ?? 1} · ${lesson.section ?? "reading"}`}
           transcript={approvedNarration ?? narration}
           engine={engine}
