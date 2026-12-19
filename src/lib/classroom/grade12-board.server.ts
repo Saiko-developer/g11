@@ -1,3 +1,5 @@
+import { chalkHash, chalkRecordSchema } from "./chalk-engine/record.server";
+import { validateNarrationCues, type GeneratedPages } from "./chalk-engine/validated";
 import { whiteboardFailureReason, type WhiteboardAttempt } from "./teaching-script-generation.server";
 import unit2ReadingDrafts from "@/data/classroom/grade12-unit2-reading-board-drafts.json";
 import unit3ReadingDrafts from "@/data/classroom/grade12-unit3-reading-board-drafts.json";
@@ -211,8 +213,14 @@ export async function grade12BoardSection(
   }
   const notes = new Map<string, z.infer<typeof boardSupportSchema>>();
   const marks = new Map<string, (number | null)[]>();
+  const chalk = new Map<string, GeneratedPages>();
   for (const row of reviewed ?? []) {
     const key = grade12BoardSupportKey(row.clip_id, row.narration_hash);
+    if (row.support?.kind === "chalk-pages-v1") {
+      const scene=chalkRecordSchema.safeParse(row.support);
+      if(scene.success)chalk.set(key,scene.data.pages);
+      continue;
+    }
     const timing = timingRecord.safeParse(row.support);
     if (timing.success) marks.set(key, timing.data.times);
     else notes.set(key, boardSupportSchema.parse(row.support));
@@ -248,6 +256,7 @@ export async function grade12BoardSection(
       : version;
     const text = playbackVersion && !review ? (playbackVersion.script_text ?? base.text) : saved;
     const narrationHash = digest(text);
+    const chalkPages=chalk.get(grade12BoardSupportKey(id,chalkHash(id,narrationHash)));
     // Audio Manager already accepts an explicitly selected saved supplemental
     // script. Keep that exact revision separate from the catalog's base script.
     const savedSupplemental = base.source === "supplemental" &&
@@ -343,6 +352,7 @@ export async function grade12BoardSection(
       id,
       text,
       narrationHash,
+      ...(chalkPages && validateNarrationCues(chalkPages,text) ? { chalkPages } : {}),
       support,
       ...(generatedDraft ? { generatedDraft } : {}),
       ...((prepared && (matchingDraft
@@ -424,6 +434,8 @@ export async function grade12PublishedBoard(unit: number, skill: Grade12Skill) {
       : [],
   );
   if (boards.length) lesson.readingBoards = Object.fromEntries(boards);
+  const scenes=entries.flatMap((e,i)=>e.chalkPages?[[i,e.chalkPages] as const]:[]);
+  if(scenes.length)lesson.chalkPages=Object.fromEntries(scenes);
   return {
     lesson,
     entries,

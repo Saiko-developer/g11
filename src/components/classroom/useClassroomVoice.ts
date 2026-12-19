@@ -1,3 +1,4 @@
+import type { FollowupBoard } from "@/lib/classroom/chalk-engine/lesson";
 import { useRef, useState } from "react";
 import type { ReadingLesson } from "@/lib/classroom/types";
 import type { PopupCloudContext } from "@/lib/popup-cloud-transport";
@@ -11,6 +12,7 @@ export function classroomScreenText(root: HTMLElement | null) {
   for (const node of copy.querySelectorAll("button:not([data-board-element]), script, style, [hidden], [aria-hidden='true'], [inert], [data-board-chrome], [data-visual-toolbar]")) node.remove();
   for (const node of copy.querySelectorAll("details:not([open])")) node.remove();
   for (const node of copy.querySelectorAll("[data-board-element], [data-board-token]")) node.after(" ");
+  for (const node of copy.querySelectorAll("[data-board-summary]")) node.replaceWith(document.createTextNode(node.getAttribute("data-board-summary") ?? ""));
   for (const node of copy.querySelectorAll("p, li, h1, h2, h3, h4, tr")) node.after("\n");
   return (copy.textContent ?? "").split("\n").map(line => line.trim()).filter(Boolean).join("\n");
 }
@@ -33,6 +35,7 @@ export function useClassroomVoice(
 ) {
   const root = useRef<HTMLDivElement>(null);
   const [request, setRequest] = useState<PopupCloudContext | null>(null);
+  const [followup, setFollowup] = useState<FollowupBoard | null>(null);
   const active = useRef(false);
   const resumeAfter = useRef(false);
   const openAbout = (focus?: string) => {
@@ -52,8 +55,9 @@ export function useClassroomVoice(
     if (!active.current) return;
     active.current = false;
     setRequest(null);
+    setFollowup(null);
     if (resumeAfter.current && options?.canResume !== false) engine.resume();
     resumeAfter.current = false;
   };
-  return { root, request, open, openAbout, close, asking: request !== null };
+  return { root, request, open, openAbout, close, followup, setFollowup, asking: request !== null };
 }

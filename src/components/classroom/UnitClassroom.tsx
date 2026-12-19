@@ -1,10 +1,9 @@
 import { readLearning, saveLearning } from "@/lib/offline-learning";
-import { activeReadingCue } from "@/lib/classroom/reading-cues";
 import { classroomBoardVersion, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { sampleReply } from "@/data/grade12/unit1-support";
 import { lazy, Suspense } from "react";
 import { AudioPreparation } from "./AudioPreparation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthGate";
 import { RequireSignIn } from "@/components/RequireSignIn";
 import { Button } from "@/components/ui/button";
@@ -20,9 +19,7 @@ import {
 } from "@/lib/classroom/unit-course";
 import { lessonClipCount, spokenStepAt, type ReadingLesson } from "@/lib/classroom/types";
 import { isClassroomCancellation } from "@/lib/classroom/cancellation";
-import { ReadingWhiteboard } from "./ReadingWhiteboard";
-import { ChalkVisualBoard } from "./ChalkVisualBoard";
-import { chalkScene, isChalkPilot } from "@/lib/classroom/chalk-scene";
+import { ChalkDrawingBoard } from "./ChalkDrawingBoard";
 import { ClassroomPlayerFrame } from "./ClassroomPlayerFrame";
 import { useClassroom } from "./useClassroom";
 import { useClassroomVoice } from "./useClassroomVoice";
@@ -499,47 +496,17 @@ export function UnitTeachingBlock({
   useEffect(() => {
     if (completed && userId && engine.ready) void nextRef.current();
   }, [completed, userId, engine.ready]);
-  const [visualEnabled, setVisualEnabled] = useState(() => isChalkPilot(lesson));
   const transcript = approvedNarration ?? narration;
-  const support = engine.approvedSupport?.[engine.boardCursor] ?? boardSupport?.[engine.boardCursor];
-  const readingCue = activeReadingCue(lesson.readingBoards?.[engine.boardCursor], engine.boardSeconds);
-  const scene = useMemo(
-    () => chalkScene({ lesson, cursor: engine.boardCursor, narration: transcript, support, cue: readingCue }),
-    [lesson, engine.boardCursor, transcript, support, readingCue],
-  );
   const media = engine.mediaTime.cursor === engine.boardCursor ? engine.mediaTime : undefined;
-  const whiteboard = (askAbout: (text: string) => void) =>
-    visualEnabled && scene ? (
-      <ChalkVisualBoard
-        key={`${lesson.id}:${engine.boardCursor}:${readingCue?.id ?? ""}`}
-        scene={scene}
-        transcript={transcript}
-        elapsed={media?.elapsed ?? engine.boardSeconds}
-        duration={media?.duration ?? 0}
-        manual={engine.manual}
-        onAsk={userId && engine.published && !busy ? askAbout : undefined}
-        onClassic={() => setVisualEnabled(false)}
-      />
-    ) : (
-      <>
-        {scene && (
-          <div data-visual-toolbar className="flex justify-end px-4 pt-2">
-            <button type="button" className="rounded-md border border-white/15 px-2 py-1 text-xs text-emerald-200 hover:bg-white/10" onClick={() => setVisualEnabled(true)}>
-              Visual board
-            </button>
-          </div>
-        )}
-        <ReadingWhiteboard
-          lesson={lesson}
-          cursor={engine.boardCursor}
-          completed={engine.progress.completed.length}
-          total={lessonClipCount(lesson)}
-          transcript={transcript}
-          readingCue={readingCue}
-          support={support}
-        />
-      </>
-    );
+  const whiteboard = (askAbout: (text: string) => void) => (
+    <ChalkDrawingBoard key={`${lesson.id}:${engine.boardCursor}`}
+      lesson={lesson} cursor={engine.boardCursor} narration={transcript}
+      elapsed={media?.elapsed ?? engine.boardSeconds} duration={media?.duration ?? 0}
+      manual={engine.manual} onPause={engine.pause}
+      onAsk={userId && engine.published && !busy ? askAbout : undefined}
+      followup={voice.followup}
+    />
+  );
   return (
     <div ref={voice.root} className="space-y-4">
       {!engine.published && (
@@ -654,7 +621,7 @@ export function UnitTeachingBlock({
         <Button onClick={() => void continueAfterSave()}>မှတ်တမ်းပြန်စစ်ပြီး ဆက်မယ်</Button>
       )}
       {saving && <p role="status">မှတ်တမ်းသိမ်းပြီး နောက်အပိုင်း ဆက်နေသည်…</p>}
-      {voice.request && <ClassroomSayaOwl request={voice.request} onClose={voice.close} />}
+      {voice.request && <ClassroomSayaOwl request={voice.request} onClose={voice.close} onDrawing={voice.setFollowup} />}
     </div>
   );
 }

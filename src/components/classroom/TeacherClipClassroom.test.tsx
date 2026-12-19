@@ -51,6 +51,7 @@ it.each([[1, false], [1, true], [12, false]])("updates the Unit %i board during 
     support: cue,
   }));
   const lesson = buildGrade12BoardLesson(unit, "reading", "Reading", "a".repeat(64), entries);
+  lesson.chalkPages = Object.fromEntries(entries.map((entry,i)=>[i,[{title:"Drawing",anchor:"",elements:[{type:"text" as const,id:"narration",cue:"",x:80,y:150,text:entry.text},{type:"arrow" as const,id:"arrow",cue:"",x1:100,y1:200,x2:400,y2:200}]}]]));
   const audio: FakeAudio[] = [];
   let startSecondClip!: () => void;
   const secondClipPlaying = new Promise<void>((resolve) => { startSecondClip = resolve; });
@@ -94,33 +95,29 @@ it.each([[1, false], [1, true], [12, false]])("updates the Unit %i board during 
     });
   });
   const { container } = render(<TeacherClipClassroom unit={unit} autoStart />);
-  expect(await screen.findByText("First brief note")).toBeVisible();
+  expect(await screen.findByText("Oral narration 0")).toBeVisible();
   const animate = vi.fn(() => ({ cancel: vi.fn() }));
   const board = screen.getByLabelText("Classroom whiteboard");
   Object.defineProperty(Element.prototype, "animate", { configurable: true, value: animate });
   expect(animate).not.toHaveBeenCalled();
-  expect(screen.queryByText("Second brief note")).toBeNull();
-  expect(container.querySelector('p[lang="en"]')).toHaveTextContent("This is the first sentence.");
-  expect(container.querySelector('p[lang="en"] mark')).toHaveTextContent("the first");
-  expect(screen.getByRole("heading", { name: "အဓိကအချက်" })).toBeVisible();
+  expect(screen.queryByText("Oral narration 1")).toBeNull();
+  expect(container.querySelector("svg[data-board-summary]")).toBeInTheDocument();
   await waitFor(() => expect(audio[0]?.play).toHaveBeenCalled());
   act(() => audio[0].onended?.());
   await waitFor(() => expect(audio[1]?.play).toHaveBeenCalled());
   if (unit === 1) {
-    expect(screen.getByText("First brief note")).toBeVisible();
-    expect(screen.queryByText("Second brief note")).toBeNull();
+    expect(screen.getByText("Oral narration 0")).toBeVisible();
+    expect(screen.queryByText("Oral narration 1")).toBeNull();
     expect(animate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
-    expect(screen.getByText("First brief note")).toBeVisible();
+    expect(screen.getByText("Oral narration 0")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "သင်ကြားမှု ဆက်မယ်" }));
     expect(audio[1].play).toHaveBeenCalledTimes(2);
     await act(async () => startSecondClip());
     expect(audio[1].pause).toHaveBeenCalledTimes(1);
   }
-  expect(await screen.findByText("Second brief note")).toBeVisible();
-  expect(container.querySelector('p[lang="en"]')).toHaveTextContent("This is the second sentence.");
-  expect(container.querySelector('p[lang="en"] mark')).toHaveTextContent("the second");
-  expect(screen.getByRole("heading", { name: "အဓိကအချက်" })).toBeVisible();
+  expect(await screen.findByText("Oral narration 1")).toBeVisible();
+  expect(container.querySelector("svg[data-board-summary]")).toBeInTheDocument();
   await waitFor(() => expect(audio[1]?.play).toHaveBeenCalled());
   expect(actions).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -133,14 +130,13 @@ it.each([[1, false], [1, true], [12, false]])("updates the Unit %i board during 
 
   if (unit === 1 && !reducedMotion) {
     expect(animate).toHaveBeenNthCalledWith(
-      1, [{ opacity: 1 }, { opacity: 0 }], expect.objectContaining({ duration: 130 }),
+      1, [{ opacity: 1 }, { opacity: 0 }], expect.objectContaining({ duration: 160 }),
     );
     expect(animate).toHaveBeenNthCalledWith(
       2, [{ opacity: 0 }, { opacity: 1 }], expect.objectContaining({ duration: 240 }),
     );
     expect(animate.mock.contexts).not.toContain(board);
-    expect(screen.getByLabelText("Classroom whiteboard")).toBe(board);
-    expect(board.querySelector("[inert]")).toHaveTextContent("First brief note");
+    expect(screen.getByLabelText("Classroom whiteboard")).toHaveTextContent("Oral narration 1");
     fireEvent.click(screen.getByRole("button", { name: "Previous" }));
     expect(animate).toHaveBeenCalledTimes(4);
     expect(animate).toHaveBeenLastCalledWith(
@@ -196,23 +192,23 @@ it("keeps two sentences together until the playhead crosses the teacher's cue", 
   await waitFor(() => expect(players[0]?.play).toHaveBeenCalled());
   act(() => { players[0].currentTime = 8.5; players[0].ontimeupdate?.(); });
   const board = screen.getByLabelText("Classroom whiteboard");
-  expect(board).toHaveTextContent("behaves in society");
+  expect(screen.getByLabelText("Classroom whiteboard")).toHaveTextContent("behaves in society");
   expect(saves).toHaveLength(0);
   act(() => { players[0].ended = true; players[0].onended?.(); });
   await waitFor(() => expect(players[1]?.play).toHaveBeenCalled());
-  expect(board).toHaveTextContent("behaves in society");
+  expect(screen.getByLabelText("Classroom whiteboard")).toHaveTextContent("behaves in society");
   act(() => { players[1].currentTime = 3.999; players[1].ontimeupdate?.(); });
-  expect(board).toHaveTextContent("behaves in society");
+  expect(screen.getByLabelText("Classroom whiteboard")).toHaveTextContent("behaves in society");
   act(() => { players[1].currentTime = 4; players[1].ontimeupdate?.(); });
-  expect(board).toHaveTextContent("Thus, manners can be good or bad");
+  expect(screen.getByLabelText("Classroom whiteboard")).toHaveTextContent("Thus, manners can be good or bad");
   fireEvent.click(screen.getByRole("button", { name: "Pause" }));
   act(() => { players[1].currentTime = 1; players[1].onseeked?.(); });
-  expect(board).toHaveTextContent("behaves in society");
+  expect(screen.getByLabelText("Classroom whiteboard")).toHaveTextContent("behaves in society");
   fireEvent.click(screen.getByRole("button", { name: "သင်ကြားမှု ဆက်မယ်" }));
   await waitFor(() => expect(players[1].play).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole("button", { name: "Repeat" }));
   await waitFor(() => expect(players[2]?.play).toHaveBeenCalled());
-  expect(board).toHaveTextContent("behaves in society");
+  expect(screen.getByLabelText("Classroom whiteboard")).toHaveTextContent("behaves in society");
   expect(saves.every(({ completed }) => completed.join() === "0")).toBe(true);
 });
 
@@ -246,7 +242,7 @@ it("connects Grade 12 Unit 4 Ask Saya Owl to the existing popup with the exact a
     lesson, support, published: true, progress: emptyProgress(), narration: [text],
   }));
   render(<TeacherClipClassroom unit={4} autoStart={false} />);
-  expect(await screen.findByRole("region", {name:"Teaching notes"})).toHaveTextContent(text);
+  expect(await screen.findByRole("region", {name:"Classroom whiteboard"})).toHaveTextContent("Anxiety is a feeling of fear.");
   const ask = screen.getByRole("button", {name:"Ask Saya Owl"});
   await waitFor(() => expect(ask).toBeEnabled());
   fireEvent.click(ask);
