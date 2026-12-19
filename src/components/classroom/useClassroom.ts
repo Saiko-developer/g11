@@ -482,13 +482,20 @@ export function useClassroom(
         a.volume = volumeRef.current;
         a.defaultPlaybackRate = rateRef.current;
         a.playbackRate = rateRef.current;
-        a.onloadedmetadata = () => {
-          if (Number.isFinite(a.duration))
+        let initialMetadataApplied = false;
+        const applyMetadata = () => {
+          if (audio.current !== a) return;
+          if (!initialMetadataApplied && Number.isFinite(a.duration) && a.duration > 0) {
+            initialMetadataApplied = true;
             a.currentTime = Math.min(offset, Math.max(0, a.duration - 0.05));
+          }
           syncMediaTime(a, cursor);
         };
+        a.onloadedmetadata = applyMetadata;
+        // Cached metadata can already be available before handlers are attached.
+        if (a.readyState >= 1) applyMetadata();
         a.onprogress = () => syncMediaTime(a, cursor);
-        a.ondurationchange = () => syncMediaTime(a, cursor);
+        a.ondurationchange = applyMetadata;
         let started = false;
         const syncClock = () => {
           if (audio.current !== a) return;
@@ -670,6 +677,7 @@ export function useClassroom(
   return {
     progress,
     mediaTime,
+    approvedDurationAt: (cursor:number) => lesson.approvedAudioDurations?.[cursor] ?? 0,
     seekAudio,
     volume,
     setVolume,

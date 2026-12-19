@@ -1,4 +1,5 @@
 import { generateText } from "ai";
+import { independentTeachingProvider } from "../independent-provider.server";
 import { getDirectGeminiChatModel } from "@/lib/ai-gateway.server";
 import { untrusted } from "@/lib/api-guard.server";
 import { chalkDirectorPrompt, type ChalkLessonContext } from "./director";
@@ -15,19 +16,18 @@ export type ChalkAttempt = {
   statusCode?: number;
 };
 
-type Route={provider:ChalkAttempt["provider"];model:string;key?:string;base?:string;blocked?:boolean};
-const freeRouter=(id:string)=>id==="openrouter/free"||/^[\w.-]+\/[\w.:-]+:free$/.test(id);
+type Route={provider:ChalkAttempt["provider"];model:string;key?:string;base?:string;blocked?:boolean;keyNames?:string[]};
 const safeModel=(value:unknown)=>typeof value==="string"&&/^[\w./:-]{1,120}$/.test(value)?value:undefined;
 const routeModel=(...values:(string|undefined)[])=>values.find(v=>v?.trim())!.trim();
 function routes():Route[]{
   const env=process.env;
-  const router=routeModel(env.OPENROUTER_WHITEBOARD_MODEL,env.OPENROUTER_TEACHING_SCRIPT_MODEL,"openrouter/free");
-  const kilo=routeModel(env.KILO_WHITEBOARD_MODEL,env.KILO_TEACHING_SCRIPT_MODEL,"kilo-auto/free");
+  const configured=(["qwen","openrouter","kilo"] as const).map((provider,i):Route=>{
+    const config=independentTeachingProvider(provider,"whiteboard",env);
+    return {provider:(["Qwen","OpenRouter","Kilo"] as const)[i],model:config.model,key:config.key,base:config.baseURL,blocked:config.blocked,keyNames:config.keys};
+  });
   return [
-    {provider:"Qwen",model:routeModel(env.QWEN_WHITEBOARD_MODEL,env.QWEN_TEACHING_SCRIPT_MODEL,env.QWEN_MODEL,"qwen-plus"),key:env.QWEN_API_KEY?.trim()||env.DASHSCOPE_API_KEY?.trim(),base:env.QWEN_BASE_URL?.trim()||"https://dashscope-intl.aliyuncs.com/compatible-mode/v1"},
-    {provider:"OpenRouter",model:router,key:env.OPENROUTER_API_KEY?.trim(),base:"https://openrouter.ai/api/v1",blocked:!freeRouter(router)},
-    {provider:"Kilo",model:kilo,key:env.KILO_API_KEY?.trim(),base:"https://ai-gateway.kilo.ai/api/v1",blocked:kilo!=="kilo-auto/free"&&(!freeRouter(kilo)||kilo==="openrouter/free")},
-    {provider:"Gemini",model:routeModel(env.GEMINI_WHITEBOARD_MODEL,env.GEMINI_TEACHING_SCRIPT_MODEL,env.GEMINI_FALLBACK_MODEL,"gemini-4-hydrogen"),key:env.GEMINI_API_KEY?.trim()},
+    ...configured,
+    {provider:"Gemini",model:routeModel(env.GEMINI_WHITEBOARD_MODEL,env.GEMINI_TEACHING_SCRIPT_MODEL,env.GEMINI_FALLBACK_MODEL,"gemini-4-hydrogen"),key:env.GEMINI_API_KEY?.trim(),keyNames:["GEMINI_API_KEY"]},
   ];
 }
 
@@ -85,7 +85,7 @@ export async function generateChalkPages(narration:string,section:string,signal:
     signal.throwIfAborted();
     const base={provider:route.provider,model:safeModel(route.model)??"Invalid model configuration"};
     if(!route.key||route.blocked||!safeModel(route.model)){
-      emit({...base,outcome:"skipped",durationMs:0,reason:!route.key?"API key not configured":route.blocked?"Non-free router model blocked":"Invalid model configuration"});continue;
+      emit({...base,outcome:"skipped",durationMs:0,reason:!route.key?"API key not configured ("+(route.keyNames??[]).join(" or ")+")":route.blocked?"Non-free router model blocked":"Invalid model configuration"});continue;
     }
     const remaining=deadline-Date.now();
     if(remaining<=0){emit({...base,outcome:"skipped",durationMs:0,reason:"Overall generation deadline reached"});continue;}

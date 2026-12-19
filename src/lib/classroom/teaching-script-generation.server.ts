@@ -1,4 +1,5 @@
 import { generateText, Output } from "ai";
+import { independentTeachingProvider } from "./independent-provider.server";
 import { jsonrepair } from "jsonrepair";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { LanguageModelV3 } from "@ai-sdk/provider";
@@ -62,11 +63,8 @@ const teachingModel = () => getDirectGeminiChatModel(
 // Independent routes use their own keys, never the Lovable gateway.
 function supplementalModel(choice?:TeachingModelChoice, preferFallback=false){
  if(choice==="qwen"||choice==="openrouter"||choice==="kilo"){
-  const key=(choice==="qwen"?(process.env.QWEN_API_KEY?.trim()||process.env.DASHSCOPE_API_KEY?.trim()):choice==="openrouter"?process.env.OPENROUTER_API_KEY:process.env.KILO_API_KEY)?.trim();
-  if(!key)return null;
-  const id=choice==="qwen"?(process.env.QWEN_TEACHING_SCRIPT_MODEL?.trim()||process.env.QWEN_MODEL?.trim()||"qwen-plus"):choice==="openrouter"?(process.env.OPENROUTER_TEACHING_SCRIPT_MODEL?.trim()||"openrouter/free"):(process.env.KILO_TEACHING_SCRIPT_MODEL?.trim()||"kilo-auto/free");
-  if(choice==="openrouter"&&!isFreeRouterModel(id)||choice==="kilo"&&id!=="kilo-auto/free"&&!isFreeRouterModel(id))return null;
-  const baseURL=choice==="qwen"?(process.env.QWEN_BASE_URL?.trim()||"https://dashscope-intl.aliyuncs.com/compatible-mode/v1"):choice==="openrouter"?"https://openrouter.ai/api/v1":"https://ai-gateway.kilo.ai/api/v1";
+  const {key,model:id,baseURL,blocked}=independentTeachingProvider(choice,"teaching");
+  if(!key||blocked)return null;
   return createOpenAI({name:choice,baseURL,apiKey:key}).chat(id);
  }
  return choice==="flash35"?getDirectGeminiChatModel():choice==="flash38"||(!choice&&preferFallback)?getDirectGeminiChatModel("gemini-3.8-flash"):choice==="hydrogen"?getDirectGeminiChatModel("gemini-4-hydrogen"):teachingModel();
@@ -77,9 +75,8 @@ async function requestTeachingObject<S extends z.ZodType>(args:{model:LanguageMo
   const result=await generateText({...options,output:Output.object({schema})});return {output:schema.parse(result.output)};
  }
  const provider=options.model.provider.split(".")[0];
- const key=(provider==="qwen"?(process.env.QWEN_API_KEY?.trim()||process.env.DASHSCOPE_API_KEY?.trim()):provider==="openrouter"?process.env.OPENROUTER_API_KEY:process.env.KILO_API_KEY)?.trim();
+ const {key,baseURL:base}=independentTeachingProvider(provider as "qwen"|"openrouter"|"kilo","teaching");
  if(!key)throw Object.assign(Error("Provider key missing"),{statusCode:401});
- const base=provider==="qwen"?(process.env.QWEN_BASE_URL?.trim()||"https://dashscope-intl.aliyuncs.com/compatible-mode/v1"):provider==="openrouter"?"https://openrouter.ai/api/v1":"https://ai-gateway.kilo.ai/api/v1";
  const response=await fetch(base.replace(/\/$/,"")+"/chat/completions",{method:"POST",signal:options.abortSignal,headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify({model:options.model.modelId,messages:[{role:"system",content:options.system+"\n"+(format??"Return exactly one JSON object containing a clips array of strings. No markdown.")},{role:"user",content:options.prompt}],max_tokens:Math.min(8192,options.maxOutputTokens),stream:false,...(provider==="openrouter"?{provider:{max_price:{prompt:0,completion:0}}}:{})})});
  if(!response.ok)throw Object.assign(Error("Teaching provider unavailable"),{statusCode:response.status});
  const data=await response.json();const choice=data.choices?.[0];

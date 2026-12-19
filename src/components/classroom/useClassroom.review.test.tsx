@@ -59,3 +59,24 @@ describe("Admin recording preview",()=>{
     expect(putLearning).toHaveBeenCalled();
   });
 });
+it("uses cached native metadata immediately and does not reset the playhead on later duration changes",async()=>{
+ class CachedMetadataAudio extends FakeAudio{
+   readyState=1;
+   ondurationchange:(()=>void)|null=null;
+   async play(){this.ended=false;}
+ }
+ vi.stubGlobal("Audio",CachedMetadataAudio);
+ const publishedLesson={...lesson,approvedAudioDurations:{0:19}};
+ const {result}=renderHook(()=>useClassroom(publishedLesson, "student"));
+ await waitFor(()=>expect(result.current.ready).toBe(true));
+ expect(result.current.approvedDurationAt(0)).toBe(19);
+ act(()=>result.current.resume());
+ await waitFor(()=>expect(result.current.playing).toBe(true));
+ const a=FakeAudio.last as CachedMetadataAudio;
+ expect(a.currentTime).toBe(4);
+ expect(result.current.mediaTime.duration).toBe(20);
+ act(()=>{a.currentTime=7;a.ondurationchange?.();});
+ expect(a.currentTime).toBe(7);
+ expect(result.current.mediaTime.elapsed).toBe(7);
+ expect(result.current.progress.completed).toEqual([]);
+});

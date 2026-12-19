@@ -311,6 +311,7 @@ it("keeps timing drafts private and reloads approved timings only for the matchi
       "teacher",
     );
   const before = await grade12PublishedBoard(1, "reading");
+  expect(before?.lesson.approvedAudioDurations).toEqual({0:4});
   expect(before?.lesson.readingBoards).toBeUndefined();
   expect((await submit("generate", {})).status).toBe(409);
   expect(mock.generate).not.toHaveBeenCalled();

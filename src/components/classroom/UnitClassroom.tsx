@@ -502,11 +502,11 @@ export function UnitTeachingBlock({
   const whiteboard = (askAbout: (text: string) => void) => (
     <ChalkDrawingBoard key={`${lesson.id}:${engine.boardCursor}`}
       lesson={lesson} cursor={engine.boardCursor} narration={transcript}
-      elapsed={media?.elapsed ?? engine.boardSeconds} duration={media?.duration ?? 0}
+      elapsed={media?.elapsed ?? engine.boardSeconds} duration={media?.duration || lesson.approvedAudioDurations?.[engine.boardCursor] || 0}
       manual={engine.manual} onPause={engine.pause} onPreviewAudio={()=>engine.previewDrawing(engine.boardCursor)} onEndPreview={engine.endDrawingReview}
       onAsk={userId && engine.published && !busy ? askAbout : undefined}
       followup={voice.followup}
-      boardSupport={boardSupport?.[engine.boardCursor]} labEnabled={labEnabled} playing={engine.playing} onLabToggle={()=>setLabEnabled(on=>!on)}
+      boardSupport={boardSupport?.[engine.boardCursor] ?? engine.approvedSupport?.[engine.boardCursor] ?? undefined} labEnabled={labEnabled} playing={engine.playing} onLabToggle={()=>setLabEnabled(on=>!on)}
     />
   );
   return (

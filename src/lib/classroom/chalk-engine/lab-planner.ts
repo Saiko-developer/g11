@@ -3,6 +3,7 @@
  * the matching teacher-reviewed support. No new script, speech or database writes.
  * The existing Chalk geometry and audio clock render these plans.
  */
+import core from "@/data/grade12/unit1-core.json";
 import { getReadingPhraseTranslation } from "@/data/grade12/reading-phrase-translations";
 import { grade12Unit1Lessons } from "@/data/classroom/grade12-unit1";
 import type { Grade12BoardSupport } from "../grade12-board";
@@ -181,12 +182,32 @@ function grammar(narration:string,support:Grade12BoardSupport):DrawingPage[]{
   }
   return pages;
 }
+function modalPages(narration:string):DrawingPage[]{
+  const variants=[{term:"can",meaning:"Ability / permission / possibility"},{term:"should",meaning:"Advice / recommendation"},{term:"must",meaning:"Obligation / strong necessity"}];
+  return variants.flatMap(({term,meaning})=>{
+    const cue=anchor(narration,term);
+    if(!cue)return [];
+    const elements:BoardElement[]=[
+      text("modal",500,90,term.toUpperCase(),"blue",cue,"lg","middle"),
+      text("meaning",500,155,meaning,"green",cue,"md","middle"),
+      ...["Subject",term,"Base verb"].flatMap((label,i):BoardElement[]=>{
+        const x=170+i*330,c=colors[i];
+        return [{type:"rect",id:"rule-"+i,cue,x:x-140,y:245,w:280,h:115,color:c},
+          text("term-"+i,x,315,label,c,cue,"md","middle"),
+          ...(i?[text("plus-"+i,x-165,315,"+","orange",cue,"lg","middle")]:[])];
+      }),
+      arrow("reason",500,375,500,420,"orange",cue),
+      text("why",500,470,"Why is this modal used in this sentence?","ink",cue,"md","middle")
+    ];
+    return [page("Modal · form and meaning",cue,narration,elements)];
+  });
+}
 const writingTopics: {label:string;terms:string[]}[]=[
-  {label:"Opening / greeting",terms:["greeting","opening","introduction","နှုတ်ဆက်","အစပိုင်း","စာအစ"]},
-  {label:"Dress / appearance",terms:["formal clothes","dress","clothes","အဝတ်အစား","ဝတ်စုံ"]},
-  {label:"Interview behaviour",terms:["behaviour","behavior","knock","အပြုအမူ","တံခါးခေါက်"]},
-  {label:"Prepare beforehand",terms:["preparation","prepare","responsibilities","ကြိုတင်ပြင်ဆင်","ကြိုတင်လေ့လာ"]},
-  {label:"Closing / encouragement",terms:["closing","conclusion","အဆုံးသတ်","အားပေး"]},
+  {label:"Opening / greeting",terms:["greeting","opening","introduction","နှုတ်ဆက်","အစပိုင်း","စာအစ","အဖွင့်","ရင်းနှီး"]},
+  {label:"Dress / appearance",terms:["formal clothes","dress","clothes","အဝတ်အစား","ဝတ်စုံ","ဝတ်စား","သပ်ရပ်"]},
+  {label:"Interview behaviour",terms:["behaviour","behavior","knock","အပြုအမူ","တံခါးခေါက်","ယဉ်ကျေး","ပြုမူ"]},
+  {label:"Prepare beforehand",terms:["preparation","prepare","responsibilities","ကြိုတင်ပြင်ဆင်","ကြိုတင်လေ့လာ","ကြိုတင်","ကြိုပြီး","လေ့လာ"]},
+  {label:"Closing / encouragement",terms:["closing","conclusion","အဆုံးသတ်","အားပေး","အပိတ်"]},
 ];
 function writing(narration:string):DrawingPage[]{
   const found=writingTopics.flatMap(topic=>{
@@ -211,6 +232,124 @@ function writing(narration:string):DrawingPage[]{
   }
   return pages;
 }
+// The archive's comprehension narration uses Burmese question numbers rather
+// than reading each English question verbatim. Only map numbers when the
+// reviewed title identifies one exercise; never infer an answer from the key.
+const questionNumbers = ["တစ်","နှစ်","သုံး","လေး","ငါး","ခြောက်","ခုနစ်","ရှစ်","ကိုး","ဆယ်"];
+const questionMarker = /(?:နံပါတ်|မေးခွန်း)\s*(တစ်ဆယ်|တစ်|နှစ်|သုံး|လေး|ငါး|ခြောက်|ခုနစ်|ရှစ်|ကိုး|ဆယ်|[၁၂၃၄၅၆၇၈၉၀]+|[0-9]+)(?=\s|[။၊])/gu;
+function questionNumber(value:string) {
+  if(value==="တစ်ဆယ်")return 10;
+  const n=questionNumbers.indexOf(value);
+  return n>=0?n+1:Number(value.replace(/[၀-၉]/g,c=>String(c.charCodeAt(0)-0x1040)));
+}
+function exerciseHint(section:string,question:string,index:number) {
+  if(section==="A")return [
+    ["Meaning","Find a similar meaning"],
+    ["Word class", index===6||index===7?"Verb form":index===2||index===4?"Plural noun / noun phrase":"Adjective"],
+    ["Passage","Find the bold word"],
+  ];
+  if(section==="B")return [
+    ["Context","Read before and after the blank"],
+    ["Form","Check the word class and tense"],
+    ["Choose","Use a word from Exercise A"],
+  ];
+  const q=question.toLowerCase();
+  const structure=q.includes("difference")?"whereas / while":/^if\b/.test(q)?"If …, we should …":/^where\b/.test(q)?"Subject + verb + place":/^how\b/.test(q)?"by + verb-ing (if asking method)":/^why\b/.test(q)?"because + reason":/^who\b/.test(q)?"Person / group + verb":/^do you|^would you|^in your opinion/.test(q)?"Opinion + reason":"Subject + verb + relevant detail";
+  return [["Understand","What is being asked?"],["Evidence","Find the relevant passage detail"],["Build an answer",structure]];
+}
+function questionPages(narration:string,support:Grade12BoardSupport):DrawingPage[] {
+  const identifier=/\bExercise\s+([ABC])\b/i.exec(support.title)?.[1].toUpperCase();
+  if(!identifier)return [];
+  const questions=core.reading[identifier.charCodeAt(0)-65]?.questions;
+  if(!questions)return [];
+  const seen=new Set<number>();
+  return Array.from(narration.matchAll(questionMarker)).flatMap(m=>{
+    const index=questionNumber(m[1]);
+    if(!Number.isInteger(index)||index<1||index>questions.length||seen.has(index))return [];
+    const cue=exactCue(narration,{text:m[0],at:m.index!});
+    if(!cue)return [];
+    seen.add(index);
+    const question=questions[index-1];
+    const elements:BoardElement[]=[
+      text("question",55,95,wrap(question,61),"blue","","md"),
+      {type:"line",id:"underline",cue:"",x1:55,y1:230,x2:945,y2:230,color:"blue"},
+    ];
+    for(const [i,[label,hint]] of exerciseHint(identifier,question,index).entries()){
+      const x=170+330*i,c=colors[i];
+      elements.push({type:"rect",id:"step-box-"+i,cue,x:x-140,y:275,w:280,h:235,color:c},
+        text("step-"+i,x,330,label,c,cue,"md","middle"),
+        text("hint-"+i,x,390,wrap(hint,22),c,cue,"sm","middle"));
+      if(i)elements.push(arrow("next-"+i,x-190,380,x-146,380,"orange",cue));
+    }
+    return [page(`Exercise ${identifier} · Question ${index}`,cue,narration,elements)];
+  });
+}
+
+/** Reviewed stages and focus words can describe meaning even when a recording
+ * paraphrases the textbook. Use a unique spoken cue, not invented timing. */
+function focusPages(narration:string,support:Grade12BoardSupport,section:string):DrawingPage[]{
+  const stageMatches=(support.progressiveStages??[]).flatMap(stage=>{
+    const cue=anchor(narration,stage.anchor);
+    return cue?[{cue,label:stage.title,detail:stage.notes[0]}]:[];
+  });
+  const focusMatches=support.focus.flatMap(value=>{
+    const cue=anchor(narration,value);
+    if(!cue)return [];
+    const detail=support.notes.find(note=>note.includes(value));
+    return [{cue,label:value,detail:detail??""}];
+  });
+  const matches=[...stageMatches,...focusMatches].sort((a,b)=>cueFraction(narration,a.cue)!-cueFraction(narration,b.cue)!);
+  return matches.map(({cue,label,detail})=>{
+    // Details are the matching reviewed board, not AI-invented translations.
+    const main=wrap(label,50);
+    const notes=wrap(detail,56).split("\n");
+    const elements:BoardElement[]=[
+      {type:"rect",id:"focus-box",cue,x:55,y:65,w:890,h:175,color:"blue"},
+      text("focus",80,125,main,"blue",cue,"md"),
+      arrow("explain",500,245,500,300,"orange",cue),
+      text("prompt",65,345,section==="grammar"?"Meaning / why this form?":"Meaning / context in the passage","green",cue,"md"),
+      ...(detail&&notes.length<=6?[text("reviewed",65,395,notes.join("\n"),"ink",cue,"sm")]:[
+        text("reviewed",65,395,section==="grammar"?"Identify the form, then explain its purpose.":"Connect this phrase to the surrounding sentence.","ink",cue,"sm")]),
+    ];
+    return page(section==="grammar"?"Grammar reasoning":"Reading · teaching point",cue,narration,elements);
+  });
+}
+
+/** Exact English terms in a spoken block; never dump the complete transcript.
+ * A source-free scaffold is still useful when narration is entirely Burmese.
+ * Writing does not display a completed model sentence or answer. */
+function localScaffold(narration:string,support:Grade12BoardSupport,section:string):DrawingPage[]{
+  const blocks=Array.from(narration.matchAll(/[^။\n]+[။]?/gu)).filter(m=>m[0].trim());
+  const points: {cue:string;label:string}[]=[];
+  // Keep the number of scenes manageable, but cover beginning/middle/end.
+  const stride=Math.max(1,Math.ceil(blocks.length/6));
+  for(let i=0;i<blocks.length;i+=stride){
+    const block=blocks[i];
+    const sentences=Array.from(block[0].matchAll(/[A-Za-z][A-Za-z'’ -]{1,48}/g))
+      .map(m=>m[0].trim()).filter(v=>v.length>2 && v.split(/\s+/).length<=5);
+    const term=section==="writing"?undefined:sentences.find(v=>anchor(block[0],v));
+    // Unique cue for the actual block onset, not for an unrelated earlier word.
+    const prefix=block[0].trimStart().slice(0,110);
+    const cue=exactCue(narration,{text:prefix,at:block.index!+block[0].length-block[0].trimStart().length});
+    if(!cue)continue;
+    points.push({cue,label:term??(section==="writing"?"Your own idea":support.title)});
+  }
+  if(!points.length)return [];
+  return points.map(({cue,label},i)=>{
+    const steps=section==="writing"?[["Plan","What is the purpose?"],["Reason","Why is your idea useful?"],["Write","Use your own words: _____"]]:
+      section==="grammar"?[["Form","Identify the subject and verb"],["Meaning","What does the form express?"],["Reason","Why this form here?"]]:
+      [["Understand","What does this point mean?"],["Connect","Locate it in the passage"],["Check","Explain it in your own words"]];
+    const elements:BoardElement[]=[text("topic",55,105,wrap(label,55),"blue",cue,"md")];
+    for(const [j,[heading,hint]] of steps.entries()){
+      const x=170+330*j,c=colors[j];
+      elements.push({type:"rect",id:"box-"+j,cue,x:x-140,y:260,w:280,h:245,color:c},
+        text("heading-"+j,x,320,heading,c,cue,"md","middle"),
+        text("hint-"+j,x,390,wrap(hint,22),c,cue,"sm","middle"));
+      if(j)elements.push(arrow("link-"+j,x-190,370,x-146,370,"orange",cue));
+    }
+    return page(section==="writing"?"Writing · guided planning":section==="grammar"?"Grammar · reasoning guide":"Reading · meaning and evidence",cue,narration,elements);
+  });
+}
 /** Separate, explicitly selected reference view. Never auto-reveal future narration. */
 export function labParagraphPages(paragraph:number):DrawingPage[]{
   const segments=grade12Unit1Lessons.reading.segments.filter(s=>s.paragraph===paragraph && /^p[0-9]+s[0-9]+$/.test(s.id));
@@ -232,9 +371,24 @@ export function planTeachingLab(lesson:ReadingLesson,cursor:number,narration:str
   if(!isTeachingLabPilot(lesson)||!support||spokenStepAt(lesson,cursor).narration!==narration)return null;
   const section=lesson.section??"reading";
   const readingResult=section==="reading"?reading(narration):null;
-  const result=readingResult?{...readingResult,pages:readingResult.pages.length?readingResult.pages:grammar(narration,support)}:{pages:section==="grammar"?grammar(narration,support):writing(narration),paragraph:undefined};
-  const pages=safePages(result.pages,narration);
+  const result=readingResult?{...readingResult,pages:questionPages(narration,support).length?questionPages(narration,support):readingResult.pages.length?readingResult.pages:grammar(narration,support)}:{pages:section==="grammar"?grammar(narration,support):writing(narration),paragraph:undefined};
+  // Validate before deciding whether a match exists. If a specialized layout
+  // fails geometry/cue checks, continue to the reviewed or scaffold planner.
+  let pages=safePages(result.pages,narration);
+  let mode:"section-specific"|"reviewed"|"guided"="section-specific";
+  if(!pages.length&&section==="grammar"){pages=safePages(modalPages(narration),narration);}
+  if(!pages.length&&section!=="writing"){pages=safePages(focusPages(narration,support,section),narration);mode="reviewed";}
+  if(!pages.length){pages=safePages(localScaffold(narration,support,section),narration);mode="guided";}
   // Start with the lesson context, not a future point. Do not use wall time.
-  if(pages.length&&pages[0].start>0)pages.unshift(page("Listen for the teaching point","",narration,[text("context",60,120,wrap(support.title,48),"blue","","md")]));
-  return pages.length?{pages,paragraph:result.paragraph}:null;
+  if(pages.length&&pages[0].start>0) {
+    const labels=section==="writing"?["Purpose","Brainstorm","Own words"]:section==="grammar"?["Form","Meaning","Reason"]:["Understand","Find evidence","Explain"];
+    const elements:BoardElement[]=[text("context",55,90,wrap(support.title,48),"blue","","md")];
+    labels.forEach((label,i)=>{
+      const x=170+330*i,c=colors[i];
+      elements.push({type:"rect",id:"opening-"+i,cue:"",x:x-140,y:270,w:280,h:100,color:c},text("opening-label-"+i,x,335,label,c,"","md","middle"));
+      if(i)elements.push(arrow("opening-link-"+i,x-190,320,x-146,320,"orange",""));
+    });
+    pages.unshift(page("Lesson approach","",narration,elements));
+  }
+  return pages.length?{pages,paragraph:result.paragraph,mode}:null;
 }
