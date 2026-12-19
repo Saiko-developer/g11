@@ -8,11 +8,13 @@ import { generatedPagesSchema, type GeneratedPages } from "@/lib/classroom/chalk
 import type { ChalkAttempt } from "@/lib/classroom/chalk-engine/generate.server";
 import { spokenStepAt } from "@/lib/classroom/types";
 import type { ReadingLesson } from "@/lib/classroom/types";
+import type { Grade12BoardSupport } from "@/lib/classroom/grade12-board";
+import { isTeachingLabPilot, labParagraphPages, planTeachingLab } from "@/lib/classroom/chalk-engine/lab-planner";
 const palette = { "--wb-ink":"#253e37", "--wb-blue":"#235fa4", "--wb-red":"#ad3d44", "--wb-green":"#1c7857", "--wb-orange":"#b56b1c", "--wb-purple":"#70449c", "--wb-pen":"#1c7857", "--wb-marker":"#f2c945", "--wb-hover":"#13806b18" } as CSSProperties;
 
-export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration, manual, onAsk, onPause, onPreviewAudio, onEndPreview, followup }: {
+export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration, manual, onAsk, onPause, onPreviewAudio, onEndPreview, followup, boardSupport, labEnabled, onLabToggle, playing }: {
   lesson: ReadingLesson; cursor: number; narration: string; elapsed: number; duration: number; manual?: boolean;
-  onAsk?: (text: string)=>void; onPause?:()=>void; onPreviewAudio?:()=>boolean; onEndPreview?:()=>void; followup?: FollowupBoard | null;
+  onAsk?: (text: string)=>void; onPause?:()=>void; onPreviewAudio?:()=>boolean; onEndPreview?:()=>void; followup?: FollowupBoard | null; boardSupport?:Grade12BoardSupport; labEnabled?:boolean; onLabToggle?:()=>void; playing?:boolean;
 }) {
   const {access}=useAuth();
   const [generated,setGenerated]=useState<GeneratedPages|null>(null);
@@ -30,16 +32,23 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
     const sync=()=>setPortrait(query.matches);sync();
     query.addEventListener?.("change",sync);return()=>query.removeEventListener?.("change",sync);
   },[]);
-  const pages = useMemo(()=>lessonPages(generated?{...lesson,chalkPages:{...lesson.chalkPages,[cursor]:generated}}:lesson,cursor,narration,portrait), [lesson,cursor,narration,generated,portrait]);
+  const legacyPages = useMemo(()=>lessonPages(generated?{...lesson,chalkPages:{...lesson.chalkPages,[cursor]:generated}}:lesson,cursor,narration,portrait), [lesson,cursor,narration,generated,portrait]);
+  const labAvailable=admin && isTeachingLabPilot(lesson) && Boolean(onLabToggle);
+  const labPlan=useMemo(()=>labAvailable&&labEnabled&&!generated ? planTeachingLab(lesson,cursor,narration,boardSupport):null,[labAvailable,labEnabled,generated,lesson,cursor,narration,boardSupport]);
+  const [paragraphView,setParagraphView]=useState(false);
+  const paragraphPages=useMemo(()=>labPlan?.paragraph?labParagraphPages(labPlan.paragraph):[],[labPlan]);
+  const paragraphActive=paragraphView&&paragraphPages.length>0&&!followup;
+  const pages=paragraphActive?paragraphPages:labPlan?.pages??legacyPages;
   const reviews=lesson.readingBoards?.[cursor];
   const clock=useMemo(()=>cueClock(narration,duration,reviews),[narration,duration,reviews]);
   const pageStart=(p:typeof pages[number])=>p.startSeconds??(p.anchor?Math.max(0,(clock(p.anchor)??p.start*duration)-0.15):p.start*duration);
   const current = pages.reduce((n,p,i)=> (p.startSeconds!==undefined || duration>0) && pageStart(p)<=elapsed ? i:n,0);
   const [selected,setSelected] = useState<number|null>(null);
+  useEffect(()=>{if(playing&&labEnabled){setParagraphView(false);setSelected(null);}},[playing,labEnabled]);
   const page = Math.min(selected ?? current,pages.length-1);
   const generate=async(action:"generate"|"approve")=>{
     if(!admin||working)return;
-    onPause?.();setWorking(true);setError("");if(action==="generate")setAttempts([]);
+    onPause?.();setParagraphView(false);setWorking(true);setError("");if(action==="generate")setAttempts([]);
     const controller=new AbortController();requestRef.current=controller;
     try{
       const clip=spokenStepAt(lesson,cursor).segment.id;
@@ -56,7 +65,7 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   const [tool,setTool] = useState<Tool>("pointer");
   const [inkByPage,setInkByPage] = useState<Record<string,InkStroke[]>>({});
   const [history,setHistory] = useState<Record<string,InkStroke[][]>>({});
-  const key = followup ? "followup" : `${page}:${pages[page].viewBox??"standard"}`;
+  const key = followup ? "followup" : `${paragraphActive?"paragraph":labPlan?"lab":"approved"}:${page}:${pages[page].viewBox??"standard"}`;
   const ink = inkByPage[key] ?? [];
   const changeInk=(value:InkStroke[])=>{setHistory(h=>({...h,[key]:[...(h[key]??[]),ink].slice(-30)}));setInkByPage(h=>({...h,[key]:value}));};
   const eraseAt=(point:[number,number])=>{
@@ -70,8 +79,13 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   const undo=()=>{const h=history[key]??[];if(!h.length)return;setInkByPage(v=>({...v,[key]:h[h.length-1]}));setHistory(v=>({...v,[key]:h.slice(0,-1)}));};
   const elements=useMemo(()=>followup?followupElements(followup):pages[page].elements,[followup,pages,page]);
   const timeline=useMemo(()=>visualTimeline(elements.map(el=>({el,anchors:[el.cue]})),narration,duration,reviews),[elements,narration,duration,reviews]);
-  const entries=visibleAt(timeline,followup||(manual&&!draft)||selected!==null||pages[page].startSeconds!==undefined?Number.MAX_SAFE_INTEGER:elapsed).filter(x=>x.visible).map(x=>({el:x.item.el,progress:x.progress}));
+  const entries=visibleAt(timeline,followup||paragraphActive||(manual&&!draft&&!labPlan)||selected!==null||pages[page].startSeconds!==undefined?Number.MAX_SAFE_INTEGER:elapsed).filter(x=>x.visible).map(x=>({el:x.item.el,progress:x.progress}));
   return <section aria-label="Classroom whiteboard" style={palette} className="flex h-full min-h-0 flex-col px-2 sm:px-4">
+    {labAvailable&&!followup&&<div data-visual-toolbar className="flex shrink-0 flex-wrap items-center gap-2 px-1 py-1 text-xs">
+      <button type="button" aria-pressed={!!labEnabled} disabled={working||draft} onClick={()=>{onPause?.();setSelected(null);setParagraphView(false);onLabToggle?.();}} className="rounded-md border border-[#a9c7b9] px-2 py-1">{labEnabled?"Teaching Lab pilot · on":"Try Teaching Lab pilot"}</button>
+      {labEnabled&&<span role="status" className="text-[#557268]">{labPlan?"Preview · reviewed recording, estimated intra-clip cues":"No safe visual match · existing board retained"}</span>}
+      {labEnabled&&paragraphPages.length>0&&<><button type="button" aria-pressed={paragraphActive} onClick={()=>{onPause?.();setParagraphView(true);setSelected(0);}} className="rounded-md border px-2 py-1">Paragraph reference</button><button type="button" onClick={()=>{setParagraphView(false);setSelected(null);}} className="rounded-md border px-2 py-1">Phrase by phrase · sync</button></>}
+    </div>}
     {admin&&!followup&&<div data-visual-toolbar className="flex flex-wrap gap-2 items-center py-2 text-xs"><button type="button" disabled={working} onClick={()=>void generate("generate")} className="rounded border border-[#a9c7b9] px-2 py-1">{working?"Working…":"Generate AI drawing"}</button>{draft&&<><button type="button" disabled={working} onClick={()=>void generate("approve")} className="rounded bg-[#176a58] text-white px-2 py-1">Approve drawing</button><button type="button" disabled={working} onClick={()=>{onEndPreview?.();setGenerated(null);setDraft(false);setSelected(null);}}>Discard preview</button><span>Admin preview · not published</span><button type="button" disabled={working} onClick={()=>{if(onPreviewAudio?.()){setSelected(null);setTool("pointer");setError("");}else setError("Return to this clip to preview its recording.");}}>Preview with lesson audio</button></>}{error&&<span role="alert">{error}</span>}</div>}
     {admin&&!followup&&attempts.length>0&&<details data-visual-toolbar className="shrink-0 text-xs px-1 pb-1 text-[#557268]">
       <summary className="cursor-pointer">{attempts.find(a=>a.outcome==="success")? "Drawing generated · "+attempts.find(a=>a.outcome==="success")!.provider : "AI generation diagnostics"} ({attempts.length})</summary>
@@ -84,7 +98,7 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
 
       <button type="button" title="Undo annotation" aria-label="Undo annotation" disabled={!history[key]?.length} className="rounded-lg p-2 hover:bg-[#e2ebe5] disabled:opacity-30" onClick={undo}><Undo2 size={19}/></button>
       <button type="button" title="Clear annotations" aria-label="Clear annotations" disabled={!ink.length} className="rounded-lg p-2 hover:bg-[#e2ebe5] disabled:opacity-30" onClick={()=>changeInk([])}><Trash2 size={17}/></button>
-      {!followup&&pages.length>1&&<div className="flex items-center gap-2 pl-2 text-[#557268]"><button type="button" aria-label="Previous drawing" disabled={!page} onClick={()=>{onPause?.();setSelected(page-1);}}><ChevronLeft size={18}/></button><span>{page+1}/{pages.length}</span><button type="button" aria-label="Next drawing" disabled={page===pages.length-1} onClick={()=>{onPause?.();setSelected(page+1);}}><ChevronRight size={18}/></button>{selected!==null&&<button type="button" onClick={()=>setSelected(null)}>Sync to audio</button>}</div>}
+      {!followup&&pages.length>1&&<div className="flex items-center gap-2 pl-2 text-[#557268]"><button type="button" aria-label="Previous drawing" disabled={!page} onClick={()=>{onPause?.();setSelected(page-1);}}><ChevronLeft size={18}/></button><span>{page+1}/{pages.length}</span><button type="button" aria-label="Next drawing" disabled={page===pages.length-1} onClick={()=>{onPause?.();setSelected(page+1);}}><ChevronRight size={18}/></button>{selected!==null&&<button type="button" onClick={()=>{setParagraphView(false);setSelected(null);}}>Sync to audio</button>}</div>}
     </div>
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-[#fffefa]" style={{backgroundImage:"radial-gradient(#c7d9cc 0.75px,transparent 0.75px)",backgroundSize:"24px 24px"}}>
       <h3 className="absolute left-3 top-2 z-10 max-w-[70%] truncate text-xs font-medium text-[#557268] sm:left-5">{followup?.title??pages[page].title}</h3>

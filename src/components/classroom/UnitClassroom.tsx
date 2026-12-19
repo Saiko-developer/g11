@@ -441,6 +441,7 @@ export function UnitTeachingBlock({
   const started = useRef(false);
   const done = useRef(false);
   const [saving, setSaving] = useState(false);
+  const [labEnabled,setLabEnabled]=useState(false);
   const textbookAudio = useRef<HTMLAudioElement>(null);
   const completed =
     (!review || engine.passCompleted) &&
@@ -505,6 +506,7 @@ export function UnitTeachingBlock({
       manual={engine.manual} onPause={engine.pause} onPreviewAudio={()=>engine.previewDrawing(engine.boardCursor)} onEndPreview={engine.endDrawingReview}
       onAsk={userId && engine.published && !busy ? askAbout : undefined}
       followup={voice.followup}
+      boardSupport={boardSupport?.[engine.boardCursor]} labEnabled={labEnabled} playing={engine.playing} onLabToggle={()=>setLabEnabled(on=>!on)}
     />
   );
   return (
