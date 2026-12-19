@@ -34,3 +34,17 @@ it.each([true, false])("pauses and resumes only when playing before asking: %s",
   expect(result.current.request).toBeNull();
   expect(resume).toHaveBeenCalledTimes(playing ? 1 : 0);
 });
+
+it("adds the selected visual point to the bilingual classroom context and preserves resume behavior", () => {
+  const pause = vi.fn(), resume = vi.fn();
+  const engine = { published:true, playing:true, loading:false, pause, resume } as unknown as ReturnType<typeof useClassroom>;
+  const { result } = renderHook(() => useClassroomVoice(lesson, engine, "Approved narration"));
+  act(() => result.current.openAbout("a musician"));
+  expect(result.current.request?.section).toContain("Student selected this visible teaching point");
+  expect(result.current.request?.section).toContain("a musician");
+  expect(pause).toHaveBeenCalledOnce();
+  act(() => result.current.close());
+  expect(resume).toHaveBeenCalledOnce();
+  act(() => result.current.open());
+  expect(result.current.request?.section).not.toContain("Student selected this visible teaching point");
+});
