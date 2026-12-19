@@ -406,6 +406,9 @@ function TeacherRoom({
         </aside>
         <ClassroomPlayerFrame
           title={lesson.title}
+          suspendFocus={engine.waitingAt !== null || needsHelp || classDone || completed || !engine.published}
+          onLeave={async () => { await engine.flushProgress(); onExit(); }}
+          status={engine.error ? <span role="alert" className="text-red-700">{engine.error}</span> : engine.preparing ? <span role="status">အတန်း ပြင်ဆင်နေသည်…</span> : engine.notice ? <span role="status">{engine.notice}</span> : undefined}
           subtitle={`Grade ${lesson.grade} · Daily classroom`}
           transcript={narration}
           engine={engine}

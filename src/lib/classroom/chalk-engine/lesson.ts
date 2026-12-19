@@ -8,7 +8,7 @@ import { readingCueSentences } from "../reading-cues";
 import { openingBilingualSentence } from "../script-faithful-board";
 
 /** Independent from stored whiteboard drafts. Only source narration and bundled curriculum. */
-export type DrawingPage = { title: string; elements: BoardElement[]; start: number; startSeconds?:number };
+export type DrawingPage = { title: string; elements: BoardElement[]; start: number; startSeconds?:number; viewBox?: string };
 export const followupSchema = z.object({
   title: z.string().trim().min(1).max(80),
   steps: z.array(z.string().trim().min(1).max(100)).min(1).max(3),
@@ -55,7 +55,7 @@ export function followupElements(board: FollowupBoard): BoardElement[] {
   ];
 }
 
-export function lessonPages(lesson: ReadingLesson, cursor: number, narration: string): DrawingPage[] {
+export function lessonPages(lesson: ReadingLesson, cursor: number, narration: string, portrait = false): DrawingPage[] {
   const { segment, step } = spokenStepAt(lesson, cursor);
   const generated = lesson.chalkPages?.[cursor];
   if (generated && validateNarrationCues(generated, narration)) return generated.map(p=>({title:p.title,start:p.anchor?cueFraction(narration,p.anchor)??0:0,elements:p.elements}));
@@ -74,14 +74,67 @@ export function lessonPages(lesson: ReadingLesson, cursor: number, narration: st
   if (explicit) {
     const pages = explicit.items.flatMap((item): DrawingPage[] => {
       if (item.kind === "formula" || item.kind === "parts") {
-        const values = item.kind === "formula" ? item.parts.filter(x => !/^[+=→↔]$/.test(x)) : item.parts.map(x => x.text);
-        if (values.length > 3) return [];
-        // Formula operators must retain their actual meaning; only explicit arrows create a flow.
-        const elements: BoardElement[] = [
-          { type: "text", id: "formula", cue: item.anchors[0] ?? "", x: 500, y: 270, align: "middle", text: lines(item.kind === "formula" ? item.parts.join(" ") : values.join("  |  "), 37).join("\n"), size: "lg", color: "ink" },
-          { type: "highlight", id: "underline", cue: item.anchors[0] ?? "", target: "formula", style: "underline", color: "orange" },
-        ];
-        return [{ title: explicit.title || lesson.title, start: Math.max(0, cueFraction(narration, item.anchors[0] ?? "") ?? 0), elements }];
+        const cue = item.anchors[0] ?? "";
+        const start = Math.max(0, cueFraction(narration, cue) ?? 0);
+        const elements: BoardElement[] = [];
+        if (item.kind === "formula") {
+          // Preserve the authored operators. A two-way relationship becomes
+          // a two-way diagram; "+" remains an addition/combination sign.
+          const formula = item.parts.join(" ");
+          const pair = formula.split(/\s*(↔|→|=)\s*/u);
+          if (pair.length === 5 && pair[1] === "→" && pair[3] === "→") {
+            const values=[pair[0],pair[2],pair[4]], colors=["blue","green","purple"] as const;
+            values.forEach((value,i)=>{
+              const x=portrait?300:165+i*335, y=portrait?145+i*270:245;
+              elements.push({type:"text",id:"concept-"+i,cue,x,y,text:lines(value,portrait?30:17).join("\n"),align:"middle",size:"lg",color:colors[i]},
+                {type:"highlight",id:"concept-mark-"+i,cue,target:"concept-"+i,style:"underline",color:colors[i]});
+              if(i<2)elements.push(portrait
+                ? {type:"arrow",id:"concept-link-"+i,cue,x1:300,y1:y+90,x2:300,y2:y+195,color:"orange"}
+                : {type:"arrow",id:"concept-link-"+i,cue,x1:x+120,y1:280,x2:x+215,y2:280,color:"orange"});
+            });
+            if (!portrait) elements.push({type:"icon",id:"referent-picture",cue,name:"person",x:450,y:400,size:100,color:"purple"});
+          } else if (pair.length === 3 && pair[0].length < 65 && pair[2].length < 65) {
+            const [left, operator, right] = pair;
+            const leftX=portrait?300:245,rightX=portrait?300:755,leftY=portrait?120:230,rightY=portrait?385:230;
+            elements.push(
+              {type:"text",id:"left",cue,x:leftX,y:leftY,text:lines(left,portrait?30:22).join("\n"),align:"middle",size:"lg",color:"blue"},
+              {type:"text",id:"right",cue,x:rightX,y:rightY,text:lines(right,portrait?30:22).join("\n"),align:"middle",size:"lg",color:"green"},
+              {type:"highlight",id:"left-mark",target:"left",style:"underline",cue,color:"blue"},
+              {type:"highlight",id:"right-mark",target:"right",style:"underline",cue,color:"green"},
+            );
+            if (operator === "↔") {
+              elements.push(portrait?{type:"arrow",id:"right-arrow",cue,x1:280,y1:215,x2:280,y2:310,color:"purple"}:{type:"arrow",id:"right-arrow",cue,x1:413,y1:200,x2:587,y2:200,color:"purple"},
+                portrait?{type:"arrow",id:"left-arrow",cue,x1:320,y1:310,x2:320,y2:215,color:"purple"}:{type:"arrow",id:"left-arrow",cue,x1:587,y1:235,x2:413,y2:235,color:"purple"});
+            } else if (operator === "→") elements.push(portrait?{type:"arrow",id:"direction",cue,x1:300,y1:215,x2:300,y2:310,color:"purple"}:{type:"arrow",id:"direction",cue,x1:410,y1:220,x2:590,y2:220,color:"purple"});
+            else elements.push({type:"text",id:"equals",cue,x:portrait?300:500,y:portrait?275:230,text:"=",align:"middle",size:"xl",color:"purple"});
+            if (operator === "↔" && lesson.grade===10 && lesson.unit===1) elements.push(
+              ...(portrait?[{type:"line" as const,id:"referent-link",cue,x1:300,y1:465,x2:300,y2:605,color:"purple" as const}]:[
+                {type:"line" as const,id:"left-referent",cue,x1:245,y1:310,x2:465,y2:390,color:"blue" as const},
+                {type:"line" as const,id:"right-referent",cue,x1:755,y1:310,x2:535,y2:390,color:"green" as const},
+              ]),
+              {type:"icon",id:"referent",cue,name:"person",x:portrait?245:455,y:portrait?610:385,size:portrait?110:90,color:"purple"},
+              {type:"text",id:"same",cue,x:portrait?300:500,y:portrait?810:535,text:"Same referent",size:"md",align:"middle",color:"purple"},
+            );
+          } else {
+            elements.push({type:"text",id:"formula",cue,x:500,y:260,text:lines(formula,36).join("\n"),align:"middle",size:"lg",color:"ink"},{type:"highlight",id:"underline",cue,target:"formula",style:"underline",color:"green"});
+          }
+        } else {
+          // The actual sentence stays intact, including punctuation. The role
+          // labels appear separately and teach how the sentence is composed.
+          const sentence = item.parts.map(part=>part.text).join("");
+          elements.push({type:"text",id:"sentence",cue,x:60,y:115,text:lines(sentence,46).join("\n"),size:"lg",color:"ink"});
+          const meaningful=item.parts.filter(part=>part.label && part.text.trim()).slice(0,3);
+          meaningful.forEach((part,i)=>{
+            const x=180+i*320, color=part.role==="appositive"?"green":part.role==="verb"?"purple":"blue";
+            elements.push(
+              {type:"text",id:"part-"+i,cue:part.text,x,y:315,text:lines(part.text.trim(),17).join("\n"),align:"middle",size:"md",color},
+              {type:"highlight",id:"mark-"+i,target:"part-"+i,style:"underline",cue:part.text,color},
+              {type:"arrow",id:"label-arrow-"+i,cue:part.text,x1:x,y1:350,x2:x,y2:390,color},
+              {type:"text",id:"label-"+i,cue:part.text,x,y:425,text:lines(part.label!,23).join("\n"),align:"middle",size:"sm",color},
+            );
+          });
+        }
+        return [{ title: explicit.title || lesson.title, start, elements, ...(portrait && item.kind==="formula" && elements.some(e=>e.id==="right"||e.id==="concept-1") ? {viewBox:"0 0 600 900"} : {}) }];
       }
       return [];
     });
@@ -113,8 +166,8 @@ export function lessonPages(lesson: ReadingLesson, cursor: number, narration: st
     pages.push({ title: lesson.section === "writing" ? "Writing guidance" : "Teaching points", start: cueFraction(narration, group[0]) ?? (i===0?0:1), elements: [
       ...(showSource?[{type:"text" as const,id:"source",cue:"",x:60,y:55,text:lines(source,60).slice(0,3).join("\n"),size:"sm" as const,color:"blue" as const}]:[]),
       ...group.flatMap((q,j):BoardElement[]=>[
-      { type:"rect", id:"note-box-"+j, cue:q, x:60, y:145+j*220, w:880, h:205, color:j ? "green":"blue" },
-      { type:"text",id:"point-"+j,cue:q,x:95,y:190+j*220,text:lines(q,48).slice(0,4).join("\n"),size:"md",color:"ink"},
+      { type:"circle", id:"point-marker-"+j, cue:q, cx:70, cy:185+j*205, r:13, fill:true, color:j ? "green":"blue" },
+      { type:"text",id:"point-"+j,cue:q,x:108,y:190+j*205,text:lines(q,48).slice(0,4).join("\n"),size:"md",color:"ink"},
     ])] });
   }
   return pages.length ? pages.sort((a,b)=>a.start-b.start) : [{ title: lesson.title, start: 0, elements: [{ type:"icon",id:"book",cue:"",name:"book",x:445,y:210,size:110,color:"green" }] }];

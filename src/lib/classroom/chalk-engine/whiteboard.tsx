@@ -20,6 +20,7 @@ type Props = {
   onErase?: (point:[number,number])=>void
   onElementClick?: (el: BoardElement) => void
   className?: string
+  viewBox?: string
   children?: React.ReactNode
 }
 
@@ -28,7 +29,7 @@ type Props = {
  * 0..1 progress value per element, so this component is stateless apart from
  * the learner's own ink while drawing.
  */
-export function Whiteboard({ items, tool, ink, onInk, onErase, onElementClick, className, children }: Props) {
+export function Whiteboard({ items, tool, ink, onInk, onErase, onElementClick, className, viewBox, children }: Props) {
   const svgRef = React.useRef<SVGSVGElement>(null)
   const [draft, setDraft] = React.useState<InkStroke | null>(null)
 
@@ -52,7 +53,7 @@ export function Whiteboard({ items, tool, ink, onInk, onErase, onElementClick, c
   return (
     <svg
       ref={svgRef}
-      viewBox={`0 0 ${BOARD_W} ${BOARD_H}`}
+      viewBox={viewBox ?? `0 0 ${BOARD_W} ${BOARD_H}`}
       className={cn("block size-full touch-none select-none", drawing && "cursor-crosshair", className)}
       role="group"
       aria-label={boardSummary(items)}
@@ -192,7 +193,7 @@ const ElementView = React.memo(function ElementView({
             y={t.y}
             textAnchor={t.anchor}
             className="font-hand"
-            style={{ fill: colorVar(t.color), fontSize: t.size * 1.18 }}
+            style={{ fill: colorVar(t.color), fontSize: t.size * 1.18, fontFamily: t.lines.some(line => /[\u1000-\u109f]/u.test(line)) ? '"Noto Sans Myanmar", "Myanmar Text", sans-serif' : '"Segoe Print", "Chalkboard SE", "Bradley Hand", "Comic Sans MS", cursive, sans-serif' }}
           >
             {t.lines.map((line, k) => {
               const shown = /[\u1000-\u109f]/u.test(line) ? (budget > 0 ? line : "") : Array.from(line).slice(0, Math.max(0, budget)).join("")
