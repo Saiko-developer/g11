@@ -40,3 +40,12 @@ describe("Focused classroom",()=>{
   expect(screen.getByRole("button",{name:"Knowledge check"})).toHaveProperty("inert",false);
  });
 });
+
+it("displays known approved MP3 duration before loading but disables seek until native metadata",()=>{
+ const engine=makeEngine();
+ engine.mediaTime={cursor:-1,elapsed:0,duration:0,buffered:0};
+ engine.approvedDurationAt=(cursor)=>cursor===0?108:0;
+ render(<ClassroomPlayerFrame title="Reading" subtitle="Grade 12" transcript="Listen." engine={engine} start={0} end={3} canPlay canNavigate canRepeat canAsk onPlay={vi.fn()} onRepeat={vi.fn()} onAsk={vi.fn()}><div>Drawing</div></ClassroomPlayerFrame>);
+ expect(screen.getByText("0:00 / 1:48")).toBeVisible();
+ expect(screen.getByRole("slider",{name:"Audio seek"})).toBeDisabled();
+});

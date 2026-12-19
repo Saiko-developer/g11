@@ -423,6 +423,10 @@ export async function grade12PublishedBoard(unit: number, skill: Grade12Skill) {
       support: e.support!,
     })),
   );
+  if(unit===1 && ["reading","grammar","writing"].includes(skill)) {
+    const durations=entries.flatMap((e,i)=>typeof e.version?.duration==="number"&&Number.isFinite(e.version.duration)&&e.version.duration>0?[[i,e.version.duration] as const]:[]);
+    if(durations.length)lesson.approvedAudioDurations=Object.fromEntries(durations);
+  }
   const boards = entries.flatMap(({ readingTiming: timing }, index) =>
     timing?.approved
       ? [

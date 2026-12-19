@@ -44,11 +44,13 @@ export function ClassroomPlayerFrame({
   const [captions, setCaptions] = useState(true);
   const [settings, setSettings] = useState(false);
   const immersive = focus && !suspendFocus;
-  const media = engine.mediaTime.cursor === engine.progress.cursor ? engine.mediaTime : { elapsed: 0, duration: 0, buffered: 0 };
-  const captionMedia = engine.mediaTime.cursor === engine.boardCursor ? engine.mediaTime : {elapsed: engine.boardSeconds, duration: 0};
+  const nativeMedia = engine.mediaTime.cursor === engine.progress.cursor ? engine.mediaTime : null;
+  const media = {...(nativeMedia ?? {elapsed:0,buffered:0}),duration:nativeMedia?.duration || engine.approvedDurationAt?.(engine.progress.cursor) || 0};
+  const nativeCaption = engine.mediaTime.cursor === engine.boardCursor ? engine.mediaTime : null;
+  const captionMedia = {elapsed:nativeCaption?.elapsed ?? engine.boardSeconds,duration:nativeCaption?.duration || engine.approvedDurationAt?.(engine.boardCursor) || 0};
   const chunks = useMemo(() => narrationCaptions(transcript), [transcript]);
   const caption = captionAt(chunks, captionMedia.elapsed, captionMedia.duration);
-  const seekable = media.duration > 0 && !engine.loading && canPlay;
+  const seekable = !!nativeMedia && nativeMedia.duration > 0 && !engine.loading && canPlay;
   const played = media.duration ? Math.min(100, media.elapsed / media.duration * 100) : 0;
   const buffered = media.duration ? Math.min(100, media.buffered / media.duration * 100) : 0;
   const playing = engine.playing || engine.loading;

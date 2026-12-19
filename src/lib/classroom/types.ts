@@ -30,6 +30,8 @@ export type ReadingLesson = {
   authoredNarration?: string[];
   chalkPages?: Record<number, import("./chalk-engine/validated").GeneratedPages>;
   readingBoards?: Record<number, TimedReadingCue[]>;
+  /** Exact approved recording metadata; display/clock only until native audio loads. */
+  approvedAudioDurations?: Record<number, number>;
   existingAudio?: { segmentIndex: number; lessonId: string; index: number; text: string }[];
   questions: { id: string; question: string; answer: string }[];
 };
