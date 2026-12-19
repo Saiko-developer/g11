@@ -1,4 +1,4 @@
-import { chalkHash, chalkRecordSchema } from "./chalk-engine/record.server";
+import { chalkHash, chalkRecordSchema, directorRecordSchema } from "./chalk-engine/record.server";
 import { validateNarrationCues, type GeneratedPages } from "./chalk-engine/validated";
 import { whiteboardFailureReason, type WhiteboardAttempt } from "./teaching-script-generation.server";
 import unit2ReadingDrafts from "@/data/classroom/grade12-unit2-reading-board-drafts.json";
@@ -214,8 +214,17 @@ export async function grade12BoardSection(
   const notes = new Map<string, z.infer<typeof boardSupportSchema>>();
   const marks = new Map<string, (number | null)[]>();
   const chalk = new Map<string, GeneratedPages>();
+  const directors = new Map<string,z.infer<typeof directorRecordSchema>[]>();
   for (const row of reviewed ?? []) {
     const key = grade12BoardSupportKey(row.clip_id, row.narration_hash);
+    if (row.support?.kind === "intelligent-director-v1") {
+      const record=directorRecordSchema.safeParse(row.support);
+      if(record.success){
+        const target=grade12BoardSupportKey(row.clip_id,record.data.targetHash);
+        directors.set(target,[...(directors.get(target)??[]),record.data]);
+      }
+      continue;
+    }
     if (row.support?.kind === "chalk-pages-v1") {
       const scene=chalkRecordSchema.safeParse(row.support);
       if(scene.success)chalk.set(key,scene.data.pages);
@@ -256,7 +265,10 @@ export async function grade12BoardSection(
       : version;
     const text = playbackVersion && !review ? (playbackVersion.script_text ?? base.text) : saved;
     const narrationHash = digest(text);
-    const chalkPages=chalk.get(grade12BoardSupportKey(id,chalkHash(id,narrationHash)));
+    const director=playbackVersion && directors.get(grade12BoardSupportKey(id,narrationHash))
+      ?.filter(r=>r.narration===text && validateNarrationCues(r.pages,text) && (r.mode==="whiteboard"?r.audioVersion===playbackVersion.id:r.audioVersion!==playbackVersion.id))
+      .sort((a,b)=>b.approvedAt.localeCompare(a.approvedAt))[0];
+    const chalkPages=director?.pages??chalk.get(grade12BoardSupportKey(id,chalkHash(id,narrationHash)));
     // Audio Manager already accepts an explicitly selected saved supplemental
     // script. Keep that exact revision separate from the catalog's base script.
     const savedSupplemental = base.source === "supplemental" &&
@@ -295,6 +307,13 @@ export async function grade12BoardSection(
     const support =
       notes.get(key) ??
       bundledSupport(base, narrationHash) ??
+      (director
+        ? boardSupportSchema.parse({
+            title: director.pages[0].title,
+            notes: director.pages.flatMap(p=>p.elements.flatMap(e=>e.type==="text"?[e.text]:[])).slice(0,6).filter(s=>s.trim()).concat(director.pages[0].title).slice(0,6),
+            focus: [], formulas: [],
+          })
+        : null) ??
       (initial
         ? boardSupportSchema.parse({
             title: initial.title,
@@ -352,7 +371,7 @@ export async function grade12BoardSection(
       id,
       text,
       narrationHash,
-      ...(chalkPages && validateNarrationCues(chalkPages,text) ? { chalkPages } : {}),
+      ...(chalkPages && validateNarrationCues(chalkPages,text) ? { chalkPages, ...(director?{directorApproved:true}:{}) } : {}),
       support,
       ...(generatedDraft ? { generatedDraft } : {}),
       ...((prepared && (matchingDraft
@@ -440,6 +459,8 @@ export async function grade12PublishedBoard(unit: number, skill: Grade12Skill) {
   if (boards.length) lesson.readingBoards = Object.fromEntries(boards);
   const scenes=entries.flatMap((e,i)=>e.chalkPages?[[i,e.chalkPages] as const]:[]);
   if(scenes.length)lesson.chalkPages=Object.fromEntries(scenes);
+  const directorCursors=entries.flatMap((e,i)=>e.directorApproved?[i]:[]);
+  if(directorCursors.length)lesson.directorApproved=directorCursors;
   return {
     lesson,
     entries,

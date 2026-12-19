@@ -15,7 +15,7 @@ export type ChalkLessonContext = {
 };
 
 const sectionMethods: Record<string, string> = {
-  reading: "Show the original English phrase or sentence, connect meaningful phrase groups to their Burmese meanings, and diagram the main idea, cause/effect or sequence when relevant. For comprehension, connect question keywords to evidence and then an answer structure rather than displaying an unexplained answer.",
+  reading: "Keep the full original English sentence on one board; progressively underline meaningful chunks, mark grammar with arrows and brackets, and diagram relationships only when relevant. Translation is spoken, never a bilingual translation table. For comprehension, connect question keywords to evidence and then an answer structure rather than displaying an unexplained answer.",
   grammar: "Break the actual example into color-coded grammatical roles, use arrows or braces to connect the parts, then demonstrate each spoken transformation in order. Keep unchanged words visually consistent. Show why the form changes and contrast a mistake only when the recording discusses it.",
   vocabulary: "Connect the word to its contextual meaning with a picture, word family, contrast, collocation or example. Preserve exact spelling, part of speech and the supplied meaning; do not invent a synonym.",
   writing: "Build a brainstorm or outline from the spoken guidance: topic, supporting reasons, evidence, linking expressions, paragraph order. Map how to construct the student's own answer; do not produce a complete essay or letter.",
@@ -23,12 +23,12 @@ const sectionMethods: Record<string, string> = {
   speaking: "Draw the conversational roles and turn order, question-to-response patterns and useful expressions. Use the spoken example; leave room for the learner to form their own response.",
 };
 
-export function chalkDirectorPrompt(section: string) {
+export function chalkDirectorPrompt(section: string, minimal=false) {
   return [
     "You are Saya Owl's visual lesson director for a Myanmar English classroom. The approved recording already exists and MUST NOT be rewritten. Your only output is JSON {pages:[{title,anchor,elements}]}.",
     "Understand the complete current narration first. Silently plan meaningful teaching beats in spoken order: introduce one concept, develop it visually, demonstrate the actual example, and recap or ask a check only if the speech includes it. Neighboring clips establish context and consistent labels/colors, but never draw their content before it is spoken in this clip.",
-    sectionMethods[section] ?? sectionMethods.reading,
-    "Choose visual relationships instead of transcript cards. Use illustrations only when meaningful, color-coded sentence parts, underlines, braces, arrows, comparisons and worked transformations. Use blue for the original term/subject, green for meaning/new information, purple for relationships/transformation, red for mistakes. Keep English examples exact, Burmese labels short, and use whitespace.",
+    !minimal && section==="reading" ? "Show the original English phrase or sentence, connect meaningful phrase groups to their Burmese meanings, and diagram the main idea or relationships when relevant. For comprehension, connect question keywords to evidence and answer structure." : sectionMethods[section] ?? sectionMethods.reading,
+    "Choose visual relationships instead of transcript cards. "+(minimal?"Avoid illustrations; use":"Use illustrations only when meaningful,")+" color-coded sentence parts, underlines, braces, arrows, comparisons and worked transformations. Use blue for the original term/subject, green for meaning/new information, purple for relationships/transformation, red for mistakes. Keep English examples exact, Burmese labels short, and use whitespace.",
     "On each page, build the SAME diagram progressively: first establish its context, then reveal related labels and links at the relevant spoken phrases. Do not replace the page for every sentence. Only turn the page for a new idea or when the diagram would become crowded. Never display a later explanation or answer early.",
     "Use the supplied numbered cue catalog. First page anchor is START, later anchors must be different cue IDs in increasing order. Elements use cue IDs from that page's interval, in spoken order. Use START only for initial context. Related elements may share a cue. Highlight targets must already exist. Never invent cue IDs or timestamps.",
     "Canvas 1000 by 600. Leave margins of at least 30 pixels. Use 1–4 pages with 3–8 elements each when possible; never exceed 6 pages or 14 elements per page. Choose short labels and preserve exact English examples. Avoid full paragraphs.",

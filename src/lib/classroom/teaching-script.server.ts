@@ -78,6 +78,10 @@ async function state(lesson: ReadingLesson, draft: WorkingCopy | null, narration
 export async function teachingScriptRequest(request: Request) {
   const auth = await requireUser(request, { enforceAccountStatus: true });
   if (auth instanceof Response) return auth;
+  if (new URL(request.url).searchParams.get("mode") === "lesson-director") {
+    const { reviewLessonDirector }=await import("./chalk-engine/lesson-director.server");
+    return reviewLessonDirector(request,auth.userId);
+  }
   if (new URL(request.url).searchParams.get("mode") === "chalk-scene") {
     const { reviewChalk }=await import("./chalk-engine/review.server");
     return reviewChalk(request,auth.userId);

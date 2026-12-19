@@ -1,3 +1,4 @@
+import { IntelligentLessonDirector } from "./IntelligentLessonDirector";
 import { Grade12ReadingTiming } from "./Grade12ReadingTiming";
 import { IntelligentWhiteboard } from "./IntelligentWhiteboard";
 import { prepareIntelligentStages } from "@/lib/classroom/intelligent-board";
@@ -372,6 +373,7 @@ export function Grade12SupportReview({
               {splitReading ? "View original clip timings" : "Review split clips"}
             </Button>
           )}
+          {unit===1&&(skill==="reading"||skill==="grammar"||skill==="writing")&&<IntelligentLessonDirector key={url} skill={skill} clips={clips??[]}/>}
           {!manualTiming && <div className="flex flex-wrap items-center gap-2">
             <Button type="button" disabled={bulkBusy || benchmarkBusy || !missing.length || activeBatch.length > 0 || pending.length > 0} onClick={() => { setError(""); setPaused(false); setManualRequests(missing.map(clip => clip.id)); }}>
               Generate all missing whiteboards ({missing.length})
