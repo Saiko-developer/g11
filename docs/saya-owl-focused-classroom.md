@@ -31,3 +31,23 @@ Otherwise the timing is an estimate based on unique phrases in the narration,
 not measured word alignment. No extra TTS calls, schema migrations or Lovable
 build credits are required. Previously approved drawings are not automatically
 regenerated; admins can review new scenes clip by clip.
+
+### Drawing generation diagnostics and repair
+
+The Chalk generator uses an ordered catalog of exact, unique cue phrases from
+the approved narration. AI providers return cue IDs, which are resolved to
+the original text and validated locally. Complete JSON responses can be
+repaired for formatting, numeric coordinates, optional null fields, reveal
+ordering, and whole-page translation; no missing lesson content or timing is
+invented. The existing drawing schema and quality checks still gate previews
+and approval.
+
+Generation tries Qwen, OpenRouter, Kilo, then direct Gemini, with at most one
+request per configured provider and an overall 85-second request budget.
+Whiteboard-specific model settings take precedence over teaching model
+settings. OpenRouter and Kilo remain free-model-only; there is no Lovable
+gateway fallback. The admin-only expandable diagnostics show configured and
+returned model IDs, safe reasons for skipped/failed attempts, elapsed time,
+HTTP status where available, and whether local repair succeeded. They never
+include API keys, raw model responses or provider error bodies. No drawings
+are published until explicitly approved.
