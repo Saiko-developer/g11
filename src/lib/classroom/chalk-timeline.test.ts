@@ -33,3 +33,21 @@ describe("Chalk media-time adapter", () => {
     expect(visualTimeline([{ anchors: ["actual"] }], "actual words", 0)[0].timed).toBe(false);
   });
 });
+
+describe("Teacher-reviewed recording marks",()=>{
+  it("uses a real reviewed mark rather than proportional character timing, including when seeking backwards",()=>{
+    const narration="First idea. Middle example. Last idea.";
+    const marks=[{anchor:"Middle example",startSeconds:14}];
+    const timeline=visualTimeline([{anchors:["Middle example"]},{anchors:["Last idea"]}],narration,20,marks);
+    expect(timeline[0].start).toBeCloseTo(13.85);
+    expect(timeline[1].start).toBeGreaterThan(timeline[0].start);
+    expect(visibleAt(timeline,15)[0].visible).toBe(true);
+    expect(visibleAt(timeline,10)[0].visible).toBe(false);
+  });
+  it("ignores ambiguous and out-of-range calibration",()=>{
+    const narration="first first then middle";
+    const items=[{anchors:["middle"]}];
+    expect(visualTimeline(items,narration,10,[{anchor:"first",startSeconds:8},{anchor:"middle",startSeconds:30}]))
+      .toEqual(visualTimeline(items,narration,10));
+  });
+});

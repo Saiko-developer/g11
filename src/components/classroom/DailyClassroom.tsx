@@ -437,7 +437,7 @@ function TeacherRoom({
             narration={engine.approvedNarration[engine.boardCursor] ?? narration}
             elapsed={engine.mediaTime.cursor === engine.boardCursor ? engine.mediaTime.elapsed : engine.boardSeconds}
             duration={engine.mediaTime.cursor === engine.boardCursor ? engine.mediaTime.duration : 0}
-            manual={engine.manual} onPause={engine.pause} onAsk={userId && engine.published && !asking ? askAbout : undefined}
+            manual={engine.manual} onPause={engine.pause} onPreviewAudio={()=>engine.previewDrawing(engine.boardCursor)} onEndPreview={engine.endDrawingReview} onAsk={userId && engine.published && !asking ? askAbout : undefined}
             followup={voice.followup}
           />}
         </ClassroomPlayerFrame>

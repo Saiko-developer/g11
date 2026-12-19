@@ -8,7 +8,7 @@ import { readingCueSentences } from "../reading-cues";
 import { openingBilingualSentence } from "../script-faithful-board";
 
 /** Independent from stored whiteboard drafts. Only source narration and bundled curriculum. */
-export type DrawingPage = { title: string; elements: BoardElement[]; start: number; startSeconds?:number; viewBox?: string };
+export type DrawingPage = { title: string; elements: BoardElement[]; start: number; startSeconds?:number; anchor?:string; viewBox?: string };
 export const followupSchema = z.object({
   title: z.string().trim().min(1).max(80),
   steps: z.array(z.string().trim().min(1).max(100)).min(1).max(3),
@@ -58,7 +58,7 @@ export function followupElements(board: FollowupBoard): BoardElement[] {
 export function lessonPages(lesson: ReadingLesson, cursor: number, narration: string, portrait = false): DrawingPage[] {
   const { segment, step } = spokenStepAt(lesson, cursor);
   const generated = lesson.chalkPages?.[cursor];
-  if (generated && validateNarrationCues(generated, narration)) return generated.map(p=>({title:p.title,start:p.anchor?cueFraction(narration,p.anchor)??0:0,elements:p.elements}));
+  if (generated && validateNarrationCues(generated, narration)) return generated.map(p=>({title:p.title,anchor:p.anchor,start:p.anchor?cueFraction(narration,p.anchor)??0:0,elements:p.elements}));
   const archived=lesson.readingBoards?.[cursor]?.flatMap((cue):DrawingPage[]=>{
     if(cue.startSeconds===null)return [];
     const sentences=readingCueSentences(cue);

@@ -12,7 +12,16 @@ const request=(action:string,extra:object={})=>new Request("https://test.invalid
 beforeEach(()=>{vi.clearAllMocks();admin.mockResolvedValue(true);section.mockResolvedValue([{id:clip,narrationHash:hash,text,audioApproved:true,version:{id:"approved"}}]);upsert.mockResolvedValue({error:null});generate.mockResolvedValue(pages);});
 describe("Chalk admin generation",()=>{
   it("does not call AI or storage for non-admin requests",async()=>{admin.mockResolvedValue(false);expect((await reviewChalk(request("generate"),"admin")).status).toBe(403);expect(generate).not.toHaveBeenCalled();expect(upsert).not.toHaveBeenCalled();});
-  it("previews using stored approved text and never saves on generation",async()=>{expect((await reviewChalk(request("generate"),"admin")).status).toBe(200);expect(generate).toHaveBeenCalledWith(text,"grammar",expect.any(AbortSignal));expect(upsert).not.toHaveBeenCalled();});
+  it("previews using stored approved text and never saves on generation",async()=>{expect((await reviewChalk(request("generate"),"admin")).status).toBe(200);expect(generate).toHaveBeenCalledWith(text,"grammar",expect.any(AbortSignal),expect.objectContaining({unit:4,clipNumber:1,clipCount:1}));expect(upsert).not.toHaveBeenCalled();});
+  it("grounds generation in neighboring approved narration, not unapproved drafts",async()=>{
+    section.mockResolvedValue([
+      {id:"previous",text:"Prior approved example",audioApproved:true},
+      {id:clip,narrationHash:hash,text,audioApproved:true,version:{id:"approved"}},
+      {id:"next",text:"Unapproved content",audioApproved:false},
+    ]);
+    expect((await reviewChalk(request("generate"),"admin")).status).toBe(200);
+    expect(generate).toHaveBeenCalledWith(text,"grammar",expect.any(AbortSignal),expect.objectContaining({clipNumber:2,clipCount:3,previous:"Prior approved example",next:undefined}));
+  });
   it("saves only a separately namespaced record after explicit approval",async()=>{expect((await reviewChalk(request("approve",{pages}),"admin")).status).toBe(200);expect(upsert).toHaveBeenCalledWith(expect.objectContaining({clip_id:clip,narration_hash:chalkHash(clip,hash),support:{kind:"chalk-pages-v1",pages}}),expect.anything());});
   it("rejects a stale or unavailable recording",async()=>{section.mockResolvedValue([{id:clip,narrationHash:"b".repeat(64),text,audioApproved:true,version:{id:"approved"}}]);expect((await reviewChalk(request("approve",{pages}),"admin")).status).toBe(409);expect(upsert).not.toHaveBeenCalled();});
 });

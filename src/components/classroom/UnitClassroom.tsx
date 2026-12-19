@@ -502,7 +502,7 @@ export function UnitTeachingBlock({
     <ChalkDrawingBoard key={`${lesson.id}:${engine.boardCursor}`}
       lesson={lesson} cursor={engine.boardCursor} narration={transcript}
       elapsed={media?.elapsed ?? engine.boardSeconds} duration={media?.duration ?? 0}
-      manual={engine.manual} onPause={engine.pause}
+      manual={engine.manual} onPause={engine.pause} onPreviewAudio={()=>engine.previewDrawing(engine.boardCursor)} onEndPreview={engine.endDrawingReview}
       onAsk={userId && engine.published && !busy ? askAbout : undefined}
       followup={voice.followup}
     />
