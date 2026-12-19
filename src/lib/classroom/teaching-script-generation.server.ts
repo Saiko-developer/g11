@@ -1249,22 +1249,5 @@ export async function generateGrade12BoardBatch(
   }));
 }
 
-// New Chalk scenes are independent of the old whiteboard-support format.
-export async function generateChalkPages(narration:string, section:string, signal:AbortSignal, context?:import("./chalk-engine/director").ChalkLessonContext) {
-  const { generatedPagesSchema } = await import("./chalk-engine/validated");
-  const { chalkDirectorPrompt, chalkQualityIssues } = await import("./chalk-engine/director");
-  const schema=z.object({pages:generatedPagesSchema});
-  const models=[supplementalModel("qwen"),supplementalModel("openrouter"),supplementalModel("kilo"),teachingModel()];
-  for(const model of models) {
-    if(!model)continue;
-    signal.throwIfAborted();
-    try {
-      const result=await requestTeachingObject({model, schema, format:"Return exactly one JSON object containing pages, no markdown. "+JSON.stringify(z.toJSONSchema(schema)), abortSignal:AbortSignal.any([signal,AbortSignal.timeout(25000)]),maxRetries:0,maxOutputTokens:5000,
-        system:chalkDirectorPrompt(section),
-        prompt:untrusted("approved_narration",narration,30000)+"\n"+untrusted("lesson_context",{section,...context},7000)});
-      if(!chalkQualityIssues(result.output.pages,narration).length)return result.output.pages;
-    }catch{ /* bounded fallback, no automatic retries for the same model */ }
-  }
-  signal.throwIfAborted();
-  throw Error("No configured model returned a valid Chalk scene.");
-}
+// Chalk scenes use a dedicated provider-compatible generation and repair pipeline.
+export { generateChalkPages } from "./chalk-engine/generate.server";

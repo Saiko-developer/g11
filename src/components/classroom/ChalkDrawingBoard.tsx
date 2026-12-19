@@ -5,6 +5,7 @@ import { lessonPages, followupElements, type FollowupBoard } from "@/lib/classro
 import { visualTimeline, visibleAt, cueClock } from "@/lib/classroom/chalk-timeline";
 import { useAuth } from "@/components/AuthGate";
 import { generatedPagesSchema, type GeneratedPages } from "@/lib/classroom/chalk-engine/validated";
+import type { ChalkAttempt } from "@/lib/classroom/chalk-engine/generate.server";
 import { spokenStepAt } from "@/lib/classroom/types";
 import type { ReadingLesson } from "@/lib/classroom/types";
 const palette = { "--wb-ink":"#253e37", "--wb-blue":"#235fa4", "--wb-red":"#ad3d44", "--wb-green":"#1c7857", "--wb-orange":"#b56b1c", "--wb-purple":"#70449c", "--wb-pen":"#1c7857", "--wb-marker":"#f2c945", "--wb-hover":"#13806b18" } as CSSProperties;
@@ -18,6 +19,7 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   const [draft,setDraft]=useState(false);
   const [working,setWorking]=useState(false);
   const [error,setError]=useState("");
+  const [attempts,setAttempts]=useState<ChalkAttempt[]>([]);
   const requestRef=useRef<AbortController|null>(null);
   useEffect(()=>()=>requestRef.current?.abort(),[]);
   const admin=access?.is_admin===true && access.status==="active" && lesson.grade===12 && lesson.id.endsWith("-board");
@@ -37,7 +39,7 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   const page = Math.min(selected ?? current,pages.length-1);
   const generate=async(action:"generate"|"approve")=>{
     if(!admin||working)return;
-    onPause?.();setWorking(true);setError("");
+    onPause?.();setWorking(true);setError("");if(action==="generate")setAttempts([]);
     const controller=new AbortController();requestRef.current=controller;
     try{
       const clip=spokenStepAt(lesson,cursor).segment.id;
@@ -45,6 +47,7 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
       const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
       const res=await fetch(`/api/teaching-script?mode=chalk-scene&unit=${lesson.unit}&skill=${lesson.section??"reading"}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,clip,hash,...(action==="approve"?{pages:generated}:{})}),signal:controller.signal});
       const data=await res.json();
+      if(action==="generate"&&Array.isArray(data.attempts))setAttempts(data.attempts);
       if(!res.ok)throw Error(data.error??"Drawing unavailable");
       setGenerated(generatedPagesSchema.parse(data.pages));setDraft(action==="generate");setSelected(action==="generate"?0:null);if(action==="approve")onEndPreview?.();
     }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Drawing unavailable");}
@@ -70,6 +73,12 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   const entries=visibleAt(timeline,followup||(manual&&!draft)||selected!==null||pages[page].startSeconds!==undefined?Number.MAX_SAFE_INTEGER:elapsed).filter(x=>x.visible).map(x=>({el:x.item.el,progress:x.progress}));
   return <section aria-label="Classroom whiteboard" style={palette} className="flex h-full min-h-0 flex-col px-2 sm:px-4">
     {admin&&!followup&&<div data-visual-toolbar className="flex flex-wrap gap-2 items-center py-2 text-xs"><button type="button" disabled={working} onClick={()=>void generate("generate")} className="rounded border border-[#a9c7b9] px-2 py-1">{working?"Working…":"Generate AI drawing"}</button>{draft&&<><button type="button" disabled={working} onClick={()=>void generate("approve")} className="rounded bg-[#176a58] text-white px-2 py-1">Approve drawing</button><button type="button" disabled={working} onClick={()=>{onEndPreview?.();setGenerated(null);setDraft(false);setSelected(null);}}>Discard preview</button><span>Admin preview · not published</span><button type="button" disabled={working} onClick={()=>{if(onPreviewAudio?.()){setSelected(null);setTool("pointer");setError("");}else setError("Return to this clip to preview its recording.");}}>Preview with lesson audio</button></>}{error&&<span role="alert">{error}</span>}</div>}
+    {admin&&!followup&&attempts.length>0&&<details data-visual-toolbar className="shrink-0 text-xs px-1 pb-1 text-[#557268]">
+      <summary className="cursor-pointer">{attempts.find(a=>a.outcome==="success")? "Drawing generated · "+attempts.find(a=>a.outcome==="success")!.provider : "AI generation diagnostics"} ({attempts.length})</summary>
+      <ul className="max-h-32 overflow-y-auto py-1 space-y-1">
+        {attempts.map((a,i)=><li key={i} className="break-words"><strong>{a.provider} · {a.model}</strong>{a.actualModel&&a.actualModel!==a.model? " → "+a.actualModel:""} — {a.outcome==="success"?"Success":a.outcome==="skipped"?"Skipped":"Failed"} · {a.reason}{a.statusCode?" (HTTP "+a.statusCode+")":""}{a.durationMs>0?" · "+(a.durationMs/1000).toFixed(1)+"s":""}</li>)}
+      </ul>
+    </details>}
     <div data-visual-toolbar className="flex shrink-0 flex-wrap items-center justify-end gap-0.5 py-1 text-xs">
       {([{id:"pointer",label:"Ask about drawing",Icon:MousePointer2},{id:"pen",label:"Pen",Icon:PenLine},{id:"highlighter",label:"Highlighter",Icon:Highlighter},{id:"eraser",label:"Eraser",Icon:Eraser}] as const).map(({id,label,Icon})=><button key={id} type="button" title={label} aria-label={label} aria-pressed={tool===id} className={"rounded-lg p-2 "+(tool===id?"bg-[#dcebe1] text-[#176a58]":"hover:bg-[#e2ebe5]")} onClick={()=>{setTool(id);if(id!=="pointer")onPause?.();}}><Icon size={19}/></button>)}
 
