@@ -17,13 +17,14 @@ export function classroomScreenText(root: HTMLElement | null) {
   return (copy.textContent ?? "").split("\n").map(line => line.trim()).filter(Boolean).join("\n");
 }
 
-export function classroomVoiceContext(lesson: ReadingLesson, narration: string, screen: string): PopupCloudContext {
+export function classroomVoiceContext(lesson: ReadingLesson, narration: string, screen: string, playback?: {cursor: number; elapsed: number}): PopupCloudContext {
   const title = `Grade ${lesson.grade} English · Unit ${lesson.unit ?? 1} · ${lesson.section ?? "reading"}`;
+  const position = playback && Number.isFinite(playback.elapsed) && Number.isInteger(playback.cursor) ? `\nClip ${playback.cursor+1} · paused at ${Math.max(0, Math.floor(playback.elapsed))} seconds. Screen may show a manually selected reference. Do not assume later narration has played.` : "";
   return {
     classroom: true,
     grade: lesson.grade,
     lesson: `${title}\n${lesson.title}\n\nCurrent approved teaching narration:\n${narration}`.slice(0, lesson.grade === 10 ? 8000 : 40000),
-    section: `${title}\n${lesson.title}\n\nCurrent visible whiteboard:\n${screen || narration}`.slice(0, lesson.grade === 10 ? 8000 : 16000),
+    section: `${title}\n${lesson.title}${position}\n\nCurrent visible whiteboard:\n${screen || narration}`.slice(0, lesson.grade === 10 ? 8000 : 16000),
   };
 }
 
@@ -42,7 +43,7 @@ export function useClassroomVoice(
     if (active.current || !engine.published) return;
     active.current = true;
     resumeAfter.current = engine.playing || engine.loading;
-    const snapshot = classroomVoiceContext(lesson, narration, classroomScreenText(root.current));
+    const snapshot = classroomVoiceContext(lesson, narration, classroomScreenText(root.current), {cursor: engine.boardCursor, elapsed: engine.boardSeconds});
     if (focus?.trim()) snapshot.section = (
       `Student selected this visible teaching point to ask about:\n${focus.trim().slice(0, 1000)}\n\n${snapshot.section}`
     ).slice(0, lesson.grade === 10 ? 8000 : 16000);

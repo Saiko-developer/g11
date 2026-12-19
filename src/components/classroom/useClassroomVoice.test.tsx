@@ -48,3 +48,10 @@ it("adds the selected visual point to the bilingual classroom context and preser
   act(() => result.current.open());
   expect(result.current.request?.section).not.toContain("Student selected this visible teaching point");
 });
+
+it("includes the actual paused clip and time without claiming future narration was played",()=>{
+  const request=classroomVoiceContext(lesson,"Second narration","Visible phrase",{cursor:1,elapsed:42.8});
+  expect(request.section).toContain("Clip 2 · paused at 42 seconds");
+  expect(request.section).toContain("Do not assume later narration has played");
+  expect(classroomLiveContextPrompt(request.section)).toContain("For Reading");
+});

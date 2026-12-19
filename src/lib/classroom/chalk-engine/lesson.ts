@@ -16,6 +16,13 @@ export const followupSchema = z.object({
   elements: drawingSchema.optional(),
 }).strict();
 export type FollowupBoard = z.infer<typeof followupSchema>;
+/** A malformed optional diagram must not discard a valid spoken teaching flow. */
+export function parseClassroomFollowup(raw: Record<string, unknown> | undefined, elements: unknown) {
+  const basic = {title: raw?.title, steps: raw?.steps, question: raw?.question};
+  const detailed = followupSchema.safeParse({...basic, elements});
+  if (detailed.success && detailed.data.elements?.every(e=>e.cue === "")) return detailed;
+  return followupSchema.safeParse(basic);
+}
 
 function lines(text: string, max = 46) {
   const tokens = /[\u1000-\u109f]/u.test(text) && typeof Intl.Segmenter !== "undefined"

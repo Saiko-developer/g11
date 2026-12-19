@@ -1,4 +1,4 @@
-import { followupSchema } from "./classroom/chalk-engine/lesson";
+import { parseClassroomFollowup } from "./classroom/chalk-engine/lesson";
 import { getSyllabusUnit } from "./localData";
 import { prepareGrade11Speaking, completeGrade11Speaking, endGrade11Speaking } from "./grade11SpeakingSessions.server";
 import { startSpeakingSession } from "./speaking-session.server";
@@ -262,7 +262,7 @@ export async function popupCloudRelay(request: Request): Promise<Response> {
                 if(typeof raw?.elementsJson === "string" && raw.elementsJson.length <= 12000) {
                   try { elements=JSON.parse(raw.elementsJson); } catch { /* retain simple flow */ }
                 }
-                const drawing = followupSchema.safeParse({title:raw?.title,steps:raw?.steps,question:raw?.question,elements});
+                const drawing = parseClassroomFollowup(raw,elements);
                 if (drawing.success) {
                   emit({ classroomDrawing: drawing.data });
                   return { id: call.id, name: call.name, response: { displayed: true, instruction: "Explain the drawing aloud." } };
