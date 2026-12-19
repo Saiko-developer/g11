@@ -23,20 +23,47 @@ export function cueFraction(narration: string, cue: string): number | null {
   return index / source.length;
 }
 
+export type ReviewedCue = { anchor: string; startSeconds: number | null };
+
+/** Use only existing teacher-reviewed recording marks. Interpolate between
+ * those marks; without them, use narration position (not a word timestamp).
+ * Never accept contradictory, out-of-range or ambiguous marks. */
+export function cueClock(narration: string, duration: number, reviewed: readonly ReviewedCue[] = []) {
+  const marks: {fraction:number;seconds:number}[] = [{fraction:0,seconds:0}];
+  if (Number.isFinite(duration) && duration > 0) {
+    for (const mark of reviewed) {
+      const fraction = cueFraction(narration, mark.anchor);
+      const seconds = mark.startSeconds;
+      const previous = marks.at(-1)!;
+      if (fraction === null || seconds === null || !Number.isFinite(seconds) ||
+        fraction <= previous.fraction || seconds <= previous.seconds || seconds >= duration) continue;
+      marks.push({fraction,seconds});
+    }
+    marks.push({fraction:1,seconds:duration});
+  }
+  return (phrase: string): number | null => {
+    if (!Number.isFinite(duration) || duration <= 0) return null;
+    const fraction = cueFraction(narration,phrase);
+    if (fraction === null) return null;
+    const index = marks.findIndex(mark=>mark.fraction>=fraction);
+    if(index===0)return 0;
+    const left=marks[index-1],right=marks[index];
+    return left.seconds+(right.seconds-left.seconds)*(fraction-left.fraction)/(right.fraction-left.fraction);
+  };
+}
+
 /** Chalk-style drawing progress. Unknown or untrusted timing = visible, not a fabricated cue. */
 export function visualTimeline<T extends VisualAnchor>(
   items: readonly T[],
   narration: string,
   duration: number,
+  reviewed: readonly ReviewedCue[] = [],
 ) {
-  const measured = Number.isFinite(duration) && duration > 0;
+  const clock = cueClock(narration,duration,reviewed);
   return items.map((item) => {
-    const fractions = item.anchors
-      .map((anchor) => cueFraction(narration, anchor))
-      .filter((fraction): fraction is number => fraction !== null);
-    const fraction = fractions.length ? Math.min(...fractions) : null;
-    const timed = measured && fraction !== null;
-    const start = timed ? Math.max(0, fraction * duration - 0.15) : 0;
+    const times = item.anchors.map(clock).filter((time): time is number => time !== null);
+    const timed = times.length > 0;
+    const start = timed ? Math.max(0, Math.min(...times) - 0.15) : 0;
     return { item, start, drawDur: timed ? clamp(duration - start, 0.15, 0.8) : 0, timed };
   });
 }

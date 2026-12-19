@@ -3,6 +3,8 @@ import { audioDb } from "@/lib/permanent-audio/store.server";
 import { classroomAdmin } from "../db.server";
 import { grade12BoardSection } from "../grade12-board.server";
 import { generatedPagesSchema, validateNarrationCues } from "./validated";
+import { grade12SkillTopics } from "@/data/grade12/syllabus";
+import { chalkQualityIssues } from "./director";
 import { chalkHash } from "./record.server";
 const scope=z.object({unit:z.coerce.number().int().min(1).max(12),skill:z.enum(["reading","grammar","vocabulary","writing","listening","speaking"])});
 const input=z.discriminatedUnion("action",[
@@ -24,19 +26,28 @@ export async function reviewChalk(request:Request,userId:string){
     const find=async()=>{
       let entries=await grade12BoardSection(unit,skill);
       if(unit===1&&skill==="reading"&&!entries.some(e=>e.id===clip))entries=await grade12BoardSection(unit,skill,false,true);
-      return entries.find(e=>e.id===clip&&e.narrationHash===hash&&e.audioApproved&&e.version);
+      const index=entries.findIndex(e=>e.id===clip&&e.narrationHash===hash&&e.audioApproved&&e.version);
+      if(index<0)return null;
+      return {entry:entries[index],context:{unit,topic:grade12SkillTopics[unit][skill],clipTitle:entries[index].title??grade12SkillTopics[unit][skill],clipNumber:index+1,clipCount:entries.length,previous:entries[index-1]?.audioApproved?entries[index-1].text.slice(-2200):undefined,next:entries[index+1]?.audioApproved?entries[index+1].text.slice(0,2200):undefined}};
     };
-    const entry=await find();
-    if(!entry)return fail("Approved narration changed or is unavailable",409);
+    const match=await find();
+    if(!match)return fail("Approved narration changed or is unavailable",409);
+    const {entry,context}=match;
     if(body.data.action==="generate"){
       const {generateChalkPages}=await import("../teaching-script-generation.server");
-      const pages=await generateChalkPages(entry.text,skill,request.signal);
+      const pages=await generateChalkPages(entry.text,skill,request.signal,context);
       if(!await find())return fail("Approved narration changed during generation",409);
       return Response.json({pages,hash},{headers:{"Cache-Control":"private, no-store"}});
     }
     if(!validateNarrationCues(body.data.pages,entry.text))return fail("Drawing cues do not match the recording",400);
+    const issues=chalkQualityIssues(body.data.pages,entry.text);
+    if(issues.length)return fail(issues.join(". "),422);
     const {error}=await audioDb().from("grade12_classroom_board_support").upsert({clip_id:clip,narration_hash:chalkHash(clip,hash),unit,section:skill,support:{kind:"chalk-pages-v1",pages:body.data.pages},reviewed_by:userId,reviewed_at:new Date().toISOString()},{onConflict:"clip_id,narration_hash"});
     if(error)return fail("Unable to save drawing",503);
     return Response.json({approved:true,pages:body.data.pages},{headers:{"Cache-Control":"private, no-store"}});
-  }catch{return fail("Drawing provider or storage unavailable",503);}
+  }catch(error){
+    if(request.signal.aborted)return fail("Drawing request cancelled",408);
+    if(error instanceof Error && error.message==="No configured model returned a valid Chalk scene.")return fail("No configured model returned a valid drawing. Check AI Services and try again.",422);
+    return fail("Drawing provider or storage unavailable",503);
+  }
 }

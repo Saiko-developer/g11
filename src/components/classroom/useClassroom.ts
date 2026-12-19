@@ -111,6 +111,8 @@ export function useClassroom(
   const endCursor = range?.end ?? lessonClipCount(lesson);
   const [progress, setProgress] = useState(() => ({ ...emptyProgress(), cursor: startCursor }));
   const current = useRef(progress);
+  // Admin drawing review plays the normal approved recording without counting it as study.
+  const reviewSnapshot = useRef<ClassroomProgress | null>(null);
   const waitForBoardAudio = lesson.id === grade12BoardId(1, "reading");
   const [boardClock, setBoardClock] = useState<{ cursor: number; seconds: number } | null>(null);
   const [heldBoardCursor, setHeldBoardCursor] = useState<number | null>(null);
@@ -248,7 +250,7 @@ export function useClassroom(
   }, []);
   const persist = useCallback(
     (next: ClassroomProgress) => {
-      if (!userId || !ready || stale.current) return;
+      if (!userId || !ready || stale.current || reviewSnapshot.current) return;
       setSaveStatus("သိမ်းနေသည်…");
       const snapshot = {
         ...next, completed: [...next.completed], revision: revision.current,
@@ -268,6 +270,7 @@ export function useClassroom(
   }, []);
   useEffect(() => {
     active.current = true;
+    reviewSnapshot.current = null;
     setHeldBoardCursor(null);
     loadingRef.current = false;
     setLoading(false);
@@ -463,6 +466,7 @@ export function useClassroom(
         setPreparing(false);
         // An intentionally removed clip still occupies its authored progress position.
         if (!blob) {
+          if (reviewSnapshot.current) { setError("Approved recording unavailable for review."); return; }
           const next = complete(cursor);
           setPlaying(false);
           loadingRef.current = false;
@@ -497,6 +501,7 @@ export function useClassroom(
         if (lesson.readingBoards?.[cursor]) a.onplaying = () => { started = true; };
         a.onended = () => {
           if (token !== generation.current) return;
+          if (reviewSnapshot.current) { syncMediaTime(a,cursor); setPlaying(false); loadingRef.current=false; return; }
           if (teacherDialogueRef.current && endsCard(cursor)) {
             setWaitingAt(cursor);
             setPlaying(false);
@@ -576,6 +581,7 @@ export function useClassroom(
       const token = generation.current;
       audio.current.onended = () => {
         if (generation.current !== token || !active.current) return;
+        if (reviewSnapshot.current && audio.current) { syncMediaTime(audio.current,cursor); setPlaying(false); return; }
         if (teacherDialogueRef.current && endsCard(cursor)) {
           setWaitingAt(cursor);
           setPlaying(false);
@@ -602,9 +608,30 @@ export function useClassroom(
           if (isClassroomCancellation(err)) setNotice(CLASSROOM_PAUSED_NOTICE);
           else setError("အသံဖွင့်ရန် ထပ်နှိပ်ပါ။");
         });
-    } else void playAt(current.current.cursor, current.current.offset);
+    } else void playAt(current.current.cursor, reviewSnapshot.current && audio.current?.ended ? 0 : current.current.offset);
+  };
+  const endDrawingReview = () => {
+    const snapshot=reviewSnapshot.current;
+    if(!snapshot)return;
+    pause();
+    releaseAudio();
+    reviewSnapshot.current=null;
+    setBoardClock(null);
+    update(snapshot);
+  };
+  const previewDrawing = (cursor:number) => {
+    if (!admin || !userId || !published || !ready || stale.current || current.current.cursor!==cursor) return false;
+    pause();
+    if(!reviewSnapshot.current) reviewSnapshot.current={...current.current,completed:[...current.current.completed]};
+    releaseAudio();
+    setWaitingAt(null);
+    setBoardClock(null);
+    update({...current.current,offset:0});
+    void playAt(cursor,0);
+    return true;
   };
   const move = (delta: number, markRead = false) => {
+    endDrawingReview();
     setWaitingAt(null);
     setHeldBoardCursor(null);
     setBoardClock(null);
@@ -655,6 +682,7 @@ export function useClassroom(
     waitingAt,
     passCompleted,
     continueTeaching: () => {
+      if(reviewSnapshot.current)return;
       if (waitingAt === null) return;
       const cursor = waitingAt;
       setWaitingAt(null);
@@ -663,6 +691,7 @@ export function useClassroom(
       if (!manualRef.current && cursor < maxCursor) void playAt(next.cursor, 0);
     },
     restart: () => {
+      endDrawingReview();
       setPassCompleted(false);
       setHeldBoardCursor(null);
       setBoardClock(null);
@@ -694,6 +723,8 @@ export function useClassroom(
     approvedNarration,
     approvedSupport,
     pause: bookmark,
+    previewDrawing,
+    endDrawingReview,
     resume,
     move,
     setError,

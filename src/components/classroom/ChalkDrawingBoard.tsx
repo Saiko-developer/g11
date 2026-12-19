@@ -2,16 +2,16 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { MousePointer2, PenLine, Highlighter, Eraser, Undo2, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { Whiteboard, describe, type Tool, type InkStroke } from "@/lib/classroom/chalk-engine/whiteboard";
 import { lessonPages, followupElements, type FollowupBoard } from "@/lib/classroom/chalk-engine/lesson";
-import { visualTimeline, visibleAt } from "@/lib/classroom/chalk-timeline";
+import { visualTimeline, visibleAt, cueClock } from "@/lib/classroom/chalk-timeline";
 import { useAuth } from "@/components/AuthGate";
 import { generatedPagesSchema, type GeneratedPages } from "@/lib/classroom/chalk-engine/validated";
 import { spokenStepAt } from "@/lib/classroom/types";
 import type { ReadingLesson } from "@/lib/classroom/types";
 const palette = { "--wb-ink":"#253e37", "--wb-blue":"#235fa4", "--wb-red":"#ad3d44", "--wb-green":"#1c7857", "--wb-orange":"#b56b1c", "--wb-purple":"#70449c", "--wb-pen":"#1c7857", "--wb-marker":"#f2c945", "--wb-hover":"#13806b18" } as CSSProperties;
 
-export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration, manual, onAsk, onPause, followup }: {
+export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration, manual, onAsk, onPause, onPreviewAudio, onEndPreview, followup }: {
   lesson: ReadingLesson; cursor: number; narration: string; elapsed: number; duration: number; manual?: boolean;
-  onAsk?: (text: string)=>void; onPause?:()=>void; followup?: FollowupBoard | null;
+  onAsk?: (text: string)=>void; onPause?:()=>void; onPreviewAudio?:()=>boolean; onEndPreview?:()=>void; followup?: FollowupBoard | null;
 }) {
   const {access}=useAuth();
   const [generated,setGenerated]=useState<GeneratedPages|null>(null);
@@ -29,7 +29,10 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
     query.addEventListener?.("change",sync);return()=>query.removeEventListener?.("change",sync);
   },[]);
   const pages = useMemo(()=>lessonPages(generated?{...lesson,chalkPages:{...lesson.chalkPages,[cursor]:generated}}:lesson,cursor,narration,portrait), [lesson,cursor,narration,generated,portrait]);
-  const current = pages.reduce((n,p,i)=> (p.startSeconds!==undefined ? p.startSeconds<=elapsed : duration>0&&p.start<=elapsed/duration) ? i:n,0);
+  const reviews=lesson.readingBoards?.[cursor];
+  const clock=useMemo(()=>cueClock(narration,duration,reviews),[narration,duration,reviews]);
+  const pageStart=(p:typeof pages[number])=>p.startSeconds??(p.anchor?Math.max(0,(clock(p.anchor)??p.start*duration)-0.15):p.start*duration);
+  const current = pages.reduce((n,p,i)=> (p.startSeconds!==undefined || duration>0) && pageStart(p)<=elapsed ? i:n,0);
   const [selected,setSelected] = useState<number|null>(null);
   const page = Math.min(selected ?? current,pages.length-1);
   const generate=async(action:"generate"|"approve")=>{
@@ -43,7 +46,7 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
       const res=await fetch(`/api/teaching-script?mode=chalk-scene&unit=${lesson.unit}&skill=${lesson.section??"reading"}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,clip,hash,...(action==="approve"?{pages:generated}:{})}),signal:controller.signal});
       const data=await res.json();
       if(!res.ok)throw Error(data.error??"Drawing unavailable");
-      setGenerated(generatedPagesSchema.parse(data.pages));setDraft(action==="generate");setSelected(0);
+      setGenerated(generatedPagesSchema.parse(data.pages));setDraft(action==="generate");setSelected(action==="generate"?0:null);if(action==="approve")onEndPreview?.();
     }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:"Drawing unavailable");}
     finally{if(!controller.signal.aborted)setWorking(false);}
   };
@@ -63,10 +66,10 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   };
   const undo=()=>{const h=history[key]??[];if(!h.length)return;setInkByPage(v=>({...v,[key]:h[h.length-1]}));setHistory(v=>({...v,[key]:h.slice(0,-1)}));};
   const elements=useMemo(()=>followup?followupElements(followup):pages[page].elements,[followup,pages,page]);
-  const timeline=useMemo(()=>visualTimeline(elements.map(el=>({el,anchors:[el.cue]})),narration,duration),[elements,narration,duration]);
-  const entries=visibleAt(timeline,followup||manual||draft||selected!==null||pages[page].startSeconds!==undefined?Number.MAX_SAFE_INTEGER:elapsed).filter(x=>x.visible).map(x=>({el:x.item.el,progress:x.progress}));
+  const timeline=useMemo(()=>visualTimeline(elements.map(el=>({el,anchors:[el.cue]})),narration,duration,reviews),[elements,narration,duration,reviews]);
+  const entries=visibleAt(timeline,followup||(manual&&!draft)||selected!==null||pages[page].startSeconds!==undefined?Number.MAX_SAFE_INTEGER:elapsed).filter(x=>x.visible).map(x=>({el:x.item.el,progress:x.progress}));
   return <section aria-label="Classroom whiteboard" style={palette} className="flex h-full min-h-0 flex-col px-2 sm:px-4">
-    {admin&&!followup&&<div data-visual-toolbar className="flex flex-wrap gap-2 items-center py-2 text-xs"><button type="button" disabled={working} onClick={()=>void generate("generate")} className="rounded border border-[#a9c7b9] px-2 py-1">{working?"Working…":"Generate AI drawing"}</button>{draft&&<><button type="button" disabled={working} onClick={()=>void generate("approve")} className="rounded bg-[#176a58] text-white px-2 py-1">Approve drawing</button><button type="button" disabled={working} onClick={()=>{setGenerated(null);setDraft(false);setSelected(null);}}>Discard preview</button><span>Admin preview · not published</span></>}{error&&<span role="alert">{error}</span>}</div>}
+    {admin&&!followup&&<div data-visual-toolbar className="flex flex-wrap gap-2 items-center py-2 text-xs"><button type="button" disabled={working} onClick={()=>void generate("generate")} className="rounded border border-[#a9c7b9] px-2 py-1">{working?"Working…":"Generate AI drawing"}</button>{draft&&<><button type="button" disabled={working} onClick={()=>void generate("approve")} className="rounded bg-[#176a58] text-white px-2 py-1">Approve drawing</button><button type="button" disabled={working} onClick={()=>{onEndPreview?.();setGenerated(null);setDraft(false);setSelected(null);}}>Discard preview</button><span>Admin preview · not published</span><button type="button" disabled={working} onClick={()=>{if(onPreviewAudio?.()){setSelected(null);setTool("pointer");setError("");}else setError("Return to this clip to preview its recording.");}}>Preview with lesson audio</button></>}{error&&<span role="alert">{error}</span>}</div>}
     <div data-visual-toolbar className="flex shrink-0 flex-wrap items-center justify-end gap-0.5 py-1 text-xs">
       {([{id:"pointer",label:"Ask about drawing",Icon:MousePointer2},{id:"pen",label:"Pen",Icon:PenLine},{id:"highlighter",label:"Highlighter",Icon:Highlighter},{id:"eraser",label:"Eraser",Icon:Eraser}] as const).map(({id,label,Icon})=><button key={id} type="button" title={label} aria-label={label} aria-pressed={tool===id} className={"rounded-lg p-2 "+(tool===id?"bg-[#dcebe1] text-[#176a58]":"hover:bg-[#e2ebe5]")} onClick={()=>{setTool(id);if(id!=="pointer")onPause?.();}}><Icon size={19}/></button>)}
 
