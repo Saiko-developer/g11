@@ -114,6 +114,7 @@ export async function unit1PublishedSupport(lesson: ReadingLesson, narration: st
 export async function grade12BoardSection(
   unit: number, skill: Grade12Skill, review = false, splitReading = false,
   progressSignal?: AbortSignal,
+  selectedClip?: string,
 ) {
   const db = audioDb();
   const catalogColumns = progressSignal
@@ -144,6 +145,7 @@ export async function grade12BoardSection(
     .select("clip_id,narration_hash,support")
     .eq("unit", unit)
     .eq("section", skill);
+  if(selectedClip){query.eq("id",selectedClip);supportQuery.eq("clip_id",selectedClip);query.not("removed_from_lesson","is",true);}
   if (progressSignal) {
     query.abortSignal(progressSignal);
     if (!reviewedUnitOne && !reviewSplitScripts) query.not("removed_from_lesson", "is", true);
@@ -177,7 +179,7 @@ export async function grade12BoardSection(
   const canonical = new Map(
     catalog
       .filter((c) => c.grade === 12 && c.unit === unit && c.section === skill &&
-        isGrade12ReadingSplitClip(c) === splitReading)
+        isGrade12ReadingSplitClip(c) === splitReading && (!selectedClip||c.id===selectedClip))
       .map((c) => [c.id, c]),
   );
   const rows = new Map(((data ?? []) as unknown as CatalogRow[]).map((row) => [row.id, row]));
@@ -371,7 +373,7 @@ export async function grade12BoardSection(
       id,
       text,
       narrationHash,
-      ...(chalkPages && validateNarrationCues(chalkPages,text) ? { chalkPages, ...(director?{directorApproved:true}:{}) } : {}),
+      ...(chalkPages && validateNarrationCues(chalkPages,text) ? { chalkPages, ...(director?{directorApproved:true,...(director.timing?{directorTiming:director.timing}:{})}:{}) } : {}),
       support,
       ...(generatedDraft ? { generatedDraft } : {}),
       ...((prepared && (matchingDraft
@@ -461,6 +463,8 @@ export async function grade12PublishedBoard(unit: number, skill: Grade12Skill) {
   if(scenes.length)lesson.chalkPages=Object.fromEntries(scenes);
   const directorCursors=entries.flatMap((e,i)=>e.directorApproved?[i]:[]);
   if(directorCursors.length)lesson.directorApproved=directorCursors;
+  const directorTimes=entries.flatMap((e,i)=>e.directorTiming?[[i,e.directorTiming] as const]:[]);
+  if(directorTimes.length)lesson.directorTiming=Object.fromEntries(directorTimes);
   return {
     lesson,
     entries,

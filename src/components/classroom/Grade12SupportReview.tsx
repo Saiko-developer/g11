@@ -113,6 +113,11 @@ export function Grade12SupportReview({
   draftOwner?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [directorOpen,setDirectorOpen]=useState(false);
+  const [directorClips,setDirectorClips]=useState<Clip[]|null>(null);
+  const [directorError,setDirectorError]=useState("");
+  const [directorRefresh,setDirectorRefresh]=useState(0);
+  const directorPilot=unit===1&&(skill==="reading"||skill==="grammar"||skill==="writing");
   const [statusFilter, setStatusFilter] = useState<BoardStatus | "all">("all");
   const [clips, setClips] = useState<Clip[] | null>(null);
   const [revision, setRevision] = useState(0);
@@ -255,6 +260,17 @@ export function Grade12SupportReview({
       });
     return () => abort.abort();
   }, [open, url, revision, refresh, splitRevision]);
+  useEffect(()=>{
+    if(!directorOpen||!directorPilot)return;
+    const abort=new AbortController();
+    setDirectorClips(null);setDirectorError("");
+    const timer=setTimeout(()=>{abort.abort();setDirectorError("Recording list timed out. Please retry.");},30000);
+    void fetch(`/api/teaching-script?mode=lesson-director&unit=1&skill=${skill}&layout=${splitReading?"split":"original"}`,{signal:abort.signal,cache:"no-store"})
+      .then(async r=>{if(!r.ok)throw Error();const data=await r.json();if(!Array.isArray(data.clips))throw Error();if(!abort.signal.aborted)setDirectorClips(data.clips);})
+      .catch(()=>{if(!abort.signal.aborted)setDirectorError("Could not load approved recordings.");})
+      .finally(()=>clearTimeout(timer));
+    return()=>{clearTimeout(timer);abort.abort();};
+  },[directorOpen,directorPilot,skill,splitReading,splitRevision,directorRefresh]);
   const statusCounts = { approved: 0, draft: 0, missing: 0 };
   for (const clip of clips ?? []) statusCounts[whiteboardStatus(clip, drafts[clip.id])]++;
   const visibleClips = (clips ?? []).filter(clip => manualTiming || statusFilter === "all" || whiteboardStatus(clip, drafts[clip.id]) === statusFilter);
@@ -330,9 +346,18 @@ export function Grade12SupportReview({
     }
   }
   return (
+    <>
+    {directorPilot&&<details className="space-y-3 rounded-xl border p-4" onToggle={e=>{if(e.target===e.currentTarget)setDirectorOpen(e.currentTarget.open);}}>
+      <summary className="cursor-pointer font-semibold">Intelligent Lesson Director</summary>
+      {directorOpen&&<>
+        {unitOneReading&&<Button type="button" variant="outline" size="sm" onClick={()=>{setDirectorClips(null);setSplitReading(v=>!v);}}>{splitReading?"Director: view original recordings":"Director: view split recordings"}</Button>}
+        {directorClips?<IntelligentLessonDirector key={url} skill={skill} clips={directorClips}/>:<p role="status">{directorError||"Loading approved recordings…"}</p>}
+        {directorError&&<Button type="button" variant="outline" onClick={()=>setDirectorRefresh(v=>v+1)}>Retry recording list</Button>}
+      </>}
+    </details>}
     <details
       className="space-y-3 rounded-xl border p-4"
-      onToggle={(e) => setOpen(e.currentTarget.open)}
+      onToggle={(e) => {if(e.target===e.currentTarget)setOpen(e.currentTarget.open);}}
     >
       <summary className="cursor-pointer font-semibold">
         Review whiteboard support{paused ? " · Generation paused" : pending.length > 0 ? " · Preparing draft" : ""}
@@ -373,7 +398,6 @@ export function Grade12SupportReview({
               {splitReading ? "View original clip timings" : "Review split clips"}
             </Button>
           )}
-          {unit===1&&(skill==="reading"||skill==="grammar"||skill==="writing")&&<IntelligentLessonDirector key={url} skill={skill} clips={clips??[]}/>}
           {!manualTiming && <div className="flex flex-wrap items-center gap-2">
             <Button type="button" disabled={bulkBusy || benchmarkBusy || !missing.length || activeBatch.length > 0 || pending.length > 0} onClick={() => { setError(""); setPaused(false); setManualRequests(missing.map(clip => clip.id)); }}>
               Generate all missing whiteboards ({missing.length})
@@ -487,6 +511,7 @@ export function Grade12SupportReview({
         </>
       )}
     </details>
+    </>
   );
 }
 

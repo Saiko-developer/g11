@@ -35,3 +35,43 @@ describe("Director approval isolation",()=>{
     expect(insert).toHaveBeenCalledTimes(1);
   });
 });
+
+import {directorCues} from "./director-timing";
+it("stores timing only with the exact approved MP3 and preserves the reviewed revision",async()=>{
+  section.mockResolvedValue([{id:clip,narrationHash:hash,text,audioApproved:true,version:{id:"version-1",duration:100},support:{title:"Good Manners",notes:[],focus:[],formulas:[]}}]);
+  const {draft,version}=await (await reviewLessonDirector(request("generate"),"admin")).json();
+  const anchor=directorCues(draft.pages,draft.narration).find(c=>c.fraction>0)!.anchor;
+  const timed={...draft,timing:{duration:100,marks:[{anchor,startSeconds:25}]}};
+  expect((await reviewLessonDirector(request("validate",{draft:timed,version}),"admin")).status).toBe(200);
+  expect((await reviewLessonDirector(request("approve",{draft:{...timed,timing:{...timed.timing,duration:120}},version}),"admin")).status).toBe(422);
+  expect(insert).not.toHaveBeenCalled();
+  expect((await reviewLessonDirector(request("approve",{draft:timed,version}),"admin")).status).toBe(200);
+  expect(insert.mock.calls[0][0].support.timing).toEqual(timed.timing);
+  load.mockResolvedValue({data:[{support:insert.mock.calls[0][0].support}],error:null});
+  expect(await (await reviewLessonDirector(request("load"),"admin")).json()).toMatchObject({draft:timed,version});
+});
+it("lists only exact approved recordings for the selected section",async()=>{
+  const response=await reviewLessonDirector(new Request("https://test.invalid/api/teaching-script?mode=lesson-director&unit=1&skill=grammar"),"admin");
+  expect(response.status).toBe(200);
+  expect((await response.json()).clips).toMatchObject([{id:clip,text,audioApproved:true}]);
+  expect(section).toHaveBeenCalledWith(1,"grammar",false,false);
+});
+
+import archivedBoards from "@/data/classroom/grade12-unit1-reading-split-board-drafts.json";
+import type {Grade12BoardSupport} from "../grade12-board";
+it("generates, validates and appends all 24 archived Reading revisions with scoped reads",async()=>{
+  for(const [i,script] of archive.entries()){
+    const id="split-"+(i+1),versionId="v-"+(i+1);
+    const support=(archivedBoards as Record<string,{support:Grade12BoardSupport}>)[String(i+1)]?.support??{title:"Good Manners",notes:[],focus:[],formulas:[]};
+    section.mockResolvedValue([{id,narrationHash:hash,text:script.text,audioApproved:true,version:{id:versionId,duration:100},support}]);
+    const generated=await reviewLessonDirector(request("generate",{clip:id}),"admin");
+    expect(generated.status,id).toBe(200);
+    const {draft,version}=await generated.json();
+    expect(draft.narration).toBe(script.text);
+    expect((await reviewLessonDirector(request("validate",{clip:id,draft,version}),"admin")).status,id).toBe(200);
+    expect((await reviewLessonDirector(request("approve",{clip:id,draft,version}),"admin")).status,id).toBe(200);
+    expect(insert.mock.calls.at(-1)?.[0]).toMatchObject({clip_id:id,support:{audioVersion:versionId,narration:script.text}});
+    expect(section.mock.calls.at(-1)?.at(-1)).toBe(id);
+  }
+  expect(insert).toHaveBeenCalledTimes(24);
+});

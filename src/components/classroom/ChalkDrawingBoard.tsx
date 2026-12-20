@@ -1,3 +1,4 @@
+import { directorReviews } from "@/lib/classroom/chalk-engine/director-timing";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { MousePointer2, PenLine, Highlighter, Eraser, Undo2, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import { Whiteboard, describe, type Tool, type InkStroke } from "@/lib/classroom/chalk-engine/whiteboard";
@@ -39,9 +40,12 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   const paragraphPages=useMemo(()=>labPlan?.paragraph?labParagraphPages(labPlan.paragraph):[],[labPlan]);
   const paragraphActive=paragraphView&&paragraphPages.length>0&&!followup;
   const pages=paragraphActive?paragraphPages:labPlan?.pages??legacyPages;
-  const reviews=lesson.readingBoards?.[cursor];
+  const customTiming=generated||labPlan||paragraphActive||followup?undefined:lesson.directorTiming?.[cursor];
+  const legacyReviews=lesson.readingBoards?.[cursor];
+  const reviews=useMemo(()=>directorReviews(customTiming,duration,legacyReviews),[customTiming,duration,legacyReviews]);
+  const exact=!!customTiming?.marks.length&&reviews===customTiming.marks;
   const clock=useMemo(()=>cueClock(narration,duration,reviews),[narration,duration,reviews]);
-  const pageStart=(p:typeof pages[number])=>p.startSeconds??(p.anchor?Math.max(0,(clock(p.anchor)??p.start*duration)-0.15):p.start*duration);
+  const pageStart=(p:typeof pages[number])=>p.startSeconds??(p.anchor?Math.max(0,(clock(p.anchor)??p.start*duration)-(exact?0:0.15)):p.start*duration);
   const current = pages.reduce((n,p,i)=> (p.startSeconds!==undefined || duration>0) && pageStart(p)<=elapsed ? i:n,0);
   const [selected,setSelected] = useState<number|null>(null);
   useEffect(()=>{if(playing&&labEnabled){setParagraphView(false);setSelected(null);}},[playing,labEnabled]);
@@ -78,7 +82,7 @@ export function ChalkDrawingBoard({ lesson, cursor, narration, elapsed, duration
   };
   const undo=()=>{const h=history[key]??[];if(!h.length)return;setInkByPage(v=>({...v,[key]:h[h.length-1]}));setHistory(v=>({...v,[key]:h.slice(0,-1)}));};
   const elements=useMemo(()=>followup?followupElements(followup):pages[page].elements,[followup,pages,page]);
-  const timeline=useMemo(()=>visualTimeline(elements.map(el=>({el,anchors:[el.cue]})),narration,duration,reviews),[elements,narration,duration,reviews]);
+  const timeline=useMemo(()=>visualTimeline(elements.map(el=>({el,anchors:[el.cue]})),narration,duration,reviews,exact),[elements,narration,duration,reviews,exact]);
   const entries=visibleAt(timeline,followup||paragraphActive||(manual&&!draft&&!labPlan)||selected!==null||pages[page].startSeconds!==undefined?Number.MAX_SAFE_INTEGER:elapsed).filter(x=>x.visible).map(x=>({el:x.item.el,progress:x.progress}));
   return <section aria-label="Classroom whiteboard" style={palette} className="flex h-full min-h-0 flex-col px-2 sm:px-4">
     {labAvailable&&!followup&&<div data-visual-toolbar className="flex shrink-0 flex-wrap items-center gap-2 px-1 py-1 text-xs">

@@ -242,3 +242,18 @@ it("previews upgraded approved boards and prepares exact stages without saving o
   await waitFor(()=>expect(posts).toHaveLength(1));
   expect(posts[0]).toMatchObject({clip:"approved",narrationHash:"saved-hash",support:{...support,progressiveStages:stages}});
 });
+
+it("mounts one Director independently of the legacy review and nested details",async()=>{
+  const clips=[{id:"split-6",order:6,text:"Saved narration",narrationHash:"hash",audioApproved:true,registered:true,support:null}];
+  vi.stubGlobal("fetch",vi.fn(async()=>Response.json({clips})));
+  render(<Grade12SupportReview unit={1} skill="reading"/>);
+  const director=screen.getByText("Intelligent Lesson Director").closest("details")!;
+  director.open=true;fireEvent(director,new Event("toggle"));
+  await screen.findByRole("region",{name:"Intelligent Lesson Director"});
+  const legacy=screen.getByText("Review whiteboard support").closest("details")!;
+  legacy.open=true;fireEvent(legacy,new Event("toggle"));
+  await screen.findByText(/Clip 6.*Support needed/);
+  expect(screen.getAllByRole("region",{name:"Intelligent Lesson Director"})).toHaveLength(1);
+  legacy.open=false;fireEvent(legacy,new Event("toggle"));
+  expect(screen.getAllByRole("region",{name:"Intelligent Lesson Director"})).toHaveLength(1);
+});
