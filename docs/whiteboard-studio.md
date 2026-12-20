@@ -1,0 +1,14 @@
+# Saya Owl Whiteboard Studio — Grade 12 Unit 1 pilot
+
+Open Admin → Teacher Setup → Grade 12 → Unit 1 → Reading, Grammar or Writing → Intelligent Lesson Director. Choose an approved recording in Whiteboard Only mode. Open Whiteboard Studio (loads the existing safe board, a local plan, or a manual starting board), or generate/load a draft first and choose Edit Whiteboard.
+
+- Click an object or select it from the dropdown. Add text, arrows, lines, braces, rectangles, circles, highlights or a persisted pen stroke; drag, nudge, resize, recolor, edit the reveal phrase, delete, undo and redo. Validate narration cues and geometry before approval. Page additions need a later exact narration anchor.
+- Save/restore a local draft independently of the approved revision. Local drafts and teaching style profiles are scoped by administrator, section, clip and narration hash as applicable. They are stored on the current browser, not synchronized across devices.
+- Enter Burmese or English AI instructions. Select an object for a restricted one-object replacement, or deselect for a whole-board suggestion. Review the proposed board and apply explicitly. Direct Gemini transcription can fill the command field; review the recognized text and submit it separately. It is push-to-record, not a Gemini Live conversation. No production changes are made by the AI.
+- Preview the existing MP3 and use the timing editor. Suggest MP3 timing uses nearby quiet waveform bins and existing reviewed marks, not forced speech alignment. Listen and adjust the suggested cues. Local quality checks flag possible text overlap and cue/layout problems; the optional provider review offers pedagogical suggestions, not a correctness guarantee.
+- Bulk AI draft editing runs up to 24 approved recordings sequentially and saves distinct local draft slots without publishing. Existing matching bulk drafts are retained. Open each recording and choose Open bulk draft; preview, validate and approve individually.
+- JARVIS native tool support can inspect Studio recording coverage and provide a read-only Teacher Setup handoff. It does not autonomously edit, publish or run bulk jobs.
+
+Server actions (existing authenticated teaching-script lesson-director route): start, edit, inspect, review-quality. The existing validate/approve path remains the sole publication path. Edit is bound to the exact approved MP3 ID and narration hash; provider output is parsed and checked against existing Director rules. A selected-object response may only replace its own ID; unrelated elements remain unchanged. Voice commands use the admin-only route with direct Gemini and an audio size/type limit.
+
+No database migration, audio regeneration, script replacement, student progress change or Lovable build call is required. Existing provider quotas and credentials still apply. Pilot scope is Grade 12 Unit 1 Reading, Grammar and Writing, including the existing original/split Reading selector.

@@ -135,6 +135,7 @@ const ElementView = React.memo(function ElementView({
 
   return (
     <g
+      data-studio-object={interactive ? el.id : undefined}
       className={cn(interactive && "group/el cursor-pointer")}
       onClick={interactive ? onClick : undefined}
       role={interactive ? "button" : undefined}

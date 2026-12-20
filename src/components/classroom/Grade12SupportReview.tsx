@@ -351,7 +351,7 @@ export function Grade12SupportReview({
       <summary className="cursor-pointer font-semibold">Intelligent Lesson Director</summary>
       {directorOpen&&<>
         {unitOneReading&&<Button type="button" variant="outline" size="sm" onClick={()=>{setDirectorClips(null);setSplitReading(v=>!v);}}>{splitReading?"Director: view original recordings":"Director: view split recordings"}</Button>}
-        {directorClips?<IntelligentLessonDirector key={url} skill={skill} clips={directorClips}/>:<p role="status">{directorError||"Loading approved recordings…"}</p>}
+        {directorClips?<IntelligentLessonDirector key={url} skill={skill} clips={directorClips} owner={draftOwner}/>:<p role="status">{directorError||"Loading approved recordings…"}</p>}
         {directorError&&<Button type="button" variant="outline" onClick={()=>setDirectorRefresh(v=>v+1)}>Retry recording list</Button>}
       </>}
     </details>}

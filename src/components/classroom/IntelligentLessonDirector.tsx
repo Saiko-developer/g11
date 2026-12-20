@@ -3,12 +3,14 @@ import { Button } from "@/components/ui/button";
 import { Whiteboard } from "@/lib/classroom/chalk-engine/whiteboard";
 import { directorDraftSchema, type DirectorSkill } from "@/lib/classroom/chalk-engine/lesson-director";
 import { cueFraction, cueClock, visualTimeline, visibleAt } from "@/lib/classroom/chalk-timeline";
+import { WhiteboardStudio } from "./WhiteboardStudio";
+import { StudioBulkDrafts } from "./StudioBulkDrafts";
 import { DirectorTimingEditor } from "./DirectorTimingEditor";
 import { directorReviews, type DirectorTiming } from "@/lib/classroom/chalk-engine/director-timing";
 import type { ReadingTiming } from "@/lib/classroom/reading-cues";
-type Clip={id:string;order:number;text:string;narrationHash:string;audioApproved:boolean;readingTiming?:ReadingTiming};
+type Clip={id:string;order:number;text:string;narrationHash:string;audioApproved:boolean;audioVersion?:string;readingTiming?:ReadingTiming};
 const palette={"--wb-ink":"#253e37","--wb-blue":"#235fa4","--wb-red":"#ad3d44","--wb-green":"#1c7857","--wb-orange":"#b56b1c","--wb-purple":"#70449c"} as CSSProperties;
-export function IntelligentLessonDirector({skill,clips}:{skill:DirectorSkill;clips:Clip[]}){
+export function IntelligentLessonDirector({skill,clips,owner="local-admin"}:{skill:DirectorSkill;clips:Clip[];owner?:string}){
   const eligible=clips.filter(c=>c.audioApproved);
   const [id,setId]=useState("");
   const clip=eligible.find(c=>c.id===id)??eligible[0];
@@ -17,10 +19,12 @@ export function IntelligentLessonDirector({skill,clips}:{skill:DirectorSkill;cli
     <h3 className="font-semibold">Intelligent Lesson Director · Grade 12 pilot</h3>
     <label className="block text-sm">Approved recording <select className="ml-2 max-w-full rounded border bg-background p-1" value={clip?.id??""} onChange={e=>setId(e.target.value)}>{eligible.length===0&&<option value="">No approved recordings</option>}{eligible.map(c=><option key={c.id} value={c.id}>Clip {c.order} · {c.text.slice(0,45)}</option>)}</select></label>
     <label className="block text-sm">Generation mode <select className="ml-2 rounded border bg-background p-1" value={mode} onChange={e=>setMode(e.target.value as typeof mode)}><option value="whiteboard">Regenerate Whiteboard Only</option><option value="complete">Generate Complete Lesson</option></select></label>
-    {clip?<DirectorClipEditor key={JSON.stringify([skill,clip.id,clip.narrationHash,mode])} skill={skill} clip={clip} mode={mode}/>:<p className="text-sm">No exact approved audio available in this view.</p>}
+    {clip?<DirectorClipEditor key={JSON.stringify([skill,clip.id,clip.narrationHash,mode])} skill={skill} clip={clip} mode={mode} owner={owner}/>:<p className="text-sm">No exact approved audio available in this view.</p>}
+    {mode==="whiteboard"&&<StudioBulkDrafts skill={skill} clips={eligible} owner={owner}/>}
   </section>;
 }
-function DirectorClipEditor({skill,clip,mode}:{skill:DirectorSkill;clip:Clip;mode:"whiteboard"|"complete"}){
+function DirectorClipEditor({skill,clip,mode,owner}:{skill:DirectorSkill;clip:Clip;mode:"whiteboard"|"complete";owner:string}){
+  const [studioOpen,setStudioOpen]=useState(false);
   const [narration,setNarration]=useState("");
   const [json,setJson]=useState("");
   const [version,setVersion]=useState("");
@@ -79,9 +83,9 @@ function DirectorClipEditor({skill,clip,mode}:{skill:DirectorSkill;clip:Clip;mod
   const elements=parsed?.pages[current].elements??[];
   const items=hasAudio?visibleAt(visualTimeline(elements.map(el=>({el,anchors:[el.cue]})),narration,duration,reviewed,exact),seconds).filter(x=>x.visible).map(x=>({el:x.item.el,progress:x.progress})):
     elements.filter(e=>!e.cue||(cueFraction(narration,e.cue)??Infinity)<=position).map(el=>({el,progress:1}));
-  const run=async(action:"generate"|"validate"|"approve"|"load")=>{
+  const run=async(action:"generate"|"validate"|"approve"|"load"|"start")=>{
     if(!clip||request.current||(action==="validate"||action==="approve")&&!parsed)return;
-    const controller=new AbortController();request.current=controller;setBusy(true);setMessage("");if(action==="generate"||action==="load"){setValidated(false);setJson("");setVersion("");setAttempts([]);setLoadAudio(false);setTiming(undefined);}
+    const controller=new AbortController();request.current=controller;setBusy(true);setMessage("");if(action==="generate"||action==="load"||action==="start"){setValidated(false);setJson("");setVersion("");setAttempts([]);setLoadAudio(false);setTiming(undefined);}
     let timer:ReturnType<typeof setTimeout>|undefined;
     try{
       const deadline=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error(action==="approve"?"Approval response timed out. Load last approved revision to check whether it saved.":"Request timed out. Try again."));},mode==="complete"&&action==="generate"?100000:30000);});
@@ -91,7 +95,7 @@ function DirectorClipEditor({skill,clip,mode}:{skill:DirectorSkill;clip:Clip;mod
       if(request.current!==controller||controller.signal.aborted)return;
       if(Array.isArray(data.attempts))setAttempts(data.attempts);
       if(!response.ok)throw Error(data.error??"Director request failed");
-      if(action==="generate"||action==="load"){const d=directorDraftSchema.parse(data.draft);setTiming(d.timing);setNarration(d.narration);setJson(JSON.stringify(d.pages,null,2));setVersion(data.version);setPosition(0);setMessage(data.reviewed?"Loaded the last approved revision. Any edits require fresh validation and approval.":"Draft ready. Review, edit and validate before approval.");}
+      if(action==="generate"||action==="load"||action==="start"){const d=directorDraftSchema.parse(data.draft);if(action==="start")setStudioOpen(true);setTiming(d.timing);setNarration(d.narration);setJson(JSON.stringify(d.pages,null,2));setVersion(data.version);setPosition(0);setMessage(data.reviewed?"Loaded the last approved revision. Any edits require fresh validation and approval.":"Draft ready. Review, edit and validate before approval.");}
       else if(action==="validate"){setValidated(true);setMessage("Validation passed. Check the preview and then approve.");}
       else {setValidated(false);audio.current?.pause();setMessage(data.staged?"Approved lesson revision staged. Copy narration to Audio Manager and approve matching new audio separately. Current classroom is unchanged.":"Approved new visual revision. Reload the classroom to see it; audio and progress unchanged.");}
     }catch(e){if(request.current===controller)setMessage(e instanceof Error?e.message:"Director unavailable");}
@@ -101,6 +105,7 @@ function DirectorClipEditor({skill,clip,mode}:{skill:DirectorSkill;clip:Clip;mod
     <p className="text-xs text-muted-foreground">{mode==="whiteboard"?"Uses the exact approved narration and the existing MP3. No AI provider needed.":"Joint AI narration and visual cues. New audio and classroom replacement require separate review; no MP3 is generated here."}</p>
     <Button type="button" disabled={busy||!clip} onClick={()=>void run("generate")}>{busy?"Working…":"Generate draft"}</Button>
     <Button type="button" variant="outline" disabled={busy||!clip} onClick={()=>void run("load")}>Load last approved revision</Button>
+    {mode==="whiteboard"&&!version&&<Button type="button" variant="outline" disabled={busy} onClick={()=>void run("start")}>Open Whiteboard Studio</Button>}
     {busy&&<Button type="button" variant="outline" onClick={()=>{request.current?.abort();request.current=null;setBusy(false);setMessage("Request cancelled. If approving, load last approved revision to check the outcome.");}}>Cancel</Button>}
     {!clip&&<p className="text-sm">No exact approved audio available in this view.</p>}
     {message&&<p role="status" className="text-sm">{message}</p>}
@@ -115,6 +120,8 @@ function DirectorClipEditor({skill,clip,mode}:{skill:DirectorSkill;clip:Clip;mod
       </div>}
       {parsed&&<div style={palette} className="rounded border bg-[#fffefa] p-2"><Whiteboard items={items} tool="pointer" ink={[]} onInk={()=>{}} className="aspect-[5/3]"/><label className="block text-xs text-[#253e37]">{hasAudio?"Preview using MP3 playback · cues estimated between reviewed timing marks":"Preview narration position (estimated, not audio timestamps)"}<input aria-label="Preview narration position" type="range" min={0} max={1} step={0.005} value={hasAudio?Math.min(1,seconds/duration):position} onChange={e=>{const p=Number(e.target.value);if(hasAudio&&audio.current){audio.current.currentTime=p*duration;setSeconds(p*duration);}else setPosition(p);}} className="block w-full"/></label></div>}
       {parsed&&hasAudio&&<DirectorTimingEditor draft={parsed} duration={duration} seconds={seconds} peaks={peaks} legacy={legacy} disabled={busy} onSeek={s=>{if(audio.current)audio.current.currentTime=Math.max(0,Math.min(duration,s));setSeconds(s);}} onChange={t=>{setTiming(t);setValidated(false);}}/>}
+      {mode==="whiteboard"&&parsed&&<><Button type="button" variant="outline" disabled={busy} onClick={()=>setStudioOpen(v=>!v)}>{studioOpen?"Close visual editor":"Edit Whiteboard"}</Button>
+      {studioOpen&&<WhiteboardStudio skill={skill} owner={owner} clip={clip} version={version} draft={parsed} duration={duration} peaks={peaks} legacy={legacy} disabled={busy} onChange={d=>{setJson(JSON.stringify(d.pages,null,2));setTiming(d.timing);setValidated(false);}}/>}</>}
       <details><summary className="cursor-pointer text-sm">Advanced · Edit drawing actions / narration cues</summary><textarea aria-label="Drawing actions JSON" className="mt-2 w-full rounded border bg-background p-2 font-mono text-xs" rows={12} disabled={busy} value={json} onChange={e=>{setJson(e.target.value);setTiming(undefined);setValidated(false);}}/></details>
       <div className="flex gap-2"><Button type="button" variant="outline" disabled={busy||!parsed} onClick={()=>void run("validate")}>Validate draft</Button><Button type="button" disabled={busy||!parsed||!validated} onClick={()=>void run("approve")}>{mode==="complete"?"Approve staged lesson":"Approve visual revision"}</Button></div>
     </>}

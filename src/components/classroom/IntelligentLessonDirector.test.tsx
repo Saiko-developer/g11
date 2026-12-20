@@ -126,3 +126,42 @@ it("edits the approved recording timing, invalidates review, and releases audio 
     expect(pause).toHaveBeenCalled();
   }finally{URL.createObjectURL=oldCreate;URL.revokeObjectURL=oldRevoke;pause.mockRestore();}
 });
+
+it("edits a board manually, applies only reviewed AI proposals and revalidates before publishing",async()=>{
+  const calls:string[]=[];
+  const fetcher=vi.fn(async(_url:string,init:RequestInit)=>{
+    const input=JSON.parse(String(init.body));calls.push(input.action);
+    if(input.action==="start")return Response.json({draft:{narration:clip.text,pages},version:"version-1"});
+    if(input.action==="edit"){
+      expect(input.command.selection).toEqual({page:0,id:"source"});
+      expect(input.command.profile).toBe("Minimal original sentences");
+      return Response.json({draft:{...input.draft,pages:[{...input.draft.pages[0],elements:[{...input.draft.pages[0].elements[0],color:"green"},...input.draft.pages[0].elements.slice(1)]}]},version:"version-1"});
+    }
+    return Response.json(input.action==="validate"?{valid:true}:{approved:true});
+  });
+  vi.stubGlobal("fetch",fetcher);
+  render(<IntelligentLessonDirector skill="reading" clips={[clip]} owner="studio-test"/>);
+  fireEvent.click(screen.getByRole("button",{name:"Open Whiteboard Studio"}));
+  await screen.findByRole("region",{name:"Whiteboard Studio"});
+  fireEvent.click(screen.getByRole("button",{name:"+ arrow"}));
+  expect((screen.getByLabelText("Selected object") as HTMLSelectElement).value).toMatch(/^studio-/);
+  fireEvent.click(screen.getByRole("button",{name:"Undo edit"}));
+  expect(screen.getByRole("button",{name:"Redo edit"})).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("Selected object"),{target:{value:"source"}});
+  fireEvent.change(screen.getByLabelText(/Teaching style/),{target:{value:"Minimal original sentences"}});
+  fireEvent.click(screen.getByRole("button",{name:"Save teaching style"}));
+  fireEvent.change(screen.getByLabelText("AI editing command"),{target:{value:"စာသားကို အစိမ်းရောင်ပြောင်းပါ"}});
+  fireEvent.click(screen.getByRole("button",{name:"Suggest AI edit"}));
+  await screen.findByRole("button",{name:"Apply suggested edit"});
+  expect(JSON.parse((screen.getByLabelText("Drawing actions JSON") as HTMLTextAreaElement).value)[0].elements[0].color).toBeUndefined();
+  fireEvent.click(screen.getByRole("button",{name:"Apply suggested edit"}));
+  expect(JSON.parse((screen.getByLabelText("Drawing actions JSON") as HTMLTextAreaElement).value)[0].elements[0].color).toBe("green");
+  expect(screen.getByRole("button",{name:"Approve visual revision"})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Save local draft"}));
+  expect(calls).toEqual(["start","edit"]);
+  fireEvent.click(screen.getByRole("button",{name:"Validate draft"}));
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Approve visual revision"})).toBeEnabled());
+  fireEvent.click(screen.getByRole("button",{name:"Approve visual revision"}));
+  await screen.findByText(/Approved new visual revision/);
+  expect(calls).toEqual(["start","edit","validate","approve"]);
+});

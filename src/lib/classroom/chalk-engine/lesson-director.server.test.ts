@@ -75,3 +75,28 @@ it("generates, validates and appends all 24 archived Reading revisions with scop
   }
   expect(insert).toHaveBeenCalledTimes(24);
 });
+
+it("starts a Studio draft, edits one selected object through the provider and never publishes",async()=>{
+  const start=await reviewLessonDirector(request("start"),"admin");
+  expect(start.status).toBe(200);
+  const {draft,version}=await start.json();
+  const element=draft.pages[0].elements[0],replacement={...element,color:"purple"};
+  provider.mockImplementationOnce(async(_system,_prompt,_signal,parse)=>parse(JSON.stringify({element:replacement})));
+  const response=await reviewLessonDirector(request("edit",{version,draft,command:{instruction:"အရောင်ပြောင်းပါ",selection:{page:0,id:element.id}}}),"admin");
+  expect(response.status).toBe(200);const edited=(await response.json()).draft;
+  expect(edited.narration).toBe(text);
+  expect(edited.pages[0].elements[0]).toEqual(replacement);
+  expect(edited.pages[0].elements.slice(1)).toEqual(draft.pages[0].elements.slice(1));
+  expect(insert).not.toHaveBeenCalled();
+  expect((await reviewLessonDirector(request("edit",{version:"old",draft,command:{instruction:"Make simpler"}}),"admin")).status).toBe(409);
+  expect(insert).not.toHaveBeenCalled();
+});
+it("runs AI quality review without writing, and rejects altered narration before AI editing",async()=>{
+  const {draft,version}=await (await reviewLessonDirector(request("start"),"admin")).json();
+  provider.mockImplementationOnce(async(_system,_prompt,_signal,parse)=>parse(JSON.stringify({findings:["Check the arrow direction"]})));
+  const reviewed=await reviewLessonDirector(request("review-quality",{draft,version}),"admin");
+  expect(await reviewed.json()).toMatchObject({findings:["Check the arrow direction"]});
+  expect((await reviewLessonDirector(request("edit",{version,draft:{...draft,narration:"different"},command:{instruction:"Change text"}}),"admin")).status).toBe(422);
+  expect(provider).toHaveBeenCalledTimes(1);
+  expect(insert).not.toHaveBeenCalled();
+});

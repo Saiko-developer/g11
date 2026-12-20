@@ -32,3 +32,11 @@ export async function planUnit(scope:AgentScope){
  if(section?.audio?.pendingAudio)steps.push({agent:"Audio",action:"Review generated MP3s before approval",count:section.audio.pendingAudio});
  return {scope,steps,inspection:section??null,checkedAt:inspected.checkedAt,limitation:"Plan only. No actions executed. Unknown or unregistered content requires manual review; no conclusion of full curriculum completion."};
 }
+
+/** Read-only Studio handoff. JARVIS can plan a batch but only a teacher may
+ * review and publish a Director revision. The Studio API owns draft editing. */
+export async function inspectStudioScope(skill:"reading"|"grammar"|"writing"){
+ const entries=await grade12BoardSection(1,skill,false,skill==="reading");
+ const approved=entries.filter(e=>e.audioApproved&&e.version);
+ return {grade:12,unit:1,skill,approvedRecordings:approved.length,existingDirectorRevisions:approved.filter(e=>e.directorApproved).length,clips:approved.map(e=>({id:e.id,order:e.order,hasDirector:!!e.directorApproved})),handoff:"Teacher Setup → Grade 12 → Unit 1 → Intelligent Lesson Director → Bulk AI draft editing. No draft or approval was created."};
+}
