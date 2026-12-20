@@ -9,6 +9,7 @@ import { ChalkResponseError, repairChalkResponse } from "./response";
 import { directorDraftSchema, directorIssues, directorMode, directorSkill, localDirectorDraft } from "./lesson-director";
 import { directorHash, directorRecordSchema } from "./record.server";
 import { chalkDirectorPrompt } from "./director";
+import { timingIssues } from "./director-timing";
 
 const hash=z.string().regex(/^[a-f0-9]{64}$/);
 const scope=z.object({unit:z.literal("1"),skill:directorSkill});
@@ -17,6 +18,14 @@ const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{"Cach
 const digest=(s:string)=>createHash("sha256").update(s).digest("hex");
 export async function reviewLessonDirector(request:Request,userId:string){
   if(!await classroomAdmin(request))return reply({error:"Admin required"},403);
+  if(request.method==="GET"){
+    const url=new URL(request.url), selected=scope.safeParse(Object.fromEntries(url.searchParams));
+    if(!selected.success)return reply({error:"Invalid director scope"},400);
+    try{
+      const entries=await grade12BoardSection(1,selected.data.skill,false,selected.data.skill==="reading"&&url.searchParams.get("layout")!=="original");
+      return reply({clips:entries.filter(e=>e.audioApproved&&e.version).map(({id,order,text,narrationHash,audioApproved,readingTiming})=>({id,order,text,narrationHash,audioApproved,readingTiming}))});
+    }catch{return reply({error:"Could not load approved recordings"},503);}
+  }
   if(request.method!=="POST")return reply({error:"Method not allowed"},405);
   const selection=scope.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   const raw=await request.text();
@@ -27,8 +36,8 @@ export async function reviewLessonDirector(request:Request,userId:string){
   const attempts:ChalkAttempt[]=[];
   try {
     const find=async()=>{
-      let entries=await grade12BoardSection(1,skill);
-      if(skill==="reading"&&!entries.some(e=>e.id===clip&&e.audioApproved&&e.narrationHash===sourceHash))entries=await grade12BoardSection(1,skill,false,true);
+      let entries=await grade12BoardSection(1,skill,false,false,undefined,clip);
+      if(skill==="reading"&&!entries.some(e=>e.id===clip&&e.audioApproved&&e.narrationHash===sourceHash))entries=await grade12BoardSection(1,skill,false,true,undefined,clip);
       return entries.find(e=>e.id===clip&&e.audioApproved&&e.narrationHash===sourceHash&&e.version);
     };
     const entry=await find();
@@ -45,7 +54,7 @@ export async function reviewLessonDirector(request:Request,userId:string){
       if(error)return reply({error:"Could not read reviewed director revision"},503);
       const saved=directorRecordSchema.safeParse(data?.[0]?.support);
       if(!saved.success)return reply({error:"No approved director revision for this recording and mode"},404);
-      return reply({draft:{narration:saved.data.narration,pages:saved.data.pages},version:audioVersion,reviewed:true});
+      return reply({draft:{narration:saved.data.narration,pages:saved.data.pages,...(saved.data.timing?{timing:saved.data.timing}:{})},version:audioVersion,reviewed:true});
     }
     if(action==="generate"){
       const support=entry.support??{title:entry.title??"Teaching point",notes:[],focus:[],formulas:[]};
@@ -73,12 +82,14 @@ export async function reviewLessonDirector(request:Request,userId:string){
     }
     if(!draft)return reply({error:"Draft required"},400);
     const issues=directorIssues(draft,skill,entry.text,mode);
+    if(draft.timing)issues.push(...timingIssues(draft.timing,draft.pages,draft.narration,entry.version.duration??null));
     if(issues.length)return reply({error:issues.join(". "),issues},422);
     if(action==="validate")return reply({valid:true});
     if((await find())?.version?.id!==audioVersion)return reply({error:"Approved recording changed during review"},409);
-    const record=directorRecordSchema.parse({kind:"intelligent-director-v1",sourceHash,targetHash:digest(draft.narration),mode,audioVersion,narration:draft.narration,pages:draft.pages,approvedAt:new Date().toISOString()});
+    const record=directorRecordSchema.parse({kind:"intelligent-director-v1",sourceHash,targetHash:digest(draft.narration),mode,audioVersion,narration:draft.narration,pages:draft.pages,...(draft.timing?{timing:draft.timing}:{}),approvedAt:new Date().toISOString()});
     // Append-only revision. Complete drafts are staged against the new hash;
     // they cannot replace playback until matching audio is approved separately.
+    request.signal.throwIfAborted();
     const {error}=await audioDb().from("grade12_classroom_board_support").insert({clip_id:clip,narration_hash:directorHash(clip,record),unit:1,section:skill,support:record,reviewed_by:userId,reviewed_at:record.approvedAt});
     if(error)return reply({error:"Unable to save approved revision"},503);
     return reply({approved:true,staged:mode==="complete",targetHash:record.targetHash});

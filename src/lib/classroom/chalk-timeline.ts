@@ -58,12 +58,13 @@ export function visualTimeline<T extends VisualAnchor>(
   narration: string,
   duration: number,
   reviewed: readonly ReviewedCue[] = [],
+  exact=false,
 ) {
   const clock = cueClock(narration,duration,reviewed);
   return items.map((item) => {
     const times = item.anchors.map(clock).filter((time): time is number => time !== null);
     const timed = times.length > 0;
-    const start = timed ? Math.max(0, Math.min(...times) - 0.15) : 0;
+    const start = timed ? Math.max(0, Math.min(...times) - (exact?0:0.15)) : 0;
     return { item, start, drawDur: timed ? clamp(duration - start, 0.15, 0.8) : 0, timed };
   });
 }

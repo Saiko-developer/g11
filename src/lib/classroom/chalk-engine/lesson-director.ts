@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { directorTimingSchema, timingIssues } from "./director-timing";
 import { directorPagesSchema } from "./validated";
 import { chalkQualityIssues } from "./director";
 import { buildGrade12BoardLesson } from "../grade12-board-lesson";
@@ -15,12 +16,14 @@ export const directorMode = z.enum(["whiteboard","complete"]);
 export const directorDraftSchema = z.object({
   narration:z.string().min(1).max(24000),
   pages:directorPagesSchema,
+  timing:directorTimingSchema.optional(),
 }).strict();
 export type DirectorDraft=z.infer<typeof directorDraftSchema>;
 const normalize=(s:string)=>s.replace(/\s+/g," ").trim().toLowerCase();
 
 export function directorIssues(draft:DirectorDraft,skill:DirectorSkill,original:string,mode:z.infer<typeof directorMode>){
   const issues=chalkQualityIssues(draft.pages,draft.narration);
+  if(draft.timing){if(mode!=="whiteboard")issues.push("Timing requires an existing approved MP3");else issues.push(...timingIssues(draft.timing,draft.pages,draft.narration));}
   if(mode==="complete"&&(draft.narration.length>TEACHING_CLIP_MAX||forbiddenGrade12Speech.test(draft.narration)))issues.push("Use plain spoken text within the Audio Manager script limit, without special punctuation");
   if(mode==="complete"&&draft.narration===original)issues.push("Complete lesson must contain a new narration; use whiteboard-only mode to keep the old script");
   if(mode==="whiteboard"&&draft.narration!==original)issues.push("Whiteboard-only mode must keep the exact approved narration");
