@@ -1,0 +1,90 @@
+# Saya Owl · Native Chalk pilot
+
+**Isolated experiment, not a production rollout.** Grade 12 Unit 1 Grammar (can,
+should, must, exercises A1–A10 and B) and Writing exercises A/B only. No Supabase
+queries or writes, no existing approved script/audio/board replacement, no
+student progress writes, no Lovable gateway or build credits. Existing student
+routes are not mounted or changed.
+
+## Run locally
+
+From the Academy checkout:
+
+```sh
+npm ci
+npm run pilot:chalk
+```
+
+Open http://127.0.0.1:5187/prototype/native-chalk/. It binds to loopback only.
+Choose Grammar or Writing, select a lesson, then Start lesson. Offline visual
+preview plays a deliberately silent, hand-authored Chalk fixture and allows
+seeking. This is not an AI generation or voice-quality measurement. Live mode
+generates the selected textbook lesson and plays it through the native clock.
+Click a visual element and ask a question to generate a contextual follow-up.
+The follow-up itself is not cached persistently.
+
+Configure server environment variables (do not prefix with VITE_ or put them in
+the browser): existing Academy `QWEN_API_KEY` or `DASHSCOPE_API_KEY`,
+`OPENROUTER_API_KEY`, `KILO_API_KEY`, or `GEMINI_API_KEY` (existing model
+settings also apply). The pilot uses the Academy independent-provider resolver,
+not Lovable. Gemini 4 Live is the first voice attempt; set
+`NATIVE_CHALK_VOX_ENABLED=true` to opt in to the existing VoxCPM2 Cloud adapter
+as the fallback, optionally with the existing `HF_TOKEN`. The pilot uses the
+existing default warm Burmese voice instruction without a custom reference or
+production voice profile writes. Live narration is verified against the
+requested transcript by the existing Gemini adapter; Vox audio is not verified
+by transcript. Audio provider failures are visible; no silent browser TTS
+substitution. Provider quotas and charges still apply independently of Lovable.
+
+## Architecture and safety
+
+- Native Chalk upstream commit 32a75b6, MIT; uses the existing MIT-adapted
+  Chalk schema, SVG renderer, original Chalk Player, voice transport, cue clock
+  and upstream board layout/cue prompt rules. Burmese Unicode matching replaces
+  upstream ASCII fallback; no coordinate-generating local planner. The offline
+  fixtures are explicitly separate from live generation.
+- AI SDK structured streaming (original Chalk methodology); validates the
+  final batch of 2–5 requested short segments before returning it. Audio is
+  prepared and played segment by segment. The prototype purposely does not
+  expose unvalidated partial segments or promise streaming playback while
+  generation is still incomplete.
+- Selected lesson source comes from Unit 1 authored grammar data, textbook
+  grammar items and textbook writing tasks. Existing section examples and
+  teaching prompt rules guide style. The pilot composes these with original
+  Chalk visual rules, rather than replacing the existing Academy teaching
+  prompt pipeline. No whole Reading passage or unrelated units in generation.
+- Validation: native schema, Burmese cue exact match/order, unique IDs,
+  current-board highlight targets, restricted visual primitives, limits and
+  approximate bounds. It does not certify pedagogy, absence of answer leaks,
+  pixel-perfect layouts or pronunciation. Human review is required.
+- Content-addressed local disk cache (`.native-chalk-cache/` or
+  `NATIVE_CHALK_CACHE_DIR`), atomic writes and same-process shared jobs.
+  Cache versions include selected source, prompt and configured model IDs.
+  Cache persists across restart if disk persists; not a distributed production
+  cache. Audio has its own versioned cache. Follow-up question and clip context
+  kept in process memory; private follow-up audio is not persisted.
+- Reports real SDK usage if available, time to first partial structure,
+  generation elapsed, cache status, and audio metadata duration and latency.
+  Cache hit numbers describe the original generation, not new API usage.
+  Position comes from the actual audio clock; intra-segment cue placement is
+  proportional to character position, not forced word alignment.
+
+## Validation
+
+```sh
+npx vitest run --config prototype/native-chalk/vitest.config.ts
+npx vitest run src/lib/tutor/live-narration.server.test.ts
+npx tsc -p prototype/native-chalk/tsconfig.json --noEmit
+npx vite build --config prototype/native-chalk/vite.config.ts
+```
+
+At implementation time: 5 isolated tests and 3 existing narration tests
+passed, type check and isolated client bundle passed. All 16 entries passed
+fixture schema/cues (48 segments). Cache concurrent/replay checks passed.
+The API served fixture requests locally and reported no configured AI keys.
+No real provider tokens, real voice latency, Burmese speech quality, or live
+audio synchronization were measured; browser executable was missing in this
+environment, so rendered appearance and real browser transport remain unverified.
+Before production work, run live examples with configured providers, record
+actual measurements, visually review both sections and exercises for answer
+leaks, and test browser pause, seek, segment transitions and follow-ups.
