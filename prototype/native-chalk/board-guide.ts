@@ -2,7 +2,7 @@
 export const BOARD_GUIDE = `
 WHITEBOARD
 - The board is 1000 wide x 600 tall. Origin (0,0) is top-left; y grows downward.
-- Keep everything inside the safe area x 40..960, y 40..570. Icons must have x <= 860 so their labels stay on the board.
+- Keep everything inside the safe area x 40..960, y 40..570.
 - Text sizes: sm = 22px, md = 28px, lg = 36px, xl = 48px. A character is about 0.5 x the size wide,
   so a 20-character md line is ~280px wide. Never let text run past x = 960.
 - Line height is about 1.3 x the size. Multi-line text grows downward from y.
@@ -11,10 +11,9 @@ WHITEBOARD
 NO OVERLAP, FILL THE PAGE (follow this procedure for every board)
 - Divide the usable area into a grid of slots: 3 columns (x 50-330, 360-640, 670-950) x 3 rows (y 110-250, 270-410, 430-560).
   Give every element its own slot, or its own part of a slot, and spread the drawing across the slots so the board looks full.
-- Never place two elements in the same area. Icons (with their labels) take about size+40 tall; boxes take their w x h; notes take
-  their w x h; a text line takes about (characters x 0.5 x size) wide and 1.3 x size tall. Check each pair for a collision before writing.
+- Never place two elements in the same area. Boxes take their w x h; a text line takes about (characters x 0.5 x size) wide and 1.3 x size tall. Check each pair for a collision before writing.
 - Arrows and curves should run through the gaps between elements, never across a label or box. Put arrow labels in the gap.
-- Extra detail goes into free space: small side notes, tick marks, numbers, and small icons beside the main shapes, never on top of them.
+- Extra meaningful grammar annotations go into free space, never on top of them.
 - Highlights may circle an existing element, but add no other element inside that same area.
 
 LAYOUT PLAN
@@ -25,7 +24,7 @@ SYNC RULES
 - Every element has a "cue": 2-6 words copied EXACTLY (same spelling) from the narration of the SAME segment.
   The element is drawn at the moment the narrator says those words, so pick the words that name the thing.
 - Elements inside a segment should appear in the order their cues occur in the narration.
-- Draw everything the narration mentions in that segment, as many elements as it takes. If a segment has a lot to draw, make the narration name each thing in turn.
+- Draw only key teaching ideas, with one to five elements per segment. Make the narration name each visible item in turn.
 - A new board wipes everything. Highlights may only target ids on the current board.
 - Ids must be unique within the clip.
 

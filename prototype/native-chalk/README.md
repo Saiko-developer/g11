@@ -52,7 +52,7 @@ substitution. Provider quotas and charges still apply independently of Lovable.
   and upstream board layout/cue prompt rules. Burmese Unicode matching replaces
   upstream ASCII fallback; no coordinate-generating local planner. The offline
   fixtures are explicitly separate from live generation.
-- AI SDK structured streaming (original Chalk methodology); validates the
+- AI SDK text streaming with portable JSON output (native Chalk schema and methodology); validates the
   final batch of 2–5 requested short segments before returning it. Audio is
   prepared and played segment by segment. The prototype purposely does not
   expose unvalidated partial segments or promise streaming playback while
@@ -72,7 +72,7 @@ substitution. Provider quotas and charges still apply independently of Lovable.
   Cache persists across restart if disk persists; not a distributed production
   cache. Audio has its own versioned cache. Follow-up question and clip context
   kept in process memory; private follow-up audio is not persisted.
-- Reports real SDK usage if available, time to first partial structure,
+- Reports real SDK usage if available, time to first streamed text,
   generation elapsed, cache status, and audio metadata duration and latency.
   Cache hit numbers describe the original generation, not new API usage.
   Position comes from the actual audio clock; intra-segment cue placement is
@@ -97,3 +97,7 @@ environment, so rendered appearance and real browser transport remain unverified
 Before production work, run live examples with configured providers, record
 actual measurements, visually review both sections and exercises for answer
 leaks, and test browser pause, seek, segment transitions and follow-ups.
+
+## Provider recovery
+
+The pilot sends a compact JSON contract instead of a large provider-specific JSON schema, validates the original native Chalk clip, and only removes full JSON fences or trailing separators. A rejected cue, layout or truncated reply remains a failure. Provider order: configured Qwen, direct Gemini, OpenRouter, Kilo. Individual deadlines: 20, 28, 16, 12 seconds, with a 75-second aggregate attempt budget. A timed-out call is aborted and the next provider is tried even if the SDK does not settle. Provider availability and actual API charges still depend on the configured services. Offline preview remains separately labeled.
