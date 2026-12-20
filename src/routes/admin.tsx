@@ -6,7 +6,8 @@ import { TeachingSetup } from "@/components/classroom/TeachingSetup";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+const NativeChalkLab = lazy(() => import("../../prototype/native-chalk/app").then(m=>({default:m.NativeChalkLab})));
 import { signInWithGoogle } from "@/components/RequireSignIn";
 import {
   listStudents,
@@ -31,8 +32,8 @@ import { AdminGrade11Audio } from "@/components/admin/AdminGrade11Audio";
 import { AdminSupportInbox, AdminAnnouncements } from "@/components/Support";
 
 export const Route = createFileRoute("/admin")({
-  validateSearch: (search: Record<string, unknown>): { panel?: "teaching" | "audio" | "jarvis" | "legacy"; teachingSkill?: GeneratedTeachingSkill } => ({
-    panel: search.panel === "teaching" || search.panel === "audio" || search.panel === "jarvis" || search.panel === "legacy" ? search.panel : undefined,
+  validateSearch: (search: Record<string, unknown>): { panel?: "teaching" | "audio" | "jarvis" | "legacy" | "nativeChalk"; teachingSkill?: GeneratedTeachingSkill } => ({
+    panel: search.panel === "teaching" || search.panel === "audio" || search.panel === "jarvis" || search.panel === "legacy" || search.panel === "nativeChalk" ? search.panel : undefined,
     teachingSkill: search.panel === "audio" && typeof search.teachingSkill === "string" &&
       canGenerateTeachingScript(12, 1, search.teachingSkill) ? search.teachingSkill : undefined,
   }),
@@ -78,7 +79,7 @@ function AdminPage() {
     );
   }
   if (panel === "legacy") return <Dashboard myId={session.user.id} onSignOut={signOut} />;
-  return <JarvisCommandCenter key={panel + ":" + teachingSkill} initialAcademySection={panel === "teaching" || panel === "audio" ? panel : undefined} onSignOut={signOut} renderAcademy={id => <Dashboard myId={session.user.id} onSignOut={signOut} activeSection={id} teachingSkill={teachingSkill} embedded />} />;
+  return <JarvisCommandCenter key={panel + ":" + teachingSkill} initialAcademySection={panel === "teaching" || panel === "audio" || panel === "nativeChalk" ? panel : undefined} onSignOut={signOut} renderAcademy={id => id==="nativeChalk" ? <Suspense fallback={<p>Loading Native Chalk Lab…</p>}><NativeChalkLab/></Suspense> : <Dashboard myId={session.user.id} onSignOut={signOut} activeSection={id} teachingSkill={teachingSkill} embedded />} />;
 }
 
 function Dashboard({
@@ -92,7 +93,7 @@ function Dashboard({
   myId: string;
   onSignOut: () => void;
   initialSection?: "teaching" | "audio";
-  activeSection?: AcademyWorkspaceId;
+  activeSection?: Exclude<AcademyWorkspaceId,"nativeChalk">;
   embedded?: boolean;
   teachingSkill?: GeneratedTeachingSkill;
 }) {

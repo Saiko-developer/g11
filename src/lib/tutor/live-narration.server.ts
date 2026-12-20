@@ -18,11 +18,11 @@ export function pcmSamples(bytes: Uint8Array) {
 }
 export type LiveAttempt = { model: LiveModel; reason: string; ms: number };
 const cooldowns = new Map<LiveModel, { until: number; failure: LiveAttempt }>();
-export async function liveTutorNarration(text: string, deadline: AbortSignal, attempts: LiveAttempt[] = []): Promise<LiveAudio | null> {
+export async function liveTutorNarration(text: string, deadline: AbortSignal, attempts: LiveAttempt[] = [], models: readonly LiveModel[] = MODELS): Promise<LiveAudio | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key || process.env.TUTOR_LIVE_NARRATION === "false" || text.length > 680 || deadline.aborted) { attempts.push({ model: MODELS[0], reason: !key ? "missing_key" : process.env.TUTOR_LIVE_NARRATION === "false" ? "disabled" : deadline.aborted ? "timeout" : "script_too_long", ms: 0 }); return null; }
   const budget = AbortSignal.any([deadline, AbortSignal.timeout(20000)]);
-  for (const model of MODELS) {
+  for (const model of models) {
     if (budget.aborted) { attempts.push({ model, reason: "total_budget_exhausted", ms: 0 }); break; }
     const cooldown = cooldowns.get(model);
     if (cooldown && cooldown.until > Date.now()) {

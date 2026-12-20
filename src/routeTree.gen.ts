@@ -35,6 +35,7 @@ import { Route as ApiGrammarExercisesRouteImport } from './routes/api/grammar-ex
 import { Route as ApiGrammarQuestionsRouteImport } from './routes/api/grammar-questions'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiMockExamRouteImport } from './routes/api/mock-exam'
+import { Route as ApiNativeChalkRouteImport } from './routes/api/native-chalk'
 import { Route as ApiRoleplayRouteImport } from './routes/api/roleplay'
 import { Route as ApiStudyPlanRouteImport } from './routes/api/study-plan'
 import { Route as ApiTeachingScriptRouteImport } from './routes/api/teaching-script'
@@ -188,6 +189,11 @@ const ApiMockExamRoute = ApiMockExamRouteImport.update({
   path: '/api/mock-exam',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNativeChalkRoute = ApiNativeChalkRouteImport.update({
+  id: '/api/native-chalk',
+  path: '/api/native-chalk',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRoleplayRoute = ApiRoleplayRouteImport.update({
   id: '/api/roleplay',
   path: '/api/roleplay',
@@ -326,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/api/grammar-questions': typeof ApiGrammarQuestionsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/mock-exam': typeof ApiMockExamRoute
+  '/api/native-chalk': typeof ApiNativeChalkRoute
   '/api/roleplay': typeof ApiRoleplayRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
   '/api/teaching-script': typeof ApiTeachingScriptRoute
@@ -376,6 +383,7 @@ export interface FileRoutesByTo {
   '/api/grammar-questions': typeof ApiGrammarQuestionsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/mock-exam': typeof ApiMockExamRoute
+  '/api/native-chalk': typeof ApiNativeChalkRoute
   '/api/roleplay': typeof ApiRoleplayRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
   '/api/teaching-script': typeof ApiTeachingScriptRoute
@@ -426,6 +434,7 @@ export interface FileRoutesById {
   '/api/grammar-questions': typeof ApiGrammarQuestionsRoute
   '/api/health': typeof ApiHealthRoute
   '/api/mock-exam': typeof ApiMockExamRoute
+  '/api/native-chalk': typeof ApiNativeChalkRoute
   '/api/roleplay': typeof ApiRoleplayRoute
   '/api/study-plan': typeof ApiStudyPlanRoute
   '/api/teaching-script': typeof ApiTeachingScriptRoute
@@ -478,6 +487,7 @@ export interface FileRouteTypes {
     | '/api/grammar-questions'
     | '/api/health'
     | '/api/mock-exam'
+    | '/api/native-chalk'
     | '/api/roleplay'
     | '/api/study-plan'
     | '/api/teaching-script'
@@ -528,6 +538,7 @@ export interface FileRouteTypes {
     | '/api/grammar-questions'
     | '/api/health'
     | '/api/mock-exam'
+    | '/api/native-chalk'
     | '/api/roleplay'
     | '/api/study-plan'
     | '/api/teaching-script'
@@ -577,6 +588,7 @@ export interface FileRouteTypes {
     | '/api/grammar-questions'
     | '/api/health'
     | '/api/mock-exam'
+    | '/api/native-chalk'
     | '/api/roleplay'
     | '/api/study-plan'
     | '/api/teaching-script'
@@ -628,6 +640,7 @@ export interface RootRouteChildren {
   ApiGrammarQuestionsRoute: typeof ApiGrammarQuestionsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiMockExamRoute: typeof ApiMockExamRoute
+  ApiNativeChalkRoute: typeof ApiNativeChalkRoute
   ApiRoleplayRoute: typeof ApiRoleplayRoute
   ApiStudyPlanRoute: typeof ApiStudyPlanRoute
   ApiTeachingScriptRoute: typeof ApiTeachingScriptRoute
@@ -834,6 +847,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMockExamRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/native-chalk': {
+      id: '/api/native-chalk'
+      path: '/api/native-chalk'
+      fullPath: '/api/native-chalk'
+      preLoaderRoute: typeof ApiNativeChalkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/roleplay': {
       id: '/api/roleplay'
       path: '/api/roleplay'
@@ -1032,6 +1052,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiGrammarQuestionsRoute: ApiGrammarQuestionsRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiMockExamRoute: ApiMockExamRoute,
+  ApiNativeChalkRoute: ApiNativeChalkRoute,
   ApiRoleplayRoute: ApiRoleplayRoute,
   ApiStudyPlanRoute: ApiStudyPlanRoute,
   ApiTeachingScriptRoute: ApiTeachingScriptRoute,
