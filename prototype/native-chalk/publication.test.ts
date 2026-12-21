@@ -68,3 +68,17 @@ it("fails closed if the durable cache is unavailable",async()=>{
  expect((await request("lesson",{mode:"live",id:lesson.id})).status).toBe(424);
  expect(generate).not.toHaveBeenCalled();
 });
+it("keeps a previously approved revision available until the upgraded draft is published",async()=>{
+ const {previousLessonKey}=await import("./server");
+ const previous=previousLessonKey(lesson);
+ rows.set(previous,{state:"ready",payload:{clip,metrics:{provider:"old"}},approved_at:"now"});
+ const draft=await (await request("lesson",{mode:"live",id:lesson.id})).json();
+ expect(draft.clipId).not.toBe(previous);
+ const published=await (await request("published",{id:lesson.id},"student",false)).json();
+ expect(published.clipId).toBe(previous);
+ for(const s of clip.segments)await request("voice",{text:s.narration,voiceTicket:draft.voiceTicket});
+ expect((await request("approve",{id:lesson.id,clipId:draft.clipId})).status).toBe(200);
+ expect((await (await request("published",{id:lesson.id},"student",false)).json()).clipId).toBe(draft.clipId);
+ expect((await request("published-voice",{id:lesson.id,segment:0,clipId:previous},"student",false)).status).toBe(200);
+ expect(rows.get(previous).approved_at).toBe("now");
+});

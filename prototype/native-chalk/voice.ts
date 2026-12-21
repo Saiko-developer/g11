@@ -6,7 +6,7 @@
  * "1x seconds" into the current segment so the timeline is independent of the
  * playback speed.
  *
- *  - AiVoice: mp3 per segment from /api/tts (Vercel AI Gateway speech model).
+ *  - AiVoice: verified Gemini Live WAV per segment via /api/native-chalk.
  *    Exact durations, precise seeking.
  *  - BrowserVoice: the browser's speechSynthesis. Free and offline-capable,
  *    but durations are estimated and corrected with word-boundary events.
@@ -43,8 +43,8 @@ export class AiVoice implements VoiceEngine {
   private ended = () => {}
   private voiceTicket?:string
   setTicket(ticket?:string){this.voiceTicket=ticket}
-  private published?:{id:string;texts:string[]}
-  setPublished(id:string|undefined,texts:string[]){this.published=id?{id,texts}:undefined}
+  private published?:{id:string;texts:string[];clipId?:string}
+  setPublished(id:string|undefined,texts:string[],clipId?:string){this.published=id?{id,texts,clipId}:undefined}
 
   private audio() {
     if (!this.el) {
@@ -69,7 +69,7 @@ export class AiVoice implements VoiceEngine {
       p = (async () => {
         // Server cache is the authority. Private follow-ups never enter persistent browser storage.
         const published=this.published;
-        const res=await pilotFetch(published?"published-voice":"voice",published?{id:published.id,segment:published.texts.indexOf(text)}:{text,voiceTicket:this.voiceTicket})
+        const res=await pilotFetch(published?"published-voice":"voice",published?{id:published.id,segment:published.texts.indexOf(text),clipId:published.clipId}:{text,voiceTicket:this.voiceTicket})
         if (!res.ok) {
           const failure=await res.json().catch(()=>({})) as {error?:string;attempts?:{model:string;reason:string;ms:number}[]}
           const attempts=Array.isArray(failure.attempts)?failure.attempts:[]

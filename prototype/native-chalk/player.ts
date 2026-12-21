@@ -97,10 +97,10 @@ export class Player {
 
   // ---- content ----------------------------------------------------------
   /** Switch to another clip, remembering where we were in the current one. */
-  load(clipId: string, segments: Segment[], done: boolean, opts: { autoplay?: boolean;voiceTicket?:string;publishedLesson?:string } = {}) {
+  load(clipId: string, segments: Segment[], done: boolean, opts: { autoplay?: boolean;voiceTicket?:string;publishedLesson?:string;warmup?:boolean } = {}) {
     this.ai.setTicket(opts.voiceTicket)
-    this.ai.setPublished(opts.publishedLesson,segments.map(s=>s.narration))
-    if (this.clipId === clipId) return this.setContent(segments, done)
+    this.ai.setPublished(opts.publishedLesson,segments.map(s=>s.narration),clipId)
+    if (this.clipId === clipId) {this.setContent(segments, done);if(opts.warmup)this.warmFirst();return}
     if (this.clipId) this.savedTimes.set(this.clipId, this.time)
     this.halt()
     this.clipId = clipId
@@ -111,6 +111,7 @@ export class Player {
     this.status = "idle"
     this.wantPlay = !!opts.autoplay
     this.setContent(segments, done)
+    if(opts.warmup)this.warmFirst()
   }
 
   setContent(segments: Segment[], done: boolean) {
@@ -134,6 +135,14 @@ export class Player {
     this.emit()
   }
 
+  /** Start the first verified Gemini request immediately after explicit Start lesson.
+   * No audio plays before the existing Play control; the same promise is reused. */
+  private warmFirst() {
+    const text=this.segments[0]?.narration, clip=this.clipId
+    if(!text || !clip || this.voiceKind!=="ai")return
+    this.ai.prepare(text).then(()=>{if(this.clipId===clip){this.rebuild();this.emit()}}).catch(()=>{})
+  }
+
   private rebuild() {
     const durs = this.segments.map((s, i) =>
       i < this.available ? this.engine.durationOf(s.narration) ?? estimateDuration(s.narration) : estimateDuration(s.narration)
@@ -146,7 +155,8 @@ export class Player {
   /** Fetch narration audio for every playable segment (one at a time, nearest first). */
   private prefetch() {
     if (this.voiceKind !== "ai" || (this.status !== "playing" && this.status !== "buffering")) return
-    const from = segmentAt(this.timeline, this.time)
+    const current = segmentAt(this.timeline, this.time)
+    const from = this.status === "playing" ? Math.min(this.available,current + 1) : current
     const order = [
       ...Array.from({ length: Math.max(0, this.available - from) }, (_, k) => from + k),
       ...Array.from({ length: Math.min(from, this.available) }, (_, k) => k),
@@ -156,12 +166,14 @@ export class Player {
       const text = this.segments[i]?.narration
       if (!text || this.requested.has(text)) continue
       this.requested.add(text)
+      const clip=this.clipId
       this.inflight++
       let succeeded=false
       this.ai
         .prepare(text)
         .then(() => {
           succeeded=true
+          if(this.clipId!==clip)return
           this.rebuild()
           this.emit()
         })
@@ -318,6 +330,7 @@ export class Player {
     // Durations may have been measured while loading.
     this.rebuild()
     this.status = "playing"
+    this.prefetch()
     this.emit()
     this.loop(tok, seg)
   }

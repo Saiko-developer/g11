@@ -22,7 +22,7 @@ Preserve teaching content in the selected source. Do not copy the sample content
 
 // A beat is an explicit link between spoken words and accompanying drawing
 // actions. Compile it to the same native Chalk renderer contract on the server.
-export const CLIP_FORMAT = `Return exactly one complete JSON object, no prose or markdown.
+export const PREVIOUS_CLIP_FORMAT = `Return exactly one complete JSON object, no prose or markdown.
 Root: title, reply, segments (3–5 short, complete teaching segments).
 Segment: newBoard (true for first, false thereafter), boardTitle and boardPlan for first only, beats (2–4).
 Each beat has speech (one short natural Burmese-English teaching phrase or sentence) and elements (0–3 drawings). Arrange beats in spoken order; each segment has 1–5 drawings total. Speak naturally in Burmese, read original English examples continuously, and explain the reasoning. Keep the opening segment short (80–160 spoken characters) for fast audio startup. Max 360 spoken characters across each segment; use additional segments rather than truncating ideas.
@@ -34,6 +34,12 @@ highlight: target (earlier element ID on this board), style underline/box/circle
 Coordinates x 40–960, y 40–570; use short text and nonoverlapping positions.
 Shape only (not lesson content): {"title":"Example","reply":"Ready","segments":[{"newBoard":true,"boardTitle":"Example","boardPlan":"Title at top","beats":[{"speech":"ဒီမှာ Example ကို ကြည့်ပါ။","elements":[{"type":"text","id":"t1","x":70,"y":100,"text":"Example","size":"md"}]},{"speech":"အဓိပ္ပာယ်ကို စဉ်းစားပါ။","elements":[]}]}]}
 Use the actual selected textbook source, not this sample. Close every array and object; do not truncate.`;
+
+export const CLIP_FORMAT = PREVIOUS_CLIP_FORMAT
+ .replace("3–5 short, complete teaching segments", "4–6 complete teaching segments for a full lesson; 2–4 for a follow-up")
+ .replace("newBoard (true for first, false thereafter), boardTitle and boardPlan for first only", "newBoard (true for first; true later only for a meaningful new concept), boardTitle and boardPlan whenever newBoard is true")
+ .replace("each segment has 1–5 drawings total", "each segment has 0–5 drawings total, at least one on every new board")
+ .replace("Max 360 spoken characters across each segment", "Max 360 spoken characters across each segment; use the available segments to explain all the required textbook examples, not just one");
 
 export class NoNativeProviderError extends Error {}
 export class ClipResponseError extends Error {
@@ -111,7 +117,7 @@ const METADATA_REMINDER="Use beats with speech and elements. Every drawing requi
 async function rawRequest(p:PilotProvider,system:string,prompt:string,signal:AbortSignal,start:number):Promise<RawClipResponse>{
  if(p.request)return p.request(system,prompt,signal);
  let streamError:unknown;
- const result=streamText({model:p.model,system,prompt,maxOutputTokens:4000,maxRetries:0,abortSignal:signal,onError:({error})=>{streamError=error}});
+ const result=streamText({model:p.model,system,prompt,maxOutputTokens:6500,maxRetries:0,abortSignal:signal,onError:({error})=>{streamError=error}});
  let raw="",firstTextMs:number|null=null;
  for await(const part of result.textStream){
   if(firstTextMs===null&&part.trim())firstTextMs=Math.round(performance.now()-start);
@@ -122,7 +128,7 @@ async function rawRequest(p:PilotProvider,system:string,prompt:string,signal:Abo
  return {raw,firstTextMs,inputTokens:usage.inputTokens??null,outputTokens:usage.outputTokens??null,totalTokens:usage.totalTokens??null};
 }
 const addUsage=(a:number|null,b:number|null)=>a===null||b===null?null:a+b;
-export async function generateNativeClip(providers:PilotProvider[],system:string,prompt:string,totalBudgetMs=75000){
+export async function generateNativeClip(providers:PilotProvider[],system:string,prompt:string,totalBudgetMs=75000,review?:(clip:Clip)=>void){
  const began=performance.now(),diagnostics:Attempt[]=[];
  for(const p of providers){
   const remaining=totalBudgetMs-(performance.now()-began);
@@ -132,14 +138,14 @@ export async function generateNativeClip(providers:PilotProvider[],system:string
    const data=await withinDeadline(budget,async signal=>{
     const base=system+"\n"+CLIP_FORMAT+"\n"+METADATA_REMINDER;
     const first=await rawRequest(p,base,prompt,signal,start);
-    try{const {raw,...usage}=first;return {...parseNativeClip(raw),...usage,regenerated:false}}catch(e){
+    try{const {raw,...usage}=first;const decoded=parseNativeClip(raw);review?.(decoded.clip);return {...decoded,...usage,regenerated:false}}catch(e){
      // Retry only malformed JSON or a returned but structurally invalid clip.
      // Never replay rate limits or timeouts. Use original textbook scope,
      // not the untrusted rejected provider response, and keep the same deadline.
-     if(!(e instanceof ClipResponseError)||!["InvalidNativeClip","InvalidJSON"].includes(e.reason)||budget-(performance.now()-start)<1500)throw e;
+     if(!(e instanceof ClipResponseError)||!["InvalidNativeClip","InvalidJSON","IncompleteTeaching"].includes(e.reason)||budget-(performance.now()-start)<1500)throw e;
      diagnostics.push({provider:p.id,ms:Math.round(performance.now()-start),...failure(e)});
-     const second=await rawRequest(p,base+"\nPrevious attempt failed JSON or native validation: "+(e.detail??e.reason)+". Regenerate a complete smaller clip with at most three clearly anchored elements per segment. Use beats, each with speech and elements. Verify every field and close the JSON object.",prompt,signal,start);
-     const decoded=parseNativeClip(second.raw);
+     const second=await rawRequest(p,base+"\nPrevious attempt failed JSON or native validation: "+(e.detail??e.reason)+". Regenerate a complete lesson that preserves the required teaching depth. Simplify geometry to at most three clearly anchored elements per segment, not the spoken explanation. Use beats, each with speech and elements. Verify every field and close the JSON object.",prompt,signal,start);
+     const decoded=parseNativeClip(second.raw);review?.(decoded.clip);
      return {...decoded,regenerated:true,firstTextMs:first.firstTextMs??second.firstTextMs,inputTokens:addUsage(first.inputTokens,second.inputTokens),outputTokens:addUsage(first.outputTokens,second.outputTokens),totalTokens:addUsage(first.totalTokens,second.totalTokens)};
     }
    });

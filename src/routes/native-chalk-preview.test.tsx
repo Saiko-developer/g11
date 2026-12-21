@@ -96,3 +96,30 @@ it("buffers the next approved audio segment and uses measured audio durations fo
   player.pause();expect(player.getSnapshot().status).toBe("paused");
  }finally{player.destroy()}
 });
+it("warms exactly the first verified voice on lesson load and reuses it when Play is pressed",async()=>{
+ const {Player}=await import("../../prototype/native-chalk/player");
+ let release!:()=>void;const pending=new Promise<void>(r=>release=r);
+ const calls:string[]=[];
+ class FakeAudio extends EventTarget {
+  duration=8;currentTime=0;playbackRate=1;preload="";
+  set src(_s:string){queueMicrotask(()=>this.dispatchEvent(new Event("loadedmetadata")))}
+  removeAttribute(){} play(){return Promise.resolve()} pause(){}
+ }
+ vi.stubGlobal("Audio",FakeAudio);
+ vi.stubGlobal("fetch",vi.fn(async(_url:string,init:RequestInit)=>{
+  calls.push(JSON.parse(String(init.body)).text);await pending;
+  return new Response(new Uint8Array(10),{headers:{"content-type":"audio/wav"}});
+ }));
+ const originalURL=URL;
+ vi.stubGlobal("URL",class extends originalURL{static createObjectURL(){return "blob:fake"}static revokeObjectURL(){}});
+ const player=new Player();const clip=fixture(lessons[0]);
+ try{
+  player.load("warm",clip.segments,true,{voiceTicket:"ticket",warmup:true});
+  await waitFor(()=>expect(calls).toEqual([clip.segments[0].narration]));
+  expect(player.getSnapshot().status).toBe("idle");
+  player.play();release();
+  await waitFor(()=>expect(player.getSnapshot().status).toBe("playing"));
+  await waitFor(()=>expect(calls).toHaveLength(3));
+  expect(calls.filter(t=>t===clip.segments[0].narration)).toHaveLength(1);
+ }finally{player.destroy()}
+});

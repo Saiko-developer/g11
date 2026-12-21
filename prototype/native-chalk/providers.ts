@@ -8,7 +8,7 @@ type DirectRoute = { id:string; model:string; baseURL:string; key:string; timeou
 export async function requestDirectClip(route:DirectRoute,system:string,prompt:string,signal:AbortSignal,fetcher=fetch):Promise<RawClipResponse>{
  const send=(jsonMode:boolean)=>fetcher(route.baseURL.replace(/\/$/,"")+"/chat/completions",{
   method:"POST",signal,headers:{Authorization:"Bearer "+route.key,"Content-Type":"application/json"},
-  body:JSON.stringify({model:route.model,messages:[{role:"system",content:system},{role:"user",content:prompt}],max_tokens:4000,stream:false,
+  body:JSON.stringify({model:route.model,messages:[{role:"system",content:system},{role:"user",content:prompt}],max_tokens:6500,stream:false,
    ...(jsonMode?{response_format:{type:"json_object"}}:{}),
    ...(route.freeRouter?{provider:{max_price:{prompt:0,completion:0}}}:{})})
  });

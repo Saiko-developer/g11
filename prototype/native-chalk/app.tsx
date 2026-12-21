@@ -27,7 +27,7 @@ export function NativeChalkLab(){
  async function load(follow=false){
   const token=++generation.current;setBusy(true);setError("");player.pause();setAnimate(false);
   try{const r=await pilotFetch(mode==="published"?"published":"lesson",{id,mode,...(follow?{question,clipId:data?.clipId,segment:visualOnly?Math.max(0,tl.segStarts.findLastIndex(t=>t<=time)):snap.seg,object:selected}: {})},()=>token===generation.current);const d=await r.json();if(!r.ok)throw Error(d.error||"Generation failed");if(token!==generation.current)return;
-    if(follow)setPrevious(data);else setPrevious(null);setData(d);setPreview(0);setSilent(false);setQuestion("");setSelected("");if(mode!=="fixture")player.load(d.clipId,d.clip.segments,true,{voiceTicket:d.voiceTicket,publishedLesson:mode==="published"?id:undefined});
+    if(follow)setPrevious(data);else setPrevious(null);setData(d);setPreview(0);setSilent(false);setQuestion("");setSelected("");if(mode!=="fixture")player.load(d.clipId,d.clip.segments,true,{voiceTicket:d.voiceTicket,publishedLesson:mode==="published"?id:undefined,warmup:true});
   }catch(e){if(token===generation.current)setError(String(e instanceof Error?e.message:e))}finally{if(token===generation.current)setBusy(false)}
  }
  async function approve(){

@@ -115,3 +115,18 @@ leaks, and test browser pause, seek, segment transitions and follow-ups.
 
 The pilot sends a compact speech-first beat contract: each beat carries its spoken Burmese-English text and corresponding drawing actions. The server compiles these into the original native Chalk narration and exact cue fields without generating local teaching content. It validates the resulting native clip. Legacy valid clip responses remain supported. It repairs full JSON fences, a closed reasoning prefix, literal JSON control characters, or trailing separators and safely normalizes drawing metadata: missing/duplicate IDs, exact spoken cues, explicit highlight aliases and cue order. Unlabelled strokes may share the preceding anchored item’s cue; diagnostics report these approximations. Ambiguous references, unknown drawing types, unanchored text, and truncated replies remain failures. An invalid native clip or malformed JSON gets one corrective generation attempt on the same provider only if enough of that provider’s original deadline remains. No rejected clip is published. It tries configured Qwen, configured Groq, the existing Academy Gemini teaching/whiteboard/default model settings and existing Gemini Flash alternatives, then OpenRouter and Kilo. Independent providers use the existing non-streaming chat-completion protocol. Groq requests JSON-object mode with ordinary JSON fallback if the mode is explicitly rejected. Flash Lite precedes the frequently timing-out 3.8 default; other configured preferred models retain priority. OpenRouter requests remain free-only. The aggregate generation budget remains 75 seconds, with individual deadlines and explicit budget-exhausted diagnostics. Provider failures are not replaced by a fake live lesson. Existing server-side keys are required; no Lovable gateway is used.
 New lesson cache keys depend on source, teaching rules and visual contract, rather than the available provider roster. The new version intentionally does not reuse previous script-based lessons or old voice caches. Previously approved Academy content is not modified.
+
+## Teaching-depth upgrade
+
+Full lessons use a section-specific teaching method and must contain four to six
+segments, substantive Burmese explanation, and (for modal concept lessons) every
+selected textbook example in speech or board text. This is a mechanical coverage
+check, not proof of teaching quality. Exercises still require human review for
+answer leaks. The existing six-segment publication limit remains unchanged.
+The first verified WAV starts preparing immediately after the lesson is loaded,
+before Play; the player reuses the same in-flight audio and prepares following
+segments during playback. This is **buffered Gemini Live text-to-audio**, not
+unverified PCM streaming or real-time speech-to-speech. The new lesson key
+invalidates short drafts; previous approved pilot lessons remain playable until
+the replacement is approved. Existing voice cache keys and migration 0058 are
+unchanged. No production student classroom changes.
