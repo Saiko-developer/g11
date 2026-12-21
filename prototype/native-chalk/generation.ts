@@ -23,9 +23,9 @@ Preserve teaching content in the selected source. Do not copy the sample content
 // A beat is an explicit link between spoken words and accompanying drawing
 // actions. Compile it to the same native Chalk renderer contract on the server.
 export const CLIP_FORMAT = `Return exactly one complete JSON object, no prose or markdown.
-Root: title, reply, segments (2–3).
+Root: title, reply, segments (3–5 short, complete teaching segments).
 Segment: newBoard (true for first, false thereafter), boardTitle and boardPlan for first only, beats (2–4).
-Each beat has speech (one short natural Burmese-English teaching phrase or sentence) and elements (0–3 drawings). Arrange beats in spoken order; each segment has 1–5 drawings total. Speak naturally in Burmese, read original English examples continuously, and explain the reasoning. Max 650 spoken characters across each segment.
+Each beat has speech (one short natural Burmese-English teaching phrase or sentence) and elements (0–3 drawings). Arrange beats in spoken order; each segment has 1–5 drawings total. Speak naturally in Burmese, read original English examples continuously, and explain the reasoning. Keep the opening segment short (80–160 spoken characters) for fast audio startup. Max 360 spoken characters across each segment; use additional segments rather than truncating ideas.
 A beat's drawings start when that beat is spoken. No repeated cue strings and no separate narration field: the server builds narration and cues from speech. Keep complete teaching content in speech, even when elements is empty. Never repeat identical beats.
 Drawings: type, id (unique string), optional color ink/blue/red/green/orange/purple. No cue field.
 text: x,y,text, optional size sm/md/lg/xl, align start/middle/end.

@@ -11,7 +11,7 @@ export function compileBeats(value:unknown):unknown|null{
    return {speech:b.speech.trim(),elements:b.elements};
   });
   const narration=beats.map(b=>b.speech).join(" ");
-  if(narration.length>650)throw Error("Too much narration");
+  if(narration.length>360)throw Error("Too much narration");
   // Whole spoken beat is an exact cue. Reject an ambiguous repeated beat,
   // including a shorter phrase already spoken inside a preceding beat.
   let cursor=0;

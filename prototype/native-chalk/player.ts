@@ -97,8 +97,9 @@ export class Player {
 
   // ---- content ----------------------------------------------------------
   /** Switch to another clip, remembering where we were in the current one. */
-  load(clipId: string, segments: Segment[], done: boolean, opts: { autoplay?: boolean;voiceTicket?:string } = {}) {
+  load(clipId: string, segments: Segment[], done: boolean, opts: { autoplay?: boolean;voiceTicket?:string;publishedLesson?:string } = {}) {
     this.ai.setTicket(opts.voiceTicket)
+    this.ai.setPublished(opts.publishedLesson,segments.map(s=>s.narration))
     if (this.clipId === clipId) return this.setContent(segments, done)
     if (this.clipId) this.savedTimes.set(this.clipId, this.time)
     this.halt()

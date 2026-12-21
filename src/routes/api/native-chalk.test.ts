@@ -22,3 +22,11 @@ describe("Native Chalk hosted admin pilot",()=>{
   expect(mocks.pilot).toHaveBeenCalledWith(req,"admin-123","lesson");
  });
 });
+it("allows only authenticated read-only published requests to bypass the admin role gate",async()=>{
+ mocks.user.mockResolvedValue({userId:"student-123"});mocks.pilot.mockResolvedValue(Response.json({ok:true}));
+ const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
+ const req=new Request("https://academy.example/api/native-chalk?action=published-voice",{method:"POST",body:"{}"});
+ expect((await adminPilot(req)).status).toBe(200);
+ expect(mocks.pilot).toHaveBeenCalledWith(req,"student-123","published-voice",false,false);
+ expect(fetcher).not.toHaveBeenCalled();
+});

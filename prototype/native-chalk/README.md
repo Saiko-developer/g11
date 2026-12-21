@@ -32,27 +32,29 @@ generates the selected textbook lesson and plays it through the native clock.
 Click a visual element and ask a question to generate a contextual follow-up.
 The follow-up itself is not cached persistently.
 
-Configure server environment variables (do not prefix with VITE_ or put them in
-the browser): existing Academy `QWEN_API_KEY` or `DASHSCOPE_API_KEY`,
-`OPENROUTER_API_KEY`, `KILO_API_KEY`, or `GEMINI_API_KEY` (existing model
-settings also apply). The pilot uses the Academy independent-provider resolver,
-not Lovable. Gemini 4 Live is the first voice attempt (24–60 seconds, scaled to the
-segment length plus one second for cleanup). The isolated player accepts the
-Live API generationComplete event when the complete audio and exact transcript
-pass the same validation as turnComplete; it need not wait for the server’s
-real-time playback delay. VoxCPM2 Cloud is the fallback (110-second budget,
-matching Audio Manager) and reports submission, queue or download failures, optionally with the existing `HF_TOKEN`.
-Set `NATIVE_CHALK_VOX_ENABLED=false` to disable it; the global
-`AUDIO_VOXCPM2_CLOUD_ENABLED=false` switch also disables it. The pilot uses the
-existing default warm Burmese voice instruction without a custom reference or
-production voice profile writes. Live narration is verified against the
-requested transcript by the existing Gemini adapter; Vox audio is not verified
-by transcript. Audio provider failures are visible; no silent browser TTS
-substitution. Play without sound animates the same generated lesson with
-estimated cue times; Retry voice resumes audio without regenerating the lesson.
-Provider-specific diagnostics identify unavailable audio. Signed, owner-bound
-voice tickets authorize exact narration across worker restarts when a server
-signing key is configured. Provider quotas and charges still apply independently of Lovable.
+Configure server environment variables (do not prefix secrets with VITE_): existing
+Academy independent text-provider keys, `GEMINI_API_KEY`, plus
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for hosted durable caching.
+Gemini 4 Live is the only voice model. It uses the verified single-use audio
+turn adapter, with a 24–60 second length-aware budget and early
+`generationComplete` handling. No project narration, approved MP3, or VoxCPM2
+is imported or used by the live pilot. Voice failure does not substitute
+browser TTS; Play without sound and Retry voice remain available.
+
+**Deployment prerequisite:** apply `drizzle/migrations/0058_native_chalk_cache.sql`
+through the Academy migration runner on the correct database. The new table
+and service-only RPCs do not touch any existing content or progress. Hosted
+generation fails closed if durable storage is unavailable; local-only runs
+retain disk caching and cannot publish.
+
+**Admin workflow:** select a textbook item and Live AI lesson, play the entire
+lesson with voice, review its pedagogy/board, then Approve lesson. All segments
+must have a verified stored Gemini WAV before approval. Approved shared lesson
+mode reads the published payload and audio without invoking a model. No
+student navigation or automatic rollout was added; the authenticated
+published/published-voice API actions are read-only and return only approved
+current-version textbook data. Private contextual typed follow-ups remain
+unpublished and are not written to the shared cache.
 
 ## Architecture and safety
 
@@ -62,25 +64,27 @@ signing key is configured. Provider quotas and charges still apply independently
   upstream ASCII fallback; no coordinate-generating local planner. The offline
   fixtures are explicitly separate from live generation.
 - AI SDK text streaming with portable JSON output (native Chalk schema and methodology); validates the
-  final batch of 2–3 requested short segments before returning it. Audio is
+  final batch of 3–5 requested short segments before returning it. Audio is
   prepared and played segment by segment. The prototype purposely does not
   expose unvalidated partial segments or promise streaming playback while
   generation is still incomplete.
 - Selected lesson source comes from Unit 1 authored grammar data, textbook
-  grammar items and textbook writing tasks. Existing section examples and
-  teaching prompt rules guide style. The pilot composes these with original
+  grammar items and textbook writing tasks. Textbook data and fresh pedagogical rules guide style; no saved teaching scripts, MP3s or classroom draft data are passed to the model. The pilot composes these with original
   Chalk visual rules, rather than replacing the existing Academy teaching
   prompt pipeline. No whole Reading passage or unrelated units in generation.
 - Validation: native schema, Burmese cue exact match/order, unique IDs,
   current-board highlight targets, restricted visual primitives, limits and
   approximate bounds. It does not certify pedagogy, absence of answer leaks,
   pixel-perfect layouts or pronunciation. Human review is required.
-- Content-addressed local disk cache (`.native-chalk-cache/` or
-  `NATIVE_CHALK_CACHE_DIR`), atomic writes and same-process shared jobs.
-  Cache versions include selected source, prompt and configured model IDs.
-  Cache persists across restart if disk persists; not a distributed production
-  cache. Audio has its own versioned cache. Follow-up question and clip context
-  kept in process memory; private follow-up audio is not persisted.
+- Hosted content-addressed Supabase cache records an immutable JSON lesson
+  payload and each verified WAV in separate bounded rows (base64 audio,
+  not existing approved MP3 storage). Atomic lease claims prevent competing
+  workers from generating the same hash. Busy requests poll the same key;
+  stale claims expire after three minutes. Only a real admin can approve a
+  full lesson, and read-only student playback cannot generate or publish.
+  Local development keeps a separate disk cache. No previous script-based
+  cache keys are read by this new version; old cached files remain unchanged.
+  Private follow-up context is process-local, with signed narration tickets.
 - Reports real SDK usage if available, time to first streamed text,
   generation elapsed, cache status, and audio metadata duration and latency.
   Cache hit numbers describe the original generation, not new API usage.
@@ -110,4 +114,4 @@ leaks, and test browser pause, seek, segment transitions and follow-ups.
 ## Provider recovery
 
 The pilot sends a compact speech-first beat contract: each beat carries its spoken Burmese-English text and corresponding drawing actions. The server compiles these into the original native Chalk narration and exact cue fields without generating local teaching content. It validates the resulting native clip. Legacy valid clip responses remain supported. It repairs full JSON fences, a closed reasoning prefix, literal JSON control characters, or trailing separators and safely normalizes drawing metadata: missing/duplicate IDs, exact spoken cues, explicit highlight aliases and cue order. Unlabelled strokes may share the preceding anchored item’s cue; diagnostics report these approximations. Ambiguous references, unknown drawing types, unanchored text, and truncated replies remain failures. An invalid native clip or malformed JSON gets one corrective generation attempt on the same provider only if enough of that provider’s original deadline remains. No rejected clip is published. It tries configured Qwen, configured Groq, the existing Academy Gemini teaching/whiteboard/default model settings and existing Gemini Flash alternatives, then OpenRouter and Kilo. Independent providers use the existing non-streaming chat-completion protocol. Groq requests JSON-object mode with ordinary JSON fallback if the mode is explicitly rejected. Flash Lite precedes the frequently timing-out 3.8 default; other configured preferred models retain priority. OpenRouter requests remain free-only. The aggregate generation budget remains 75 seconds, with individual deadlines and explicit budget-exhausted diagnostics. Provider failures are not replaced by a fake live lesson. Existing server-side keys are required; no Lovable gateway is used.
-New lesson cache keys depend on source, teaching rules and visual contract, rather than the available provider roster. Existing validated cache entries from the previous stable source key and matching prior roster are reused without modification. Voice caching is unchanged.
+New lesson cache keys depend on source, teaching rules and visual contract, rather than the available provider roster. The new version intentionally does not reuse previous script-based lessons or old voice caches. Previously approved Academy content is not modified.

@@ -45,3 +45,54 @@ it("keeps the generated lesson usable when voice fails and retries without regen
  expect(JSON.parse(String(calls[0][1]?.body)).voiceTicket).toBe("test-ticket");
  expect(fetcher.mock.calls.filter(([u])=>u.includes("action=lesson"))).toHaveLength(1);
 });
+it("reviews and approves a draft, then opens the published read-only playback",async()=>{
+ const fetcher=vi.fn(async(input:string,init?:RequestInit)=>{
+  if(input.includes("action=status"))return Response.json({providers:["mock"],geminiVoice:true,durableCache:true});
+  if(input.includes("action=approve"))return Response.json({approved:true});
+  if(input.includes("action=published"))return Response.json({clip:fixture(lessons[0]),clipId:"draft",approved:true,metrics:{provider:"mock"},cache:"published"});
+  return Response.json({clip:fixture(lessons[0]),clipId:"draft",canApprove:true,approved:false,metrics:{provider:"mock"},cache:"hit"});
+ });
+ vi.stubGlobal("fetch",fetcher);
+ render(<NativeChalkLab/>);
+ fireEvent.change(screen.getByLabelText("Generation mode"),{target:{value:"live"}});
+ fireEvent.click(screen.getByRole("button",{name:"Start lesson"}));
+ fireEvent.click(await screen.findByRole("button",{name:"Approve lesson"}));
+ await screen.findByText("Approved for shared playback");
+ fireEvent.change(screen.getByLabelText("Generation mode"),{target:{value:"published"}});
+ fireEvent.click(screen.getByRole("button",{name:"Start lesson"}));
+ await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>url.includes("action=published"))).toBe(true));
+ expect(screen.queryByRole("button",{name:"Approve lesson"})).toBeNull();
+});
+it("buffers the next approved audio segment and uses measured audio durations for playback",async()=>{
+ const {Player}=await import("../../prototype/native-chalk/player");
+ const {visibleAt}=await import("../../prototype/native-chalk/timeline");
+ const calls:string[]=[];
+ const audioElements:FakeAudio[]=[];
+ class FakeAudio extends EventTarget {
+  duration=8;currentTime=0;playbackRate=1;preload="";
+  constructor(){super();audioElements.push(this)}
+  set src(_s:string){queueMicrotask(()=>this.dispatchEvent(new Event("loadedmetadata")))}
+  removeAttribute(){}
+  play(){return Promise.resolve()}
+  pause(){}
+ }
+ vi.stubGlobal("Audio",FakeAudio);
+ vi.stubGlobal("fetch",vi.fn(async(url:string,init:RequestInit)=>{calls.push(url+":"+JSON.parse(String(init.body)).segment);return new Response(new Uint8Array(10),{headers:{"content-type":"audio/wav"}})}));
+ const originalURL=URL;
+ vi.stubGlobal("URL",class extends originalURL{static createObjectURL(){return "blob:fake"}static revokeObjectURL(){}});
+ const player=new Player();
+ const c=fixture(lessons[0]);
+ try{
+  player.load("published-test",c.segments,true,{publishedLesson:lessons[0].id});
+  player.play();
+  await waitFor(()=>expect(player.getSnapshot().status).toBe("playing"));
+  await waitFor(()=>expect(calls).toHaveLength(3));
+  expect(calls.every(s=>s.includes("published-voice"))).toBe(true);
+  await waitFor(()=>expect(player.getSnapshot().timeline.segDurs).toEqual([8,8,8]));
+  const playing=audioElements[1]; // first metadata probe, then persistent player
+  playing.currentTime=4;
+  await waitFor(()=>expect(player.getSnapshot().time).toBe(4));
+  expect(visibleAt(player.getSnapshot().timeline,4).items.length).toBeGreaterThan(0);
+  player.pause();expect(player.getSnapshot().status).toBe("paused");
+ }finally{player.destroy()}
+});

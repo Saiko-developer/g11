@@ -14,6 +14,7 @@
 
 
 import { estimateDuration } from "./timeline"
+import {pilotFetch} from "./request"
 
 export class VoiceUnavailableError extends Error {}
 
@@ -42,6 +43,8 @@ export class AiVoice implements VoiceEngine {
   private ended = () => {}
   private voiceTicket?:string
   setTicket(ticket?:string){this.voiceTicket=ticket}
+  private published?:{id:string;texts:string[]}
+  setPublished(id:string|undefined,texts:string[]){this.published=id?{id,texts}:undefined}
 
   private audio() {
     if (!this.el) {
@@ -65,9 +68,8 @@ export class AiVoice implements VoiceEngine {
     if (!p) {
       p = (async () => {
         // Server cache is the authority. Private follow-ups never enter persistent browser storage.
-        const res = await fetch("/api/native-chalk?action=voice", {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({text,voiceTicket:this.voiceTicket}),
-        })
+        const published=this.published;
+        const res=await pilotFetch(published?"published-voice":"voice",published?{id:published.id,segment:published.texts.indexOf(text)}:{text,voiceTicket:this.voiceTicket})
         if (!res.ok) {
           const failure=await res.json().catch(()=>({})) as {error?:string;attempts?:{model:string;reason:string;ms:number}[]}
           const attempts=Array.isArray(failure.attempts)?failure.attempts:[]

@@ -7,7 +7,7 @@ export function validate(input:unknown):Clip {
  const ids=new Set<string>(), board=new Set<string>();
  for(const [si,s] of clip.segments.entries()){
    if(s.newBoard){board.clear(); if(!s.boardTitle?.trim() || !s.boardPlan?.trim()) throw Error("Missing board plan")}
-   if(!s.narration.trim() || s.narration.length>650 || !/[\u1000-\u109f]/u.test(s.narration) || s.elements.length>8 || !s.elements.length) throw Error("Invalid narration or drawing count");
+   if(!s.narration.trim() || s.narration.length>360 || !/[\u1000-\u109f]/u.test(s.narration) || s.elements.length>8 || !s.elements.length) throw Error("Invalid narration or drawing count");
    let previous=-1;
    for(const [ei,e] of s.elements.entries()){
      const f=cueFraction(s.narration,e.cue);
