@@ -3,6 +3,7 @@
 // to routers which may silently ignore or reject JSON-schema output mode.
 import { streamText, type LanguageModel } from "ai";
 import { validate } from "./contract";
+import { repairNativeMetadata, type VisualRepairs } from "./repair";
 import type { Clip } from "./schema";
 
 export const CLIP_FORMAT = `Return exactly ONE JSON object (no markdown, no prose).
@@ -36,7 +37,7 @@ function removeTrailingCommas(text:string){
  }
  return result;
 }
-export function parseNativeClip(raw:string):{clip:Clip;repaired:boolean}{
+export function parseNativeClip(raw:string):{clip:Clip;repaired:boolean;visualRepairs?:VisualRepairs}{
  let text=raw.trim().replace(/^\uFEFF/,""),repaired=false;
  const fence=/^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text);
  if(fence){text=fence[1].trim();repaired=true}
@@ -47,12 +48,14 @@ export function parseNativeClip(raw:string):{clip:Clip;repaired:boolean}{
   const fixed=removeTrailingCommas(text);
   try{value=JSON.parse(fixed);repaired=true}catch{throw new ClipResponseError("InvalidJSON")}
  }
- try{return {clip:validate(value),repaired}}catch(e){
+ try{return {clip:validate(value),repaired}}catch(original){
+  let e=original;
+  try{const repairedVisual=repairNativeMetadata(value);return {clip:validate(repairedVisual.value),repaired:true,visualRepairs:repairedVisual.repairs}}catch(rejected){e=rejected}
   // Only fixed validation reasons or schema paths; never echo provider output
   // or provider error bodies, which can contain private content or credentials.
   const issues=(e as {issues?:{path?:PropertyKey[];code?:string}[]})?.issues;
   const detail=issues?.slice(0,3).map(i=>`${i.code??"invalid"}:${i.path?.map(String).join(".")??""}`).join(", ")
-   ?? (e instanceof Error && /^(Invalid segment count or first board|Missing board plan|Invalid narration or drawing count|Invalid native cue, ID or drawing type|Highlight target not on current board|X out of bounds|Y out of bounds|Rectangle out of bounds|Text exceeds safe area)$/.test(e.message)?e.message:"Native validation rejected response");
+   ?? (e instanceof Error && /^(Invalid segment count or first board|Missing board plan|Invalid narration or drawing count|Invalid native cue, ID or drawing type|Highlight target not on current board|X out of bounds|Y out of bounds|Rectangle out of bounds|Text exceeds safe area|(?:Cue not found|Cue out of order|Missing or duplicate ID|Unsupported drawing type): segments\.\d+\.elements\.\d+)$/.test(e.message)?e.message:"Native validation rejected response");
   throw new ClipResponseError("InvalidNativeClip",detail);
  }
 }
@@ -76,28 +79,41 @@ function failure(e:unknown):Pick<Attempt,"reason"|"detail"|"status">{
  return {reason:typeof err?.name==="string"&&/^[a-zA-Z_][\w]{0,80}$/.test(err.name)?err.name:"ProviderError",
   ...(typeof err?.statusCode==="number"?{status:err.statusCode}:{})};
 }
+const METADATA_REMINDER="Every element, including arrows, lines, braces and highlights, MUST contain a unique string id and a cue copied verbatim from its own narration. Use fewer elements rather than leaving metadata blank. For highlight target use an earlier element ID on the current board. Never use a separate underline type.";
+async function rawRequest(p:PilotProvider,system:string,prompt:string,signal:AbortSignal,start:number):Promise<RawClipResponse>{
+ if(p.request)return p.request(system,prompt,signal);
+ let streamError:unknown;
+ const result=streamText({model:p.model,system,prompt,maxOutputTokens:4000,maxRetries:0,abortSignal:signal,onError:({error})=>{streamError=error}});
+ let raw="",firstTextMs:number|null=null;
+ for await(const part of result.textStream){
+  if(firstTextMs===null&&part.trim())firstTextMs=Math.round(performance.now()-start);
+  raw+=part;if(raw.length>100000)throw new ClipResponseError("ResponseTooLarge");
+ }
+ if(streamError)throw streamError;
+ const usage=await result.totalUsage;
+ return {raw,firstTextMs,inputTokens:usage.inputTokens??null,outputTokens:usage.outputTokens??null,totalTokens:usage.totalTokens??null};
+}
+const addUsage=(a:number|null,b:number|null)=>a===null||b===null?null:a+b;
 export async function generateNativeClip(providers:PilotProvider[],system:string,prompt:string,totalBudgetMs=75000){
  const began=performance.now(),diagnostics:Attempt[]=[];
  for(const p of providers){
   const remaining=totalBudgetMs-(performance.now()-began);
   if(remaining<1000){diagnostics.push({provider:p.id,ms:0,reason:"TotalBudgetExhausted"});continue}
-  const start=performance.now();
+  const start=performance.now(),budget=Math.min(p.timeoutMs,remaining);
   try{
-   const data=await withinDeadline(Math.min(p.timeoutMs,remaining),async signal=>{
-    if(p.request){
-     const {raw,...usage}=await p.request(system+"\n"+CLIP_FORMAT,prompt,signal);
-     return {...parseNativeClip(raw),...usage};
+   const data=await withinDeadline(budget,async signal=>{
+    const base=system+"\n"+CLIP_FORMAT+"\n"+METADATA_REMINDER;
+    const first=await rawRequest(p,base,prompt,signal,start);
+    try{const {raw,...usage}=first;return {...parseNativeClip(raw),...usage,regenerated:false}}catch(e){
+     // Only retry a returned but structurally invalid clip; don't replay errors,
+     // malformed JSON, rate limits, or timeouts. Use original textbook scope,
+     // not the untrusted rejected provider response, and keep the same deadline.
+     if(!(e instanceof ClipResponseError)||e.reason!=="InvalidNativeClip"||budget-(performance.now()-start)<1500)throw e;
+     diagnostics.push({provider:p.id,ms:Math.round(performance.now()-start),...failure(e)});
+     const second=await rawRequest(p,base+"\nPrevious attempt failed native validation: "+(e.detail??e.reason)+". Regenerate a complete smaller clip with at most three clearly anchored elements per segment. Verify every metadata field and cue before returning JSON.",prompt,signal,start);
+     const decoded=parseNativeClip(second.raw);
+     return {...decoded,regenerated:true,firstTextMs:first.firstTextMs??second.firstTextMs,inputTokens:addUsage(first.inputTokens,second.inputTokens),outputTokens:addUsage(first.outputTokens,second.outputTokens),totalTokens:addUsage(first.totalTokens,second.totalTokens)};
     }
-    let streamError:unknown;
-    const result=streamText({model:p.model,system:system+"\n"+CLIP_FORMAT,prompt,maxOutputTokens:4000,maxRetries:0,abortSignal:signal,onError:({error})=>{streamError=error}});
-    let raw="",firstTextMs:number|null=null;
-    for await(const part of result.textStream){
-     if(firstTextMs===null&&part.trim())firstTextMs=Math.round(performance.now()-start);
-     raw+=part;if(raw.length>100000)throw new ClipResponseError("ResponseTooLarge");
-    }
-    if(streamError)throw streamError;
-    const decoded=parseNativeClip(raw),usage=await result.totalUsage;
-    return {...decoded,firstTextMs,inputTokens:usage.inputTokens??null,outputTokens:usage.outputTokens??null,totalTokens:usage.totalTokens??null};
    });
    const {clip,...metrics}=data;
    return {clip,metrics:{provider:p.id,...metrics,elapsedMs:Math.round(performance.now()-began),diagnostics}};

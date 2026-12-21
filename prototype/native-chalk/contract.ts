@@ -5,13 +5,17 @@ export function validate(input:unknown):Clip {
  const clip=clipSchema.parse(input);
  if(!clip.title.trim() || clip.segments.length<1 || clip.segments.length>6 || !clip.segments[0].newBoard) throw Error("Invalid segment count or first board");
  const ids=new Set<string>(), board=new Set<string>();
- for(const s of clip.segments){
+ for(const [si,s] of clip.segments.entries()){
    if(s.newBoard){board.clear(); if(!s.boardTitle?.trim() || !s.boardPlan?.trim()) throw Error("Missing board plan")}
    if(!s.narration.trim() || s.narration.length>650 || !/[\u1000-\u109f]/u.test(s.narration) || s.elements.length>8 || !s.elements.length) throw Error("Invalid narration or drawing count");
    let previous=-1;
-   for(const e of s.elements){
+   for(const [ei,e] of s.elements.entries()){
      const f=cueFraction(s.narration,e.cue);
-     if(f===null || f<previous || ids.has(e.id) || !allowed.has(e.type)) throw Error("Invalid native cue, ID or drawing type");
+     const where=`segments.${si}.elements.${ei}`;
+     if(f===null)throw Error("Cue not found: "+where);
+     if(f<previous)throw Error("Cue out of order: "+where);
+     if(!e.id.trim()||ids.has(e.id))throw Error("Missing or duplicate ID: "+where);
+     if(!allowed.has(e.type))throw Error("Unsupported drawing type: "+where);
      previous=f;
      if(e.type==="highlight" && !board.has(e.target)) throw Error("Highlight target not on current board");
      const coords=e as Record<string,unknown>;
