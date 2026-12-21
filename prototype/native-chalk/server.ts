@@ -11,7 +11,8 @@ import { BOARD_GUIDE } from "./board-guide";
 import type { Clip } from "./schema";
 import { validate } from "./contract";
 import { fixture } from "./fixture";
-import { generateVoice } from "./voice-server";
+import { generateVoice, NativeVoiceError, pilotVoxEnabled } from "./voice-server";
+import {issueVoiceTicket,checkVoiceTicket} from "./voice-ticket";
 const cacheDir=process.env.NATIVE_CHALK_CACHE_DIR||join(process.cwd(),".native-chalk-cache");
 const version="native-chalk-2026-12-20-v1";
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
@@ -41,18 +42,19 @@ const json=(status:number,data:unknown)=>Response.json(data,{status,headers:{"ca
 export async function pilotRequest(request:Request,owner:string,action:string,local=false):Promise<Response>{
  try{
   const dir=local?cacheDir:hostedCacheDir;
-  if(request.method==="GET"&&action==="status")return json(200,{providers:providers().map(p=>p.id),geminiVoice:!!process.env.GEMINI_API_KEY,voxEnabled:process.env.NATIVE_CHALK_VOX_ENABLED==="true"});
+  if(request.method==="GET"&&action==="status")return json(200,{providers:providers().map(p=>p.id),geminiVoice:!!process.env.GEMINI_API_KEY,voxEnabled:pilotVoxEnabled()});
   if(request.method!=="POST")return json(405,{error:"POST required"});
   const data=await readBody(request);
   if(action==="voice"){
    const matching=typeof data.text==="string"&&data.text.length<=650 ? [...privateClips.values()].filter(c=>c.owner===owner&&c.clip.segments.some(s=>s.narration===data.text)) : [];
-   if(!matching.length)return json(403,{error:"Narration must belong to your validated live lesson. Regenerate the lesson if this server restarted."});
+   const ticket=typeof data.text==="string"&&data.text.length<=650?checkVoiceTicket(data.voiceTicket,owner,data.text):null;
+   if(!matching.length&&!ticket)return json(403,{error:"Narration authorization expired. Start the selected live lesson again; a validated cached lesson can be reused."});
    const key="voice-"+hash(version+VOX_PROFILE+data.text);
    const start=performance.now();
    const makeVoice=async()=>{const v=await generateVoice(data.text);return {...v,bytes:v.bytes.toString("base64")}};
-   const result=matching.some(c=>c.shared) ? await cached(dir,key,makeVoice,v=>{if(!v.bytes||!v.mime)throw Error("Invalid voice cache")}) : {value:await makeVoice(),cache:"private / not stored"};
+   const result=(matching.some(c=>c.shared)||ticket?.shared===true) ? await cached(dir,key,makeVoice,v=>{if(!v.bytes||!v.mime)throw Error("Invalid voice cache")}) : {value:await makeVoice(),cache:"private / not stored"};
    const v=result.value;
-   return new Response(new Uint8Array(Buffer.from(v.bytes,"base64")),{headers:{"content-type":v.mime,"x-voice-model":v.model,"x-voice-cache":result.cache,"x-voice-ms":String(Math.round(performance.now()-start)),"x-voice-generation-ms":String(v.ms),"cache-control":"no-store"}});
+   return new Response(new Uint8Array(Buffer.from(v.bytes,"base64")),{headers:{"content-type":v.mime,"x-voice-model":v.model,"x-voice-cache":result.cache,"x-voice-ms":String(Math.round(performance.now()-start)),"x-voice-generation-ms":String(v.ms),"x-voice-attempts":JSON.stringify(v.attempts??[]),"cache-control":"no-store"}});
   }
   if(action!=="lesson")return json(404,{error:"Unknown pilot endpoint"});
   const lesson=lessons.find(x=>x.id===data.id);if(!lesson)throw Error("Select a Grade 12 Unit 1 Grammar or Writing lesson");
@@ -71,8 +73,8 @@ export async function pilotRequest(request:Request,owner:string,action:string,lo
   }
   const id=randomUUID();privateClips.set(id,{owner,lesson:lesson.id,clip:result.value.clip,shared:data.question===undefined});
   if(privateClips.size>100)privateClips.delete(privateClips.keys().next().value!);
-  return json(200,{...result.value,clipId:id,cache:result.cache});
- }catch(e){return json(e instanceof NoNativeProviderError?424:422,{error:e instanceof Error?e.message:"Pilot request failed"})}
+  return json(200,{...result.value,clipId:id,voiceTicket:issueVoiceTicket(owner,id,result.value.clip.segments.map(s=>s.narration),data.question===undefined),cache:result.cache});
+ }catch(e){if(e instanceof NativeVoiceError)return json(424,{error:e.message,attempts:e.attempts});return json(e instanceof NoNativeProviderError?424:422,{error:e instanceof Error?e.message:"Pilot request failed"})}
 }
 export async function handle(req:IncomingMessage,res:ServerResponse){
  const host=req.headers.host??"";

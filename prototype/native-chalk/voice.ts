@@ -40,6 +40,8 @@ export class AiVoice implements VoiceEngine {
   private currentUrl = ""
   private generation = 0
   private ended = () => {}
+  private voiceTicket?:string
+  setTicket(ticket?:string){this.voiceTicket=ticket}
 
   private audio() {
     if (!this.el) {
@@ -64,14 +66,21 @@ export class AiVoice implements VoiceEngine {
       p = (async () => {
         // Server cache is the authority. Private follow-ups never enter persistent browser storage.
         const res = await fetch("/api/native-chalk?action=voice", {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({text}),
+          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({text,voiceTicket:this.voiceTicket}),
         })
-        if (!res.ok) throw new VoiceUnavailableError("AI voice unavailable")
+        if (!res.ok) {
+          const failure=await res.json().catch(()=>({})) as {error?:string;attempts?:{model:string;reason:string;ms:number}[]}
+          const attempts=Array.isArray(failure.attempts)?failure.attempts:[]
+          const detail={status:res.status,attempts,error:typeof failure.error==="string"?failure.error.slice(0,400):"Voice request failed"}
+          window.dispatchEvent(new CustomEvent("saya-chalk-voice",{detail}))
+          const message=attempts.length?attempts.map(a=>a.model+": "+a.reason).join(" · "):detail.error+" (HTTP "+res.status+")"
+          throw new VoiceUnavailableError(message)
+        }
         const blob = await res.blob()
         const detail = {model:res.headers.get("x-voice-model"),cache:res.headers.get("x-voice-cache"),
-          latencyMs:res.headers.get("x-voice-ms"),generationMs:res.headers.get("x-voice-generation-ms")}
+          latencyMs:res.headers.get("x-voice-ms"),generationMs:res.headers.get("x-voice-generation-ms"),attempts:res.headers.get("x-voice-attempts")}
         const url = URL.createObjectURL(blob)
-        const duration = await measure(url)
+        const duration = await measure(url).catch(e=>{URL.revokeObjectURL(url);throw e})
         this.durations.set(text, duration)
         window.dispatchEvent(new CustomEvent("saya-chalk-voice",{detail:{...detail,duration}}))
         return { url, duration }
@@ -92,7 +101,7 @@ export class AiVoice implements VoiceEngine {
       el.src = url
       this.currentUrl = url
     }
-    el.currentTime = offset
+    el.currentTime = Math.min(Math.max(0,offset),Math.max(0,(this.durations.get(text)??offset)-0.01))
     el.playbackRate = rate
     await el.play()
   }
@@ -116,9 +125,12 @@ function measure(url: string) {
   return new Promise<number>((resolve) => {
     const a = new Audio()
     a.preload = "metadata"
-    const done = () => resolve(Number.isFinite(a.duration) && a.duration > 0 ? a.duration : 0)
+    let settled=false
+    const finish=(duration:number)=>{if(settled)return;settled=true;clearTimeout(timer);a.removeAttribute("src");resolve(duration)}
+    const done = () => finish(Number.isFinite(a.duration) && a.duration > 0 ? a.duration : 0)
+    const timer=setTimeout(()=>finish(0),8000)
     a.addEventListener("loadedmetadata", done, { once: true })
-    a.addEventListener("error", () => resolve(0), { once: true })
+    a.addEventListener("error", () => finish(0), { once: true })
     a.src = url
   }).then((d) => { if (!d) throw new Error("Audio metadata unavailable"); return d })
 }

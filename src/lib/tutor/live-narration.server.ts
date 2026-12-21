@@ -18,10 +18,10 @@ export function pcmSamples(bytes: Uint8Array) {
 }
 export type LiveAttempt = { model: LiveModel; reason: string; ms: number };
 const cooldowns = new Map<LiveModel, { until: number; failure: LiveAttempt }>();
-export async function liveTutorNarration(text: string, deadline: AbortSignal, attempts: LiveAttempt[] = [], models: readonly LiveModel[] = MODELS): Promise<LiveAudio | null> {
+export async function liveTutorNarration(text: string, deadline: AbortSignal, attempts: LiveAttempt[] = [], models: readonly LiveModel[] = MODELS, turnTimeoutMs = 10000): Promise<LiveAudio | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key || process.env.TUTOR_LIVE_NARRATION === "false" || text.length > 680 || deadline.aborted) { attempts.push({ model: MODELS[0], reason: !key ? "missing_key" : process.env.TUTOR_LIVE_NARRATION === "false" ? "disabled" : deadline.aborted ? "timeout" : "script_too_long", ms: 0 }); return null; }
-  const budget = AbortSignal.any([deadline, AbortSignal.timeout(20000)]);
+  const budget = AbortSignal.any([deadline, AbortSignal.timeout(Math.max(20000,turnTimeoutMs+1000))]);
   for (const model of models) {
     if (budget.aborted) { attempts.push({ model, reason: "total_budget_exhausted", ms: 0 }); break; }
     const cooldown = cooldowns.get(model);
@@ -31,7 +31,7 @@ export async function liveTutorNarration(text: string, deadline: AbortSignal, at
     }
     const began = Date.now();
     try {
-      const result = await oneTurn(key, model, text, AbortSignal.any([budget, AbortSignal.timeout(10000)]));
+      const result = await oneTurn(key, model, text, AbortSignal.any([budget, AbortSignal.timeout(turnTimeoutMs)]));
       cooldowns.delete(model);
       attempts.push({ model, reason: "success", ms: Date.now() - began });
       return result;

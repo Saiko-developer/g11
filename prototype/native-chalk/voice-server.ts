@@ -1,9 +1,21 @@
 import { liveTutorNarration, type LiveAttempt } from "../../src/lib/tutor/live-narration.server";
-import { generateVoxCloudAudio } from "../../src/lib/permanent-audio/vox-cloud-api.server";
+import { generateVoxCloudAudio, VoxCloudError, VoxCloudLengthError } from "../../src/lib/permanent-audio/vox-cloud-api.server";
 import { VOX_CLOUD_DEFAULTS } from "../../src/lib/permanent-audio/vox-cloud-settings";
+import {withinDeadline} from "./generation";
+type VoiceAttempt={model:string;reason:string;ms:number};
+export class NativeVoiceError extends Error {
+ constructor(public readonly attempts:VoiceAttempt[]){super("No voice provider returned valid audio");this.name="NativeVoiceError"}
+}
+// Explicit pilot or global off switches still win. The user requested Vox as
+// fallback; don't require a second opt-in just for this admin-only pilot.
+export function pilotVoxEnabled(env:NodeJS.ProcessEnv=process.env){
+ return env.NATIVE_CHALK_VOX_ENABLED?.trim()!=="false"&&env.AUDIO_VOXCPM2_CLOUD_ENABLED?.trim()!=="false";
+}
 export async function generateVoice(text:string) {
  const started=performance.now(), attempts:LiveAttempt[]=[];
- const audio=await liveTutorNarration(text,AbortSignal.timeout(12000),attempts,["gemini-4-live"]);
+ let audio:Awaited<ReturnType<typeof liveTutorNarration>>=null;
+ try{audio=await withinDeadline(25000,signal=>liveTutorNarration(text,signal,attempts,["gemini-4-live"],24000));}
+ catch{attempts.push({model:"gemini-4-live",reason:"deadline_or_connection_failed",ms:Math.round(performance.now()-started)})}
  if(audio) {
    const wav=Buffer.alloc(44+audio.samples.length*2);
    wav.write("RIFF",0);wav.writeUInt32LE(wav.length-8,4);wav.write("WAVEfmt ",8);wav.writeUInt32LE(16,16);
@@ -12,9 +24,18 @@ export async function generateVoice(text:string) {
    audio.samples.forEach((s,i)=>wav.writeInt16LE(s,44+i*2));
    return {bytes:wav,mime:"audio/wav",model:audio.model,ms:Math.round(performance.now()-started),attempts,duration:audio.samples.length/audio.rate};
  }
- if(process.env.NATIVE_CHALK_VOX_ENABLED!=="true") throw Error("Gemini Live unavailable; VoxCPM2 opt-in not configured: "+attempts.map(a=>a.reason).join(", "));
- const bytes=Buffer.from(await generateVoxCloudAudio(text,VOX_CLOUD_DEFAULTS.instruction,null,AbortSignal.timeout(90000)));
- const mime=bytes.subarray(0,4).toString()==="RIFF"?"audio/wav":bytes.subarray(0,3).toString()==="ID3" || (bytes[0]===255 && (bytes[1]&224)===224)?"audio/mpeg":null;
- if(!mime) throw Error("Invalid Vox audio format");
- return {bytes,mime,model:"VoxCPM2",ms:Math.round(performance.now()-started),attempts,duration:null};
+ const diagnostics:VoiceAttempt[]=[...attempts];
+ if(!pilotVoxEnabled()){diagnostics.push({model:"VoxCPM2",reason:"disabled",ms:0});throw new NativeVoiceError(diagnostics)}
+ const voxBegin=performance.now();
+ try{
+  const bytes=Buffer.from(await withinDeadline(60000,signal=>generateVoxCloudAudio(text,VOX_CLOUD_DEFAULTS.instruction,null,signal)));
+  const mime=bytes.subarray(0,4).toString()==="RIFF"&&bytes.subarray(8,12).toString()==="WAVE"?"audio/wav":bytes.subarray(0,3).toString()==="ID3"||(bytes[0]===255&&(bytes[1]&224)===224)?"audio/mpeg":null;
+  if(!mime||bytes.length<44)throw Error("invalid_audio_format");
+  diagnostics.push({model:"VoxCPM2",reason:"success",ms:Math.round(performance.now()-voxBegin)});
+  return {bytes,mime,model:"VoxCPM2",ms:Math.round(performance.now()-started),attempts:diagnostics,duration:null};
+ }catch(e){
+  const reason=e instanceof VoxCloudLengthError?"input_too_long":e instanceof VoxCloudError?e.retryable?"rate_limit_or_busy":/timed out/i.test(e.message)?"timeout":/HTTP \d{3}/.test(e.message)?"provider_http_"+e.message.match(/HTTP (\d{3})/)![1]:"provider_unavailable":e instanceof Error&&e.message==="invalid_audio_format"?"invalid_audio_format":"timeout_or_connection_failed";
+  diagnostics.push({model:"VoxCPM2",reason,ms:Math.round(performance.now()-voxBegin)});
+  throw new NativeVoiceError(diagnostics);
+ }
 }

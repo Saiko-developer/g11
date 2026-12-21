@@ -97,7 +97,8 @@ export class Player {
 
   // ---- content ----------------------------------------------------------
   /** Switch to another clip, remembering where we were in the current one. */
-  load(clipId: string, segments: Segment[], done: boolean, opts: { autoplay?: boolean } = {}) {
+  load(clipId: string, segments: Segment[], done: boolean, opts: { autoplay?: boolean;voiceTicket?:string } = {}) {
+    this.ai.setTicket(opts.voiceTicket)
     if (this.clipId === clipId) return this.setContent(segments, done)
     if (this.clipId) this.savedTimes.set(this.clipId, this.time)
     this.halt()
@@ -141,7 +142,7 @@ export class Player {
 
   private requested = new Set<string>()
   private inflight = 0
-  /** Fetch narration audio for every playable segment (3 at a time, nearest first). */
+  /** Fetch narration audio for every playable segment (one at a time, nearest first). */
   private prefetch() {
     if (this.voiceKind !== "ai" || (this.status !== "playing" && this.status !== "buffering")) return
     const from = segmentAt(this.timeline, this.time)
@@ -150,23 +151,27 @@ export class Player {
       ...Array.from({ length: Math.min(from, this.available) }, (_, k) => k),
     ]
     for (const i of order) {
-      if (this.inflight >= 3) return
+      if (this.inflight >= 1) return
       const text = this.segments[i]?.narration
       if (!text || this.requested.has(text)) continue
       this.requested.add(text)
       this.inflight++
+      let succeeded=false
       this.ai
         .prepare(text)
         .then(() => {
+          succeeded=true
           this.rebuild()
           this.emit()
         })
-        .catch((err) => {
-          this.onNotice?.("Voice unavailable; retry playback or use the silent preview.")
+        .catch(() => {
+          this.requested.delete(text)
+          // Only the active segment reports a playback failure; an optional
+          // prefetch must not overwrite the current lesson status.
         })
         .finally(() => {
           this.inflight--
-          this.prefetch()
+          if(succeeded)this.prefetch()
         })
     }
   }
@@ -297,7 +302,7 @@ export class Player {
           return
         }
         if (this.voiceKind === "ai") {
-          this.onNotice?.("Gemini Live and VoxCPM2 audio unavailable.")
+          this.onNotice?.(err instanceof Error?err.message:"Voice unavailable. Retry or play without sound.")
           this.status = "paused"
           this.emit()
           return

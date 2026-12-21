@@ -36,14 +36,19 @@ Configure server environment variables (do not prefix with VITE_ or put them in
 the browser): existing Academy `QWEN_API_KEY` or `DASHSCOPE_API_KEY`,
 `OPENROUTER_API_KEY`, `KILO_API_KEY`, or `GEMINI_API_KEY` (existing model
 settings also apply). The pilot uses the Academy independent-provider resolver,
-not Lovable. Gemini 4 Live is the first voice attempt; set
-`NATIVE_CHALK_VOX_ENABLED=true` to opt in to the existing VoxCPM2 Cloud adapter
-as the fallback, optionally with the existing `HF_TOKEN`. The pilot uses the
+not Lovable. Gemini 4 Live is the first voice attempt (25-second budget). VoxCPM2 Cloud
+is the fallback (60-second budget), optionally with the existing `HF_TOKEN`.
+Set `NATIVE_CHALK_VOX_ENABLED=false` to disable it; the global
+`AUDIO_VOXCPM2_CLOUD_ENABLED=false` switch also disables it. The pilot uses the
 existing default warm Burmese voice instruction without a custom reference or
 production voice profile writes. Live narration is verified against the
 requested transcript by the existing Gemini adapter; Vox audio is not verified
 by transcript. Audio provider failures are visible; no silent browser TTS
-substitution. Provider quotas and charges still apply independently of Lovable.
+substitution. Play without sound animates the same generated lesson with
+estimated cue times; Retry voice resumes audio without regenerating the lesson.
+Provider-specific diagnostics identify unavailable audio. Signed, owner-bound
+voice tickets authorize exact narration across worker restarts when a server
+signing key is configured. Provider quotas and charges still apply independently of Lovable.
 
 ## Architecture and safety
 
