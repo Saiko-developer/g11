@@ -1,5 +1,5 @@
 // Upstream Chalk (MIT), commit 32a75b6; layout and cue guidance adapted for language lessons.
-export const BOARD_GUIDE = `
+export const LEGACY_BOARD_GUIDE = `
 WHITEBOARD
 - The board is 1000 wide x 600 tall. Origin (0,0) is top-left; y grows downward.
 - Keep everything inside the safe area x 40..960, y 40..570.
@@ -28,4 +28,10 @@ SYNC RULES
 - A new board wipes everything. Highlights may only target ids on the current board.
 - Ids must be unique within the clip.
 
+`;
+
+export const BOARD_GUIDE = LEGACY_BOARD_GUIDE.split("SYNC RULES")[0]+`SYNC RULES
+- Group each spoken teaching idea and its drawings in a beat.
+- The server derives exact native cues from spoken beat text. Draw only key ideas; multiple related drawings may accompany one beat.
+- A new board wipes everything. Highlights may only target earlier ids on the current board. Ids must be unique within the clip.
 `;

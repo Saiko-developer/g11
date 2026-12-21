@@ -51,3 +51,20 @@ describe("native Chalk provider availability",()=>{
   await expect(requestDirectClip(route,"rules","lesson",new AbortController().signal,fetcher)).rejects.toMatchObject({name:"IncompleteResponse"});
  });
 });
+it("uses JSON object mode for compatible direct models and falls back on explicit HTTP rejection",async()=>{
+ const fetcher=vi.fn().mockResolvedValueOnce(new Response("unsupported format",{status:400})).mockResolvedValueOnce(success());
+ const result=await requestDirectClip({...route,jsonMode:true},"rules","textbook",new AbortController().signal,fetcher);
+ expect(result.raw).toBe(raw);
+ expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({response_format:{type:"json_object"}});
+ expect(JSON.parse(fetcher.mock.calls[1][1].body)).not.toHaveProperty("response_format");
+});
+it("gives Flash Lite first chance when the configured preferred model is 3.8 Flash",()=>{
+ try{
+  vi.stubEnv("GEMINI_API_KEY","test-key");
+  vi.stubEnv("GEMINI_TEACHING_SCRIPT_MODEL","gemini-3.8-flash");
+  vi.stubEnv("GEMINI_FALLBACK_MODEL","gemini-3.5-flash");
+  expect(nativeChalkProviders().filter(p=>p.id.startsWith("gemini/")).map(p=>p.id)).toEqual([
+   "gemini/gemini-3.5-flash-lite","gemini/gemini-3.8-flash","gemini/gemini-3.5-flash"
+  ]);
+ }finally{vi.unstubAllEnvs()}
+});
