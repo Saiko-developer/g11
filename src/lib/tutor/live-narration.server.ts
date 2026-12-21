@@ -18,7 +18,7 @@ export function pcmSamples(bytes: Uint8Array) {
 }
 export type LiveAttempt = { model: LiveModel; reason: string; ms: number };
 const cooldowns = new Map<LiveModel, { until: number; failure: LiveAttempt }>();
-export async function liveTutorNarration(text: string, deadline: AbortSignal, attempts: LiveAttempt[] = [], models: readonly LiveModel[] = MODELS, turnTimeoutMs = 10000): Promise<LiveAudio | null> {
+export async function liveTutorNarration(text: string, deadline: AbortSignal, attempts: LiveAttempt[] = [], models: readonly LiveModel[] = MODELS, turnTimeoutMs = 10000, completeAtGeneration = false): Promise<LiveAudio | null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key || process.env.TUTOR_LIVE_NARRATION === "false" || text.length > 680 || deadline.aborted) { attempts.push({ model: MODELS[0], reason: !key ? "missing_key" : process.env.TUTOR_LIVE_NARRATION === "false" ? "disabled" : deadline.aborted ? "timeout" : "script_too_long", ms: 0 }); return null; }
   const budget = AbortSignal.any([deadline, AbortSignal.timeout(Math.max(20000,turnTimeoutMs+1000))]);
@@ -31,7 +31,7 @@ export async function liveTutorNarration(text: string, deadline: AbortSignal, at
     }
     const began = Date.now();
     try {
-      const result = await oneTurn(key, model, text, AbortSignal.any([budget, AbortSignal.timeout(turnTimeoutMs)]));
+      const result = await oneTurn(key, model, text, AbortSignal.any([budget, AbortSignal.timeout(turnTimeoutMs)]), completeAtGeneration);
       cooldowns.delete(model);
       attempts.push({ model, reason: "success", ms: Date.now() - began });
       return result;
@@ -47,7 +47,7 @@ export async function liveTutorNarration(text: string, deadline: AbortSignal, at
   return null;
 }
 class LiveFailure extends Error {}
-function oneTurn(key: string, model: LiveModel, text: string, signal: AbortSignal): Promise<LiveAudio> {
+function oneTurn(key: string, model: LiveModel, text: string, signal: AbortSignal, completeAtGeneration: boolean): Promise<LiveAudio> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(new LiveFailure("timeout")); return; }
     const socket = new WebSocket("wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" + encodeURIComponent(key));
@@ -98,7 +98,13 @@ function oneTurn(key: string, model: LiveModel, text: string, signal: AbortSigna
           if (total > 24000 * 2 * 60) { finish(); return; }
           chunks.push(bytes);
         }
-        if (content.turnComplete) {
+        // The isolated Chalk player buffers a complete recording; it does not
+        // report real-time playback to this single-use socket. The Live API
+        // may delay turnComplete until estimated playback has finished.
+        // generationComplete guarantees generation is finished; require the
+        // same strict transcript and PCM checks before accepting it.
+        const generated = completeAtGeneration && content.generationComplete === true;
+        if (content.turnComplete || generated) {
           if (total < 2400) { finish(undefined, "empty_audio"); return; }
           if (!transcript.trim()) { finish(undefined, "missing_transcription"); return; }
           if (!matchingNarration(text, transcript)) { finish(undefined, "transcription_mismatch"); return; }

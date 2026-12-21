@@ -42,7 +42,9 @@ it("uses all eight Gradio arguments, secure server auth and same-Space audio dow
     )
     .mockResolvedValueOnce(new Response("audio"));
   const ref = await uploadVoxReference(Uint8Array.of(1), "wav", signal());
-  const output = await generateVoxCloudAudio(sample, "Teacher voice", ref, signal());
+  const phases: string[] = [];
+  const output = await generateVoxCloudAudio(sample, "Teacher voice", ref, signal(), phase => phases.push(phase));
+  expect(phases).toEqual(["submission", "queue", "download"]);
   expect(new TextDecoder().decode(output)).toBe("audio");
   expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
     base + "/upload",

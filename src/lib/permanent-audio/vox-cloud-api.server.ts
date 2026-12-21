@@ -159,12 +159,15 @@ export async function voxReferenceAvailable(
   }
 }
 
+export type VoxCloudPhase = "submission" | "queue" | "download";
 export async function generateVoxCloudAudio(
   text: string,
   instruction: string,
   reference: Awaited<ReturnType<typeof uploadVoxReference>> | null,
   signal: AbortSignal,
+  onPhase?: (phase: VoxCloudPhase) => void,
 ) {
+  onPhase?.("submission");
   const request = await spaceFetch("/call/v2/generate", "submission", signal, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -213,9 +216,12 @@ export async function generateVoxCloudAudio(
     throw new VoxCloudError("VoxCPM2 returned an invalid queue ticket.");
 
   // Once accepted, never repeat the POST after a transport error or timeout.
+  onPhase?.("queue");
   const events = await spaceFetch("/call/generate/" + id, "queue lookup", signal);
   if (!events.ok) throw new VoxCloudError(`VoxCPM2 queue failed (HTTP ${events.status}).`);
-  const audio = await spaceFetch(await readEvents(events), "audio download", signal);
+  const path = await readEvents(events);
+  onPhase?.("download");
+  const audio = await spaceFetch(path, "audio download", signal);
   if (!audio.ok) throw new VoxCloudError(`VoxCPM2 audio download failed (HTTP ${audio.status}).`);
   try {
     return await readAudioBytes(audio, 4 * 1024 * 1024);

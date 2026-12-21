@@ -36,8 +36,12 @@ Configure server environment variables (do not prefix with VITE_ or put them in
 the browser): existing Academy `QWEN_API_KEY` or `DASHSCOPE_API_KEY`,
 `OPENROUTER_API_KEY`, `KILO_API_KEY`, or `GEMINI_API_KEY` (existing model
 settings also apply). The pilot uses the Academy independent-provider resolver,
-not Lovable. Gemini 4 Live is the first voice attempt (25-second budget). VoxCPM2 Cloud
-is the fallback (60-second budget), optionally with the existing `HF_TOKEN`.
+not Lovable. Gemini 4 Live is the first voice attempt (24–60 seconds, scaled to the
+segment length plus one second for cleanup). The isolated player accepts the
+Live API generationComplete event when the complete audio and exact transcript
+pass the same validation as turnComplete; it need not wait for the server’s
+real-time playback delay. VoxCPM2 Cloud is the fallback (110-second budget,
+matching Audio Manager) and reports submission, queue or download failures, optionally with the existing `HF_TOKEN`.
 Set `NATIVE_CHALK_VOX_ENABLED=false` to disable it; the global
 `AUDIO_VOXCPM2_CLOUD_ENABLED=false` switch also disables it. The pilot uses the
 existing default warm Burmese voice instruction without a custom reference or
