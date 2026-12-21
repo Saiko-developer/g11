@@ -4,10 +4,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { untrusted } from "../../src/lib/api-guard.server";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createOpenAI } from "@ai-sdk/openai";
-import { generateNativeClip, type PilotProvider } from "./generation";
-import { independentTeachingProvider } from "../../src/lib/classroom/independent-provider.server";
-import { getDirectGeminiChatModel } from "../../src/lib/ai-gateway.server";
+import { generateNativeClip, CLIP_FORMAT, NoNativeProviderError } from "./generation";
+import { nativeChalkProviders as providers, previousNativeChalkProviderIds } from "./providers";
 import { lessons, type Lesson } from "./catalog";
 import { BOARD_GUIDE } from "./board-guide";
 import type { Clip } from "./schema";
@@ -19,16 +17,6 @@ const version="native-chalk-2026-12-20-v1";
 const hash=(s:string)=>createHash("sha256").update(s).digest("hex");
 const privateClips=new Map<string,{owner:string;lesson:string;clip:Clip;shared:boolean}>();
 const hostedCacheDir=process.env.NATIVE_CHALK_CACHE_DIR||join(tmpdir(),"saya-native-chalk-pilot");
-const providers=():PilotProvider[]=>{
- const independent=(p:"qwen"|"openrouter"|"kilo",timeoutMs:number):PilotProvider[]=>{
-  const c=independentTeachingProvider(p,"teaching");
-  return c.key&&!c.blocked?[{id:p+"/"+c.model,model:createOpenAI({name:p,apiKey:c.key,baseURL:c.baseURL}).chat(c.model),timeoutMs}]:[];
- };
- // Prefer Qwen when configured, then direct Gemini rather than spending the
- // whole preview window on free router queues. No Lovable gateway.
- const gemini=getDirectGeminiChatModel();
- return [...independent("qwen",20000),...(gemini?[{id:"gemini/"+gemini.modelId,model:gemini,timeoutMs:28000}]:[]),...independent("openrouter",16000),...independent("kilo",12000)];
-};
 const teachingRules=`Write Grade 12 Unit 1 oral classroom narration for Saya Owl in natural conversational Myanmar Burmese Unicode.
 Match the format of the saved Grade 12 same section examples in teaching sequence, rhythm, tone, bilingual presentation and explanation depth. The examples govern delivery only. Use the target textbook for lesson facts, wording and exercises.
 Teach the method a student can reuse. For any assigned exercise, never give the answer, complete a blank, identify the correct option, or tell the student where to find the answer. Avoid giveaways that narrow the choices to one. Guide the student with a reasoning step and invite them to try.
@@ -70,7 +58,6 @@ export async function pilotRequest(request:Request,owner:string,action:string,lo
   const lesson=lessons.find(x=>x.id===data.id);if(!lesson)throw Error("Select a Grade 12 Unit 1 Grammar or Writing lesson");
   if(data.mode==="fixture"){const start=performance.now();return json(200,{clip:validate(fixture(lesson)),metrics:{provider:"offline fixture",inputTokens:null,outputTokens:null,totalTokens:null,elapsedMs:Math.round(performance.now()-start)},cache:"not applicable"})}
   if(data.mode!=="live")throw Error("Select live or fixture mode");
-  if(!providers().length)return json(424,{error:"No independent AI provider configured. Use Offline preview or set a server-side API key."});
   let result;
   if(data.question!==undefined){
    const prior=privateClips.get(String(data.clipId));const i=data.segment;
@@ -78,13 +65,14 @@ export async function pilotRequest(request:Request,owner:string,action:string,lo
    const object=typeof data.object==="string"&&prior.clip.segments.some(s=>s.elements.some(e=>e.id===data.object))?data.object:undefined;
    result={value:await generate(lesson,{question:data.question,prior:prior.clip,segment:i,object}),cache:"private / not stored"};
   }else{
-   const key="lesson-"+hash(JSON.stringify([version,teachingRules,BOARD_GUIDE,lesson,providers().map(p=>p.id)]));
-   result=await cached(dir,key,()=>generate(lesson),v=>{validate(v.clip)});
+   const key="lesson-"+hash(JSON.stringify([version,teachingRules,BOARD_GUIDE,CLIP_FORMAT,lesson]));
+   const previousKey="lesson-"+hash(JSON.stringify([version,teachingRules,BOARD_GUIDE,lesson,previousNativeChalkProviderIds()]));
+   result=await cached(dir,key,()=>generate(lesson),v=>{validate(v.clip)},[previousKey]);
   }
   const id=randomUUID();privateClips.set(id,{owner,lesson:lesson.id,clip:result.value.clip,shared:data.question===undefined});
   if(privateClips.size>100)privateClips.delete(privateClips.keys().next().value!);
   return json(200,{...result.value,clipId:id,cache:result.cache});
- }catch(e){return json(422,{error:e instanceof Error?e.message:"Pilot request failed"})}
+ }catch(e){return json(e instanceof NoNativeProviderError?424:422,{error:e instanceof Error?e.message:"Pilot request failed"})}
 }
 export async function handle(req:IncomingMessage,res:ServerResponse){
  const host=req.headers.host??"";

@@ -39,3 +39,12 @@ it("coalesces identical concurrent jobs and persists validated content for repla
   expect((await cached(dir,"bad",make,validate)).cache).toBe("miss");
  }finally{await rm(dir,{recursive:true,force:true})}
 });
+it("reuses prior provider-keyed validated cache without requesting a model",async()=>{
+ const dir=await mkdtemp(join(tmpdir(),"chalk-cache-compat-"));
+ try{
+  const clip=fixture(lessons[0]);
+  await cached(dir,"old-roster",async()=>clip,validate);
+  const existing=await cached(dir,"stable-source",async()=>{throw Error("should not generate")},validate,["old-roster"]);
+  expect(existing.cache).toBe("hit");expect(existing.value).toEqual(clip);
+ }finally{await rm(dir,{recursive:true,force:true})}
+});

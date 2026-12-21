@@ -18,6 +18,7 @@ Coordinates x 40–960, y 40–570. Use short text, leave margins; no overlap.
 Minimal example of the shape (not lesson content): {"title":"Example","reply":"Let's learn.","segments":[{"newBoard":true,"boardTitle":"Example","boardPlan":"Sentence at 70,100; annotation below.","narration":"ဒီမှာ Example ဆိုတဲ့ စကားလုံးကို ကြည့်ပါ။","elements":[{"type":"text","id":"t1","cue":"Example","x":70,"y":100,"text":"Example","size":"md"}]}]}
 Preserve teaching content in the selected source. Do not copy the sample content. Never truncate the JSON; finish every segment and close all arrays and objects.`;
 
+export class NoNativeProviderError extends Error {}
 export class ClipResponseError extends Error {
  constructor(public readonly reason:string, public readonly detail?:string){super(reason);this.name="ClipResponseError";}
 }
@@ -55,7 +56,10 @@ export function parseNativeClip(raw:string):{clip:Clip;repaired:boolean}{
   throw new ClipResponseError("InvalidNativeClip",detail);
  }
 }
-export type PilotProvider={id:string;model:LanguageModel;timeoutMs:number};
+export type RawClipResponse={raw:string;firstTextMs:number|null;inputTokens:number|null;outputTokens:number|null;totalTokens:number|null};
+export type PilotProvider={id:string;timeoutMs:number}&(
+ {model:LanguageModel;request?:never}|{request:(system:string,prompt:string,signal:AbortSignal)=>Promise<RawClipResponse>;model?:never}
+);
 type Attempt={provider:string;ms:number;reason:string;detail?:string;status?:number};
 export async function withinDeadline<T>(ms:number,run:(signal:AbortSignal)=>Promise<T>):Promise<T>{
  const controller=new AbortController();
@@ -76,10 +80,14 @@ export async function generateNativeClip(providers:PilotProvider[],system:string
  const began=performance.now(),diagnostics:Attempt[]=[];
  for(const p of providers){
   const remaining=totalBudgetMs-(performance.now()-began);
-  if(remaining<1000){diagnostics.push({provider:p.id,ms:0,reason:"TotalBudgetExhausted"});break}
+  if(remaining<1000){diagnostics.push({provider:p.id,ms:0,reason:"TotalBudgetExhausted"});continue}
   const start=performance.now();
   try{
    const data=await withinDeadline(Math.min(p.timeoutMs,remaining),async signal=>{
+    if(p.request){
+     const {raw,...usage}=await p.request(system+"\n"+CLIP_FORMAT,prompt,signal);
+     return {...parseNativeClip(raw),...usage};
+    }
     let streamError:unknown;
     const result=streamText({model:p.model,system:system+"\n"+CLIP_FORMAT,prompt,maxOutputTokens:4000,maxRetries:0,abortSignal:signal,onError:({error})=>{streamError=error}});
     let raw="",firstTextMs:number|null=null;
@@ -95,5 +103,6 @@ export async function generateNativeClip(providers:PilotProvider[],system:string
    return {clip,metrics:{provider:p.id,...metrics,elapsedMs:Math.round(performance.now()-began),diagnostics}};
   }catch(e){diagnostics.push({provider:p.id,ms:Math.round(performance.now()-start),...failure(e)})}
  }
- throw new Error(diagnostics.length?"All configured providers failed: "+JSON.stringify(diagnostics):"No independent AI provider configured. Use Offline preview or set a server-side API key.");
+ if(!diagnostics.length)throw new NoNativeProviderError("No independent AI provider configured. Use Offline preview or set a server-side API key.");
+ throw new Error("All configured providers failed: "+JSON.stringify(diagnostics));
 }

@@ -7,8 +7,10 @@ async function save(cacheDir:string,key:string,value:unknown) {
  const target=join(cacheDir,key+".json"), temp=target+"."+randomUUID()+".tmp";
  await writeFile(temp,JSON.stringify(value),{mode:0o600});await rename(temp,target);
 }
-export async function cached<T>(cacheDir:string,key:string,generate:()=>Promise<T>,check:(v:T)=>void=()=>{}):Promise<{value:T;cache:"hit"|"shared"|"miss"}>{
- try{const value=JSON.parse(await readFile(join(cacheDir,key+".json"),"utf8")) as T;check(value);return {value,cache:"hit"}}catch{}
+export async function cached<T>(cacheDir:string,key:string,generate:()=>Promise<T>,check:(v:T)=>void=()=>{},previousKeys:string[]=[]):Promise<{value:T;cache:"hit"|"shared"|"miss"}>{
+ for(const candidate of [key,...previousKeys]){
+  try{const value=JSON.parse(await readFile(join(cacheDir,candidate+".json"),"utf8")) as T;check(value);return {value,cache:"hit"}}catch{}
+ }
  const jobKey=join(cacheDir,key);
  const active=jobs.get(jobKey);if(active)return {value:await active as T,cache:"shared"};
  if(jobs.size>=4)throw Error("Pilot busy; retry shortly");
