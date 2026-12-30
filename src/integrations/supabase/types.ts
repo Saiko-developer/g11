@@ -1562,6 +1562,37 @@ export type Database = {
         }
         Relationships: []
       }
+      native_chalk_cache: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          cache_key: string
+          lease_token: string | null
+          lease_until: string | null
+          payload: Json | null
+          state: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          cache_key: string
+          lease_token?: string | null
+          lease_until?: string | null
+          payload?: Json | null
+          state: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          cache_key?: string
+          lease_token?: string | null
+          lease_until?: string | null
+          payload?: Json | null
+          state?: string
+        }
+        Relationships: []
+      }
       past_paper_drafts: {
         Row: {
           created_at: string
@@ -1825,6 +1856,50 @@ export type Database = {
           status?: string
           subject?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      today_exam_bank: {
+        Row: {
+          config_key: string
+          created_at: string
+          fingerprint: string
+          id: string
+          paper: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          config_key: string
+          created_at?: string
+          fingerprint: string
+          id?: string
+          paper: NonNullable<Json>
+        }
+        Update: {
+          config_key?: string
+          created_at?: string
+          fingerprint?: string
+          id?: string
+          paper?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      today_exam_bank_leases: {
+        Row: {
+          config_key: string
+          expires_at: string
+          owner: string
+        }
+        ComputedFields: never
+        Insert: {
+          config_key: string
+          expires_at: string
+          owner: string
+        }
+        Update: {
+          config_key?: string
+          expires_at?: string
+          owner?: string
         }
         Relationships: []
       }
@@ -2194,6 +2269,10 @@ export type Database = {
         Args: { p_chat: number; p_digest: string }
         Returns: boolean
       }
+      claim_today_exam_bank: {
+        Args: { p_key: string; p_owner: string }
+        Returns: boolean
+      }
       class_chat: {
         Args: { _cid: string; _peer: string }
         Returns: {
@@ -2532,6 +2611,17 @@ export type Database = {
         }
         Returns: Json
       }
+      lesson_mp3_insert_teaching_clip: {
+        Args: {
+          p_anchor: string
+          p_grade: number
+          p_script: string
+          p_section: string
+          p_side: string
+          p_unit: number
+        }
+        Returns: string
+      }
       lesson_mp3_link_backup: { Args: { p_version: string }; Returns: boolean }
       lesson_mp3_local_claim: {
         Args: Record<PropertyKey, never>
@@ -2721,6 +2811,14 @@ export type Database = {
         }[]
       }
       my_name: { Args: Record<PropertyKey, never>; Returns: string }
+      native_chalk_claim: {
+        Args: { p_key: string; p_token: string }
+        Returns: boolean
+      }
+      native_chalk_publish: {
+        Args: { p_admin: string; p_key: string; p_voice_keys: string[] }
+        Returns: boolean
+      }
       record_exam_generation: {
         Args: { _paper: Json; _unit: number }
         Returns: Json
