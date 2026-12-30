@@ -1,6 +1,6 @@
 import {normalizeSectionOnePaper} from "@/lib/section-one-format";
 import { EXAM_GRAMMAR_TOPICS, UNKNOWN_GRAMMAR_TOPIC, examSectionInstructions, sectionThreeItem } from "@/lib/examGrammarTopics";
-import { isExamPaperId } from "@/lib/saved-exams";
+import { examQuestions, isExamPaperId } from "@/lib/saved-exams";
 import { untrusted, cleanLine, requireUser } from "@/lib/api-guard.server";
 import { withTone } from "@/lib/tone-rules";
 import { createFileRoute } from "@tanstack/react-router";
@@ -79,14 +79,15 @@ export const Route = createFileRoute("/api/mock-exam")({
         const token = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
         const db = userClient(token);
         const [saved, quota] = await Promise.all([
-          db.from("exam_generations").select("id,paper,created_at")
-            .eq("id", id).eq("user_id", auth.userId).maybeSingle(),
+          db.rpc("mock_exam_papers", { p_id: id, p_limit: 1 }),
           db.rpc("exam_quota"),
         ]);
         if (saved.error) return Response.json({ error: "Could not reopen your exam paper. Try again." }, { status: 503 });
-        if (!saved.data) return Response.json({ error: "This exam paper is unavailable in your account." }, { status: 404 });
+        const paper = saved.data?.[0];
+        if (!paper) return Response.json({ error: "This exam paper is unavailable in your account." }, { status: 404 });
         return Response.json({
-          paper: saved.data.paper, paperId: saved.data.id, createdAt: saved.data.created_at,
+          paper: paper.paper, paperId: paper.id, createdAt: paper.created_at,
+          answersUnlocked: paper.answersUnlocked, unlockAt: paper.unlockAt,
           quota: quota.data, cached: true,
         }, { headers: { "Cache-Control": "private, no-store" } });
       },
@@ -134,20 +135,15 @@ export const Route = createFileRoute("/api/mock-exam")({
         // Re-opening the page shows today's paper again without using the limit.
         if (!body.fresh&&!shared) {
           const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-          const { data: hit, error: lookupError } = await db
-            .from("exam_generations")
-            .select("id,paper,created_at")
-            .eq("user_id", auth.userId)
-            .eq("unit", unitNo)
-            .eq("paper->>configKey", key)
-            .gte("created_at", since)
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle();
+          const { data: hits, error: lookupError } = await db.rpc("mock_exam_papers", {
+            p_unit: unitNo, p_config: key, p_since: since, p_limit: 1,
+          });
+          const hit = hits?.[0];
           if (lookupError)
             return Response.json({ error: "Could not check for an existing paper. Try again." }, { status: 503 });
           if (hit) return Response.json({
-            paper: normalizeSectionOnePaper(hit.paper as MockExamPaper), paperId: hit.id, createdAt: hit.created_at, quota, cached: true,
+            paper: hit.paper, paperId: hit.id, createdAt: hit.created_at,
+            answersUnlocked: hit.answersUnlocked, unlockAt: hit.unlockAt, quota, cached: true,
           });
         }
         if (quota.limit >= 0 && quota.used >= quota.limit && (quota.extra ?? 0) <= 0) {
@@ -411,9 +407,16 @@ No conversational text.`;
             if(error||!data)throw Error("Could not save shared practice. Please retry.");
             setId=data.id;
           }
-          const { data: saved } = await db.from("exam_generations")
-            .select("id,created_at").eq("user_id", auth.userId).eq("paper->>historyKey", historyKey).maybeSingle();
-          return Response.json({ paper, paperId: saved?.id, setId, createdAt: saved?.created_at, quota: q1, cached: false });
+          const { data: savedPapers, error: savedError } = await db.rpc("mock_exam_papers", {
+            p_unit: unit, p_config: key, p_limit: 1,
+          });
+          const saved = savedPapers?.[0];
+          if (savedError || !saved) return Response.json({ error: "Your paper was saved, but could not be reopened. Try again." }, { status: 424 });
+          return Response.json({
+            paper: shared ? paper : saved.paper ?? examQuestions(paper), paperId: saved.id,
+            answersUnlocked: shared || saved.answersUnlocked === true, unlockAt: saved.unlockAt,
+            setId, createdAt: saved.created_at, quota: q1, cached: false,
+          }, { headers: { "Cache-Control": "private, no-store" } });
         } catch (error) {
           console.error("[mock-exam]", error);
           const msg = error instanceof Error ? error.message : "unknown";

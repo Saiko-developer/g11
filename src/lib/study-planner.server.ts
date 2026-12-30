@@ -30,7 +30,7 @@ export async function chooseStudyObjective(body:unknown,uid:string){
   }
   const result=output.parse(parseJson<unknown>(raw));
   const chosen=candidates.find(c=>c.index===result.index);
-  if(!chosen||result.sections.some(s=>!chosen.sections.includes(s)))throw Error("Invalid selection");
+  if(!chosen||result.sections.some(s=>!chosen.sections.some(allowed=>allowed===s)))throw Error("Invalid selection");
   return Response.json({...result,sections:[...new Set(result.sections.length?result.sections:chosen.sections.slice(0,2))],planner});
  }
  // One free provider attempt, then direct Gemini fallback; never use Lovable credits.

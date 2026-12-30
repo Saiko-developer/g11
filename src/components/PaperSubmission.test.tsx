@@ -88,7 +88,7 @@ async function addPhoto(name: string) {
 }
 
 it("replaces the wrong photos before marking and saves another attempt against the same paper", async () => {
-  const fetcher = vi.fn(async (url: string) =>
+  const fetcher = vi.fn(async (url: string, _options?: RequestInit) =>
     url === "/api/grade-exam" ? Response.json({ score: 7, totalMarks: 10 }) : new Response("photo"),
   );
   vi.stubGlobal("fetch", fetcher);
@@ -108,6 +108,13 @@ it("replaces the wrong photos before marking and saves another attempt against t
   expect(second.result.examPaperId).toBe(paperId);
   expect(mocks.selectFilter).toHaveBeenCalledWith("result->>examPaperId", paperId);
   expect(fetcher.mock.calls.filter(([url]) => url === "/api/grade-exam")).toHaveLength(2);
+  for (const [url, options] of fetcher.mock.calls) {
+    if (url === "/api/grade-exam") {
+      const body = JSON.parse(String(options?.body));
+      expect(body.paperId).toBe(paperId);
+      expect(body.paper).toBeUndefined();
+    }
+  }
 });
 
 it("keeps selected pages on a marking failure and retries saving a graded result without regrading", async () => {

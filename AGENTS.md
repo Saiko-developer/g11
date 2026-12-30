@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- Saved mock-exam answers are released only by the owner-scoped `mock_exam_papers` RPC after the server's timer or verified grading receipt, or for staff; direct paper-column reads are revoked to prevent bypasses.
 - Grade 11 mock exams select the textbook interpretation quotation before AI generation and restore that same quotation during validation; this preserves exact verse and keeps the answer tied to the requested lines without extra AI calls.
 - Backend is Lovable Cloud; app logic lives in SECURITY DEFINER SQL functions (quotas, top-ups, classrooms) called via RPC — keeps limits server-enforced.
 - Daily limits reset on Myanmar time via `public.mm_today()` — keeps DB and admin views consistent.

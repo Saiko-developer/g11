@@ -31,7 +31,7 @@ it("keeps the generated lesson usable when voice fails and retries without regen
  fireEvent.change(screen.getByLabelText("Generation mode"),{target:{value:"live"}});
  fireEvent.click(screen.getByRole("button",{name:"Start lesson"}));
  await waitFor(()=>expect(container.querySelector("svg[data-board-summary]")).toBeTruthy());
- fireEvent.click(screen.getByRole("button",{name:"Play",exact:true}));
+ fireEvent.click(screen.getByRole("button",{name:/^Play$/}));
  await screen.findByText("gemini-4-live: transcription_mismatch");
  fireEvent.click(screen.getByRole("button",{name:"Play without sound"}));
  expect(screen.getByText(/Generated lesson · silent playback/)).toBeTruthy();

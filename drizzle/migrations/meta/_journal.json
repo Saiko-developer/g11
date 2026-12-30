@@ -379,6 +379,20 @@
       "when": 1797880000000,
       "tag": "0058_native_chalk_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798596198481,
+      "tag": "0054_protect_mock_exam_answer_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798596349684,
+      "tag": "0055_restrict_verified_exam_submission_grants",
+      "breakpoints": true
     }
   ]
 }

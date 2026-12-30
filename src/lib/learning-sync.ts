@@ -69,18 +69,14 @@ async function prepareLegacyLibrary(uid: string, signal: AbortSignal) {
   let after: string | undefined;
   for (;;) {
     if (signal.aborted || !navigator.onLine) return;
-    let query = supabase
-      .from("exam_generations")
-      .select("id,unit,paper,created_at")
-      .eq("user_id", uid)
-      .order("id")
-      .limit(PAGE_SIZE);
-    if (after) query = query.gt("id", after);
+    const query = supabase.rpc("mock_exam_papers", {
+      p_limit: PAGE_SIZE, ...(after && { p_after: after }),
+    });
     const { data, error } = await query.abortSignal(
       AbortSignal.any([signal, AbortSignal.timeout(25000)]),
     );
     if (error) throw error;
-    const rows = data.map((row) => {
+    const rows = (data as unknown as { id: string; unit: number; paper: MockExamPaper; created_at: string }[]).map((row) => {
       const paper = row.paper as unknown as MockExamPaper;
       const practice = paper?.configKey?.includes("|practice-set:");
       return {
@@ -101,7 +97,7 @@ async function prepareLegacyLibrary(uid: string, signal: AbortSignal) {
       rows.filter((row) => row.practice),
     );
     if (data.length < PAGE_SIZE) break;
-    after = data.at(-1)?.id;
+    after = rows.at(-1)?.id;
   }
   const completions = await supabase
     .from("lesson_section_completions")

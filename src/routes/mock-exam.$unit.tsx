@@ -226,12 +226,13 @@ function MockExamPage() {
         createdAt?: string;
         quota?: ExamQuota;
         error?: string;
+        answersUnlocked?: boolean;
       };
       if (controller.signal.aborted) return;
       if (raw.quota) setQuota(raw.quota);
       if (!res.ok || !raw.paper) throw Error(raw.error ?? "Could not open the exam paper");
       setPaper(raw.paper);
-      setFullPaper(raw.paper);
+      setFullPaper(raw.answersUnlocked === true ? raw.paper : null);
       setPaperOwner(userId);
       setSeconds((raw.paper.durationMinutes ?? 120) * 60);
       if (!fromHistory) {
@@ -376,8 +377,9 @@ function MockExamPage() {
     const res = await fetch(`/api/mock-exam?paperId=${encodeURIComponent(saved.id)}`, {
       headers: { Authorization: `Bearer ${session.access_token}` }, signal,
     });
-    const raw = await res.json() as { paper?: MockExamPaper; quota?: ExamQuota; error?: string };
+    const raw = await res.json() as { paper?: MockExamPaper; quota?: ExamQuota; error?: string; answersUnlocked?: boolean };
     if (!res.ok || !raw.paper) throw Error(raw.error ?? "Could not load the online exam.");
+    if (raw.answersUnlocked !== true) throw Error("Answer keys unlock after a successful submission or half the exam duration.");
     if (!signal?.aborted) {
       setFullPaper(raw.paper);
       if (raw.quota) setQuota(raw.quota);

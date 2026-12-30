@@ -4,6 +4,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { gradePaper } from "@/lib/grade-paper.server";
 import type { MockExamPaper } from "@/lib/mockExam";
 import type { WritingEval } from "@/lib/writing-eval";
+import { isExamPaperId } from "@/lib/saved-exams";
+import { requireUser } from "@/lib/api-guard.server";
 export type { WritingEval } from "@/lib/writing-eval";
 
 export type GradeItem = {
@@ -37,7 +39,7 @@ export type GradeResult = {
   unreadable: string;
 };
 
-type Body = { paper?: MockExamPaper; images?: string[] };
+type Body = { paper?: MockExamPaper; paperId?: string; images?: string[] };
 
 export const Route = createFileRoute("/api/grade-exam")({
   server: {
@@ -61,13 +63,33 @@ export const Route = createFileRoute("/api/grade-exam")({
 
         const body = (await request.json()) as Body;
         const images = (body.images ?? []).filter((s) => /^data:image\//.test(s)).slice(0, 6);
-        if (!body.paper?.sections?.length)
-          return Response.json({ error: "Missing exam paper" }, { status: 400 });
         if (images.length === 0)
           return Response.json({ error: "Please add at least one photo." }, { status: 400 });
 
         try {
-          const graded = await gradePaper(body.paper, images);
+          let paper = body.paper;
+          let verifiedUser: string | undefined;
+          if (body.paperId !== undefined) {
+            if (!isExamPaperId(body.paperId)) return Response.json({ error: "Invalid exam paper." }, { status: 400 });
+            const caller = await requireUser(request, { enforceAccountStatus: true });
+            if (caller instanceof Response) return caller;
+            verifiedUser = caller.userId;
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const saved = await supabaseAdmin.from("exam_generations").select("paper")
+              .eq("id", body.paperId).eq("user_id", caller.userId).maybeSingle();
+            if (saved.error) return Response.json({ error: "Could not load your exam paper." }, { status: 424 });
+            if (!saved.data) return Response.json({ error: "This exam paper is unavailable in your account." }, { status: 404 });
+            paper = saved.data.paper as unknown as MockExamPaper;
+          }
+          if (!paper?.sections?.length) return Response.json({ error: "Missing exam paper" }, { status: 400 });
+          const graded = await gradePaper(paper, images);
+          if (body.paperId && verifiedUser) {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const receipt = await supabaseAdmin.from("mock_exam_verified_submissions").upsert({
+              paper_id: body.paperId, user_id: verifiedUser,
+            }, { onConflict: "paper_id", ignoreDuplicates: true });
+            if (receipt.error) return Response.json({ error: "Could not verify your submission. Please try again." }, { status: 424 });
+          }
           return Response.json(graded);
         } catch (error) {
           console.error("[grade-exam]", error);

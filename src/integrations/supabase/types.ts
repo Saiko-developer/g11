@@ -1562,6 +1562,33 @@ export type Database = {
         }
         Relationships: []
       }
+      mock_exam_verified_submissions: {
+        Row: {
+          paper_id: string
+          submitted_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          paper_id: string
+          submitted_at?: string
+          user_id: string
+        }
+        Update: {
+          paper_id?: string
+          submitted_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mock_exam_verified_submissions_paper_id_fkey"
+            columns: ["paper_id"]
+            isOneToOne: true
+            referencedRelation: "exam_generations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       native_chalk_cache: {
         Row: {
           approved_at: string | null
@@ -2798,6 +2825,17 @@ export type Database = {
       }
       merge_grade12_mistake: { Args: { p_entry: Json }; Returns: undefined }
       mm_today: { Args: Record<PropertyKey, never>; Returns: string }
+      mock_exam_papers: {
+        Args: {
+          p_after?: string
+          p_config?: string
+          p_id?: string
+          p_limit?: number
+          p_since?: string
+          p_unit?: number
+        }
+        Returns: Json[]
+      }
       my_access: { Args: Record<PropertyKey, never>; Returns: Json }
       my_classes: {
         Args: Record<PropertyKey, never>

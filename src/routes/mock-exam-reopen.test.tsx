@@ -12,10 +12,14 @@ vi.mock("@tanstack/react-router", async (original) => ({
     useSearch: () => route.search,
   }),
   useNavigate: () => route.navigate,
+  useRouterState: () => "",
 }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: undefined }) }));
 vi.mock("@/lib/use-learning", () => ({ useLearningRecords: () => ({ records: [] }) }));
 vi.mock("@/components/SiteHeader", () => ({ SiteHeader: () => null }));
+vi.mock("@/components/StudentDetailWorkspace", () => ({
+  StudentDetailWorkspace: ({ children }: { children: React.ReactNode }) => children,
+}));
 vi.mock("@/components/AuthGate", () => ({
   useAuth: () => ({
     ready: true,

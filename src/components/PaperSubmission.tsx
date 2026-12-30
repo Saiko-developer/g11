@@ -194,7 +194,10 @@ function PaperSubmissionInner(props: Props) {
         const res = await fetch("/api/grade-exam", {
           method: "POST",
           headers: { "content-type": "application/json", authorization: `Bearer ${data.session.access_token}` },
-          body: JSON.stringify({ paper: loadFullPaper ? await loadFullPaper(controller.signal) : paper, images: pages }),
+          body: JSON.stringify({
+            ...(paperId ? { paperId } : { paper: loadFullPaper ? await loadFullPaper(controller.signal) : paper }),
+            images: pages,
+          }),
           signal: controller.signal,
         });
         const result = (await res.json()) as GradeResult & { error?: string };
