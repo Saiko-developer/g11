@@ -424,6 +424,7 @@ export function UnitTeachingBlock({
   onDone,
   boardSupport,
   originalRecording,
+  onInteractive,
 }: {
   lesson: ReadingLesson;
   userId?: string;
@@ -434,6 +435,7 @@ export function UnitTeachingBlock({
   onDone: (steps: number[]) => void;
   boardSupport?: Grade12BoardSupport[];
   originalRecording?: string;
+  onInteractive?: () => void;
 }) {
   const engine = useClassroom(lesson, userId, { start, end }, false, true);
   const { narration } = spokenStepAt(lesson, engine.boardCursor);
@@ -542,6 +544,12 @@ export function UnitTeachingBlock({
             engine.repeat();
           }}
           onAsk={(focus) => focus ? voice.openAbout(focus) : voice.open()}
+          onInteractive={onInteractive&&!busy&&!saving?async()=>{
+            textbookAudio.current?.pause();
+            engine.pause();
+            try{await engine.flushProgress(navigator.onLine);onInteractive()}
+            catch{engine.setError("Could not save classroom progress. Please retry.")}
+          }:undefined}
         >
           {whiteboard}
         </ClassroomPlayerFrame>

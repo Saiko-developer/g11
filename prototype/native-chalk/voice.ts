@@ -42,6 +42,8 @@ export class AiVoice implements VoiceEngine {
   private generation = 0
   private ended = () => {}
   private voiceTicket?:string
+  private abort = new AbortController()
+  private urls = new Set<string>()
   setTicket(ticket?:string){this.voiceTicket=ticket}
   private published?:{id:string;texts:string[];clipId?:string}
   setPublished(id:string|undefined,texts:string[],clipId?:string){this.published=id?{id,texts,clipId}:undefined}
@@ -69,7 +71,7 @@ export class AiVoice implements VoiceEngine {
       p = (async () => {
         // Server cache is the authority. Private follow-ups never enter persistent browser storage.
         const published=this.published;
-        const res=await pilotFetch(published?"published-voice":"voice",published?{id:published.id,segment:published.texts.indexOf(text),clipId:published.clipId}:{text,voiceTicket:this.voiceTicket})
+        const res=await pilotFetch(published?"published-voice":"voice",published?{id:published.id,segment:published.texts.indexOf(text),clipId:published.clipId}:{text,voiceTicket:this.voiceTicket},()=>!this.abort.signal.aborted,this.abort.signal)
         if (!res.ok) {
           const failure=await res.json().catch(()=>({})) as {error?:string;attempts?:{model:string;reason:string;ms:number}[]}
           const attempts=Array.isArray(failure.attempts)?failure.attempts:[]
@@ -79,10 +81,13 @@ export class AiVoice implements VoiceEngine {
           throw new VoiceUnavailableError(message)
         }
         const blob = await res.blob()
+        if(this.abort.signal.aborted)throw new VoiceUnavailableError("Lesson closed")
         const detail = {model:res.headers.get("x-voice-model"),cache:res.headers.get("x-voice-cache"),
           latencyMs:res.headers.get("x-voice-ms"),generationMs:res.headers.get("x-voice-generation-ms"),attempts:res.headers.get("x-voice-attempts")}
         const url = URL.createObjectURL(blob)
-        const duration = await measure(url).catch(e=>{URL.revokeObjectURL(url);throw e})
+        this.urls.add(url)
+        const duration = await measure(url).catch(e=>{this.urls.delete(url);URL.revokeObjectURL(url);throw e})
+        if(this.abort.signal.aborted)throw new VoiceUnavailableError("Lesson closed")
         this.durations.set(text, duration)
         window.dispatchEvent(new CustomEvent("saya-chalk-voice",{detail:{...detail,duration}}))
         return { url, duration }
@@ -112,6 +117,16 @@ export class AiVoice implements VoiceEngine {
     this.generation++
     this.ended = () => {}
     this.el?.pause()
+  }
+
+  dispose() {
+    this.stop()
+    this.abort.abort()
+    this.el?.removeAttribute("src")
+    for(const url of this.urls)URL.revokeObjectURL(url)
+    this.urls.clear()
+    this.cache.clear()
+    this.durations.clear()
   }
 
   position() {

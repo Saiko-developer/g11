@@ -12,6 +12,8 @@ export type PlayerSnapshot = {
   clipId: string | null
   status: PlayerStatus
   time: number
+  /** Keep the previous drawing visible while the next recording is buffering. */
+  boardTime: number
   seg: number
   rate: number
   voice: VoiceKind
@@ -41,6 +43,7 @@ export class Player {
   private clipId: string | null = null
   private status: PlayerStatus = "idle"
   private time = 0
+  private heldBoardSegment: number | null = null
   private seg = 0
   private rate = 1
   private voiceKind: VoiceKind = "ai"
@@ -81,6 +84,7 @@ export class Player {
       clipId: this.clipId,
       status: this.status,
       time: this.time,
+      boardTime: this.heldBoardSegment===null ? this.time : Math.max(0,(this.timeline.segStarts[this.heldBoardSegment]??0)+(this.timeline.segDurs[this.heldBoardSegment]??0)-0.0001),
       seg: this.seg,
       rate: this.rate,
       voice: this.voiceKind,
@@ -104,6 +108,9 @@ export class Player {
     if (this.clipId) this.savedTimes.set(this.clipId, this.time)
     this.halt()
     this.clipId = clipId
+    this.heldBoardSegment = null
+    this.timeline = buildTimeline([], [])
+    this.seg = 0
     this.segments = []
     this.available = 0
     this.done = false
@@ -138,16 +145,40 @@ export class Player {
   /** Start the first verified Gemini request immediately after explicit Start lesson.
    * No audio plays before the existing Play control; the same promise is reused. */
   private warmFirst() {
-    const text=this.segments[0]?.narration, clip=this.clipId
+    const text=this.segments[0]?.narration, clip=this.clipId, ai=this.ai
     if(!text || !clip || this.voiceKind!=="ai")return
-    this.ai.prepare(text).then(()=>{if(this.clipId===clip){this.rebuild();this.emit()}}).catch(()=>{})
+    ai.prepare(text).then(()=>{if(this.ai===ai&&this.clipId===clip){this.rebuild();this.emit()}}).catch(()=>{})
+  }
+
+  /** Admin-only UI calls this after an explicit preparation request.
+   * Reuses any warm/in-flight audio and never re-generates the teaching clip.
+   */
+  async prepareAll(update: (ready: number,total: number)=>void, stillCurrent=()=>true) {
+    const clip=this.clipId, ai=this.ai, segments=[...this.segments]
+    if(!clip||!segments.length||this.voiceKind!=="ai")return
+    for(let i=0;i<segments.length;i++){
+      if(this.ai!==ai||this.clipId!==clip||!stillCurrent())return
+      await ai.prepare(segments[i].narration)
+      if(this.ai!==ai||this.clipId!==clip||!stillCurrent())return
+      this.rebuild();this.emit();update(i+1,segments.length)
+    }
   }
 
   private rebuild() {
     const durs = this.segments.map((s, i) =>
       i < this.available ? this.engine.durationOf(s.narration) ?? estimateDuration(s.narration) : estimateDuration(s.narration)
     )
+    // Measuring an earlier recording must not move the learner to another
+    // segment or shift the visible drawing during pause/buffering.
+    const old = this.timeline
+    const atEnd = this.status === "ended"
+    const idx = this.status === "playing" || this.status === "buffering" ? this.seg : segmentAt(old,this.time)
+    const offset = this.time - (old.segStarts[idx] ?? 0)
     this.timeline = buildTimeline(this.segments, durs)
+    if(atEnd)this.time=this.timeline.total
+    else if(old.segStarts.length && idx < durs.length) {
+      this.time=(this.timeline.segStarts[idx]??0)+clamp(offset,0,Math.max(0,durs[idx]-0.0001))
+    }
   }
 
   private requested = new Set<string>()
@@ -166,25 +197,24 @@ export class Player {
       const text = this.segments[i]?.narration
       if (!text || this.requested.has(text)) continue
       this.requested.add(text)
-      const clip=this.clipId
+      const clip=this.clipId, ai=this.ai
       this.inflight++
       let succeeded=false
       this.ai
         .prepare(text)
         .then(() => {
           succeeded=true
-          if(this.clipId!==clip)return
+          if(this.ai!==ai||this.clipId!==clip)return
           this.rebuild()
           this.emit()
         })
         .catch(() => {
-          this.requested.delete(text)
+          if(this.ai===ai)this.requested.delete(text)
           // Only the active segment reports a playback failure; an optional
           // prefetch must not overwrite the current lesson status.
         })
         .finally(() => {
-          this.inflight--
-          if(succeeded)this.prefetch()
+          if(this.ai===ai){this.inflight--;if(succeeded)this.prefetch()}
         })
     }
   }
@@ -223,6 +253,7 @@ export class Player {
     const end = this.snapshot.playableEnd || this.timeline.total
     t = clamp(t, 0, Math.max(0, end - 0.05))
     this.halt()
+    this.heldBoardSegment = null
     this.time = t
     this.seg = segmentAt(this.timeline, t)
     if (wasPlaying || forcePlay) this.startAt(t)
@@ -235,7 +266,8 @@ export class Player {
   /** Move the playhead without starting audio (slider drag). */
   scrub(t: number) {
     this.halt()
-    if (this.status === "playing" || this.status === "buffering") this.status = "paused"
+    if (this.status === "playing" || this.status === "buffering" || this.status === "ended") this.status = "paused"
+    this.heldBoardSegment = null
     this.time = clamp(t, 0, this.timeline.total)
     this.seg = segmentAt(this.timeline, this.time)
     this.emit()
@@ -263,7 +295,22 @@ export class Player {
 
   destroy() {
     this.halt()
-    this.listeners.clear()
+    this.ai.dispose()
+    this.ai = new AiVoice()
+    this.requested.clear()
+    this.inflight=0
+    this.clipId=null
+    this.status="idle"
+    this.heldBoardSegment=null
+    this.wantPlay=false
+    this.segments=[]
+    this.available=0
+    this.done=false
+    this.savedTimes.clear()
+    this.time=0
+    this.seg=0
+    this.timeline=buildTimeline([],[])
+    this.emit()
   }
 
   // ---- internals -----------------------------------------------------------
@@ -280,7 +327,7 @@ export class Player {
     this.setVoice("browser")
   }
 
-  private async startAt(t: number) {
+  private async startAt(t: number, previousSegment?: number) {
     this.halt()
     const tok = this.token
     let seg = segmentAt(this.timeline, t)
@@ -288,9 +335,11 @@ export class Player {
     if (t >= (this.timeline.segStarts[seg] ?? 0) + (this.timeline.segDurs[seg] ?? 0) - 0.01) seg++
     this.seg = seg
     this.time = t
+    if(previousSegment!==undefined)this.heldBoardSegment=previousSegment
 
     if (seg >= this.available) {
       this.status = this.done ? "ended" : "buffering"
+      if(this.done)this.heldBoardSegment=null
       this.emit()
       return
     }
@@ -330,6 +379,8 @@ export class Player {
     // Durations may have been measured while loading.
     this.rebuild()
     this.status = "playing"
+    this.heldBoardSegment = null
+    this.time = (this.timeline.segStarts[seg]??0)+Math.min(this.engine.position(),Math.max(0,(this.timeline.segDurs[seg]??0)-0.0001))
     this.prefetch()
     this.emit()
     this.loop(tok, seg)
@@ -341,7 +392,7 @@ export class Player {
       const pos = this.engine.position()
       const start = this.timeline.segStarts[seg] ?? 0
       const dur = this.timeline.segDurs[seg] ?? 0
-      this.time = start + Math.min(pos, dur)
+      this.time = start + Math.min(pos, Math.max(0,dur-0.0001))
       this.seg = seg
       this.emit()
       this.raf = requestAnimationFrame(step)
@@ -353,13 +404,14 @@ export class Player {
     const next = seg + 1
     const nextStart = this.timeline.segStarts[next] ?? this.timeline.total
     if (next < this.available) {
-      this.startAt(nextStart)
+      this.startAt(nextStart,seg)
       return
     }
     this.halt()
     this.time = nextStart
     if (this.done) {
       this.status = "ended"
+      this.heldBoardSegment = null
       this.time = this.timeline.total
     } else {
       this.status = "buffering"

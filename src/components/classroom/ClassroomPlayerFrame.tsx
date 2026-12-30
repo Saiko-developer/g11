@@ -26,6 +26,7 @@ type Props = {
   onRepeat: () => void;
   onAsk: (focus?: string) => void;
   onLeave?: () => void | Promise<void>;
+  onInteractive?: () => void | Promise<void>;
   /** Study-plan checkpoints and completion forms must not be covered by the player. */
   suspendFocus?: boolean;
   status?: ReactNode;
@@ -36,13 +37,15 @@ const control = "inline-flex size-9 sm:size-10 shrink-0 items-center justify-cen
 
 export function ClassroomPlayerFrame({
   title, subtitle, transcript, engine, start, end, canPlay, canNavigate, canRepeat,
-  canAsk, onPlay, onRepeat, onAsk, onLeave, suspendFocus = false, status, children,
+  canAsk, onPlay, onRepeat, onAsk, onLeave, onInteractive, suspendFocus = false, status, children,
 }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const [captions, setCaptions] = useState(true);
   const [settings, setSettings] = useState(false);
+  const [switching,setSwitching]=useState(false);
+  const switchLock=useRef(false);
   const immersive = focus && !suspendFocus;
   const nativeMedia = engine.mediaTime.cursor === engine.progress.cursor ? engine.mediaTime : null;
   const media = {...(nativeMedia ?? {elapsed:0,buffered:0}),duration:nativeMedia?.duration || engine.approvedDurationAt?.(engine.progress.cursor) || 0};
@@ -131,6 +134,7 @@ export function ClassroomPlayerFrame({
           <h1 className="truncate text-sm font-semibold sm:text-base">{title}</h1>
           <p className="truncate text-[10px] leading-4 text-[#557268] sm:text-xs">{subtitle}</p>
         </div>
+        {onInteractive && <button type="button" className="shrink-0 rounded-lg border border-[#d6e2d9] px-2 py-1.5 text-xs font-semibold" disabled={switching} onClick={async()=>{if(switchLock.current)return;switchLock.current=true;setSwitching(true);try{engine.pause();await exitNative();await onInteractive();}finally{switchLock.current=false;setSwitching(false)}}}>{switching?"Switching…":"Interactive mode"}</button>}
         <span className="shrink-0 text-xs tabular-nums text-[#557268]">{Math.max(1, engine.progress.cursor - start + 1)} / {end - start}</span>
       </header>
       <div className={`flex min-h-0 min-w-0 flex-1 flex-col ${immersive ? "" : "min-h-[240px]"}`} data-saya-classroom-board>

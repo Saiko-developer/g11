@@ -1,10 +1,9 @@
 # Saya Owl · Native Chalk pilot
 
-**Isolated experiment, not a production rollout.** Grade 12 Unit 1 Grammar (can,
-should, must, exercises A1–A10 and B) and Writing exercises A/B only. No Supabase
-content queries or writes (hosted admin authentication uses existing auth and role checks), no existing approved script/audio/board replacement, no
-student progress writes, no Lovable gateway or build credits. Existing student
-routes are not mounted or changed.
+**Limited Grade 12 pilot with approved student replay.** Grade 12 Unit 1 Grammar (can,
+should, must, exercises A1–A10 and B) and Writing exercises A/B only. Hosted durable cache is separate from existing approved script/audio/board data;
+no regular student progress writes, no Lovable gateway or build credits. Only
+approved pilot lessons are offered to students in the existing classroom.
 
 ## Test in Lovable preview
 
@@ -50,8 +49,7 @@ retain disk caching and cannot publish.
 **Admin workflow:** select a textbook item and Live AI lesson, play the entire
 lesson with voice, review its pedagogy/board, then Approve lesson. All segments
 must have a verified stored Gemini WAV before approval. Approved shared lesson
-mode reads the published payload and audio without invoking a model. No
-student navigation or automatic rollout was added; the authenticated
+mode reads the published payload and audio without invoking a model. The existing classroom provides a limited Unit 1 Grammar/Writing switch; the authenticated
 published/published-voice API actions are read-only and return only approved
 current-version textbook data. Private contextual typed follow-ups remain
 unpublished and are not written to the shared cache.
@@ -129,4 +127,31 @@ segments during playback. This is **buffered Gemini Live text-to-audio**, not
 unverified PCM streaming or real-time speech-to-speech. The new lesson key
 invalidates short drafts; previous approved pilot lessons remain playable until
 the replacement is approved. Existing voice cache keys and migration 0058 are
-unchanged. No production student classroom changes.
+unchanged. The student replay integration described below is approval-gated.
+
+## Study with Saya Owl integration
+
+Grade 12 Unit 1 Grammar and Writing now offer an **Interactive Saya Owl ·
+Gemini Live** switch inside the existing classroom. Reading, other units,
+the regular approved MP3 classroom and its progress are unchanged. The new
+player loads only the read-only published revision and its verified Gemini
+audio, with prewarming, progressive drawing, pause, seek and playback speed.
+If the selected lesson is not approved or the cache is unavailable, students
+can return to the regular lesson. Student playback never creates shared AI
+content, publishes drafts or records regular classroom completion.
+
+The existing Ask Saya Owl popup is reused for speech-to-speech follow-ups.
+It receives the selected textbook task, current visible drawing and stopped
+narration position; the lesson pauses while the popup is active, displays any
+follow-up drawing returned by its existing tool, and resumes if it was playing
+when the conversation closes. No second voice model or new mic UI is used.
+
+Admin Native Chalk Lab includes **Prepare all teacher audio** to prepare and
+verify every segment without requiring playback. Review the entire lesson and
+approve it explicitly after checking the explanation and voice. Cached audio
+and in-flight preparation are reused; no new models are called on published
+replay. First-time lesson generation still validates the entire clip before
+playback and verifies complete audio segments; this is not unverified PCM
+streaming. Cue placement inside segments is proportional to spoken character
+position, not word-aligned timestamps. Real provider quality, latency, and
+deployed database readiness need live validation before expanding beyond Unit 1.

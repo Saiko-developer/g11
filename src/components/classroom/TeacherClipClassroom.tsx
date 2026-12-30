@@ -9,6 +9,7 @@ import { skillLabels } from "@/lib/classroom/unit-course";
 import { grade12BoardId, type Grade12BoardSupport } from "@/lib/classroom/grade12-board";
 import { lessonClipCount, type ReadingLesson } from "@/lib/classroom/types";
 import { UnitTeachingBlock } from "./UnitClassroom";
+import { NativeChalkClassroom, supportsNativeChalk } from "./NativeChalkClassroom";
 
 export function TeacherClipClassroom({
   unit,
@@ -21,6 +22,7 @@ export function TeacherClipClassroom({
 }) {
   const { account } = useAuth();
   const [section, setSection] = useState<Grade12Skill>(skill ?? "reading");
+  const [interactive, setInteractive] = useState(false);
   return (
     <section className="space-y-5 py-6">
       <header className="flex items-center gap-4">
@@ -50,19 +52,25 @@ export function TeacherClipClassroom({
             key={item}
             variant={section === item ? "default" : "outline"}
             aria-pressed={section === item}
-            onClick={() => setSection(item)}
+            onClick={() => { setInteractive(false); setSection(item); }}
           >
             {skillLabels[item]}
           </Button>
         ))}
       </nav>
+      {account && supportsNativeChalk(unit, section) && !interactive && (
+        <Button variant="outline" onClick={()=>setInteractive(true)}>Interactive Saya Owl · Gemini Live</Button>
+      )}
       {account ? (
-        <ApprovedBoard
+        interactive && supportsNativeChalk(unit, section) ? (
+          <NativeChalkClassroom key={`${account.id}:${unit}:${section}`} section={section} onExit={()=>setInteractive(false)} />
+        ) : <ApprovedBoard
           key={`${account.id}:${unit}:${section}`}
           userId={account.id}
           unit={unit}
           section={section}
           autoStart={autoStart}
+          onInteractive={supportsNativeChalk(unit,section)?()=>setInteractive(true):undefined}
         />
       ) : (
         <RequireSignIn>
@@ -80,11 +88,13 @@ function ApprovedBoard({
   section,
   userId,
   autoStart,
+  onInteractive,
 }: {
   unit: number;
   section: Grade12Skill;
   userId: string;
   autoStart: boolean;
+  onInteractive?: () => void;
 }) {
   const [state, setState] = useState<BoardState | null>(null);
   const [error, setError] = useState(false);
@@ -173,6 +183,7 @@ function ApprovedBoard({
       boardSupport={state.support}
       originalRecording={section === "listening" ? `/audio/grade12/unit${unit}.mp3` : undefined}
       onDone={() => setDone(true)}
+      onInteractive={onInteractive}
     />
   );
 }
