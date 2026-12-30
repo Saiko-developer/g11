@@ -1,7 +1,7 @@
 // Provider transport for the native Chalk clip. Keep the renderer and strict
 // contract unchanged; don't send a giant discriminated-union response schema
 // to routers which may silently ignore or reject JSON-schema output mode.
-import { streamText, type LanguageModel } from "ai";
+import { streamText, Output, type LanguageModel } from "ai";
 import { validate } from "./contract";
 import { repairNativeMetadata, type VisualRepairs } from "./repair";
 import type { Clip } from "./schema";
@@ -62,7 +62,7 @@ function removeTrailingCommas(text:string){
  }
  return result;
 }
-export function parseNativeClip(raw:string):{clip:Clip;repaired:boolean;beatCompiled?:boolean;visualRepairs?:VisualRepairs}{
+export function parseJsonEnvelope(raw:string):{value:unknown;repaired:boolean}{
  let text=raw.trim().replace(/^\uFEFF/,""),repaired=false;
  // Some reasoning models place a closed thinking block before the JSON.
  // Never inspect or retain its contents, and never accept an unclosed block.
@@ -77,6 +77,10 @@ export function parseNativeClip(raw:string):{clip:Clip;repaired:boolean;beatComp
   const fixed=removeTrailingCommas(text);
   try{value=JSON.parse(fixed);repaired=true}catch{throw new ClipResponseError("InvalidJSON")}
  }
+ return {value,repaired};
+}
+export function parseNativeClip(raw:string):{clip:Clip;repaired:boolean;beatCompiled?:boolean;visualRepairs?:VisualRepairs}{
+ let {value,repaired}=parseJsonEnvelope(raw);
  let beatCompiled=false;
  try{
   const compiled=compileBeats(value);
@@ -95,7 +99,7 @@ export function parseNativeClip(raw:string):{clip:Clip;repaired:boolean;beatComp
 }
 export type RawClipResponse={raw:string;firstTextMs:number|null;inputTokens:number|null;outputTokens:number|null;totalTokens:number|null};
 export type PilotProvider={id:string;timeoutMs:number}&(
- {model:LanguageModel;request?:never}|{request:(system:string,prompt:string,signal:AbortSignal)=>Promise<RawClipResponse>;model?:never}
+ {model:LanguageModel;request?:never}|{request:(system:string,prompt:string,signal:AbortSignal,options?:{maxTokens:number;jsonOutput?:boolean})=>Promise<RawClipResponse>;model?:never}
 );
 type Attempt={provider:string;ms:number;reason:string;detail?:string;status?:number};
 export async function withinDeadline<T>(ms:number,run:(signal:AbortSignal)=>Promise<T>):Promise<T>{
@@ -114,16 +118,17 @@ function failure(e:unknown):Pick<Attempt,"reason"|"detail"|"status">{
   ...(typeof err?.statusCode==="number"?{status:err.statusCode}:{})};
 }
 const METADATA_REMINDER="Use beats with speech and elements. Every drawing requires a unique id and valid geometry. The server creates cues; no need to copy narration. For highlight target use an earlier element ID on the current board. Never use a separate underline type.";
-async function rawRequest(p:PilotProvider,system:string,prompt:string,signal:AbortSignal,start:number):Promise<RawClipResponse>{
- if(p.request)return p.request(system,prompt,signal);
+export async function rawRequest(p:PilotProvider,system:string,prompt:string,signal:AbortSignal,start:number,maxTokens=6500,jsonOutput=false):Promise<RawClipResponse>{
+ if(p.request)return p.request(system,prompt,signal,{maxTokens,jsonOutput});
  let streamError:unknown;
- const result=streamText({model:p.model,system,prompt,maxOutputTokens:6500,maxRetries:0,abortSignal:signal,onError:({error})=>{streamError=error}});
+ const result=streamText({model:p.model,system,prompt,maxOutputTokens:maxTokens,maxRetries:0,abortSignal:signal,...(jsonOutput?{output:Output.json()}:{}),onError:({error})=>{streamError=error}});
  let raw="",firstTextMs:number|null=null;
  for await(const part of result.textStream){
   if(firstTextMs===null&&part.trim())firstTextMs=Math.round(performance.now()-start);
   raw+=part;if(raw.length>100000)throw new ClipResponseError("ResponseTooLarge");
  }
  if(streamError)throw streamError;
+ if(jsonOutput&&["length","content-filter"].includes(await result.finishReason))throw Object.assign(new Error("Incomplete provider clip"),{name:"IncompleteResponse"});
  const usage=await result.totalUsage;
  return {raw,firstTextMs,inputTokens:usage.inputTokens??null,outputTokens:usage.outputTokens??null,totalTokens:usage.totalTokens??null};
 }

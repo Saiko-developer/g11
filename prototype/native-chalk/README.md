@@ -155,3 +155,46 @@ playback and verifies complete audio segments; this is not unverified PCM
 streaming. Cue placement inside segments is proportional to spoken character
 position, not word-aligned timestamps. Real provider quality, latency, and
 deployed database readiness need live validation before expanding beyond Unit 1.
+
+## Native Chalk V2 — resumable concept steps (current)
+
+The current live generation path no longer asks a provider for a complete
+coordinate-heavy clip. It uses the selected Unit 1 textbook item to plan four
+to six concept-sized teaching steps (including every supplied modal example).
+Each independent provider authors one step in a compact JSON beat format with
+`say`, optional `show`, `mark` and `arrow`. The server deterministically lays
+out the provider-authored text, generates IDs, and uses exact spoken beat cues.
+It does not invent teaching content, repair truncated responses, or publish
+partial drafts. One board represents a concept, not every spoken beat. Exact
+modal examples must appear in both narration and the visual; the existing
+full-lesson coverage validator still runs. Writing/assigned exercise answers
+are guarded by prompts and human review, not mechanically certified.
+
+The request uses a smaller 2200-token output budget and JSON mode where
+supported. Safe envelope repairs (closed fences, trailing separators and
+unambiguous aliases) do not rewrite meaning. A malformed completion can have
+one corrective attempt in the same provider's time slot. A 429 or timeout is
+not immediately retried. The 68-second per-step provider budget reserves
+time for later providers; previous observed success latency adapts the
+slot, and previously time-starved providers move earlier on subsequent
+attempts. Process-local provider cooldowns respect Retry-After up to two
+minutes, not a global cross-instance quota or guaranteed provider availability.
+
+Each POST generates at most one new step. The server returns explicit HTTP
+202 progress; the existing Start lesson button continues it automatically for
+up to ten minutes. If the request fails, changes lesson, or runs out of time,
+Start lesson again resumes from the first missing step. Individual validated
+steps use namespaced content-addressed lesson keys in the existing
+`native_chalk_cache` table and its atomic lease RPC, so no additional migration
+is required beyond 0058. Partial steps cannot be approved or exposed to
+students. The final immutable lesson is assembled only after all steps exist.
+Older approved revisions and exact Gemini voice keys are preserved, including
+pinned student audio. No database data is deleted and no previously approved
+lesson is regenerated during student playback. The old V1 generation helpers
+remain for regression testing and exact revision-key compatibility.
+
+The admin can prepare the same verified Gemini 4 Live WAVs after the complete
+draft loads. This is resumable lesson generation, not direct PCM streaming.
+The existing student classroom, publishing requirements, and other grades
+remain unchanged. Actual provider response quality, rate limits, latency and
+the production Supabase installation must still be checked with real keys.

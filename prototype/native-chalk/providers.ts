@@ -5,10 +5,10 @@ import type { PilotProvider, RawClipResponse } from "./generation";
 type DirectRoute = { id:string; model:string; baseURL:string; key:string; timeoutMs:number; freeRouter?:boolean; jsonMode?:boolean };
 /** Same independent chat completion protocol used by Teacher Setup. No streaming
  * requirement: the pilot publishes only fully validated clips anyway. */
-export async function requestDirectClip(route:DirectRoute,system:string,prompt:string,signal:AbortSignal,fetcher=fetch):Promise<RawClipResponse>{
+export async function requestDirectClip(route:DirectRoute,system:string,prompt:string,signal:AbortSignal,fetcher=fetch,maxTokens=6500):Promise<RawClipResponse>{
  const send=(jsonMode:boolean)=>fetcher(route.baseURL.replace(/\/$/,"")+"/chat/completions",{
   method:"POST",signal,headers:{Authorization:"Bearer "+route.key,"Content-Type":"application/json"},
-  body:JSON.stringify({model:route.model,messages:[{role:"system",content:system},{role:"user",content:prompt}],max_tokens:6500,stream:false,
+  body:JSON.stringify({model:route.model,messages:[{role:"system",content:system},{role:"user",content:prompt}],max_tokens:maxTokens,stream:false,
    ...(jsonMode?{response_format:{type:"json_object"}}:{}),
    ...(route.freeRouter?{provider:{max_price:{prompt:0,completion:0}}}:{})})
  });
@@ -19,7 +19,7 @@ export async function requestDirectClip(route:DirectRoute,system:string,prompt:s
   await response.body?.cancel().catch(()=>{});
   response=await send(false);
  }
- if(!response.ok)throw Object.assign(new Error("Provider request failed"),{name:"ProviderHTTPError",statusCode:response.status});
+ if(!response.ok){const retryAfter=response.headers.get("retry-after");await response.body?.cancel().catch(()=>{});throw Object.assign(new Error("Provider request failed"),{name:"ProviderHTTPError",statusCode:response.status,retryAfter});}
  const data=await response.json();
  const choice=data?.choices?.[0];
  if(typeof choice?.message?.content!=="string"||!choice.message.content.trim())throw Object.assign(new Error("No provider content"),{name:"EmptyResponse"});
@@ -37,7 +37,7 @@ export function geminiCandidates(env:NodeJS.ProcessEnv=process.env){
  ].map(id=>id.replace(/^models\//,"")))];
 }
 export function nativeChalkProviders():PilotProvider[]{
- const direct=(route:DirectRoute):PilotProvider=>({id:route.id,timeoutMs:route.timeoutMs,request:(system,prompt,signal)=>requestDirectClip(route,system,prompt,signal)});
+ const direct=(route:DirectRoute):PilotProvider=>({id:route.id,timeoutMs:route.timeoutMs,request:(system,prompt,signal,options)=>requestDirectClip({...route,jsonMode:route.jsonMode||options?.jsonOutput},system,prompt,signal,fetch,options?.maxTokens)});
  const independent=(p:"qwen"|"openrouter"|"kilo",timeoutMs:number):PilotProvider[]=>{
   const c=independentTeachingProvider(p,"teaching");
   return c.key&&!c.blocked?[direct({id:p+"/"+c.model,model:c.model,baseURL:c.baseURL,key:c.key,timeoutMs,freeRouter:p==="openrouter"})]:[];
